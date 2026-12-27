@@ -8,6 +8,7 @@ from unittest.mock import patch
 from fastapi import WebSocketDisconnect
 from fastapi.testclient import TestClient
 
+from rmuc_arena.online import GRACE_SECONDS
 from rmuc_arena.online_server import accepts_gzip, create_online_app
 from rmuc_arena.strategy_sources import ASTRA_KEY
 
@@ -302,8 +303,22 @@ class OnlineRoomTests(unittest.TestCase):
         self.claim(b, guest["me"], "blue", 3)
         b.close()
         self.room(a, lambda r: any(not p["connected"] for p in r["players"]))
-        with patch("rmuc_arena.online.GRACE_SECONDS", 0):
-            self.client.portal.call(self.hub.expire)
+
+        def sweep_reservation():
+            room = self.hub.rooms[host["code"]]
+            player = room.players[guest["me"]]
+            deadline = player.disconnected + GRACE_SECONDS
+            # Disconnect and sweep can share a monotonic tick on Windows.
+            # Advance only the room clock, leaving asyncio's timeouts intact.
+            with patch("rmuc_arena.online.time") as clock:
+                clock.monotonic.return_value = deadline - 1
+                self.hub.expire()
+                self.assertIn(player.id, room.players)
+                self.assertIsNotNone(room.seat_of(player))
+                clock.monotonic.return_value = deadline + 1
+                self.hub.expire()
+
+        self.client.portal.call(sweep_reservation)
         expired = self.room(a, lambda r: len(r["players"]) == 1)
         self.assertIsNone(seat(expired, "blue", 3)["owner"])
         self.denied(type="resume", code=host["code"], token=guest["token"])

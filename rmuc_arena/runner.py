@@ -341,9 +341,11 @@ class Policy:
             shutil.copyfile(worker, stage / "worker.py")
             shutil.copyfile(worker.with_name("sdk.py"), stage / "sdk.py")
             shutil.copyfile(worker.parent.parent / "config/rules.json", stage / "rules.json")
-            # Isolated mode ignores PYTHONDONTWRITEBYTECODE. Keep imports
-            # from writing .pyc files into the signed desktop runtime.
-            command = [sys.executable, "-I", "-B", str(stage / "worker.py"), str(stage / "strategy.py"), str(seed)]
+            # -I ignores both PYTHONDONTWRITEBYTECODE and PYTHONUTF8. Keep
+            # the signed runtime read-only and match the UTF-8 pipe decoder
+            # even when Windows redirects stderr under a legacy code page.
+            command = [sys.executable, "-I", "-B", "-X", "utf8", str(stage / "worker.py"),
+                       str(stage / "strategy.py"), str(seed)]
         else:
             self.temp.cleanup()
             raise ValueError("Unsupported sandbox")

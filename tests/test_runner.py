@@ -51,13 +51,14 @@ class LocalRunnerTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         path = Path(tmp.name) / "strategy.py"
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
         policy = Policy(path, 42, sandbox, timeout)
         self.addCleanup(policy.close)
         return policy
 
     def test_trusted_worker_keeps_the_bundled_runtime_read_only(self):
         worker = self.policy('import sys\nassert sys.flags.isolated and sys.dont_write_bytecode\n'
+                             'assert sys.flags.utf8_mode and sys.stderr.encoding == "utf-8"\n'
                              'def act(obs, state): return {}, state\n', sandbox='trusted-local')
         self.assertFalse((Path(worker.temp.name) / '__pycache__').exists())
 
