@@ -280,7 +280,8 @@ function RobotModel({id,role,team,url,feed,selected,onSelect,hidden,hover,pick,o
         const direction=rigKind==='swerve'?1:((i===0||i===3)?1:-1);
         node.rotation.z-=(advance-rollState.previous+direction*(side-rollState.side))/radius;
       }
-      if(!shot&&travel<1&&!feed.current.paused)node.rotation.z-=r.wheel_angular_velocity?
+      // WheelContacts applies measured wheel angles together with the leg pose.
+      if(!shot&&!(twoWheel&&r.wheel_angles)&&travel<1&&!feed.current.paused)node.rotation.z-=r.wheel_angular_velocity?
         r.wheel_angular_velocity[k]*dt:travel/radius;
     }
     rollState.previous=advance;rollState.side=side;
@@ -304,7 +305,8 @@ function RobotModel({id,role,team,url,feed,selected,onSelect,hidden,hover,pick,o
     // matrix update stays on one robot per frame, and the published copy is eased like the view.
     const boom=arms[0];
     if(boom&&hidden&&role==='heavy'){
-      group.current.updateWorldMatrix(true,true);
+      // These queries update the lift and its parent chain. The rest of the
+      // chassis is updated by the renderer after all joints have been posed.
       boom.lift.getWorldPosition(boomAt);
       boom.lift.getWorldQuaternion(boomQuat);
       boomDir.set(1,0,0).applyQuaternion(boomQuat).normalize();
@@ -925,7 +927,8 @@ function Director({mode,selected,homeRevision,onOrbitStart,feed,audio,onCanvas,o
       if(!lockFpv&&(mining||feeding)){
         const view=workEye.current;
         if(view.id!==r.id){restart();view.id=r.id;view.look=null;view.eye.copy(camera.position);}
-        const focus=point(r,.40,f.arena.width,f.arena.height);
+        const focus=followFocus.copy(eyePoint);
+        focus.y+=.40;
         if(!view.look)view.look=focus.clone();
         else view.look.lerp(focus,dampFactor(6,dt));
         workEyeAt.set(view.look.x-Math.cos(hd)*FOLLOW_BACK,view.look.y+FOLLOW_EYE,view.look.z-Math.sin(hd)*FOLLOW_BACK);
@@ -953,7 +956,8 @@ function Director({mode,selected,homeRevision,onOrbitStart,feed,audio,onCanvas,o
         eyePoint.x+=Math.cos(hd)*ARM_EYE_FORWARD;
         eyePoint.z+=Math.sin(hd)*ARM_EYE_FORWARD;
         eyePoint.y+=ARM_EYE_M;
-        const yaw=barrelView(r,0).yaw;
+        const priorYaw=barrelView(was,1).yaw;
+        const yaw=priorYaw+yawDelta(priorYaw,barrelView(r,0).yaw)*alpha;
         const working=!!core&&['moving','inserting','buffered','verifying'].includes(core.stage);
         const workbench=working?(f.arena.assembly_frames as Record<string,{origin?:number[];z0_m?:number}>|undefined)?.[r.team]:undefined;
         const boom=armBooms.get(r.id);

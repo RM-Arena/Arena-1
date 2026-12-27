@@ -353,13 +353,26 @@ pub(super) fn advance(
     dt: f64,
     previous: (f64, f64),
 ) -> Joints {
+    let q = if second { r.arm2_joints } else { r.arm_joints };
+    let target = transfer_waypoint(r, second, q, target);
+    let next: Joints = std::array::from_fn(|k| approach(q[k], target[k], rates[k] * dt));
+    guard_motion(d, r, second, next, previous)
+}
+
+/// Recheck the physical links after the solver. Contact or momentum can push
+/// a joint away from the commanded motion.
+pub(super) fn guard_motion(
+    d: &Value,
+    r: &mut Robot,
+    second: bool,
+    next: Joints,
+    previous: (f64, f64),
+) -> Joints {
     let (arm, q) = if second {
         (&d["arm2"], r.arm2_joints)
     } else {
         (&d["arm"], r.arm_joints)
     };
-    let target = transfer_waypoint(r, second, q, target);
-    let next: Joints = std::array::from_fn(|k| approach(q[k], target[k], rates[k] * dt));
     if next == q {
         return q;
     }

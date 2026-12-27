@@ -335,6 +335,20 @@ pub struct Robot {
     pub arm2_tip: [f64; 3],
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub arm2_mode: String,
+    /// Measured 2712 axes in arm_joints order. Rates are rad/s, m/s, and grip fraction/s.
+    /// Efforts are N·m or N. Arm electrical power is separate from drive power.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arm_joint_velocities: Option<[f64; 7]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arm2_joint_velocities: Option<[f64; 7]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arm_joint_efforts: Option<[f64; 7]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arm2_joint_efforts: Option<[f64; 7]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arm_motor_power_w: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arm2_motor_power_w: Option<f64>,
     #[serde(default)]
     pub arm_count: u32,
     #[serde(default)]
@@ -369,6 +383,17 @@ pub struct Robot {
     /// the wheels rearward), unwrapped: flipping back from the roof turns it a full revolution.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hip_angle: Option<f64>,
+    /// Model 305 output angles in radians, sides -Y/+Y. Hip relative to the body,
+    /// knee relative to the thigh, wheel relative to the body. Positive about +Y.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub serial_leg_joints: Option<[[f64; 2]; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wheel_angles: Option<[f64; 2]>,
+    /// Hip, knee and hub motor shafts, per side (N·m, rad/s).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub serial_motor_torques: Option<[[f64; 3]; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub serial_motor_speeds: Option<[[f64; 3]; 2]>,
     /// A serial-leg robot is swinging its legs round to flip itself back upright.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub self_righting: bool,
@@ -1178,6 +1203,12 @@ impl Engine {
                     },
                     arm2_joints: if d["arm_count"].as_u64().unwrap_or(0)==2 {physics::arm_stowed(&d["arm2"])} else {[0.0;7]},
                     arm2_tip:[0.0;3], arm2_mode: if d["arm_count"]==2 {"stow".into()} else {String::new()},
+                    arm_joint_velocities: (d["slot"] == 2712).then_some([0.0; 7]),
+                    arm2_joint_velocities: (d["slot"] == 2712).then_some([0.0; 7]),
+                    arm_joint_efforts: (d["slot"] == 2712).then_some([0.0; 7]),
+                    arm2_joint_efforts: (d["slot"] == 2712).then_some([0.0; 7]),
+                    arm_motor_power_w: (d["slot"] == 2712).then_some(0.0),
+                    arm2_motor_power_w: (d["slot"] == 2712).then_some(0.0),
                     arm_count:d["arm_count"].as_u64().unwrap_or(if d["arm"].is_object() {1} else {0}) as u32,
                     deploy_allowed:d["deploy_allowed"].as_bool().unwrap_or(role=="hero"),
                     transform_allowed:d["transform_allowed"].as_bool().unwrap_or(false),
@@ -1187,7 +1218,9 @@ impl Engine {
                     upright: 1.0,
                     tipped: false,
                     powered: true,
-                    legs: if d["chassis_type"] == "wheel_legged" {
+                    legs: if deployment.model == 305 {
+                        [physics::serial305::initial_length(d); 2]
+                    } else if d["chassis_type"] == "wheel_legged" {
                         [d["leg_nominal_m"].as_f64().unwrap(); 2]
                     } else {
                         [0.0; 2]
@@ -1198,6 +1231,10 @@ impl Engine {
                         0.0
                     },
                     hip_angle: (d["leg_type"] == "serial").then_some(0.0),
+                    serial_leg_joints: (deployment.model == 305).then(||physics::serial305::initial_joints(d)),
+                    wheel_angles: (deployment.model == 305).then_some([0.;2]),
+                    serial_motor_torques: (deployment.model == 305).then_some([[0.;3];2]),
+                    serial_motor_speeds: (deployment.model == 305).then_some([[0.;3];2]),
                     self_righting: false,
                     launcher: if season == 2027 && role == "heavy" { "locked".into() } else { String::new() },
                     launcher_progress: 0.0,
@@ -1381,13 +1418,15 @@ impl Engine {
         } else {
             engine.update_rulebook_buffs();
         }
-        engine.physics = Some(physics::PhysicsWorld::new(
-            &engine.arena,
-            &engine.robots,
-            &conf.robot_designs,
-        ));
+        engine.rebuild_physics(&conf.robot_designs);
         Ok(engine)
     }
+    fn rebuild_physics(&mut self, designs: &BTreeMap<String, Value>) {
+        let world = physics::PhysicsWorld::new(&self.arena, &self.robots, designs);
+        world.initial_tool_tips(&mut self.robots);
+        self.physics = Some(world);
+    }
+
     pub fn time(&self) -> f64 {
         (((self.tick as f64 * DT) + self.micro_time) * 1e9).round() / 1e9
     }

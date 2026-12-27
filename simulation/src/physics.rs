@@ -1,7 +1,10 @@
 //! Physical hardware: SI units, Z-up, six fixed 120 Hz substeps per game tick.
 use super::*;
+pub(crate) mod serial305;
 use rapier3d::glamx::{EulerRot, Vec3Swizzles};
 use rapier3d::prelude::*;
+
+mod arm2712;
 
 pub const PHYSICS_DT: f64 = 1.0 / 120.0;
 /// Step climb: how long the hull is carried onto the tread, and the pause before the next step of
@@ -70,6 +73,7 @@ pub struct PhysicsWorld {
     pub bodies: RigidBodySet,
     pub colliders: ColliderSet,
     joints: ImpulseJointSet,
+    twin_arms: BTreeMap<usize, arm2712::TwinArms>,
     multibody: MultibodyJointSet,
     ccd: CCDSolver,
     soft_bodies: SoftBodySet,
@@ -89,6 +93,7 @@ pub struct PhysicsWorld {
     arm_events: Vec<Value>,
     /// Wheel-legged leg command and jump timing.
     leg_cmd: Vec<f64>,
+    serial_drive: Vec<Option<serial305::Drive>>,
     jump_until: Vec<f64>,
     jump_ready: Vec<f64>,
     jump_strength: Vec<f64>,
@@ -320,6 +325,7 @@ impl PhysicsWorld {
             bodies: RigidBodySet::new(),
             colliders: ColliderSet::new(),
             joints: ImpulseJointSet::new(),
+            twin_arms: BTreeMap::new(),
             multibody: MultibodyJointSet::new(),
             ccd: CCDSolver::new(),
             soft_bodies: SoftBodySet::new(),
@@ -336,6 +342,7 @@ impl PhysicsWorld {
             rescuing: Vec::new(),
             arm_events: Vec::new(),
             leg_cmd: Vec::new(),
+            serial_drive: Vec::new(),
             jump_until: Vec::new(),
             jump_ready: Vec::new(),
             jump_strength: Vec::new(),
@@ -468,6 +475,9 @@ impl PhysicsWorld {
         // Robot and joint insertion order is stable and identical on every replay.
         for r in robots {
             let d = designs[&r.design_slot().to_string()].clone();
+            world
+                .serial_drive
+                .push((r.design_slot() == 305).then(|| serial305::Drive::new(&d)));
             let mass = n(&d, "mass_kg");
             let com = p3(&d["com_m"]);
             let inertia = p3(&d["inertia_kgm2"]);
@@ -582,7 +592,13 @@ impl PhysicsWorld {
                 .build();
             let handle = world.bodies.insert(body);
             let stowed = d["arm"].is_object().then(|| arm_stowed(&d["arm"]));
-            let legs = (d["chassis_type"] == "wheel_legged").then(|| [n(&d, "leg_nominal_m"); 2]);
+            let legs = (d["chassis_type"] == "wheel_legged").then(|| {
+                if r.design_slot() == 305 {
+                    r.legs
+                } else {
+                    [n(&d, "leg_nominal_m"); 2]
+                }
+            });
             let hull = world.colliders.insert_with_parent(
                 Self::hull(&d, false, stowed, true, legs)
                     .density(0.0)
@@ -634,6 +650,12 @@ impl PhysicsWorld {
             world.roll_sign.push(1.0);
             world.drone_bodies.push(Vec::new());
         }
+        for (i, r) in robots.iter().enumerate() {
+            if r.design_slot() == 2712 {
+                let drives = arm2712::TwinArms::install(&mut world, i, r);
+                world.twin_arms.insert(i, drives);
+            }
+        }
         // The first observation and suspension probes happen before step().
         // QueryPipeline now borrows the same BVH used by the physics pipeline.
         for (handle, collider) in world.colliders.iter() {
@@ -644,6 +666,14 @@ impl PhysicsWorld {
             );
         }
         world
+    }
+
+    // Spawn and training resets may place a chassis at different headings.
+    // Even the tick-zero observation must use the actual world-space wrists.
+    pub(super) fn initial_tool_tips(&self, robots: &mut [Robot]) {
+        for (&i, arms) in &self.twin_arms {
+            arms.tool_tips(&self.bodies, &mut robots[i]);
+        }
     }
 
     fn queries<'a>(&'a self, filter: QueryFilter<'a>) -> QueryPipeline<'a> {
@@ -666,7 +696,7 @@ impl PhysicsWorld {
     }
     /// Wheel-legged hull: balancing body at the hip axle, gimbal on top, wheels at the leg
     /// ends, the legs turned `swing` about the hip axle (serial legs only).
-    fn leg_hull(d: &Value, legs: [f64; 2], swing: f64) -> ColliderBuilder {
+    fn leg_hull(d: &Value, legs: [f64; 2], swings: [f64; 2]) -> ColliderBuilder {
         let size = p3(&d["chassis_size_m"]);
         let hip = n(d, "hip_height_m");
         let mut shapes = vec![
@@ -681,7 +711,7 @@ impl PhysicsWorld {
             ),
         ];
         // Wheel spheres sit inside the tyre so the leg rays, not the spheres, carry it.
-        for (side, leg) in [(-1.0, legs[0]), (1.0, legs[1])] {
+        for (side, leg, swing) in [(-1.0, legs[0], swings[0]), (1.0, legs[1], swings[1])] {
             let y = side * n(d, "track_m") / 2.0;
             shapes.push((
                 if swing == 0.0 {
@@ -703,7 +733,7 @@ impl PhysicsWorld {
         legs: Option<[f64; 2]>,
     ) -> ColliderBuilder {
         if let Some(legs) = legs {
-            return Self::leg_hull(d, legs, 0.0);
+            return Self::leg_hull(d, legs, [0.0; 2]);
         }
         let size = p3(&d["chassis_size_m"]);
         let mut shapes = Vec::new();
@@ -798,6 +828,10 @@ impl PhysicsWorld {
                     Pose::translation(base.x, base.y, base.z + mast.z),
                     SharedShape::cuboid(mast.x, mast.y, mast.z),
                 ));
+                if d["slot"] == 2712 {
+                    // Its moving links have their own rigid bodies.
+                    continue;
+                }
                 let [tail, shoulder, wrist, tip] = arm_points(arm, &q);
                 let _ = shoulder;
                 shapes.push((Pose::IDENTITY, SharedShape::capsule(tail, wrist, 0.022)));
@@ -941,7 +975,17 @@ impl PhysicsWorld {
                     .set_position(Pose::from_parts(Vector::new(r.x, r.y, r.z), q(r)), true);
                 self.bodies[h].set_linvel(Vector::new(r.vx, r.vy, r.vz), true);
                 self.bodies[h].set_angvel(Vector::ZERO, true);
+                if let Some(arms) = self.twin_arms.get_mut(&i) {
+                    arms.reset(&mut self.multibody, &mut self.bodies, r);
+                }
                 self.hip_angle[i] = 0.0;
+                if let Some(actuators) = &mut self.serial_drive[i] {
+                    *actuators = serial305::Drive::new(d);
+                    self.leg_cmd[i] = n(d, "leg_nominal_m");
+                    self.jump_until[i] = -1.;
+                    self.climb_push_until[i] = 0.;
+                    self.tuck_until[i] = 0.;
+                }
                 self.upset_since[i] = -1.0;
                 self.righting[i] = false;
                 self.roll_sign[i] = 1.0;
@@ -986,6 +1030,8 @@ impl PhysicsWorld {
             );
             interlocks::guard_aim(d, r, previous_gun);
             r.cooldown = (r.cooldown - PHYSICS_DT).max(0.0);
+            let mut first_reference = [0.; 7];
+            let articulated = self.twin_arms.contains_key(&i);
             if r.arm_count > 0 && d["arm"].is_object() {
                 let arm = &d["arm"];
                 let goal = &goals[i];
@@ -1059,7 +1105,7 @@ impl PhysicsWorld {
                 target = limit_arm_workspace(arm, target);
                 let rate_scale = arm_rate_scale(&goal.mode);
                 let rates = arm_vec(arm, "rates");
-                r.arm_joints = interlocks::advance(
+                first_reference = interlocks::advance(
                     d,
                     r,
                     false,
@@ -1068,6 +1114,9 @@ impl PhysicsWorld {
                     rate_scale * PHYSICS_DT,
                     previous_gun,
                 );
+                if !articulated {
+                    r.arm_joints = first_reference;
+                }
                 if let (true, Some((j, world, tip))) =
                     (contact && r.arm_joints[6] < 0.35, grasp_world)
                 {
@@ -1086,35 +1135,39 @@ impl PhysicsWorld {
                 }
                 let (lo, hi) = arm_limit(arm, 2);
                 r.arm_extension = ((r.arm_joints[2] - lo) / (hi - lo)).clamp(0.0, 1.0);
-                // About 2.4 kg of boom and wrist hang off the mast; carried units sit aft.
-                let held_unit = r.unit_pickup.as_ref().is_some_and(|s| s.held);
-                // A fitted modular 42 mm launcher adds its own mass to the heavy robot.
-                let module = if ["fitted", "installed"].contains(&r.launcher.as_str()) {
-                    n(d, "launcher_module_kg")
-                } else {
-                    0.0
-                };
-                let payload =
-                    0.45 * (r.carried_units as f64 + if held_unit { 1.0 } else { 0.0 }) + module;
-                let mass = n(d, "mass_kg") + payload;
-                let mut com = p3(&d["com_m"]);
-                let lever = (points[1] + points[2]) * 0.5;
-                com.x = (0.45 * r.carried_units as f64 * -0.17
-                    + if held_unit { 0.45 * points[3].x } else { 0.0 }
-                    + 2.4 * lever.x)
-                    / mass;
-                com.y = (if held_unit { 0.45 * points[3].y } else { 0.0 } + 2.4 * lever.y) / mass;
-                self.bodies[h].set_additional_mass_properties(
-                    MassProperties::new(com, mass, p3(&d["inertia_kgm2"])),
-                    true,
-                );
-                r.mass_kg = mass;
-                self.colliders[self.hulls[i]].set_shape(
-                    Self::hull(d, false, Some(r.arm_joints), goal.mode != "rescue", None)
-                        .build()
-                        .shared_shape()
-                        .clone(),
-                );
+                if !articulated {
+                    // About 2.4 kg of boom and wrist hang off the mast; carried units sit aft.
+                    let held_unit = r.unit_pickup.as_ref().is_some_and(|s| s.held);
+                    // A fitted modular 42 mm launcher adds its own mass to the heavy robot.
+                    let module = if ["fitted", "installed"].contains(&r.launcher.as_str()) {
+                        n(d, "launcher_module_kg")
+                    } else {
+                        0.0
+                    };
+                    let payload = 0.45
+                        * (r.carried_units as f64 + if held_unit { 1.0 } else { 0.0 })
+                        + module;
+                    let mass = n(d, "mass_kg") + payload;
+                    let mut com = p3(&d["com_m"]);
+                    let lever = (points[1] + points[2]) * 0.5;
+                    com.x = (0.45 * r.carried_units as f64 * -0.17
+                        + if held_unit { 0.45 * points[3].x } else { 0.0 }
+                        + 2.4 * lever.x)
+                        / mass;
+                    com.y =
+                        (if held_unit { 0.45 * points[3].y } else { 0.0 } + 2.4 * lever.y) / mass;
+                    self.bodies[h].set_additional_mass_properties(
+                        MassProperties::new(com, mass, p3(&d["inertia_kgm2"])),
+                        true,
+                    );
+                    r.mass_kg = mass;
+                    self.colliders[self.hulls[i]].set_shape(
+                        Self::hull(d, false, Some(r.arm_joints), goal.mode != "rescue", None)
+                            .build()
+                            .shared_shape()
+                            .clone(),
+                    );
+                }
             }
             if r.arm_count == 2 && d["arm2"].is_object() {
                 let arm = &d["arm2"];
@@ -1151,7 +1204,7 @@ impl PhysicsWorld {
                 target = limit_arm_workspace(arm, target);
                 let rate_scale = goal.map_or(1.0, |goal| arm_rate_scale(&goal.mode));
                 let rates = arm_vec(arm, "rates");
-                r.arm2_joints = interlocks::advance(
+                let second_reference = interlocks::advance(
                     d,
                     r,
                     true,
@@ -1160,6 +1213,9 @@ impl PhysicsWorld {
                     rate_scale * PHYSICS_DT,
                     previous_gun,
                 );
+                if !articulated {
+                    r.arm2_joints = second_reference;
+                }
                 let second = arm_points(arm, &r.arm2_joints);
                 let first = arm_points(&d["arm"], &r.arm_joints);
                 let tip = pose * second[3];
@@ -1170,55 +1226,67 @@ impl PhysicsWorld {
                 } else {
                     "stow".into()
                 };
-                let held = r.unit_pickup.as_ref().filter(|s| s.held);
-                let module = if ["fitted", "installed"].contains(&r.launcher.as_str()) {
-                    n(d, "launcher_module_kg")
+                if let Some(arms) = self.twin_arms.get_mut(&i) {
+                    arms.drive(
+                        &self.multibody,
+                        &mut self.bodies,
+                        &mut self.colliders,
+                        r,
+                        d,
+                        [first_reference, second_reference],
+                        now,
+                    );
                 } else {
-                    0.0
-                };
-                let payload = 0.45
-                    * (r.carried_units as f64 + if held.is_some() { 1.0 } else { 0.0 })
-                    + module;
-                let mass = n(d, "mass_kg") + payload;
-                let held_tip = if held.is_some_and(|s| s.arm == 1) {
-                    second[3]
-                } else {
-                    first[3]
-                };
-                let lever = (first[1] + first[2] + second[1] + second[2]) * 0.5 * 1.8;
-                let mut com = p3(&d["com_m"]);
-                com.x = (0.45 * r.carried_units as f64 * -0.17
-                    + if held.is_some() {
-                        0.45 * held_tip.x
+                    let held = r.unit_pickup.as_ref().filter(|s| s.held);
+                    let module = if ["fitted", "installed"].contains(&r.launcher.as_str()) {
+                        n(d, "launcher_module_kg")
                     } else {
                         0.0
-                    }
-                    + lever.x)
-                    / mass;
-                com.y = (if held.is_some() {
-                    0.45 * held_tip.y
-                } else {
-                    0.0
-                } + lever.y)
-                    / mass;
-                self.bodies[h].set_additional_mass_properties(
-                    MassProperties::new(com, mass, p3(&d["inertia_kgm2"])),
-                    true,
-                );
-                r.mass_kg = mass;
-                self.colliders[self.hulls[i]].set_shape(
-                    Self::hull_with_arms(
-                        d,
-                        false,
-                        Some(r.arm_joints),
-                        Some(r.arm2_joints),
-                        goals[i].mode != "rescue",
-                        None,
-                    )
-                    .build()
-                    .shared_shape()
-                    .clone(),
-                );
+                    };
+                    let payload = 0.45
+                        * (r.carried_units as f64 + if held.is_some() { 1.0 } else { 0.0 })
+                        + module;
+                    let mass = n(d, "mass_kg") + payload;
+                    let held_tip = if held.is_some_and(|s| s.arm == 1) {
+                        second[3]
+                    } else {
+                        first[3]
+                    };
+                    let lever = (first[1] + first[2] + second[1] + second[2]) * 0.5 * 1.8;
+                    let mut com = p3(&d["com_m"]);
+                    com.x = (0.45 * r.carried_units as f64 * -0.17
+                        + if held.is_some() {
+                            0.45 * held_tip.x
+                        } else {
+                            0.0
+                        }
+                        + lever.x)
+                        / mass;
+                    com.y = (if held.is_some() {
+                        0.45 * held_tip.y
+                    } else {
+                        0.0
+                    } + lever.y)
+                        / mass;
+                    self.bodies[h].set_additional_mass_properties(
+                        MassProperties::new(com, mass, p3(&d["inertia_kgm2"])),
+                        true,
+                    );
+                    r.mass_kg = mass;
+                    self.colliders[self.hulls[i]].set_shape(
+                        Self::hull_with_arms(
+                            d,
+                            false,
+                            Some(r.arm_joints),
+                            Some(r.arm2_joints),
+                            goals[i].mode != "rescue",
+                            None,
+                        )
+                        .build()
+                        .shared_shape()
+                        .clone(),
+                    );
+                }
             }
             if r.role == "aerial" {
                 let a = &actions[i];
@@ -1322,6 +1390,7 @@ impl PhysicsWorld {
             // Serial legs have full-turn hip joints. A robot that comes to rest on its side,
             // nose or roof swings its legs round to the floor and turns itself back upright.
             let serial = legged && d["leg_type"] == "serial";
+            let actuated = self.serial_drive[i].is_some();
             let wrap_pi = |a: f64| {
                 (a + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI
             };
@@ -1401,30 +1470,46 @@ impl PhysicsWorld {
                     // face must still see the tread, while a deeper probe would look over a
                     // 0.3 m stair onto the next one and find a rise it cannot mount.
                     let edge = r.radius.max(0.22);
-                    let rise = [edge + 0.02, edge + 0.16, edge + 0.32]
-                        .iter()
-                        .map(|reach| {
-                            height_at(
-                                arena,
-                                r.x + libm::cos(heading) * reach,
-                                r.y + libm::sin(heading) * reach,
-                            ) - here
-                        })
-                        .find(|rise| *rise > 0.04 && *rise <= step_limit + 0.01)
-                        .unwrap_or(0.0);
+                    let rise = if actuated {
+                        [0.30, 0.22, 0.14]
+                    } else {
+                        [edge + 0.02, edge + 0.16, edge + 0.32]
+                    }
+                    .iter()
+                    .map(|reach| {
+                        height_at(
+                            arena,
+                            r.x + libm::cos(heading) * reach,
+                            r.y + libm::sin(heading) * reach,
+                        ) - here
+                    })
+                    .find(|rise| *rise > 0.04 && *rise <= step_limit + 0.01)
+                    .unwrap_or(0.0);
                     // Only a real ledge within the legs' reach starts a climb; a curb lower than
                     // the wheels, or a wall it cannot mount, leaves the drive in charge.
-                    if rise > 0.04 {
-                        // The legs extend to their full stroke and the carry below servos the hull
-                        // onto the tread. A climb never fires the leg thrusters: the servo is the
-                        // only thing lifting the hull, so the step face cannot lever it over.
+                    if rise > 0.04
+                        && (!actuated
+                            || (r.upright > 0.97
+                                && r.vz.abs() < 0.30
+                                && r.legs[0] > leg_min + 0.015
+                                && r.legs[1] > leg_min + 0.015))
+                    {
+                        // 305 takes a short powered stride, timing the stroke to
+                        // clear the lip and tucking on takeoff. Legacy hardware
+                        // uses its existing hull carry controller.
                         let share = (rise / step_limit).clamp(0.0, 1.0);
                         self.jump_until[i] = now + n(d, "jump_duration_s");
-                        self.jump_strength[i] = 0.05 + 0.12 * share;
                         self.jump_ready[i] = now + n(d, "jump_cooldown_s").min(0.55);
-                        self.climb_push_until[i] = self.jump_until[i] + CLIMB_CARRY_S;
-                        self.climb_ready[i] = self.climb_push_until[i] + CLIMB_COOLDOWN_S;
                         self.climb_rise[i] = rise;
+                        if actuated {
+                            self.jump_strength[i] = 0.8 * share;
+                            self.climb_push_until[i] = self.jump_until[i];
+                            self.climb_ready[i] = self.jump_until[i] + 0.45;
+                        } else {
+                            self.jump_strength[i] = 0.05 + 0.12 * share;
+                            self.climb_push_until[i] = self.jump_until[i] + CLIMB_CARRY_S;
+                            self.climb_ready[i] = self.climb_push_until[i] + CLIMB_COOLDOWN_S;
+                        }
                         // Just enough lift for the chassis skirt to clear the tread: any more and
                         // the hull sails over the next step instead of settling on this one.
                         self.climb_target_z[i] = r.z + rise + 0.08;
@@ -1450,13 +1535,13 @@ impl PhysicsWorld {
                         * 9.81
                         * 0.5
                         * (1.0 + n(d, "jump_thrust_gain") * self.jump_strength[i])
-                        * if climbing { 0.55 } else { 1.0 };
+                        * if climbing && !actuated { 0.55 } else { 1.0 };
                     self.leg_cmd[i] = leg_max;
                     // A step climb keeps the legs long through the carry: tucking them at the end
                     // of the stroke dropped the hull onto the step face, where it balanced out of
                     // reach of the drive and no further climb could start.
                     if self.jump_until[i] - now <= PHYSICS_DT + 1e-9
-                        && now >= self.climb_push_until[i]
+                        && (actuated || now >= self.climb_push_until[i])
                     {
                         self.tuck_until[i] = now + n(d, "jump_tuck_s");
                     }
@@ -1476,18 +1561,25 @@ impl PhysicsWorld {
                         leg_max
                     } else if now < self.tuck_until[i] {
                         leg_min + 0.01
+                    } else if actuated && a.climb > 0. {
+                        n(d, "leg_nominal_m") + 0.03
                     } else {
                         a.leg_height
                             .unwrap_or(n(d, "leg_nominal_m"))
                             .clamp(leg_min, leg_max)
                     };
                     let rate = n(d, "leg_speed_mps") * PHYSICS_DT * if powered { 1.0 } else { 3.0 };
-                    self.leg_cmd[i] = approach(self.leg_cmd[i], wanted, rate);
+                    self.leg_cmd[i] =
+                        if actuated && powered && !righting && now < self.tuck_until[i] {
+                            wanted
+                        } else {
+                            approach(self.leg_cmd[i], wanted, rate)
+                        };
                 }
                 // Carry: the wheels have no grip while the hull is over the lip, so the body is
                 // servoed onto the tread: rise just above it, then move along the heading at a
                 // walking pace until the wheels find the step.
-                if powered && now < self.climb_push_until[i] {
+                if powered && !actuated && now < self.climb_push_until[i] {
                     let heading = a.heading.unwrap_or(r.heading);
                     let body_z = self.bodies[h].position().translation.z;
                     let velocity = self.bodies[h].linvel();
@@ -1545,7 +1637,17 @@ impl PhysicsWorld {
             } else {
                 wheel_r + n(d, "suspension_rest_m") + n(d, "suspension_travel_m")
             };
+            // Unload both knees together as the first actuator runs out of
+            // stroke. Pushing on just the other tyre would roll a level jump.
+            if leg_thrust > 0.
+                && self.serial_drive[i]
+                    .as_ref()
+                    .is_some_and(|drive| drive.end_of_stroke(leg_max, now < self.climb_push_until[i]))
+            {
+                leg_thrust = 0.;
+            }
             let mut normal_total = 0.0;
+            let mut patches = [None; 2];
             let mut contacts = Vec::new();
             let mut leg_power = 0.0;
             for (wheel, (x, y)) in wheels.iter().enumerate() {
@@ -1564,7 +1666,10 @@ impl PhysicsWorld {
                     0.0
                 };
                 let axle = if serial {
-                    pose.rotation * Rotation::from_axis_angle(Vector::Y, self.hip_angle[i])
+                    let swing = self.serial_drive[i]
+                        .as_ref()
+                        .map_or(self.hip_angle[i], |drive| drive.legs[wheel].swing);
+                    pose.rotation * Rotation::from_axis_angle(Vector::Y, swing)
                 } else {
                     pose.rotation * Rotation::from_axis_angle(Vector::Z, yaw)
                 };
@@ -1574,6 +1679,29 @@ impl PhysicsWorld {
                 let hit = self
                     .wheel_contact(anchor, axle, wheel_r, reach - wheel_r)
                     .filter(|(_, _, normal)| !serial || normal.z > 0.3);
+                if let Some(actuators) = &mut self.serial_drive[i] {
+                    let velocity = self.bodies[h].velocity_at_point(anchor);
+                    let support = actuators.suspension(
+                        wheel,
+                        d,
+                        self.leg_cmd[i],
+                        self.hip_angle[i],
+                        leg_thrust,
+                        powered,
+                        righting,
+                        hit.map(|(length, _, normal)| (length, velocity.dot(normal))),
+                    );
+                    r.legs[wheel] = actuators.legs[wheel].length;
+                    r.suspension[wheel] = hit.map_or(reach - wheel_r, |h| h.0);
+                    r.wheel_loads_n[wheel] = support;
+                    if let Some((_, point, normal)) = hit.filter(|_| support > 0.) {
+                        self.bodies[h].add_force_at_point(normal * support, point, true);
+                        normal_total += support;
+                        contacts.push((point, normal, support));
+                        patches[wheel] = Some((point, normal, support));
+                    }
+                    continue;
+                }
                 if let Some((length, point, normal)) = hit {
                     let point_velocity = self.bodies[h].velocity_at_point(anchor);
                     let support = if legged {
@@ -1672,10 +1800,16 @@ impl PhysicsWorld {
             r.grounded = !contacts.is_empty() || straddling;
             if legged {
                 self.colliders[self.hulls[i]].set_shape(
-                    Self::leg_hull(d, r.legs, if serial { self.hip_angle[i] } else { 0.0 })
-                        .build()
-                        .shared_shape()
-                        .clone(),
+                    Self::leg_hull(
+                        d,
+                        r.legs,
+                        self.serial_drive[i]
+                            .as_ref()
+                            .map_or([self.hip_angle[i]; 2], |state| state.legs.map(|l| l.swing)),
+                    )
+                    .build()
+                    .shared_shape()
+                    .clone(),
                 );
             }
             let mut limit = r.power_limit;
@@ -1736,6 +1870,9 @@ impl PhysicsWorld {
                     libm::sin(r.heading) * speed * 0.8,
                     0.0,
                 );
+            }
+            if actuated && powered && !righting && a.climb > 0. && desired.length() > 0.01 {
+                desired = desired.normalize() * desired.length().min(1.2);
             }
             let wrap = |a: f64| {
                 (a + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI
@@ -1925,15 +2062,17 @@ impl PhysicsWorld {
                         normal_total * n(d, "tire_friction"),
                     );
             }
-            for (point, normal, support) in &contacts {
-                let share = if normal_total > 0.0 {
-                    support / normal_total
-                } else {
-                    0.0
-                };
-                let force = (drive + roll_drag) * share;
-                let tangent = force - normal * force.dot(*normal);
-                self.bodies[h].add_force_at_point(tangent, *point, true);
+            if !actuated {
+                for (point, normal, support) in &contacts {
+                    let share = if normal_total > 0.0 {
+                        support / normal_total
+                    } else {
+                        0.0
+                    };
+                    let force = (drive + roll_drag) * share;
+                    let tangent = force - normal * force.dot(*normal);
+                    self.bodies[h].add_force_at_point(tangent, *point, true);
+                }
             }
             // The supercapacitor feeds the drive and the yaw motors out of the same power budget
             // (manual p.49), so a chassis asking for more than its own limit can turn harder while
@@ -1965,10 +2104,68 @@ impl PhysicsWorld {
             } else {
                 (-angular.z * 6.0).clamp(-max_yaw, max_yaw)
             };
-            self.bodies[h].add_torque(
-                Vector::new(0.0, 0.0, torque * swerve_yaw_factor + yaw_brake),
-                true,
-            );
+            let braced = actuated
+                && (!contacts.is_empty()
+                    || self
+                        .narrow
+                        .contact_pairs_with(self.hulls[i])
+                        .any(|pair| pair.has_any_active_contact()));
+            let mut hub_power = 0.;
+            if let Some(actuators) = &mut self.serial_drive[i] {
+                for (wheel, patch) in patches.into_iter().enumerate() {
+                    let sign = if wheel == 0 { -1. } else { 1. };
+                    let load = r.wheel_loads_n[wheel];
+                    let share = load / normal_total.max(1e-9);
+                    let airborne = !braced && !righting && r.upright > 0.5;
+                    let request = if airborne {
+                        let pitch = libm::asin(body_x.z.clamp(-1., 1.)) + a.lean;
+                        let limit = n(d, "air_torque_max_nm");
+                        let trim = (40. * p3(&d["inertia_kgm2"]).y * pitch
+                            - 6. * (pose.rotation.inverse() * angular).y)
+                            .clamp(-limit, limit);
+                        -0.5 * trim / wheel_r
+                    } else {
+                        drive.dot(forward) * share - sign * (torque + yaw_brake) / n(d, "track_m")
+                    };
+                    let old_spin = actuators.legs[wheel].spin;
+                    let rolling = patch.map_or(forward, |(_, normal, _)| {
+                        side.cross(normal).normalize_or_zero()
+                    });
+                    let local_speed = patch.map_or(0., |(point, _, _)| {
+                        self.bodies[h].velocity_at_point(point).dot(rolling)
+                    });
+                    let (long, lat, watts) = actuators.legs[wheel].drive(
+                        d,
+                        request,
+                        drive.dot(side) * share,
+                        local_speed,
+                        load,
+                        powered,
+                        (motor_budget - 3.).max(0.) * 0.5,
+                        !airborne && !commanded && !a.coast,
+                    );
+                    hub_power += watts;
+                    // Patch force acts on the aggregate body. Remove the
+                    // angular momentum retained by the spinning wheel.
+                    let reaction = actuators.legs[wheel].hub_reaction(old_spin);
+                    self.bodies[h].add_torque(pose.rotation * Vector::Y * reaction, true);
+                    if let Some((point, normal, _)) = patch {
+                        let force =
+                            rolling * long + normal.cross(rolling) * lat + roll_drag * share;
+                        self.bodies[h].add_force_at_point(
+                            force - normal * normal.dot(force),
+                            point,
+                            true,
+                        );
+                    }
+                }
+            } else {
+                self.bodies[h].add_torque(
+                    Vector::new(0.0, 0.0, torque * swerve_yaw_factor + yaw_brake),
+                    true,
+                );
+            }
+            let mut body_control = Vector::ZERO;
             let mut balance = 0.0;
             if legged && r.alive {
                 let local_w = pose.rotation.inverse() * angular;
@@ -1997,22 +2194,39 @@ impl PhysicsWorld {
                         let rate = (3.0 * (angle - goal)).clamp(-3.5, 3.5);
                         balance = (25.0 * (rate - local_w.y)).clamp(-cap, cap);
                     }
-                    self.bodies[h]
-                        .add_torque(pose.rotation * Vector::new(roll_torque, balance, 0.0), true);
-                    leg_power += (roll_torque * local_w.x).abs() / 0.75;
+                    body_control = Vector::new(roll_torque, balance, 0.);
+                    if !actuated {
+                        leg_power += (roll_torque * local_w.x).abs() / 0.75;
+                    }
                     // On both wheels and calm: legs off their stops (or the body at rest, say
                     // with one wheel up on a kerb), so balancing takes over without a kick.
+                    // A 305 at both compression stops is still lifting the hull.
+                    // Wait for usable extension before handing it to balance.
                     let settled = contacts.len() == 2
+                        && (!actuated
+                            || (r.suspension[0] > leg_min - 0.02
+                                && r.suspension[1] > leg_min - 0.02))
                         && (angular.length() < 1.5 && r.legs.iter().all(|l| *l > leg_min)
                             || angular.length() < 0.3);
                     if let Some(goal) = self.right_goal[i].filter(|g| {
-                        -down.z > 0.9 && planted && settled && (self.hip_angle[i] - g).abs() < 0.3
+                        -down.z > 0.9
+                            && planted
+                            && settled
+                            && (self.serial_drive[i]
+                                .as_ref()
+                                .map_or(self.hip_angle[i], |pair| pair.swing())
+                                - g)
+                                .abs()
+                                < 0.3
                     }) {
                         // Back on its wheels; whole hip turns leave the legs where they were.
                         self.righting[i] = false;
                         self.upset_since[i] = -1.0;
                         self.roll_sign[i] = 1.0;
                         self.hip_angle[i] -= goal;
+                        if let Some(actuators) = &mut self.serial_drive[i] {
+                            actuators.unwrap(goal);
+                        }
                         self.arm_events
                             .push(json!({"type":"self_righted","robot":r.id}));
                     }
@@ -2025,16 +2239,18 @@ impl PhysicsWorld {
                         - n(d, "balance_kd_nms_per_rad") * local_w.y)
                         .clamp(-cap, cap);
                     let level = (-60.0 * roll - 6.0 * local_w.x).clamp(-25.0, 25.0);
-                    self.bodies[h]
-                        .add_torque(pose.rotation * Vector::new(level, balance, 0.0), true);
-                } else if powered && lying && r.z - field_height(arena, r.x, r.y, false) < 0.4 {
+                    body_control = Vector::new(level, balance, 0.);
+                } else if powered
+                    && (lying || (braced && !r.grounded && r.upright > 0.5))
+                    && r.z - field_height(arena, r.x, r.y, false) < 0.4
+                {
                     // Legs and wheels push off the floor to stand back up. This also catches a
                     // body pitched past ~46 degrees by a hard launch before it falls over.
                     let cap = n(d, "stand_torque_max_nm");
                     balance = (n(d, "balance_kp_nm_per_rad") * nose_up - 12.0 * local_w.y)
                         .clamp(-cap, cap);
-                    self.bodies[h].add_torque(pose.rotation * Vector::new(0.0, balance, 0.0), true);
-                } else if powered && !r.grounded {
+                    body_control = Vector::new(0., balance, 0.);
+                } else if powered && !r.grounded && !actuated {
                     // Airborne: only wheel spin-up reactions trim the attitude (the wheels
                     // accelerated together give pitch, against each other give yaw).
                     let cap = n(d, "air_torque_max_nm");
@@ -2052,10 +2268,26 @@ impl PhysicsWorld {
                         true,
                     );
                 }
+                if let Some(actuators) = &mut self.serial_drive[i] {
+                    if powered {
+                        // Contact reactions can supply a stance moment only
+                        // when a wheel or the hull actually bears against a surface.
+                        if braced {
+                            let realised = actuators.stance(d, body_control.x, body_control.y);
+                            self.bodies[h].add_torque(pose.rotation * realised, true);
+                            leg_power += realised.dot(local_w).max(0.) / 0.8;
+                        }
+                        leg_power += actuators.joint_watts();
+                    }
+                } else if body_control != Vector::ZERO {
+                    self.bodies[h].add_torque(pose.rotation * body_control, true);
+                }
                 leg_power += n(d, "leg_holding_power_w") * if powered { 1.0 } else { 0.0 };
             }
             r.motor_power_w = if disabled {
                 0.0
+            } else if actuated {
+                3. + hub_power
             } else {
                 3.0 + drive.dot(planar).max(0.0) / n(d, "drive_efficiency")
                     + (torque * angular.z).abs() / 0.75
@@ -2154,6 +2386,10 @@ impl PhysicsWorld {
                     r.pitch = r.pitch.min(0.139626);
                 }
             }
+            if let Some(actuators) = &self.serial_drive[i] {
+                actuators.publish(r);
+                continue;
+            }
             let local_velocity = pose.rotation.inverse() * velocity;
             let local_angular = pose.rotation.inverse() * angular;
             for (wheel, (sx, sy)) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)]
@@ -2183,7 +2419,11 @@ impl PhysicsWorld {
             let lag = ((tip - grasp).length() - 0.08).max(0.0) / 0.17;
             let force = self.righting_force(i, j, grasp, robots[j].mass_kg) * (1.0 - lag).max(0.0);
             self.bodies[self.handles[j]].add_force_at_point(force, grasp, true);
-            self.bodies[self.handles[i]].add_force_at_point(-force, tip, true);
+            let wrist = self
+                .twin_arms
+                .get(&i)
+                .map_or(self.handles[i], |a| a.rescue_wrist());
+            self.bodies[wrist].add_force_at_point(-force, tip, true);
         }
         // Use the same collision policy in both builds. Since Rapier 0.35,
         // fast bodies already sweep static geometry by default. The former
@@ -2218,7 +2458,7 @@ impl PhysicsWorld {
             if let Some(point) = point {
                 for collider in [pair.collider1, pair.collider2] {
                     if let Some(body) = self.colliders[collider].parent() {
-                        if let Some(i) = self.handles.iter().position(|h| *h == body) {
+                        if let Some(i) = self.robot_owner(body) {
                             self.impacts.insert(i,json!({"robot":robots[i].id,"x":point.x,"y":point.y,"z":point.z,"impulse_n_s":impulse.length()}));
                         }
                     }
@@ -2254,6 +2494,22 @@ impl PhysicsWorld {
                     .set_translation(Vector::new(self.last[i][0], self.last[i][1], p.z), true);
                 self.bodies[h].set_linvel(Vector::ZERO, true);
             }
+            if let Some(arms) = self.twin_arms.get(&i) {
+                if arms.readback(
+                    &mut self.multibody,
+                    &mut self.bodies,
+                    r,
+                    &self.designs[i],
+                    illegal,
+                ) {
+                    arms.sync_shapes(
+                        &self.bodies,
+                        &mut self.colliders,
+                        &mut self.broad,
+                        &self.parameters,
+                    );
+                }
+            }
             let body = &self.bodies[h];
             let p = body.translation();
             let v = body.linvel();
@@ -2281,10 +2537,14 @@ impl PhysicsWorld {
             r.upright = (body.rotation() * Vector::Z).z;
             r.tipped = r.role != "aerial" && r.upright < 0.5;
             if let Some(hip) = r.hip_angle.as_mut() {
-                *hip = self.hip_angle[i];
+                *hip = self.serial_drive[i]
+                    .as_ref()
+                    .map_or(self.hip_angle[i], |pair| pair.swing());
             }
             r.self_righting = self.righting[i];
-            if r.arm_count > 0 && self.designs[i]["arm"].is_object() {
+            if let Some(arms) = self.twin_arms.get(&i) {
+                arms.tool_tips(&self.bodies, r);
+            } else if r.arm_count > 0 && self.designs[i]["arm"].is_object() {
                 let tip = body.position() * arm_points(&self.designs[i]["arm"], &r.arm_joints)[3];
                 r.arm_tip = [tip.x, tip.y, tip.z];
                 if r.arm_count == 2 {
@@ -2714,7 +2974,11 @@ impl PhysicsWorld {
     }
 
     pub fn recoil(&mut self, index: usize, impulse: Vector, point: Vector) {
-        self.bodies[self.handles[index]].apply_impulse_at_point(impulse, point, true);
+        if let Some(arms) = self.twin_arms.get(&index) {
+            arms.recoil(&mut self.multibody, &mut self.bodies, impulse, point);
+        } else {
+            self.bodies[self.handles[index]].apply_impulse_at_point(impulse, point, true);
+        }
     }
     pub fn velocity_at_point(&self, index: usize, point: [f64; 3]) -> Vector {
         self.bodies[self.handles[index]].velocity_at_point(Vector::from(point))
@@ -2731,29 +2995,59 @@ impl PhysicsWorld {
             r.angular_velocity = [b.angvel().x, b.angvel().y, b.angvel().z];
         }
     }
+    fn robot_owner(&self, body: RigidBodyHandle) -> Option<usize> {
+        self.handles
+            .iter()
+            .position(|h| *h == body)
+            .or_else(|| self.arm_body_owner(body))
+    }
+
+    // A ray may start inside a moving arm. Ignore the entire firing or
+    // observing machine, but keep another robot's links as solid cover.
+    // Drones have a separate projectile sweep and remain visible to cameras.
+    fn robot_ray(
+        &self,
+        source: usize,
+        ray: &Ray,
+        projectile: bool,
+    ) -> Option<(ColliderHandle, f64)> {
+        let predicate = |_: ColliderHandle, collider: &Collider| {
+            let Some(body) = collider.parent() else {
+                return true;
+            };
+            if self.arm_body_owner(body) == Some(source) {
+                return false;
+            }
+            !projectile || !self.drone_bodies.iter().any(|bay| bay.contains(&body))
+        };
+        let mut filter = QueryFilter::default().predicate(&predicate);
+        if let Some(root) = self.handles.get(source) {
+            filter = filter.exclude_rigid_body(*root);
+        }
+        self.queries(filter).cast_ray(ray, 1.0, true)
+    }
+
     pub fn visible(&self, observer: usize, target: usize, origin: [f64; 3], end: [f64; 3]) -> bool {
-        let ray = Ray::new(
-            Vector::from(origin),
-            Vector::new(end[0] - origin[0], end[1] - origin[1], end[2] - origin[2]),
-        );
-        match self
-            .queries(QueryFilter::default().exclude_rigid_body(self.handles[observer]))
-            .cast_ray(&ray, 1.0, true)
-        {
-            Some((h, _)) => self.colliders[h].parent() == Some(self.handles[target]),
+        let start = Vector::from(origin);
+        let ray = Ray::new(start, Vector::from(end) - start);
+        match self.robot_ray(observer, &ray, false) {
+            Some((h, _)) => {
+                self.colliders[h]
+                    .parent()
+                    .and_then(|body| self.robot_owner(body))
+                    == Some(target)
+            }
             None => true,
         }
     }
+
     pub fn visible_point(&self, observer: usize, origin: [f64; 3], end: [f64; 3]) -> bool {
-        let ray = Ray::new(
-            Vector::from(origin),
-            Vector::new(end[0] - origin[0], end[1] - origin[1], end[2] - origin[2]),
-        );
-        self.queries(QueryFilter::default().exclude_rigid_body(self.handles[observer]))
-            .cast_ray(&ray, 1.0, true)
-            .map(|(_, toi)| toi >= 1.0 - 1e-7)
-            .unwrap_or(true)
+        let start = Vector::from(origin);
+        let ray = Ray::new(start, Vector::from(end) - start);
+        self.robot_ray(observer, &ray, false)
+            .is_none_or(|(_, toi)| toi >= 1.0 - 1e-7)
     }
+
     pub fn update_base_covers(&mut self, bases: &BTreeMap<String, Base>) {
         for (team, handle, index) in &self.base_covers {
             let w = structures::covers(&bases[team])[*index].clone();
@@ -2769,22 +3063,8 @@ impl PhysicsWorld {
         }
     }
     pub fn solid_hit(&self, source: usize, origin: [f64; 3], delta: [f64; 3]) -> Option<f64> {
-        // Aerial robots are resolved by the engine (they are pushed, not walls).
-        let drones: Vec<RigidBodyHandle> = self.drone_bodies.iter().flatten().copied().collect();
-        let predicate = |_: ColliderHandle, c: &Collider| {
-            c.parent().map(|p| !drones.contains(&p)).unwrap_or(true)
-        };
-        let mut filter = QueryFilter::default().predicate(&predicate);
-        if let Some(handle) = self.handles.get(source) {
-            filter = filter.exclude_rigid_body(*handle);
-        }
-        self.queries(filter)
-            .cast_ray(
-                &Ray::new(Vector::from(origin), Vector::from(delta)),
-                1.0,
-                true,
-            )
-            .map(|(_, t)| t)
+        let ray = Ray::new(Vector::from(origin), Vector::from(delta));
+        self.robot_ray(source, &ray, true).map(|(_, t)| t)
     }
 }
 
@@ -3113,3 +3393,6 @@ pub fn muzzle(r: &Robot) -> ([f64; 3], [f64; 3]) {
         [direction.x, direction.y, direction.z],
     )
 }
+
+#[cfg(test)]
+mod dynamics_tests;

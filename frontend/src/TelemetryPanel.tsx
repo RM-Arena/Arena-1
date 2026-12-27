@@ -1,5 +1,6 @@
 import {Activity,Shield,Target} from 'lucide-react';
 import {clock} from './media';
+import {JointTelemetry} from './JointTelemetry';
 import {ROLE_NAMES,TEAM_COLORS,baseProtected,outpostHolder,type Frame,type Robot,type MatchEvent,type TeamId} from './types';
 import {mechanismProgress,type MechanismKind} from './mechanismProgress';
 
@@ -63,6 +64,7 @@ export function TelemetryPanel({frame,selected,onSelect,replay,events,eventText}
         <div className="data-roster">{robots.map(r=><RobotTelemetry key={r.id} robot={r} selected={selected} onSelect={onSelect} time={frame.time}/>)}</div>
       </section>;
     })}
+    <JointTelemetry robot={frame.robots.find(r=>r.id===selected)}/>
     <details className="data-events"><summary>比赛事件 <span>{events.length}</span></summary><div className="event-feed" id="events">{events.slice(0,15).map((e,i)=><div key={i} className={e.type.includes('error')?'error-event':''}><time>{clock(e.time??e.tick*.05)}</time><span>{eventText(e)}</span></div>)}{!events.length&&<p>开赛后显示战斗事件。</p>}</div></details>
   </aside>;
 }

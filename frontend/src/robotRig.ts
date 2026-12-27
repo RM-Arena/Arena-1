@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type {ArmHardware} from './types';
+import type {ArmHardware,Robot} from './types';
 
 // Without an assigned seat, a 2732 uses the infantry number 3 and a 305 does too.
 export function modelNumber(model:number){
@@ -103,16 +103,45 @@ export function legRig(asset:THREE.Object3D):LegRig|null{
   return {kind:'five_bar',upper:upper as THREE.Object3D[],lower:lower as THREE.Object3D[],geometry,reader,rail};
 }
 const angle=(p:number[],q:number[])=>Math.atan2(-(q[0]-p[0]),-(q[1]-p[1]));
-// Same closed-form two-link solutions as assets/blender/robot_specs.py. `hip` is the serial
-// legs' swing about the hip axle (the engine's hip_angle); five-bar legs ignore it.
-export function poseLegs(rig:LegRig,legs:number[],wheels:THREE.Object3D[],hip=0){
+function poseReader(rig:LegRig,drop:number){
   const {reader,rail}=rig;
-  if(rail&&reader?.userData.ground_height_m&&legs.length){
+  if(rail&&reader?.userData.ground_height_m){
     const {ground_height_m:height,wheel_radius_m:r,min_length_m:min}=reader.userData;
-    const length=((legs[0]+(legs[1]??legs[0]))*.5)*Math.cos(hip);
-    reader.position.y=rig.geometry.hip_height_m-Math.max(min??.12,length)-r+height;
+    reader.position.y=rig.geometry.hip_height_m-Math.max(min??.12,drop)-r+height;
     rail.scale.y=(rail.position.y-reader.position.y-.009)/rail.userData.rest_height_m;
   }
+}
+
+type MeasuredLegs=NonNullable<Robot['serial_leg_joints']>;
+const blendJoint=(was:number,now:number,u:number)=>{
+  const turn=now-was;
+  return now-(1-u)*(turn-Math.round(turn/(2*Math.PI))*2*Math.PI);
+};
+
+// The shank is parented to the thigh in the GLB. Each wheel is a separate
+// chassis child, so reconstruct its centre from those same two blended links.
+export function poseSerialJoints(rig:Extract<LegRig,{kind:'serial'}>,wheels:THREE.Object3D[],
+                                 previous:MeasuredLegs,now:MeasuredLegs,u:number){
+  const {hip_height_m:z,upper_m:a,lower_m:b}=rig.geometry;
+  let drop=0;
+  for(let k=0;k<2;k++){
+    const side=1-k;
+    const hip=blendJoint(previous[k][0],now[k][0],u);
+    const knee=blendJoint(previous[k][1],now[k][1],u);
+    rig.thigh[side].rotation.z=-hip;
+    rig.shank[side].rotation.z=-knee;
+    const height=a*Math.cos(hip)+b*Math.cos(hip+knee);
+    drop+=height;
+    wheels[side].position.x=-a*Math.sin(hip)-b*Math.sin(hip+knee);
+    wheels[side].position.y=z-height;
+  }
+  poseReader(rig,drop*.5);
+}
+
+// The catalogue, pre-match animation and older replays still describe the
+// axle distance and common swing, so solve those poses by inverse kinematics.
+export function poseLegs(rig:LegRig,legs:number[],wheels:THREE.Object3D[],hip=0){
+  if(legs.length)poseReader(rig,(legs[0]+(legs[1]??legs[0]))*.5*Math.cos(hip));
   if(rig.kind==='serial'){
     const {hip_height_m:z,upper_m:a,lower_m:b}=rig.geometry;
     legs.forEach((raw,engineSide)=>{

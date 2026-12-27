@@ -344,6 +344,66 @@ async function mountedChassis(d){
   return {chassis,gear,contacts};
 }
 
+test('305 measured hip, relative knee and continuous wheel phases drive the loaded GLB',async()=>{
+  const d=designs[305],{chassis,gear,contacts}=await mountedChassis(d);
+  const frame={tick:42,arena:{width:28,height:15,terrain:[]},robot_models:designs};
+  // The -Y wheel is loaded, the +Y leg is tucked. A second floor fit would
+  // move the first axle and overwrite both measured knee angles.
+  const old={serial_leg_joints:[[.95,-2.095],[1.24,-2.15]],wheel_angles:[20,-7.9]};
+  const r={slot:3,model_slot:305,grounded:true,upright:1,legs:[.12,.12],hip_angle:0,
+    wheel_loads_n:[95,0],serial_leg_joints:[[1.15,-1.895],[1.38,-2.21]],wheel_angles:[25,-11.5]};
+  const raw=JSON.stringify([r,old]);
+  contacts.update(frame,r,old,.5,gear);
+  const {thigh,shank}=gear.legs;
+  for(const [side,hip,knee,spin] of [[1,1.05,-1.995,22.5],[0,1.31,-2.18,-9.7]]){
+    close(thigh[side].rotation.z,-hip,'thigh');
+    close(shank[side].rotation.z,-knee,'relative knee');
+    const axle=shank[side].localToWorld(new T.Vector3(0,-d.leg_lower_m,0));
+    const wheel=gear.wheels[side],centre=point(wheel);
+    close(centre.x,axle.x,'wheel follows shank X');
+    close(centre.y,axle.y,'wheel follows shank height');
+    close(centre.z,(side?-.5:.5)*d.track_m,'track and side');
+    close(wheel.rotation.z,-spin,'unwrapped wheel angle');
+  }
+  const averageHeight=(point(gear.wheels[0]).y+point(gear.wheels[1]).y)/2;
+  close(point(get(chassis,'FieldInteractionModule')).y,averageHeight-d.wheel_radius_m+.079,'reader height');
+  assert.equal(contacts.count,1);
+  const patch=new T.Matrix4();contacts.getMatrixAt(0,patch);
+  close(patch.elements[12],point(gear.wheels[1]).x,'contact follows measured axle');
+  close(patch.elements[13],.0023,'contact lies on court');
+  close(patch.elements[14],-d.track_m/2,'shadow on loaded side only');
+  // A seek applies the stored absolute angle even if previous frames were not rendered.
+  gear.wheels[1].rotation.z=100;
+  contacts.update(frame,r,old,1,gear);
+  close(gear.wheels[1].rotation.z,-25,'paused seek');
+  contacts.update(frame,r,old,.5,gear);
+  close(gear.wheels[1].rotation.z,-22.5,'same instant after seek');
+  assert.equal(JSON.stringify([r,old]),raw);
+  contacts.dispose();
+});
+
+test('305 hip wrap, walk-on pose and legacy leg lengths stay independent',async()=>{
+  const {gear,contacts}=await mountedChassis(designs[305]);
+  const frame={tick:7,arena:{width:28,height:15,terrain:[]},robot_models:designs};
+  const legacy={slot:3,model_slot:305,grounded:false,legs:[.12,.18],hip_angle:0};
+  const before={...legacy,serial_leg_joints:[[Math.PI-.05,-2],[1,-2]]};
+  const now={...legacy,serial_leg_joints:[[-Math.PI+.05,-2],[1,-2]],wheel_angles:[6,7]};
+  contacts.update(frame,now,before,.5,gear);
+  close(Math.cos(gear.legs.thigh[1].rotation.z),-1,'no full turn across pi');
+  assert.equal(contacts.count,0);
+  gear.wheels[1].rotation.z=.8;
+  contacts.update(frame,now,before,.5,gear,{height:.26,stride:-.035,pulse:0});
+  close(gear.wheels[1].position.y,.135,'jump demonstration');
+  close(gear.wheels[1].rotation.z,.8,'walk-on roll preserved');
+  contacts.update(frame,legacy,legacy,1,gear);
+  close(gear.wheels[1].position.y,.18,'legacy -Y length');
+  close(gear.wheels[0].position.y,.12,'legacy +Y length');
+  contacts.update({...frame,tick:0},{...now,legs:[.2,.2]},now,1,gear);
+  close(gear.wheels[1].position.y,.1012,'pre-match tyre clearance');
+  assert.equal(contacts.count,2);
+  contacts.dispose();
+});
+
 // Measure actual transformed tread vertices, not the reported axle or wheel
 // radius. This also catches a reversed leg index, or a disconnected carrier.
 function treadGap(wheel,arena){

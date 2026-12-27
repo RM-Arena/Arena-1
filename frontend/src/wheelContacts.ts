@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type {Arena,Frame,Robot} from './types';
 import {terrainHeight} from './terrain';
-import {poseLegs,poseWheel,type wheelRig} from './robotRig';
+import {poseLegs,poseSerialJoints,poseWheel,type wheelRig} from './robotRig';
 
 type Gear=ReturnType<typeof wheelRig>;
 
@@ -55,6 +55,19 @@ export class WheelContacts extends THREE.InstancedMesh<THREE.PlaneGeometry,THREE
     const lerp=(a:number,b:number)=>a+(b-a)*u;
     this.travel=spec?.suspension_travel_m??.06;
     this.hip=0;
+    if(!demo&&r.wheel_angles&&this.wheels.length===2){
+      // A drive can turn by more than half a revolution between snapshots.
+      // Absolute phase also restores the tread on a paused seek or a camera cut.
+      const was=old.wheel_angles??r.wheel_angles;
+      for(let k=0;k<2;k++)this.wheels[1-k].rotation.z=-lerp(was[k],r.wheel_angles[k]);
+    }
+    if(!demo&&frame.tick>0&&rig.legs?.kind==='serial'&&r.serial_leg_joints&&this.wheels.length===2){
+      poseSerialJoints(rig.legs,this.wheels,old.serial_leg_joints??r.serial_leg_joints,r.serial_leg_joints,u);
+      // Draw contact patches without adjusting an axle a second time. Its
+      // position is already constrained by the solver, including under load.
+      this.pose(frame.arena,r,radius,halfWidth);
+      return;
+    }
     if(rig.legs&&r.legs){
       const was=old.legs??r.legs,turn=(r.hip_angle??0)-(old.hip_angle??0);
       const wrapped=turn-Math.round(turn/(2*Math.PI))*2*Math.PI;

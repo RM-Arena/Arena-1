@@ -205,6 +205,8 @@ impl Engine {
             h.update(include_bytes!("lib.rs"));
             h.update(include_bytes!("rulebook.rs"));
             h.update(include_bytes!("physics.rs"));
+            h.update(include_bytes!("physics/serial305.rs"));
+            h.update(include_bytes!("physics/arm2712.rs"));
             h.update(include_bytes!("interlocks.rs"));
             h.update(include_bytes!("penalties.rs"));
             h.update(include_bytes!("structures.rs"));

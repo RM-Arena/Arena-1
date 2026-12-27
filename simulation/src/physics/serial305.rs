@@ -1,0 +1,608 @@
+//! 305 planar serial legs. The Rapier body carries the complete mass and locked
+//! inertia. Internal DOFs use reflected (relative) inertias, not more body mass.
+//! The two coordinates on each side are swing and hip-to-axle distance.
+//! Virtual work through the 2R Jacobian maps them to independent motor shafts.
+use super::{n, Robot, Value, Vector, PHYSICS_DT as DT};
+
+// Estimated output-side drive data, not measured motor catalogue values.
+// The peak torque is the current limit times the effective output torque
+// constant. Positive shaft work is also bounded by available electrical power.
+#[derive(Clone, Copy)]
+struct Motor {
+    inertia: f64,
+    stall: f64,
+    no_load: f64,
+    watts: f64,
+    efficiency: f64,
+}
+const HIP: Motor = Motor {
+    inertia: 0.024,
+    stall: 42.,
+    no_load: 30.,
+    watts: 720.,
+    efficiency: 0.8,
+};
+const KNEE: Motor = Motor {
+    inertia: 0.018,
+    stall: 88.,
+    no_load: 80.,
+    watts: 1650.,
+    efficiency: 0.8,
+};
+const HUB: Motor = Motor {
+    inertia: 0.006,
+    stall: 11.,
+    no_load: 60.,
+    watts: 150.,
+    efficiency: 0.8,
+};
+const AXLE_MASS: f64 = 0.65;
+
+impl Motor {
+    fn limit(self, request: f64, speed: f64, watts: f64) -> f64 {
+        // Opposing current remains available at no-load speed for braking.
+        let voltage = (1. - request.signum() * speed / self.no_load).clamp(0., 1.);
+        let current_limit = self.stall * voltage;
+        let limit =
+            current_limit.min(watts.min(self.watts) * self.efficiency / speed.abs().max(0.01));
+        request.clamp(-limit, limit)
+    }
+
+    fn draw(self, torque: f64, speed: f64) -> f64 {
+        // Dissipative braking. Copper loss stays nonzero at stall.
+        (torque * speed).max(0.) / self.efficiency
+            + 0.04 * self.watts * (torque / self.stall).powi(2)
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Geometry {
+    a: f64,
+    b: f64,
+}
+impl Geometry {
+    fn new(d: &Value) -> Self {
+        Self {
+            a: n(d, "leg_upper_m"),
+            b: n(d, "leg_lower_m"),
+        }
+    }
+    fn angles(self, swing: f64, length: f64) -> [f64; 2] {
+        let (a, b) = (self.a, self.b);
+        let hip =
+            libm::acos(((a * a + length * length - b * b) / (2. * a * length)).clamp(-1., 1.));
+        let knee = -libm::acos(((length * length - a * a - b * b) / (2. * a * b)).clamp(-1., 1.));
+        [swing + hip, knee]
+    }
+    // qdot = [[1,h],[0,k]] * [swing_rate,extension_rate]. Therefore the
+    // generalized torque and axial force are (tau_h, h*tau_h + k*tau_k).
+    fn jacobian(self, l: f64) -> [f64; 2] {
+        let (a, b) = (self.a, self.b);
+        let cosine = ((l * l - a * a - b * b) / (2. * a * b)).clamp(-1., 1.);
+        let k = l / (a * b * libm::sqrt((1. - cosine * cosine).max(1e-8)));
+        let h = -(l * l + b * b - a * a) / (2. * l * l) * k;
+        [h, k]
+    }
+}
+pub(crate) fn initial_length(d: &Value) -> f64 {
+    n(d, "hip_height_m") - n(d, "wheel_radius_m")
+}
+pub(crate) fn initial_joints(d: &Value) -> [[f64; 2]; 2] {
+    [Geometry::new(d).angles(0., initial_length(d)); 2]
+}
+
+#[derive(Clone, Copy, Default)]
+pub(super) struct Leg {
+    pub swing: f64,
+    pub length: f64,
+    omega: f64,
+    extension: f64,
+    wheel: f64,
+    pub spin: f64,
+    shaft: [f64; 3],
+    torque: [f64; 3],
+    // Last tyre wrench in the plane is a load on the next servo solve.
+    traction: f64,
+}
+
+pub(super) struct Drive {
+    pub legs: [Leg; 2],
+    geometry: Geometry,
+    turns: f64,
+}
+
+impl Drive {
+    pub fn new(d: &Value) -> Self {
+        Self {
+            legs: [Leg {
+                length: initial_length(d),
+                ..Leg::default()
+            }; 2],
+            geometry: Geometry::new(d),
+            turns: 0.,
+        }
+    }
+    pub fn end_of_stroke(&self, max: f64, climbing: bool) -> bool {
+        // A full jump uses the whole stroke. The stair controller unloads
+        // 25 ms early to let the axle tuck before it catches the next riser.
+        let lead = if climbing { 3. * DT } else { 0. };
+        self.legs
+            .iter()
+            .any(|leg| leg.length + lead * leg.extension.max(0.) >= max)
+    }
+    pub fn swing(&self) -> f64 {
+        let angle = (self.legs[0].swing + self.legs[1].swing) * 0.5;
+        // Report straight within 5 mrad for legacy consumers.
+        // Continuous encoders below always expose the exact pose.
+        if angle.abs() < 0.005 {
+            0.
+        } else {
+            angle
+        }
+    }
+    // Keep the physical encoders continuous when the recovery state
+    // machine starts a new turn relative to zero.
+    pub fn unwrap(&mut self, goal: f64) {
+        self.turns += goal;
+        for leg in &mut self.legs {
+            leg.swing -= goal;
+        }
+    }
+    pub fn publish(&self, r: &mut Robot) {
+        r.serial_leg_joints = Some(
+            self.legs
+                .map(|l| self.geometry.angles(l.swing + self.turns, l.length)),
+        );
+        r.wheel_angles = Some(self.legs.map(|l| l.wheel));
+        r.serial_motor_torques = Some(self.legs.map(|l| l.torque));
+        r.serial_motor_speeds = Some(self.legs.map(|l| l.shaft));
+        r.wheel_angular_velocity = [self.legs[0].spin, self.legs[1].spin, 0., 0.];
+    }
+
+    /// Predict the free motor motion and solve the unilateral normal impulse
+    /// against the measured ground. No positive load when the tyre is in flight.
+    pub fn suspension(
+        &mut self,
+        index: usize,
+        d: &Value,
+        target: f64,
+        swing: f64,
+        thrust: f64,
+        powered: bool,
+        righting: bool,
+        hit: Option<(f64, f64)>,
+    ) -> f64 {
+        let l = &mut self.legs[index];
+        let [h, k] = self.geometry.jacobian(l.length);
+        let min = n(d, "leg_min_m") - 0.01;
+        let max = n(d, "leg_max_m");
+        let weight = n(d, "mass_kg") * 9.81;
+        let rate =
+            (40. * (swing - l.swing)).clamp(-n(d, "hip_speed_rad_s"), n(d, "hip_speed_rad_s"));
+        let target_torque = 5.0 * (rate - l.omega);
+        let spring = n(d, "leg_stiffness_npm") * (target - l.length)
+            - n(d, "leg_damping_nspm") * l.extension;
+        // Axial inertia at a fixed swing angle. The knee has to accelerate
+        // the wheel and both reflected rotors as well as support the body.
+        let c = HIP.inertia * h * h + KNEE.inertia * k * k + AXLE_MASS;
+        let push = if thrust > 0. {
+            let acceleration = (2. * thrust / n(d, "mass_kg") - 9.81).max(0.);
+            spring.max(thrust + c * acceleration)
+        } else {
+            spring
+        };
+        let requested = if righting {
+            push.min(weight * 0.8)
+        } else {
+            push
+        };
+        let speeds = [l.omega + h * l.extension, k * l.extension];
+        let hip = if powered {
+            HIP.limit(target_torque, speeds[0], HIP.watts)
+        } else {
+            0.
+        };
+        let knee = if powered {
+            KNEE.limit((requested - h * hip) / k, speeds[1], KNEE.watts)
+        } else {
+            0.
+        };
+        l.torque = [hip, knee, 0.];
+        let axial = if powered {
+            h * hip + k * knee
+        } else {
+            spring * n(d, "leg_passive_ratio")
+        };
+        // Project rotor inertias into the two independent coordinates. Invert
+        // the symmetric 2x2 matrix B^T I B + diag(m L²,m) without allocations.
+        let a = HIP.inertia + AXLE_MASS * l.length * l.length;
+        let b = HIP.inertia * h;
+        let det = a * c - b * b;
+        let moment = hip - l.traction * l.length;
+        let mut omega = l.omega + DT * (c * moment - b * axial) / det;
+        let mut extension = l.extension + DT * (a * axial - b * moment) / det;
+        let mut support = 0.;
+        if let Some((length, normal_velocity)) = hit {
+            // Compression is along the strut. The ray already follows the
+            // current swing. A small compliant tyre stop avoids a rigid
+            // impulse when the leg bottoms out on a step edge.
+            let closing = extension - normal_velocity + (l.length - length.max(min)) / DT;
+            let mass = det / a;
+            let body_inv = 1. / n(d, "mass_kg")
+                + 0.25 * n(d, "track_m").powi(2) / d["inertia_kgm2"][0].as_f64().unwrap();
+            let reaction = (mass * closing / (DT * (1. + mass * body_inv))).max(0.);
+            let stop = if righting {
+                0.
+            } else {
+                (min - length).max(0.) * 40000.
+            };
+            support = (reaction + stop).min(weight * if righting { 0.8 } else { 3. });
+            let applied = reaction.min(support);
+            extension -= DT * applied / mass;
+            omega += DT * b * applied / det;
+        }
+        // End stops dissipate energy and leave the joint free to reverse.
+        let knee_limit = KNEE
+            .no_load
+            .min(KNEE.watts * KNEE.efficiency / knee.abs().max(0.001));
+        let rate_limit = (knee_limit / k).min(if thrust > 0. {
+            4.0
+        } else {
+            n(d, "leg_speed_mps") * 2.
+        });
+        l.extension = extension.clamp(-rate_limit, rate_limit);
+        l.length = (l.length + DT * l.extension).clamp(min, max);
+        if l.length == min && l.extension < 0. || l.length == max && l.extension > 0. {
+            l.extension = 0.;
+        }
+        let hip_limit = HIP
+            .no_load
+            .min(HIP.watts * HIP.efficiency / hip.abs().max(0.001));
+        l.omega = (omega + h * l.extension).clamp(-hip_limit, hip_limit) - h * l.extension;
+        l.swing += DT * l.omega;
+        l.shaft = [l.omega + h * l.extension, k * l.extension, 0.];
+        support
+    }
+
+    /// Distribute a torso moment over the hip pair (pitch) and differential
+    /// knee thrust (roll). Only shaft authority left after extension/swing is
+    /// available to the balancing and self-righting controllers.
+    pub fn stance(&mut self, d: &Value, roll: f64, pitch: f64) -> Vector {
+        let track = n(d, "track_m");
+        let mut realised = Vector::ZERO;
+        for (i, l) in self.legs.iter_mut().enumerate() {
+            let side = if i == 0 { -1. } else { 1. };
+            let [h, k] = self.geometry.jacobian(l.length);
+            let old = l.torque;
+            let hip = HIP.limit(old[0] - pitch * 0.5, l.shaft[0], HIP.watts);
+            let hip_delta = hip - old[0];
+            let knee = KNEE.limit(
+                old[1] + (side * roll / track - h * hip_delta) / k,
+                l.shaft[1],
+                KNEE.watts,
+            );
+            l.torque[0] = hip;
+            l.torque[1] = knee;
+            realised.y -= hip_delta;
+            realised.x += side * track * 0.5 * (h * hip_delta + k * (knee - old[1]));
+        }
+        realised
+    }
+
+    pub fn joint_watts(&self) -> f64 {
+        self.legs
+            .iter()
+            .map(|l| HIP.draw(l.torque[0], l.shaft[0]) + KNEE.draw(l.torque[1], l.shaft[1]))
+            .sum()
+    }
+}
+
+impl Leg {
+    pub fn hub_reaction(&self, previous_speed: f64) -> f64 {
+        -HUB.inertia * (self.spin - previous_speed) / DT
+    }
+    /// Implicit tyre impulse from hub slip. The same patch force that drives
+    /// the body brakes the rotor. Reserve lateral grip on the friction circle.
+    pub fn drive(
+        &mut self,
+        d: &Value,
+        request: f64,
+        lateral: f64,
+        speed: f64,
+        load: f64,
+        powered: bool,
+        budget: f64,
+        brake: bool,
+    ) -> (f64, f64, f64) {
+        let radius = n(d, "wheel_radius_m");
+        let old = self.spin;
+        let drag = if powered {
+            0.
+        } else {
+            -old.signum()
+                * (n(d, "coast_friction") * load * radius).min(old.abs() * HUB.inertia / DT)
+        };
+        let desired = if brake {
+            request * radius - old * 0.06
+        } else {
+            request * radius
+        };
+        let torque = if !powered {
+            0.
+        } else if desired * old < 0. && old.abs() * 2. * HUB.inertia >= desired.abs() * DT {
+            // Dynamic braking heats the windings and dump resistor, subject
+            // to the drive's own current and dissipation limits. A reversal
+            // that would do net positive work still uses the input budget.
+            HUB.limit(desired, old, HUB.watts)
+        } else {
+            // Reserve copper losses and the rotor's own acceleration. Bound
+            // the midpoint work even on the first step from a stopped hub.
+            let copper = 0.04 * HUB.watts / (HUB.stall * HUB.stall);
+            let quadratic = copper + DT / (2. * HUB.inertia * HUB.efficiency);
+            let linear = (desired.signum() * old).max(0.) / HUB.efficiency;
+            let power_torque = 2. * budget
+                / (linear + libm::sqrt(linear * linear + 4. * quadratic * budget)).max(1e-10);
+            HUB.limit(desired, old, budget)
+                .clamp(-power_torque, power_torque)
+        };
+        let free = old + (torque + drag) * DT / HUB.inertia;
+        let cap = n(d, "tire_friction") * load;
+        let side = lateral.clamp(-cap, cap);
+        let forward = libm::sqrt((cap * cap - side * side).max(0.));
+        let force = ((free * radius - speed)
+            / (DT * (radius * radius / HUB.inertia + 2. / n(d, "mass_kg"))))
+        .clamp(-forward, forward);
+        self.traction = force;
+        let max_spin = HUB
+            .no_load
+            .min(HUB.watts * HUB.efficiency / torque.abs().max(0.001));
+        self.spin = (free - force * radius * DT / HUB.inertia).clamp(-max_spin, max_spin);
+        self.wheel += (old + self.spin) * DT * 0.5;
+        self.shaft[2] = self.spin;
+        self.torque[2] = torque;
+        (force, side, HUB.draw(torque, (old + self.spin) * 0.5))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Deployment, Engine};
+    use serde_json::json;
+    fn scenario() -> Engine {
+        let lineup = |model| {
+            [(1, 2712), (3, model), (4, 305), (6, 2763), (7, 2772)]
+                .map(|(slot, model)| Deployment { slot, model })
+                .to_vec()
+        };
+        let mut engine = Engine::new_with_lineups(
+            42,
+            60.,
+            "rmuc2027",
+            Some(
+                [
+                    ("red".to_owned(), lineup(305)),
+                    ("blue".to_owned(), lineup(2731)),
+                ]
+                .into(),
+            ),
+        )
+        .unwrap();
+        engine
+            .apply_training_scenario(&json!({"robots":{"red-3":{"x":4.2,"y":5.45,"heading":0.}}}))
+            .unwrap();
+        engine
+    }
+    fn verify(robot: &Robot) {
+        for (angles, length) in robot.serial_leg_joints.unwrap().iter().zip(robot.legs) {
+            let dx = 0.17 * libm::sin(angles[0]) + 0.20 * libm::sin(angles[0] + angles[1]);
+            let dz = 0.17 * libm::cos(angles[0]) + 0.20 * libm::cos(angles[0] + angles[1]);
+            assert!((libm::hypot(dx, dz) - length).abs() < 1e-10);
+        }
+        for (torques, speeds) in robot
+            .serial_motor_torques
+            .unwrap()
+            .iter()
+            .zip(robot.serial_motor_speeds.unwrap())
+        {
+            for (j, motor) in [HIP, KNEE, HUB].into_iter().enumerate() {
+                assert!(torques[j].abs() <= motor.stall + 1e-8);
+                assert!(speeds[j].abs() <= motor.no_load + 1e-8);
+                assert!(
+                    (speeds[j] * torques[j]).abs() <= motor.watts + 1e-8,
+                    "shaft {j} torque {} speed {}",
+                    torques[j],
+                    speeds[j]
+                );
+            }
+        }
+    }
+    #[test]
+    fn two_link_jacobian_and_independent_loads() {
+        let design = &crate::config().robot_designs["305"];
+        let mut pair = Drive::new(design);
+        let geometry = pair.geometry;
+        let [h, k] = geometry.jacobian(0.2);
+        let a = geometry.angles(0., 0.2);
+        let b = geometry.angles(0., 0.2 + 1e-7);
+        assert!(((b[0] - a[0]) / 1e-7 - h).abs() < 1e-5);
+        assert!(((b[1] - a[1]) / 1e-7 - k).abs() < 1e-5);
+        let contact = pair.suspension(0, design, 0.245, 0., 0., true, false, Some((0.2, 0.)));
+        let airborne = pair.suspension(1, design, 0.245, 0., 0., true, false, None);
+        assert!(contact > 0.);
+        assert_eq!(airborne, 0.);
+        assert!(pair.legs[0].length < pair.legs[1].length);
+        assert!(pair.legs[1].length < 0.245);
+        assert!(pair.legs[1].shaft[1] > pair.legs[0].shaft[1]);
+        assert!(pair.joint_watts() > 0.);
+        pair.suspension(0, design, 0.12, 0., 0., false, false, Some((0.2, 0.)));
+        assert_eq!(pair.legs[0].torque, [0.; 3]);
+    }
+
+    #[test]
+    fn hub_spin_slip_and_power_limit_precede_tyre_force() {
+        let design = &crate::config().robot_designs["305"];
+        let mut coast = Leg::default();
+        let (fx, fy, draw) = coast.drive(design, 90., 0., 0., 0., true, 40., false);
+        assert_eq!((fx, fy), (0., 0.));
+        assert!(coast.spin > 0. && draw > 0. && draw <= 40. + 1e-9);
+        let free_speed = coast.spin;
+        let (fx, fy, draw) = coast.drive(design, 0., 25., 0., 30., false, 0., false);
+        assert!(fx > 0. && libm::hypot(fx, fy) <= 30. + 1e-9);
+        assert!(coast.spin < free_speed);
+        assert_eq!(draw, 0.);
+        let mut low = Leg::default();
+        let mut high = Leg::default();
+        low.drive(design, 90., 0., 0., 0., true, 10., false);
+        high.drive(design, 90., 0., 0., 0., true, 100., false);
+        assert!(high.spin > low.spin);
+        assert_eq!(HUB.limit(HUB.stall, HUB.no_load, 100.), 0.);
+    }
+
+    #[test]
+    fn dissipative_braking_does_not_spend_the_motoring_budget() {
+        let design = &crate::config().robot_designs["305"];
+        let mut low = Leg {
+            spin: 22.,
+            ..Leg::default()
+        };
+        let mut high = low;
+        let (fx, _, draw) = low.drive(design, -95., 0., 2.2, 115., true, 10., true);
+        high.drive(design, -95., 0., 2.2, 115., true, 100., true);
+        assert_eq!(low.torque[2], high.torque[2]);
+        assert!(fx < -40.);
+        assert!(low.spin < 22.);
+        assert!(draw > 0. && draw < 10.);
+    }
+
+    #[test]
+    fn jump_land_drive_and_brake_with_motor_feedback() {
+        let mut m = scenario();
+        let i = m.robots.iter().position(|r| r.id == "red-3").unwrap();
+        let j = m.robots.iter().position(|r| r.id == "blue-3").unwrap();
+        assert!(m.robots[j].serial_leg_joints.is_none());
+        verify(&m.robots[i]);
+        for _ in 0..20 {
+            m.advance(&json!({}));
+        }
+        let start = m.robots[i].clone();
+        let mut peak = 0.0f64;
+        let mut released = false;
+        for t in 0..40 {
+            m.advance(&json!({"red":{"3":{"jump":t==0}}}));
+            let r = &m.robots[i];
+            verify(r);
+            peak = peak.max(r.z - start.z);
+            if r.z > start.z + 0.25 {
+                released |= !r.grounded && r.wheel_loads_n == [0.; 4];
+            }
+        }
+        let landed = &m.robots[i];
+        assert!(released && peak > 0.30 && peak < 0.8, "jump peak {peak}");
+        assert!(landed.grounded && landed.upright > 0.98);
+        assert!(landed.battery_remaining_wh < start.battery_remaining_wh - 0.02);
+        for _ in 0..20 {
+            m.advance(&json!({"red":{"3":{"move":[1.,0.],"heading":0.,"power":120.}}}));
+            verify(&m.robots[i]);
+        }
+        let moving = &m.robots[i];
+        assert!(moving.vx > 1.5 && moving.wheel_angles.unwrap()[0] > 5.);
+        for _ in 0..40 {
+            m.advance(&json!({}));
+        }
+        let stopped = &m.robots[i];
+        assert!(stopped.vx.abs() < 0.05 && stopped.wheel_angular_velocity[0].abs() < 0.5);
+    }
+
+    #[test]
+    fn serial_step_drive_reaches_the_top_of_three_real_risers() {
+        let mut m = scenario();
+        let i = m.robots.iter().position(|r| r.id == "red-3").unwrap();
+        let heading = std::f64::consts::PI;
+        m.apply_training_scenario(
+            &json!({"robots":{"red-3":{"x":3.55,"y":2.9,"heading":heading}}}),
+        )
+        .unwrap();
+        for _ in 0..30 {
+            m.advance(&json!({}));
+        }
+        let start = m.robots[i].z;
+        let mut steps = 0;
+        for _ in 0..140 {
+            m.advance(&json!({"red":{"3":{"move":[-0.6,0.],"heading":heading,"climb":1.}}}));
+            steps += m
+                .events
+                .iter()
+                .filter(|e| e["type"] == "step_climb")
+                .count();
+            assert!(!m.events.iter().any(|e| e["type"] == "jump"));
+            verify(&m.robots[i]);
+            if m.robots[i].x < 2.38 {
+                break;
+            }
+        }
+        for _ in 0..40 {
+            m.advance(&json!({"red":{"3":{"heading":heading}}}));
+        }
+        let r = &m.robots[i];
+        assert!(
+            steps >= 3 && r.x < 2.5 && r.z > start + 0.55 && r.upright > 0.9 && r.grounded,
+            "{steps} steps, x {} height {} up {}",
+            r.x,
+            r.z - start,
+            r.upright
+        );
+    }
+
+    #[test]
+    fn serial_jump_and_step_land_on_the_highland_and_can_descend() {
+        for jump in [true, false] {
+            let mut m = scenario();
+            let i = m.robots.iter().position(|r| r.id == "red-3").unwrap();
+            m.apply_training_scenario(&json!({"robots":{"red-3":{"x":8.15,"y":7.3,"heading":0.}}}))
+                .unwrap();
+            for _ in 0..30 {
+                m.advance(&json!({}));
+            }
+            let start = m.robots[i].z;
+            let mut fired = false;
+            for _ in 0..100 {
+                let launch = jump && !fired && m.robots[i].x > 8.80;
+                fired |= launch;
+                m.advance(&json!({"red":{"3":{"move":[0.5,0.],"heading":0.,"climb":if jump{0.}else{1.},"jump":launch}}}));
+                verify(&m.robots[i]);
+                if m.robots[i].x >= 9.38 {
+                    break;
+                }
+            }
+            for _ in 0..45 {
+                m.advance(&json!({"red":{"3":{"heading":0.}}}));
+            }
+            let r = &m.robots[i];
+            assert!(
+                r.x > 9.20 && r.z > start + 0.17 && r.grounded && r.upright > 0.95,
+                "jump {jump}, top x {} dz {} up {}",
+                r.x,
+                r.z - start,
+                r.upright
+            );
+            for _ in 0..80 {
+                m.advance(&json!({"red":{"3":{"move":[-0.4,0.],"heading":0.}}}));
+                if m.robots[i].x < 8.9 {
+                    break;
+                }
+            }
+            for _ in 0..50 {
+                m.advance(&json!({"red":{"3":{"heading":0.}}}));
+            }
+            let r = &m.robots[i];
+            assert!(
+                r.x < 9.05 && (r.z - start).abs() < 0.06 && r.grounded && r.upright > 0.95,
+                "jump {jump}, bottom x {} dz {} up {}",
+                r.x,
+                r.z - start,
+                r.upright
+            );
+        }
+    }
+}

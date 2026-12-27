@@ -35,9 +35,26 @@ class RobotState(TypedDict, total=False):
     tipped: bool
     powered: bool
     legs: list[float]
+    hip_angle: float
+    wheel_angular_velocity: list[float]
+    # Optional measured 305 joints, in chassis -Y then +Y order.
+    serial_leg_joints: list[list[float]]
+    wheel_angles: list[float]
+    serial_motor_speeds: list[list[float]]
+    serial_motor_torques: list[list[float]]
     arm_mode: str
     arm_joints: list[float]
     arm_tip: list[float]
+    arm2_mode: str
+    arm2_joints: list[float]
+    arm2_tip: list[float]
+    # Optional measured 2712 drive states, in arm_joints order.
+    arm_joint_velocities: list[float]
+    arm2_joint_velocities: list[float]
+    arm_joint_efforts: list[float]
+    arm2_joint_efforts: list[float]
+    arm_motor_power_w: float
+    arm2_motor_power_w: float
     rescue_contact: bool
 
 
@@ -71,6 +88,8 @@ class Action(TypedDict, total=False):
     jump: float
     lean: float
     arm: dict[str, Any]
+    arm2: dict[str, Any]
+    pickup_arm: int
     messages: list[dict[str, Any]]
     # RMUC 2027
     install_launcher: bool
@@ -159,10 +178,11 @@ def action(move=(0.0, 0.0), aim=None, fire=False, skill=False, pitch=0.04, upgra
     Additional operations: profile, power, altitude, buy_ammo, remote_heal,
     revive, deploy, support, pick_unit, assembly, assembly_insert,
     assembly_translate, assembly_rotate, assembly_rotate2, assembly_confirm, rune_start, rescue,
-    yaw_rate, brake, leg_height, jump, climb, lean, arm, messages (all control modes).
+    yaw_rate, brake, leg_height, jump, climb, lean, arm, arm2, pickup_arm, messages (all control modes).
     rescue=<own slot> makes the engineer grip and right that tipped robot;
     arm={"tip":[x,y,z],"dir":[dx,dy,dz],"frame":"world"|"robot"} or
-    {"joints":[7 values]} or {"stow":True} drives the engineer arm directly.
+    {"joints":[7 values]} or {"stow":True} sets an arm target. Use arm2 for
+    the second arm. Read arm_joints/arm_tip to check the measured pose.
     The profile is selectable only on the first decision (tick 0).
     """
     if skill or upgrade is not None:

@@ -8,6 +8,7 @@ import {useOnlineConnection,type OpenConnection} from './onlineConnection';
 import {useOnlineRecording} from './onlineRecording';
 import {ASTRA_STRATEGY} from './onlineTypes';
 import {ArenaScene} from './ArenaScene';
+import {JointTelemetry} from './JointTelemetry';
 import {DefaultViewButton,useSpectatorCamera} from './DefaultView';
 import {PlayerCockpit} from './pilot';
 import {MiniMap} from './broadcast';
@@ -184,6 +185,8 @@ export function OnlineArena({onBack,sharedAudio,muted=false,openConnection}:{ope
       <ArenaScene key={room.round} frame={opening} feed={feed} mode={id?'fpv':camera} selected={focus} homeRevision={homeRevision} onOrbitStart={onOrbitStart}
         lockFpv={!!id} pilot={id} onCanvas={recording.onCanvas} onRender={recording.onRender} onSelect={id?none:watchRobot} audio={audio}/>
       {!id&&playing&&connected&&away&&!confirmLeave&&<DefaultViewButton onReset={home}/>}
+      {!id&&playing&&connected&&camera==='follow'&&!confirmLeave&&
+        <JointTelemetry robot={frame.robots.find(r=>r.id===focus)}/>}
       <div className="oa-scores"><Score team="red" frame={frame}/><time>{clock(frame.remaining)}</time><Score team="blue" frame={frame}/></div>
       <div className="oa-map"><MiniMap frame={frame} selected={focus}/></div>
       {driving&&<PlayerCockpit frame={frame} liveFeed={feed} active={id} view={view} paused={false} open={panel}
