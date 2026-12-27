@@ -1,6 +1,7 @@
 import {Component,Suspense,useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {Canvas,useFrame,useThree} from '@react-three/fiber';
-import {Html,OrbitControls,useGLTF} from '@react-three/drei';
+import {OrbitControls,useGLTF} from '@react-three/drei';
+import {CanvasLoading} from './CanvasLoading';
 import type {OrbitControls as Controls} from 'three-stdlib';
 import * as THREE from 'three';
 import {RotateCw,ScanLine,Wrench,Ruler} from 'lucide-react';
@@ -140,7 +141,7 @@ export function RobotPreview({model,slot,framing=1}:{model:RobotHardware;slot:nu
   const animated=model.role!=='engineer'||model.arm_count>0;
   return <section className="hangar-preview" aria-label={`${model.name}动态3D展示`}>
     <div className="hangar-preview-top"><span><i/>{inspection?'收纳检录':'LIVE MODEL'} <b>{String(model.slot).padStart(3,'0')}</b></span><div className="hangar-team-switch">{(['red','blue'] as const).map(t=><button key={t} className={team===t?'active':''} aria-label={`${t==='red'?'红':'蓝'}方模型配色`} aria-pressed={team===t} onClick={()=>setTeam(t)} style={{'--team-led':LED_COLORS[t]} as React.CSSProperties}>{t==='red'?'RED':'BLUE'}</button>)}</div></div>
-    <PreviewBoundary key={model.asset+attempt} onRetry={()=>{useGLTF.clear(model.asset);if(model.drone)useGLTF.clear(model.asset.replace('/robot-','/drone-'));setAttempt(n=>n+1);}}><Canvas className={inspection?'inspection-canvas':undefined} shadows dpr={[1,1.5]} camera={{fov:33,near:.01,far:40}} gl={{antialias:true,alpha:true}}>
+    <PreviewBoundary key={model.asset+attempt} onRetry={()=>{useGLTF.clear(model.asset);if(model.drone)useGLTF.clear(model.asset.replace('/robot-','/drone-'));setAttempt(n=>n+1);}}><Canvas className={inspection?'inspection-canvas':undefined} shadows="percentage" dpr={[1,1.5]} camera={{fov:33,near:.01,far:40}} gl={{antialias:true,alpha:true}}>
       <ambientLight intensity={.55}/><hemisphereLight args={['#e3e9ff','#272634',1.7]}/>
       <directionalLight position={[3,5,4]} intensity={3.5} castShadow shadow-mapSize={[1024,1024]}/><directionalLight position={[-3,2,-2]} intensity={3.2} color="#a9c5ff"/>
       <directionalLight position={[3,1,-3]} intensity={1.25} color="#fff3ed"/>
@@ -149,7 +150,7 @@ export function RobotPreview({model,slot,framing=1}:{model:RobotHardware;slot:nu
       <mesh rotation={[-Math.PI/2,0,0]} position={[0,.001,0]}><ringGeometry args={[1.01,1.018,96]}/><meshBasicMaterial color="#80dced" transparent opacity={.55}/></mesh>
       <mesh rotation={[-Math.PI/2,0,0]} position={[0,-.002,0]} receiveShadow><circleGeometry args={[1.11,64]}/><meshStandardMaterial color="#13222e" metalness={.45} roughness={.65}/></mesh>
       <gridHelper args={[6,40,'#213f50','#152a37']} position={[0,-.13,0]}/>
-      <Suspense fallback={<Html center><div className="hangar-model-loading"><ScanLine size={24}/><span>装载构型…</span></div></Html>}><PreviewModel key={model.asset+team+inspection} model={model} slot={slot} team={team} demo={demo&&!reduced&&!inspection} inspection={inspection}/></Suspense>
+      <Suspense fallback={<CanvasLoading><div className="hangar-model-loading"><ScanLine size={24}/><span>装载构型…</span></div></CanvasLoading>}><PreviewModel key={model.asset+team+inspection} model={model} slot={slot} team={team} demo={demo&&!reduced&&!inspection} inspection={inspection}/></Suspense>
       <CameraRig rotate={rotate&&!reduced} reset={reset+model.slot} framing={inspection?framing*1.14:framing}/>
     </Canvas></PreviewBoundary>
     {inspection&&report&&<div className="inspection-measures" aria-live="polite">

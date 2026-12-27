@@ -85,7 +85,7 @@ test('Astra robots preserve their joints, attributes, team lights and exact pick
   view(30);
   assert.ok(stats.pending>0);
   assert.deepEqual(total(),full);
-  await require('meshoptimizer/meshopt_simplifier.module.js').MeshoptSimplifier.ready;
+  await require('meshoptimizer/simplifier').MeshoptSimplifier.ready;
   await new Promise(resolve=>setTimeout(resolve,0));
   assert.equal(stats.pending,0);
   assert.equal(stats.failed,0);

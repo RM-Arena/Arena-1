@@ -7,6 +7,11 @@ const {once}=require('node:events');
 const root=path.resolve(__dirname,'..');
 
 async function benchmark(){
+  // React can report an uncaught overlay error even if the WebGL scene
+  // keeps drawing. Include the first transition from the lobby in this check.
+  const errors=[];
+  window.addEventListener('error',e=>errors.push(e.error?.stack||e.message));
+  window.addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   const until=async ready=>{
     const deadline=performance.now()+30000;
@@ -54,6 +59,7 @@ async function benchmark(){
   }
   gl.render=render;
   await api('control',{command:'stop'});
+  if(errors.length)throw Error(errors.join('\n'));
   const samples=frames.slice(1).map((t,i)=>({t,ms:t-frames[i]}));
   const round=v=>Math.round(v*100)/100;
   const distribution=values=>{
@@ -69,7 +75,8 @@ async function benchmark(){
   }));
   return {
     canvas:[gl.domElement.width,gl.domElement.height],quality:opening.quality,
-    openingCalls:opening.calls,openingTriangles:opening.triangles,lod:opening.lod,
+    openingCalls:opening.calls,openingTriangles:opening.triangles,
+    staticShadowTriangles:opening.staticShadowTriangles,lod:opening.lod,
     fps:round(samples.length*1000/(frames.at(-1)-frames[0])),
     over33ms:samples.filter(s=>s.ms>1000/30).length,
     openingFrameMs:distribution(samples.filter(s=>s.t<cuts[0].at).map(s=>s.ms)),

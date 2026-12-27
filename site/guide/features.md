@@ -316,6 +316,8 @@ arenaMotion        // 插值相位、快照间隔和镜头角度
 arenaCensus()      // 按场景节点汇总网格和投影体
 ```
 
+从 Three.js r188 开始，`arenaRender.calls` 和 `arenaRender.triangles` 包含当帧动态阴影绘制。和 r180 的记录比较时，优先看相同画质、分辨率和镜头下的帧时间。`staticShadowTriangles` 表示场地阴影缓存复用的三角形数。
+
 [当前渲染实现](https://github.com/RM-Arena/Arena-1/blob/v0.8.0/frontend/src/ArenaScene.tsx) · [位置插值](https://github.com/RM-Arena/Arena-1/blob/v0.8.0/frontend/src/world.ts) · [历史性能测试记录](https://github.com/RM-Arena/Arena-1/blob/v0.8.0/site/guide/features.md#performance)
 
 ## 一个有效的复盘顺序

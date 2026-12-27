@@ -1,10 +1,12 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
-const React=require('react'),THREE=require('three'),{renderToStaticMarkup}=require('react-dom/server');
+const React=require('react'),{renderToStaticMarkup}=require('react-dom/server');
+const THREE=require(path.join(path.dirname(require.resolve('three')),'three.module.js'));
 
 // Run the actual React components and Three buffers without starting a WebGL context.
 const modules=new Map();
 function load(name){
+  if(name==='three')return THREE;
   if(name.endsWith('.css')||name==='@react-three/fiber')return {};
   if(!name.startsWith('./'))return require(name);
   if(modules.has(name))return modules.get(name);

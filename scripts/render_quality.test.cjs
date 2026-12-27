@@ -1,11 +1,11 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
-const T=require('three');
+const T=require(path.join(path.dirname(require.resolve('three')),'three.module.js'));
 
 function frontend(name){
   const source=fs.readFileSync(path.resolve(__dirname,'../frontend/src',name+'.ts'),'utf8');
-  const context={exports:{},require};
+  const context={exports:{},require:name=>name==='three'?T:require(name)};
   vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{
     module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,
   }}).outputText,context);
@@ -13,6 +13,7 @@ function frontend(name){
 }
 const {warmScene}=frontend('sceneWarmup');
 const {bakeFieldShadows}=frontend('fieldShadows');
+const {courtSurface}=frontend('fieldSurfaces');
 
 test('warm both active and disabled vehicles, preserving attachments and translucent overlays',()=>{
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(),models=[];
@@ -60,7 +61,7 @@ function fixture(){
   fixed.receiveShadow=pickup.receiveShadow=fixed.castShadow=pickup.castShadow=true;
   court.add(fixed);unit.add(pickup);
   const old={};
-  const gl={capabilities:{maxTextureSize:4096},shadowMap:{type:T.PCFSoftShadowMap},
+  const gl={capabilities:{maxTextureSize:4096},shadowMap:{type:T.PCFShadowMap},
     getContext:()=>({FRAMEBUFFER_COMPLETE:1,checkFramebufferStatus:()=>1}),
     getRenderTarget:()=>old,setRenderTarget:target=>{gl.active=target;},
     render(field,camera){
@@ -100,6 +101,30 @@ test('static shadows retain the stock material hooks and survive a quality chang
   assert.equal(vehicleDepth.value,sun.shadow.map.depthTexture);
   second.dispose();
   assert.equal(fieldDepth.value,null);
+});
+
+test('the standard court shader combines surface reflectance with both PCF depth maps',()=>{
+  const {gl,scene,sun,material,fixed}=fixture();
+  courtSurface(material,new T.Texture(),'#ffffff',.8,.1);
+  gl.shadowMap.type=T.BasicShadowMap;
+  assert.equal(bakeFieldShadows(gl,scene),undefined);
+  assert.equal(fixed.castShadow,true);
+  gl.shadowMap.type=T.PCFShadowMap;
+  const cache=bakeFieldShadows(gl,scene);
+  const shader={fragmentShader:T.ShaderLib.standard.fragmentShader,uniforms:{}};
+  material.onBeforeCompile(shader,gl);
+  assert.match(shader.fragmentShader,/diffuseColor\.rgb \*= 2\.0 \* texelRoughness\.b/);
+  assert.match(T.ShaderChunk.roughnessmap_fragment,/vec4 texelRoughness/);
+  assert.match(shader.fragmentShader,/arenaShadow\( directionalLightShadow/);
+  assert.equal(shader.uniforms.vehicleDepth.value,sun.shadow.map.depthTexture);
+  assert.notEqual(shader.uniforms.fieldDepth.value,shader.uniforms.vehicleDepth.value);
+  for(const key of ['fieldDepth','vehicleDepth']){
+    const {value:depth}=shader.uniforms[key];
+    assert.equal(depth.compareFunction,T.LessEqualCompare);
+    assert.equal(depth.minFilter,T.LinearFilter);
+    assert.equal(depth.magFilter,T.LinearFilter);
+  }
+  cache.dispose();
 });
 
 test('unsupported or incomplete framebuffers keep the original shadow pass intact',()=>{

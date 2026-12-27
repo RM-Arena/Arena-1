@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// The arena has one fixed shadow-casting sun. Stock PCF-soft uses four
+// The arena has one fixed shadow-casting sun. Our soft PCF filter uses four
 // texels per axis with weights [1-f, 1, 1, f]. A linearly filtered WebGL2
 // shadow sampler can evaluate each adjacent pair with one comparison fetch.
 // Keep this filter footprint for both layers and take the darker coverage
@@ -72,7 +72,7 @@ export function bakeFieldShadows(gl:THREE.WebGLRenderer,scene:THREE.Scene){
   if(!map||!(sun instanceof THREE.DirectionalLight)||!lights.includes(lookup))return;
   // Let Three handle its own resolution fallback on limited devices.
   const size=sun.shadow.mapSize.x;
-  if(size>gl.capabilities.maxTextureSize||gl.shadowMap.type!==THREE.PCFSoftShadowMap)return;
+  if(size>gl.capabilities.maxTextureSize||gl.shadowMap.type!==THREE.PCFShadowMap)return;
   const casters:THREE.Mesh[]=[],receivers=new Set<THREE.Material>();
   let triangles=0;
   map.traverseVisible(o=>{
@@ -98,6 +98,7 @@ export function bakeFieldShadows(gl:THREE.WebGLRenderer,scene:THREE.Scene){
     const mesh=new THREE.Mesh(o.geometry,depth);
     mesh.matrixAutoUpdate=false;
     mesh.matrix.copy(o.matrixWorld);
+    mesh.matrixWorldNeedsUpdate=true;
     field.add(mesh);
   }
   sun.updateWorldMatrix(true,false);

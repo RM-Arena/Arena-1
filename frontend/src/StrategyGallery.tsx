@@ -1,6 +1,6 @@
 import {Fragment,useEffect,useMemo,useRef,useState,type CSSProperties,type FormEvent,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
-import {ArrowLeft,ArrowRight,Check,ChevronDown,CircleAlert,CircleCheck,FileQuestion,FileText,Github,Lock,Pencil,RotateCw,Search,Sparkles,Swords,TriangleAlert,Trophy,Upload,X} from 'lucide-react';
+import {ArrowLeft,ArrowRight,Check,ChevronDown,CircleAlert,CircleCheck,FileQuestion,FileText,ExternalLink,Lock,Pencil,RotateCw,Search,Sparkles,Swords,TriangleAlert,Trophy,Upload,X} from 'lucide-react';
 import {MODE_LABELS,ROLE_NAMES,type ControlMode,type Showcase,type StrategyDetail,type StrategySummary,type StrategyTag,type Tactic} from './types';
 import {LLM_PROVIDERS,PROVIDERS,detectProvider,providerOf,type AgentProvider} from './agents';
 import {AgentBadge} from './agentLogos';
@@ -29,8 +29,8 @@ const SORTERS:Record<Sort,(a:StrategySummary,b:StrategySummary)=>number>={new:(a
 // Who uploaded the strategy: the library's own entries are RM-Arena's, an upload names its uploader.
 function Uploader({s,className=''}:{s:StrategySummary;className?:string}){
   const login=s.profile?.github;
-  if(!login)return <span className={`sg-github none ${className}`} title="上传时没有填写 GitHub 用户名，可在「编辑分类」中补充"><Github size={12}/>未填写 GitHub</span>;
-  return <a className={`sg-github ${className}`} href={`https://github.com/${login}`} target="_blank" rel="noopener noreferrer" title={`上传者 GitHub：github.com/${login}`} aria-label={`上传者 GitHub 主页：${login}`} onClick={e=>e.stopPropagation()}><Github size={12}/>{login}</a>;
+  if(!login)return <span className={`sg-github none ${className}`} title="上传时没有填写 GitHub 用户名，可在「编辑分类」中补充">未填写 GitHub</span>;
+  return <a className={`sg-github ${className}`} href={`https://github.com/${login}`} target="_blank" rel="noopener noreferrer" title={`上传者 GitHub：github.com/${login}`} aria-label={`上传者 GitHub 主页：${login}`} onClick={e=>e.stopPropagation()}><ExternalLink size={12}/>{login}</a>;
 }
 function modelLine(s:StrategySummary){const a=s.profile?.agent??s.agent,p=providerOf(a);return a?.model||(p==='human'?s.profile?.author||'人工编写':PROVIDERS[p].maker);}
 function haystack(s:StrategySummary){const p=authorOf(s);return [s.name,s.key,strategyTitle(s),s.showcase?.tagline,s.profile?.description,s.profile?.author,s.profile?.agent?.model,PROVIDERS[p].name,PROVIDERS[p].maker,PROVIDERS[p].examples,s.model_name,s.preset?.name,MODE_LABELS[s.mode],TACTICS[tacticOf(s)].name,...(s.profile?.tags||[]).map(t=>TAGS[t])].filter(Boolean).join(' ').toLowerCase();}

@@ -1,9 +1,8 @@
-import {MeshoptSimplifier} from 'meshoptimizer/meshopt_simplifier.module.js';
+import {MeshoptSimplifier} from 'meshoptimizer/simplifier';
 
 // Positions in the shipped rigid batches are in metres. Keep the original
 // vertex indices, including splits for hard edges and different finishes.
 // Prune allows removing disconnected details such as subpixel fasteners.
-MeshoptSimplifier.useExperimentalFeatures=true;
 self.onmessage=async ({data}:{data:{positions:Float32Array;indices:Uint16Array|Uint32Array}})=>{
   try{
     await MeshoptSimplifier.ready;
