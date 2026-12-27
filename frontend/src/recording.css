@@ -1,6 +1,10 @@
 /* Recording dock: capture clock and save progress, above every page and inside the fullscreen viewport. */
 .rec-dock{position:fixed;right:20px;bottom:48px;z-index:1200;width:330px;max-width:calc(100vw - 32px);max-height:calc(100vh - 120px);overflow:auto;display:flex;flex-direction:column;background:#0c161df5;border:1px solid var(--line);border-radius:8px;box-shadow:0 14px 40px #000a;color:#dbe5ec;font-size:11px;scrollbar-width:thin}
 .viewport:fullscreen .rec-dock{bottom:24px;right:24px}
+.viewport:fullscreen .rec-dock:has(.rec-capture){top:10px;bottom:auto;right:136px;width:auto;max-width:min(330px,50vw);border-radius:5px}
+.viewport:fullscreen .rec-capture{padding:4px 9px}
+.viewport:fullscreen .rec-capture>p,.viewport:fullscreen .rec-capture .rec-kind{display:none}
+.viewport:fullscreen.prematch .rec-dock:has(.rec-capture){right:16px}
 .rec-row{padding:11px 13px 12px;display:flex;flex-direction:column;gap:7px}
 .rec-row+.rec-row{border-top:1px solid var(--line)}
 .rec-head{display:flex;align-items:center;gap:8px;min-width:0}

@@ -10,7 +10,7 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,2));
 async function until(check,limit=400){for(let i=0;i<limit&&!check();i++)await tick();assert.ok(check(),'condition never became true');}
 
 // The capture engine: a fake MediaRecorder that emits one chunk on start and one on stop.
-function captureHarness(startFails=false,manual=false){
+function captureHarness(startFails=false,manual=false,recordingLayers={}){
   const stopped=[],rates=[],draws=[],labels=[],requests=[],time={now:0},audioTrack={clone:()=>({stop:()=>stopped.push('cloned-audio')})};
   class Track{stop(){stopped.push('video');}requestFrame(){requests.push(time.now);}}
   const canvas={
@@ -27,7 +27,7 @@ function captureHarness(startFails=false,manual=false){
     start(){if(startFails)throw new Error('encoder start failed');this.state='recording';this.ondataavailable({data:new Blob(['first-'])});}
     stop(){this.state='inactive';this.ondataavailable({data:new Blob(['last'])});this.onstop();}
   }
-  const media=compile('media',{'./arenaFoley':compile('arenaFoley',{'./foleyCues':compile('foleyCues'),'./buyback':compile('buyback')}),'./strategyIdentity':compile('strategyIdentity'),'./audioPlaylist':compile('audioPlaylist'),'./killAnnouncements':compile('killAnnouncements')},{
+  const media=compile('media',{'./recordingLayers':recordingLayers,'./arenaFoley':compile('arenaFoley',{'./foleyCues':compile('foleyCues'),'./buyback':compile('buyback')}),'./strategyIdentity':compile('strategyIdentity'),'./audioPlaylist':compile('audioPlaylist'),'./killAnnouncements':compile('killAnnouncements')},{
     document:{createElement:()=>canvas},MediaRecorder:Recorder,window:{MediaRecorder:Recorder},
     CanvasCaptureMediaStreamTrack:manual?Track:undefined,performance:{now:()=>time.now},
   });
@@ -63,6 +63,41 @@ test('the capture flushes its last chunk, reports wall-clock duration and releas
 
 const sampleFrame=()=>({season:'2027',remaining:420,seed:42,status:'running',arena:{name:'rmuc2027'},robots:[],
   teams:{red:{score:0},blue:{score:0}},bases:{red:{hp:10000,max_hp:10000},blue:{hp:10000,max_hp:10000}}});
+
+test('the live viewport replaces the simplified HUD once per video frame and closes on stop and cancel',async()=>{
+  const viewport={},paint=[],stopped=[];
+  class RecordingLayers {
+    mode='native';
+    constructor(root,canvas){assert.equal(root,viewport);assert.equal(canvas.width,1920);}
+    draw(source,context,now){paint.push(now);return true;}
+    dispose(){stopped.push('disposed');}
+  }
+  const {recorder,time,labels,requests}=captureHarness(false,true,{RecordingLayers});
+  recorder.source.closest=selector=>selector==='#viewport'?viewport:null;
+  const frame=sampleFrame();
+  assert.equal(recorder.layerMode,'idle');
+  recorder.draw(frame,null);assert.deepEqual(paint,[]);
+  await recorder.start(false);assert.equal(recorder.layerMode,'native');
+  for(let i=0;i<60;i++){time.now=i*1000/60;recorder.draw(frame,null);}
+  assert.equal(paint.length,30);
+  assert.equal(requests.length,31);assert.deepEqual(labels,[]);
+  await recorder.stop();assert.equal(recorder.layerMode,'idle');
+  await recorder.start(false);await recorder.cancel();
+  assert.deepEqual(stopped,['disposed','disposed']);
+});
+
+test('a failing element renderer is released without losing the video or its legacy HUD',async()=>{
+  let releases=0;
+  class RecordingLayers {draw(){throw Error('unsupported')}dispose(){releases++;}}
+  const {recorder,time,labels,draws}=captureHarness(false,true,{RecordingLayers});
+  recorder.source.closest=()=>({});
+  await recorder.start(false);
+  recorder.draw(sampleFrame(),null);time.now+=50;recorder.draw(sampleFrame(),null);
+  assert.equal(recorder.layerMode,'legacy');
+  assert.ok(labels.includes('控制度'));assert.equal(draws.length,2);
+  assert.ok((await recorder.stop()).blob.size);
+  assert.equal(releases,1);
+});
 
 test('1080p composition follows the 30 fps recording clock, not the renderer or the match clock',async()=>{
   for(const hz of [60,120,144]){

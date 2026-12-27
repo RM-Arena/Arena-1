@@ -34,7 +34,7 @@ export function RecordingDock({session,onOpenHistory}:{session:RecordingSession;
   useEffect(()=>{if(!state.capture)return;setNow(Date.now());const id=window.setInterval(()=>setNow(Date.now()),500);return()=>window.clearInterval(id);},[state.capture]);
   if(!state.capture&&!state.starting&&!state.jobs.length)return null;
   const capture=state.capture;
-  return createPortal(<aside className="rec-dock" aria-label="录像" role="status" aria-live="polite">
+  return createPortal(<aside className="rec-dock" data-no-record="" aria-label="录像" role="status" aria-live="polite">
     {state.starting&&!capture&&<div className="rec-row rec-capture"><span className="rec-dot idle"/><b>准备录制…</b></div>}
     {capture&&<div className="rec-row rec-capture">
       <div className="rec-head"><span className="rec-dot"/><b>REC</b><time>{clock((now-capture.startedAt)/1000)}</time><span className="rec-kind">{capture.kind==='match'?'整场录制':'片段录制'}</span>

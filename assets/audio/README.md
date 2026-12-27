@@ -31,9 +31,13 @@ bun run build
 
 ## 比赛机械音效
 
-对局使用单个 `frontend/public/assets/audio/match-foley.wav` 样本库。PCM 为 32 kHz 单声道，35 个片段的起点和长度由 `frontend/src/foleyCues.ts` 按采样点记录。原始素材是为本项目独立生成的机械声和碰撞声。比赛视频仅作听感参考，没有截用原声、解说或音乐。样本库不含观众欢呼和场馆人声。击毁、装配成功和机关激活仅触发对应的机械声。
+对局使用单个 `frontend/public/assets/audio/match-foley.wav` 样本库。PCM 为 32 kHz 单声道，45 个片段的起点和长度由 `frontend/src/foleyCues.ts` 按采样点记录。原始机械、碰撞、打靶和断电素材使用 OpenAI Sound 为本项目独立生成。比赛视频仅作听感和时间参考，没有截用现场声音、解说或音乐。样本库不含观众欢呼和场馆人声。
+
+- 桌面和联机开赛使用逐秒短音与机械闸门声。同一轮的倒计时快照重复送达时，不重复播报。
+- 能量机关按裁判判定播放。打中靶面有实体撞击，点亮扇叶会多一层确认声。已经取得进度后重置会触发失败提示。大、小机关激活与普通打靶的力度和时值不同。
+- 机体击毁使用近处的结构撞击和不随镜头距离消失的断电提示，保留原有连击播报。前哨站失效、重建、基地护甲展开、发射机构安装与装配完成也分别有反馈。
 
 - `arenaFoley.ts` 按事件选择供弹、不同口径的发射、装甲受击、结构件、落地、碰撞和回弹采样。底盘滚动、电机、云台、机械臂与飞行器的持续声随负载和速度变化。
 - 同一机器人短时间内的重复事件按声源去重。第一视角以驾驶位为听音点，其他镜头跟随取景方向，远处声音经过衰减和低通处理。暂停、换局和回放跳转时停止旧声源。
 - 背景音乐仍按播放器音量设置播放，实战时降低音乐电平以留出机械声的空间。音效按 Web Audio 时钟播放，和回放、录制共用总线。
-- 日常构建直接使用已打包的 WAV。更换素材时，把 `launcher.wav`、`contact.wav`、`steel.wav`、`drive.wav` 和 `spin.wav` 这五条 48 kHz 源文件放入同一目录，按脚本调整裁切范围，用安装了 NumPy、SciPy、SoundFile 的环境运行 `python3 assets/audio/build_match_foley.py <素材目录>`。更新 WAV 与索引后运行 `bun run test:audio`。原始素材不随游戏发布。
+- 日常构建直接使用已打包的 WAV。更换素材时，把 `launcher.wav`、`contact.wav`、`steel.wav`、`drive.wav`、`spin.wav`、`tap.wav` 和 `down.wav` 这七条 48 kHz 源文件放入同一目录，按脚本调整裁切范围，用安装了 NumPy、SciPy、SoundFile 的环境运行 `python3 assets/audio/build_match_foley.py <素材目录>`。更新 WAV 与索引后运行 `bun run test:audio`。原始素材不随游戏发布。

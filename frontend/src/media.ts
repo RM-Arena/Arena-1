@@ -1,4 +1,5 @@
 import {ArenaFoley} from './arenaFoley';
+import {RecordingLayers} from './recordingLayers';
 import type {Frame,Metadata,MatchEvent} from './types';
 import {strategyDisplayName} from './strategyIdentity';
 import {MUSIC,type BgmCue} from './audioPlaylist';
@@ -124,6 +125,7 @@ export class ArenaAudio {
   }
   disable(){
     this.enabled=false;
+    this.foley?.cancelGate();
     // A walk-on is scored once per match. Mute at the master and keep its
     // clock running, otherwise re-enabling sound would leave the rest silent.
     if(this.source?.cue!=='pick'&&this.source?.cue!=='self_check_free')this.fadeOut(.08);
@@ -318,7 +320,11 @@ export class ArenaAudio {
   countdown(n:number){
     if(!this.enabled||!this.context||this.paused||this.context.state!=='running')return;const c=this.context,t=c.currentTime+.005,o=c.createGain();o.gain.value=.5;o.connect(this.master);window.setTimeout(()=>o.disconnect(),2500);
     if(n>0){this.tone(o,t,'sine',n<=3?1320:880,n<=3?1320:880,.16,.5,.004);this.tone(o,t,'triangle',n<=3?2640:1760,n<=3?2640:1760,.08,.12,.002);}
-    else{for(const f of [523.25,659.25,783.99,1046.5])this.tone(o,t,'sawtooth',f,f,.9,.07,.02);this.tone(o,t,'sine',130,65,.7,.6,.004);this.hiss(o,t,'bandpass',2600,5200,.5,.18,1,.01);}
+    else{
+      const gate=this.foley?.startGate();
+      this.tone(o,t,'triangle',715,498,.47,.26,.008);
+      if(!gate){this.tone(o,t,'sine',185,52,.48,.5,.004);this.hiss(o,t,'bandpass',2600,5200,.3,.15,1,.01);}
+    }
   }
   // Lineup intro cuts: a swell and boom for the opening, a whoosh and hit for each team card and robot shot.
   sting(kind:'open'|'team'|'robot'|'faceoff'){
@@ -359,7 +365,7 @@ export class ArenaAudio {
   }
 }
 
-// DOM ceremonies are not in the WebGL canvas, so the export redraws their essentials: countdown numerals and the result title.
+// Compatibility overlay for bare WebGL surfaces or browsers that cannot paint DOM layers.
 export type RecorderOverlay={kind:'countdown';n:number}|{kind:'title';title:string;sub:string;color:string}|{kind:'intro';title:string;sub:string;lines:string[];image?:string}|{kind:'results';headline:string;rows:{label:string;red:string;blue:string}[]}|{kind:'mvp';name:string;team:string;lines:string[];image?:string}|null;
 // The capture half of a recording: the broadcast canvas plus the mixed soundtrack, encoded as WebM.
 // Saving, converting and retrying belong to `RecordingSession` (recording.ts).
@@ -385,6 +391,7 @@ export class BroadcastRecorder {
   private scoreboard='';
   private finished=false;
   private discard=false;
+  private layers:RecordingLayers|null=null;
 
   constructor(public audio:ArenaAudio){
     // The app also creates this object for people who never record. Only
@@ -393,8 +400,11 @@ export class BroadcastRecorder {
   }
 
   get active(){return this.recorder?.state==='recording';}
+  get layerMode(){return this.layers?.mode??(this.active?'legacy':'idle');}
 
   private release(){
+    this.layers?.dispose();
+    this.layers=null;
     this.stream?.getTracks().forEach(track=>track.stop());
     this.stream=null;
     this.videoTrack=null;
@@ -429,6 +439,11 @@ export class BroadcastRecorder {
       this.frames=0;
       this.nextFrame=0;
       this.discard=false;
+      const viewport=this.source.closest?.<HTMLElement>('#viewport');
+      if(viewport){
+        try{this.layers=new RecordingLayers(viewport,this.canvas);}
+        catch{/* Keep the legacy composite when a browser blocks element capture. */}
+      }
       // Chromium can capture exactly the completed composite. Other
       // implementations still get a normal capped captureStream.
       const manual=typeof CanvasCaptureMediaStreamTrack!=='undefined'&&
@@ -515,6 +530,16 @@ export class BroadcastRecorder {
     }
     this.frames++;
     const c=this.ctx;
+    if(this.layers){
+      try{
+        if(this.layers.draw(source,c,performance.now())){
+          this.videoTrack?.requestFrame();
+          return;
+        }
+      }catch{
+        this.layers.dispose();this.layers=null;
+      }
+    }
     const scale=Math.min(VIDEO_WIDTH/source.width,FIELD_HEIGHT/source.height);
     const w=source.width*scale,h=source.height*scale;
     c.fillStyle='#10191f';

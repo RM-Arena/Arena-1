@@ -22,6 +22,7 @@ export class ArenaFoley {
   private error:string|null=null;
   private loading=false;
   private shots=new Set<SpatialVoice>();
+  private gate:AudioBufferSourceNode|null=null;
   private loops=new Map<string,Loop>();
   private previous=new Map<string,Motion>();
   private last=new Map<string,number>();
@@ -29,6 +30,10 @@ export class ArenaFoley {
   private flywheels=new Map<string,number>();
   private buybackTicks=new Map<string,number>();
   private buybacks=0;
+  private eventTicks=new Map<string,number>();
+  private runeProgress=new Set<string>();
+  private detail:GainNode;
+  private reports={runeHits:0,runeActivations:0,knockouts:0,outposts:0};
   private listener={x:0,y:6,z:6};
   private pilot:string|null=null;
   private frame:Frame|null=null;
@@ -37,7 +42,11 @@ export class ArenaFoley {
   private played=0;
   private dropped=0;
 
-  constructor(private ctx:AudioContext,private direct:AudioNode,private wet:AudioNode){}
+  constructor(private ctx:AudioContext,private direct:AudioNode,private wet:AudioNode){
+    this.detail=ctx.createGain();
+    this.detail.gain.value=1;
+    this.detail.connect(direct);
+  }
   async preload(){
     if(this.loading||this.bank)return;
     this.loading=true;
@@ -53,7 +62,8 @@ export class ArenaFoley {
   }
   get diagnostics(){
     return {ready:!!this.bank,error:this.error,active:this.shots.size,loops:this.loops.size,
-      played:this.played,dropped:this.dropped,buybacks:this.buybacks,drones:[...this.loops.keys()].filter(k=>k.startsWith('rotor:')).length};
+      played:this.played,dropped:this.dropped,buybacks:this.buybacks,...this.reports,
+      drones:[...this.loops.keys()].filter(k=>k.startsWith('rotor:')).length};
   }
   listen(p:{x:number;y:number;z:number},pilot?:string|null){
     this.listener.x=p.x;this.listener.y=p.y;this.listener.z=p.z;this.pilot=pilot??null;
@@ -66,7 +76,7 @@ export class ArenaFoley {
     const x=at.x-(this.frame?.arena.width??28)*.5,z=at.y-(this.frame?.arena.height??15)*.5;
     return Math.hypot(x-this.listener.x,(at.z??.4)-this.listener.y,z-this.listener.z);
   }
-  private voice(ambient:boolean):SpatialVoice{
+  private voice(ambient:boolean,important=false):SpatialVoice{
     const c=this.ctx,source=c.createBufferSource(),gain=c.createGain(),panner=c.createPanner();
     const room=c.createGain(),filter=c.createBiquadFilter();
     source.buffer=this.bank;
@@ -74,8 +84,9 @@ export class ArenaFoley {
     panner.panningModel='equalpower';panner.distanceModel='inverse';
     panner.refDistance=4;panner.maxDistance=48;panner.rolloffFactor=.85;
     source.connect(filter).connect(gain);
-    if(ambient)gain.connect(this.direct);
-    else {gain.connect(panner);panner.connect(this.direct);panner.connect(room).connect(this.wet);}
+    const bus=important?this.direct:this.detail;
+    if(ambient)gain.connect(bus);
+    else {gain.connect(panner);panner.connect(bus);panner.connect(room).connect(this.wet);}
     const v={source,gain,panner,room,filter};
     source.onended=()=>{
       this.shots.delete(v);
@@ -90,7 +101,12 @@ export class ArenaFoley {
   }
   clear(tails=false){
     this.buybackTicks.clear();
+    this.eventTicks.clear();this.runeProgress.clear();
     if(!this.frame&&!this.shots.size&&!this.loops.size)return;
+    if(!tails){
+      this.detail.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.detail.gain.setTargetAtTime(1,this.ctx.currentTime,.02);
+    }
     for(const v of this.loops.values())this.stop(v);
     if(!tails){
       for(const v of this.shots)this.stop(v);
@@ -107,8 +123,10 @@ export class ArenaFoley {
   }
   private once(cue:Cue,where:Location|null,gain:number,rate:number,send:number,delay=0,important=false,rampTo?:number){
     const now=this.ctx.currentTime;
-    if(!this.bank||this.shots.size>=(important?49:39)){this.dropped++;return;}
-    const d=where?this.distance(where):0,v=this.voice(!where);
+    // A full burst of heavy fire still leaves six slots for direct reports.
+    const limit=important?(where?43:49):39;
+    if(!this.bank||this.shots.size>=limit){this.dropped++;return;}
+    const d=where?this.distance(where):0,v=this.voice(!where,important);
     const [first,length]=cues[cue];
     if(where)this.position(v.panner,where);
     v.filter.frequency.value=clamp(15800/(1+d*.076),3200,15800);
@@ -130,6 +148,53 @@ export class ArenaFoley {
     if(t-(this.last.get(key)??-10)<seconds)return false;
     this.last.set(key,t);return true;
   }
+  // A judgement needs a direct report in addition to its localised physical
+  // impact. A wide camera or a busy firefight must not bury it. Duck only
+  // machinery and incidental impacts, also in the recorded mix.
+  private report(cue:Cue,level:number,rate=1,delay=0){
+    const gain=this.detail.gain,t=this.ctx.currentTime;
+    gain.cancelScheduledValues(t);
+    gain.setTargetAtTime(.49,t,.012);
+    gain.setTargetAtTime(1,t+delay+.19,.072);
+    this.once(cue,null,level,rate,0,delay,true);
+  }
+  // The mechanical gate is cued before the first simulation frame.
+  // Keep it independent of the field loop, which is reset during pre-roll.
+  startGate(){
+    if(!this.bank)return false;
+    this.cancelGate();
+    const node=this.ctx.createBufferSource(),[first,length]=cues.launchGate;
+    this.gate=node;node.buffer=this.bank;node.connect(this.direct);
+    node.onended=()=>{node.disconnect();if(this.gate===node)this.gate=null;};
+    node.start(this.ctx.currentTime+.004,first/sampleRate,length/sampleRate);
+    return true;
+  }
+  cancelGate(){
+    this.gate?.stop();
+    this.gate=null;
+  }
+  private fresh(key:string,tick:number){
+    if(this.eventTicks.get(key)===tick)return false;
+    this.eventTicks.set(key,tick);
+    return true;
+  }
+  private structure(kind:'outpost'|'base',team:string|undefined){
+    if(team!=='red'&&team!=='blue')return null;
+    return (kind==='outpost'?this.frame?.outposts:this.frame?.bases)?.[team]??null;
+  }
+  private towerDown(team:string|undefined){
+    if(!this.allowed('outpost-down:'+team,.4))return;
+    this.reports.outposts++;
+    this.once('break',this.structure('outpost',team),.68,.8,.56,0,true);
+    this.report('towerDown',.94);
+  }
+  private openShell(team:string|undefined){
+    if(!this.allowed('shell:'+team,.44))return;
+    const where=this.structure('base',team);
+    this.once('release',where,.62,.78,.34,0,true);
+    this.once('lock',where,.57,1.02,.42,.27,true);
+    this.report('moduleLock',.48,.72,.1);
+  }
   play(e:MatchEvent){
     if(!this.bank)return;
     const actor=e.robot&&e.x===undefined?this.frame?.robots.find(r=>r.id===e.robot):null;
@@ -140,6 +205,41 @@ export class ArenaFoley {
     // mechanism is rate limited. Nearby impacts must not silence a teammate.
     const subTick=clamp((e.time??0)-e.tick*.05,0,.045)*.46;
     switch(e.type){
+      case 'rune_start':
+        this.runeProgress.delete(id);
+        if(this.fresh('rune-start:'+id,e.tick)){
+          this.once('slide',this.frame?.arena.rune??null,.36,.64,.28,0,true,1.52);
+          this.report('lock',.3,1.28,.13);
+        }
+        return;
+      case 'rune_hit':{
+        const arm=(e as MatchEvent&{arm?:number}).arm??0;
+        const key='rune:'+e.team+':'+arm+':'+id;
+        if(!this.fresh(key,e.tick))return;
+        const contact=e.x!==undefined&&e.y!==undefined?at:this.frame?.arena.rune??null;
+        this.once(arm%2?'runePlate1':'runePlate0',contact,e.valid?.92:.48,v,.39,subTick,!!e.valid);
+        if(e.valid){
+          this.reports.runeHits++;
+          this.runeProgress.add(e.team??id);
+          this.report('runeLit',own?.88:.65,1,subTick+.021);
+        }
+        return;
+      }
+      case 'rune_reset':
+        // The timer can replace a target every 2.5 s when nobody is
+        // shooting. Only losing a real streak needs a failure report.
+        if(this.runeProgress.delete(id))this.report('runeReset',.52);
+        return;
+      case 'rune_activated':{
+        if(!this.fresh('rune-on:'+id,e.tick))return;
+        this.runeProgress.delete(id);this.reports.runeActivations++;
+        const large=(e as MatchEvent&{mode?:string}).mode==='large';
+        const where=this.frame?.arena.rune??at;
+        this.once('release',where,.56,large?.72:1.04,.5,.026,true);
+        this.report('runeOn',large?1.02:.84,large?.81:1,.061);
+        if(large)this.once('tower3',where,.46,1.44,.42,.26,true);
+        return;
+      }
       case 'shot':{
         const heavy=e.role==='heavy'||e.role==='hero';
         if(e.robot)this.flywheels.set(e.robot,this.ctx.currentTime);
@@ -166,10 +266,43 @@ export class ArenaFoley {
         this.once(this.next('body'),at,.085+.60*k,v*(1.13-.33*k),.26);
         return;
       }
-      case 'destroy':case 'explosion':case 'outpost_destroyed':
-        if(!this.allowed('loss:'+id,.2))return;
-        this.once('break',at,1.02,.92*v,.63,0,true);
+      case 'destroy':{
+        if(!this.fresh('loss:'+id,e.tick))return;
+        this.reports.knockouts++;
+        if(e.robot)this.flywheels.delete(e.robot);
+        this.once('break',at,.62,.98*v,.49,0,true);
+        // Keep the radio cut-out short so first blood and multi-kill
+        // announcements can follow without a second voice underneath.
+        const front=own||!!this.pilot&&this.pilot===e.killer;
+        if(front||this.allowed('knockout-mix',.11))this.report('knockout',front?.98:.8,own?.83:1);
         return;
+      }
+      case 'explosion':
+        if(this.allowed('blast:'+id,.18))this.once('break',at,.82,.92*v,.55,0,true);
+        return;
+      case 'outpost_destroyed':
+        if(this.fresh('outpost-down:'+id,e.tick))this.towerDown(e.team);
+        return;
+      case 'outpost_rebuilt':{
+        const position=(e as MatchEvent&{position?:string}).position;
+        if(!this.fresh('rebuild:'+(position??id),e.tick))return;
+        const team=position?.split('_')[0]??e.team;
+        this.once('release',this.structure('outpost',team),.55,.91,.51,0,true);
+        this.report('rebuild',.84);
+        return;
+      }
+      case 'base_armor_opened':
+        this.openShell(e.team);return;
+      case 'finish':
+        if(e.reason==='base_destroyed'&&this.fresh('base-down',e.tick))this.report('towerDown',1.08,.69);
+        return;
+      case 'drone_strike':{
+        if(!e.valid||!this.allowed('drone-strike:'+e.drone,.075))return;
+        const target=this.structure(e.target==='base'?'base':'outpost',e.target_team);
+        this.once('runePlate1',target,.51,.71,.44);
+        this.once('hiss',target,.22,1.31,.25,.028);
+        return;
+      }
       case 'overheat':case 'remote_heal':
         if(this.allowed('vent:'+id,.52))this.once('hiss',at,own?.19:.10,.68*v,.19);
         return;
@@ -195,9 +328,11 @@ export class ArenaFoley {
       case 'ammo_delivered':case 'posture':case 'jump':
         if(this.allowed('latch:'+id,.20))this.once('lock',at,e.type==='jump'?.14:.26,1.08*v,.32);
         return;
-      case 'launcher_installed':case 'assembly_success':case 'outpost_rebuilt':
-      case 'base_armor_opened':case 'assembly_failed':case 'rune_activated':
-        this.once('release',at,.35,.87*v,.37,0,true);
+      case 'launcher_installed':case 'assembly_success':
+        if(this.fresh(e.type+':'+id,e.tick))this.report('moduleLock',.66,e.type==='launcher_installed'?.84:1);
+        return;
+      case 'assembly_failed':
+        if(this.allowed('assembly-fail:'+id,.38))this.report('runeReset',.55,.74);
         return;
     }
   }
@@ -231,6 +366,14 @@ export class ArenaFoley {
     if(this.frame===frame)return;
     if(this.frame&&(this.generation!==generation||frame.tick<this.frame.tick||frame.tick-this.frame.tick>20))this.clear();
     const dt=clamp((frame.time??0)-(this.frame?.time??frame.time??0),.025,.28);
+    // The older ruleset sets structure state without always emitting a
+    // separate judgement. Never infer a change from the first frame seen.
+    if(this.frame){
+      for(const team of ['red','blue'] as const){
+        if(this.frame.outposts?.[team]?.hp>0&&frame.outposts?.[team]?.hp<=0)this.towerDown(team);
+        if(this.frame.bases?.[team]?.armor_open===false&&frame.bases?.[team]?.armor_open)this.openShell(team);
+      }
+    }
     this.frame=frame;this.generation=generation;this.update++;
     const active: {robot:Robot;speed:number;score:number}[]=[];
     for(const r of frame.robots){

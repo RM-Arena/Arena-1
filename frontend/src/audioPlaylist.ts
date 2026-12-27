@@ -61,9 +61,14 @@ export function broadcastMusicCue(stage:AudioStage):BgmCue|null{
   return 'setup';
 }
 export function audibleEvents(events:MatchEvent[]){
-  const judged=events.filter(e=>['hit','base_hit','outpost_hit'].includes(e.type)&&e.x!==undefined&&e.y!==undefined);
+  const judged=events.filter(e=>['hit','base_hit','outpost_hit','rune_hit'].includes(e.type)&&e.x!==undefined&&e.y!==undefined);
   // The referee emits both a judged hit and a generic contact for the same projectile.
   // Keep the richer steel impact once, rather than adding a second dry tap over it.
-  return events.filter(e=>e.type!=='impact'||!judged.some(h=>h.tick===e.tick&&h.team===e.team&&
-    Math.abs(h.x!-e.x!)<.002&&Math.abs(h.y!-e.y!)<.002&&Math.abs((h.z??0)-(e.z??0))<.002));
+  return events.filter(e=>{
+    if(e.type==='impact')return !judged.some(h=>h.tick===e.tick&&h.team===e.team&&
+      Math.abs(h.x!-e.x!)<.002&&Math.abs(h.y!-e.y!)<.002&&Math.abs((h.z??0)-(e.z??0))<.002);
+    // A credited drone strike already has its primary tower/body impact.
+    if(e.type==='drone_strike'&&e.drone)return !judged.some(h=>h.tick===e.tick&&h.drone===e.drone);
+    return true;
+  });
 }

@@ -1,5 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
 function compile(name,imports={},extras={}){
+ if(name==='media')imports={'./recordingLayers':{},...imports};
  const source=fs.readFileSync(path.join(__dirname,'../frontend/src/'+name+'.ts'),'utf8');
  const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const scope={exports:{},require:n=>{if(!(n in imports))throw new Error('Unexpected import '+n);return imports[n];},Float32Array,Map,Set,Math,Promise,Error,window:{setTimeout:()=>0},...extras};vm.runInNewContext(code,scope);return scope.exports;
@@ -346,7 +347,7 @@ test('packed field sounds are decodable mono PCM and every cue falls inside the 
  const {sampleRate,cues,bankId}=compile('foleyCues');
  const bytes=fs.readFileSync(path.resolve(__dirname,'../frontend/public/assets/audio/match-foley.wav'));
  assert.equal(bankId,require('node:crypto').createHash('sha256').update(bytes).digest('hex').slice(0,16));
- assert.equal(Object.keys(cues).length,35);
+ assert.equal(Object.keys(cues).length,45);
  assert.ok(!('cheer' in cues)&&!('hall' in cues));
  assert.equal(bytes.toString('ascii',0,4),'RIFF');
  assert.equal(bytes.readUInt16LE(20),1);assert.equal(bytes.readUInt16LE(22),1);
@@ -366,21 +367,90 @@ test('packed field sounds are decodable mono PCM and every cue falls inside the 
  assert.equal(at+2*(end+640),bytes.length,'no additional track remains at the end of the file');
 });
 
-test('an empty arena is silent and scoring events trigger only their mechanical sound',async()=>{
+test('empty fields are silent; field impact and referee signals have distinct, non-verbal cues',async()=>{
  const a=harness();await a.enable();await flush();
  const {cues,sampleRate}=compile('foleyCues');
  a.field({status:'running',tick:1,time:.05,arena:{width:28,height:15},robots:[]});
  assert.equal(a.diagnostics.foley.loops,0);
- for(const type of ['destroy','explosion','outpost_destroyed','assembly_success','rune_activated']){
+ const events=[
+  [{type:'destroy',robot:'blue-7'},['break','knockout']],
+  [{type:'explosion'},['break']],
+  [{type:'outpost_destroyed',team:'blue'},['break','towerDown']],
+  [{type:'outpost_rebuilt',team:'blue'},['release','rebuild']],
+  [{type:'assembly_success'},['moduleLock']],
+  [{type:'assembly_failed'},['runeReset']],
+  [{type:'rune_activated',mode:'small'},['release','runeOn']],
+  [{type:'rune_activated',mode:'large'},['release','runeOn','tower3']],
+  [{type:'base_armor_opened'},['release','lock','moduleLock']],
+  [{type:'finish',reason:'base_destroyed'},['towerDown']]
+ ];
+ for(const [i,[event,expected]] of events.entries()){
   a.context.advance(5);
   const before=a.context.sources.length;
-  a.foley.play({type,tick:100,x:3,y:4,z:.45});
-  const sounds=a.context.sources.slice(before);
-  assert.equal(sounds.length,1,type);
-  const expected=type==='assembly_success'||type==='rune_activated'?'release':'break';
-  assert.equal(sounds[0].started.offset,cues[expected][0]/sampleRate);
+  a.play({...event,tick:i+2,x:3,y:4,z:.45});
+  assert.deepEqual(a.context.sources.slice(before).map(n=>n.started.offset),expected.map(k=>cues[k][0]/sampleRate),event.type);
  }
+ assert.equal(a.diagnostics.foley.knockouts,1);
+ assert.equal(a.diagnostics.foley.runeActivations,2);
+ assert.equal(a.diagnostics.foley.outposts,1);
  a.disable();
+});
+
+test('rune target hit, confirmation, lost streak and activation follow referee decisions exactly once',async()=>{
+ const a=harness();await a.enable();await flush();
+ const {cues,sampleRate}=compile('foleyCues');
+ const played=()=>a.context.sources.map(n=>Object.keys(cues).find(k=>n.started.offset===cues[k][0]/sampleRate));
+ const contact={type:'rune_hit',team:'red',robot:'red-3',arm:1,x:14,y:7.5,z:2.3,tick:440,valid:true};
+ const generic={...contact,type:'impact'};
+ const reset={type:'rune_reset',team:'red',tick:442};
+ a.play(reset);assert.deepEqual(played(),[]);
+ for(const e of audibleEvents([contact,generic,contact]))a.play(e);
+ assert.deepEqual(played(),['runePlate1','runeLit']);
+ a.play({...contact,arm:2,valid:false,tick:441});
+ a.play(reset);a.play({...reset,tick:490});
+ assert.deepEqual(played(),['runePlate1','runeLit','runePlate0','runeReset']);
+ a.play({...contact,arm:2,tick:499});
+ const done={type:'rune_activated',team:'red',mode:'large',tick:499};
+ a.play(done);a.play(done);a.play({...reset,tick:550});
+ assert.deepEqual(played().slice(-5),['runePlate0','runeLit','release','runeOn','tower3']);
+ assert.equal(a.diagnostics.foley.runeHits,2);assert.equal(a.diagnostics.foley.runeActivations,1);
+ a.field(null);a.play(contact);assert.equal(a.diagnostics.foley.runeHits,3);
+});
+
+test('paired drone reports and structure transitions do not double a judged hit',async()=>{
+ const a=harness();await a.enable();await flush();
+ const tower={type:'outpost_hit',team:'red',target_team:'blue',robot:'red-6',drone:'red-6-d1',x:9,y:5,z:1,tick:1};
+ const contact={type:'drone_strike',team:'red',target_team:'blue',target:'outpost',drone:'red-6-d1',valid:true,tick:1};
+ assert.equal(audibleEvents([contact,tower]).length,1);
+ assert.equal(audibleEvents([contact,{...tower,drone:'red-6-d2'}]).length,2);
+ const f={status:'running',tick:0,time:0,arena:{width:28,height:15},robots:[],outposts:{blue:{hp:5,x:8,y:7}}};
+ const down={...f,tick:1,time:.05,outposts:{blue:{hp:0,x:8,y:7}}};
+ a.field(f,'test');a.play({type:'outpost_destroyed',team:'blue',tick:1});a.field(down,'test');
+ assert.equal(a.diagnostics.foley.outposts,1);
+ a.field(f,'other');a.field(down,'other');
+ assert.equal(a.diagnostics.foley.outposts,2);
+ a.field(f,'other');a.field({...down,tick:78},'other');
+ assert.equal(a.diagnostics.foley.outposts,2);
+});
+
+test('the match gate uses the mechanical bank; a mute or a fresh round cuts its tail',async()=>{
+ const a=harness();await a.enable();await flush();
+ const {cues,sampleRate}=compile('foleyCues');
+ a.countdown(0);const node=a.context.sources.at(-1);assert.equal(node.started.offset,cues.launchGate[0]/sampleRate);
+ a.countdown(0);assert.notEqual(a.context.sources.at(-1),node);assert.ok('stopped' in node);
+ a.disable();assert.ok('stopped' in a.context.sources.at(-1));
+});
+
+test('dense fire leaves priority slots for knockout and rune judgements',async()=>{
+ const a=harness();await a.enable();await flush();
+ const {cues,sampleRate}=compile('foleyCues');
+ for(let i=0;i<60;i++)a.play({type:'shot',role:'heavy',robot:'red-'+i,tick:200,x:10,y:7});
+ assert.ok(a.diagnostics.foley.dropped>0);
+ a.play({type:'destroy',robot:'red-3',killer:'blue-7',tick:200,x:12,y:7});
+ a.play({type:'rune_activated',team:'blue',tick:200,x:14,y:7});
+ const offsets=a.context.sources.map(s=>s.started?.offset);
+ for(const cue of ['knockout','runeOn'])assert.ok(offsets.includes(cues[cue][0]/sampleRate));
+ assert.ok(a.diagnostics.foley.active<=49);
 });
 
 test('different robots can fire on the same tick, with distinct non-repeating mechanical layers',async()=>{
