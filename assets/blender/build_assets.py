@@ -191,91 +191,6 @@ def drone():
     export('robot-aerial')
 
 
-def base():
-    reset();root=empty("Base")
-    cyl('BasePedestal',.94,.2,(0,0,.1),DARK,root,vertices=6)
-    cyl('ArmorTower',.49,.65,(0,0,.56),PRIMARY,root,vertices=6)
-    for i in range(3):
-        a=i*math.tau/3
-        plate=box('ArmorPlate',(.18,.05,.13),(.42*math.cos(a),.42*math.sin(a),.6),WHITE,root,.006);plate.rotation_euler[2]=a-math.pi/2
-    cyl('TopSensor',.09,.12,(0,0,1.05),GLOW,root,vertices=12)
-    beam('CrownSupport',(0,0,.85),(0,0,1.15),.06,STEEL,root)
-    export('base')
-
-
-def outpost():
-    reset();root=empty('Outpost');rotor=empty('ArmorRotor',root)
-    cyl('Pedestal',.3,.3,(0,0,.15),DARK,root)
-    cyl('Shaft',.08,.8,(0,0,.6),STEEL,root)
-    for i in range(3):
-        a=i*math.tau/3
-        plate=box('ArmorPlate',(.16,.055,.14),(.28*math.cos(a),.28*math.sin(a),.8),PRIMARY,rotor,.008);plate.rotation_euler[2]=a-math.pi/2
-        beam('Arm',(0,0,.8),(.28*math.cos(a),.28*math.sin(a),.8),.035,STEEL,rotor)
-    cyl('Sensor',.045,.1,(0,0,1.05),GLOW,root)
-    export('outpost')
-
-
-def arena(name,arena):
-    reset();root=empty("Arena")
-    concrete=mat("WorkshopConcrete",(.075,.105,.12),.16,.82)
-    floor=box("CompetitionFloor",(arena['width'],arena['height'],.2),(0,0,-.13),concrete,root,0)
-    box("Foundation",(arena['width']+1,arena['height']+1,.5),(0,0,-.5),DARK,root,.12)
-    for x in range(-int(arena['width']/2),int(arena['width']/2)+1,2):box("GridLine",(.012,arena['height'],.006),(x,0,-.026),STEEL,root,0)
-    for y in range(-int(arena['height']/2),int(arena['height']/2)+1,2):box("GridLine",(arena['width'],.012,.006),(0,y,-.026),STEEL,root,0)
-    for wall in arena['obstacles']:
-        x,y=wall['x']+wall['w']/2-arena['width']/2,arena['height']/2-wall['y']-wall['h']/2
-        box("CoverCollider",(wall['w'],wall['h'],wall['height']),(x,y,wall['height']/2),DARK,root,.055)
-        box("CoverTop",(wall['w']+.05,wall['h']+.05,.06),(x,y,wall['height']+.03),STEEL,root,.015)
-        for d in [-1,1]:
-            box("WarningStrip",(wall['w']*.7,.06,.04),(x,y+d*wall['h']/2,wall['height']+.075),AMBER,root,.005)
-        for z in [.3,.75,1.2]:
-            if z<wall['height']:box("Reinforcement",(wall['w']+.08,wall['h']+.08,.05),(x,y,z),STEEL,root,.01)
-    for t in arena['terrain']:
-        x,y=t['x']+t['w']/2-arena['width']/2,arena['height']/2-t['y']-t['h']/2
-        if t['kind']=='platform':
-            box("RaisedDeck",(t['w'],t['h'],t['elevation']),(x,y,t['elevation']/2-.01),DARK,root,.03)
-            box("DeckSurface",(t['w'],t['h'],.04),(x,y,t['elevation']-.02),STEEL,root,0)
-            for xx in [-t['w']/2,t['w']/2]:box("DeckMarker",(.055,t['h'],.015),(x+xx,y,t['elevation']+.009),AMBER,root,0)
-        elif t['kind']=='ramp':
-            x0,x1=t['x']-arena['width']/2,t['x']+t['w']-arena['width']/2;y0,y1=arena['height']/2-t['y'],arena['height']/2-t['y']-t['h']
-            z0,z1=(0,t['elevation']) if t['direction']>0 else (t['elevation'],0)
-            mesh=bpy.data.meshes.new('RampMesh');mesh.from_pydata([(x0,y0,z0),(x1,y0,z1),(x1,y1,z1),(x0,y1,z0),(x0,y0,-.02),(x1,y0,-.02),(x1,y1,-.02),(x0,y1,-.02)],[],[(0,1,2,3),(4,7,6,5),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)])
-            obj=bpy.data.objects.new('AccessRamp',mesh);bpy.context.collection.objects.link(obj);finish(obj,'AccessRamp',STEEL,root)
-            for i in range(1,10):
-                xx=x0+(x1-x0)*i/10;zz=z0+(z1-z0)*i/10
-                bar=box("RampGrip",(.06,t['h']*.93,.02),(xx,y,zz+.013),DARK,root,0);bar.rotation_euler[1]=-math.atan2(z1-z0,x1-x0)
-        else:
-            box("TractionZone",(t['w'],t['h'],.02),(x,y,-.012),DARK,root,0)
-            for i in range(10):box("TractionGrate",(t['w'],.05,.015),(x,y-t['h']/2+t['h']*i/10,.001),STEEL,root,0)
-    for y in [-arena['height']/2-.1,arena['height']/2+.1]:
-        box('SafetyFence',(arena['width'],.12,2.4),(0,y,1.2),DARK,root)
-        for x in range(-int(arena['width']/2),int(arena['width']/2)+1,2):box('FencePost',(.08,.16,2.4),(x,y,1.2),STEEL,root)
-    for x in [-arena['width']/2-.1,arena['width']/2+.1]:box('LowEndBarrier',(.12,arena['height'],.4),(x,0,.2),DARK,root)
-    for team,pos in arena['pads'].items():
-        x,y=pos[0]-arena['width']/2,arena['height']/2-pos[1]
-        box('Helipad',(1.2,1.2,.035),(x,y,.018),STEEL,root)
-        box('PadH',(.08,.8,.008),(x,y,.04),WHITE,root,0)
-        for xx in [-.25,.25]:box('PadH',(.08,.8,.008),(x+xx,y,.04),WHITE,root,0)
-    # Supply stations, energy units and technology core proxies remain outside
-    # weapon armor; they are semantic interactions rather than destructible props.
-    for zone in arena['zones']:
-        x,y=zone['x']-arena['width']/2,arena['height']/2-zone['y']
-        if zone['kind']=='resource':
-            for xx in [-.1,.1]:cyl('EnergyUnit',.0475,.15,(x+xx,y,.075),AMBER,root,vertices=12)
-        if zone['kind']=='assembly':
-            box('TechnologyCore',(.3,.3,.25),(x,y,.8),STEEL,root)
-            box('CoreOpening',(.15,.025,.15),(x-.16,y,.8),GLOW,root)
-    # The floor is tilted 1.5 degrees from the centerline toward each long edge.
-    # Transform the substrate and field fixtures consistently with engine datum.
-    for obj in list(bpy.context.scene.objects):
-        if obj.type=='MESH' and obj.parent==root:
-            for vertex in obj.data.vertices:
-                world=obj.matrix_world@vertex.co
-                world.z+=(arena['height']/2-abs(world.y))*math.tan(math.radians(arena['floor_slope_deg']))
-                vertex.co=obj.matrix_world.inverted()@world
-    export('map-'+name)
-
-
 exec((SOURCE/'chapter4.py').read_text(),globals())
 exec((SOURCE/'robot_specs.py').read_text(),globals())
 exec((SOURCE/'season2027.py').read_text(),globals())
@@ -285,10 +200,10 @@ exec((SOURCE/'referee_hardware.py').read_text(),globals())
 exec((SOURCE/'running_gear.py').read_text(),globals())
 exec((SOURCE/'robot_bodywork.py').read_text(),globals())
 exec((SOURCE/'robot_surfaces.py').read_text(),globals())
-# RMUC_ASSETS=legacy,robots,structures,map limits a development rebuild; default builds all.
+# RMUC_ASSETS=roles,robots,structures,map limits a development rebuild; default builds all.
 # RMUC_ASSETS=season2027 (or robots2027 / map2027) builds only the RMUC 2027 assets.
 import os
-PARTS=set(filter(None,os.environ.get('RMUC_ASSETS','legacy,robots,structures,map').split(',')))
+PARTS=set(filter(None,os.environ.get('RMUC_ASSETS','roles,robots,structures,map').split(',')))
 chapter4_materials()
 if PARTS & {'season2027', 'structures', 'base2027'}:
     exec((SOURCE/'base2027.py').read_text(), globals())
@@ -301,7 +216,7 @@ if PARTS & {'season2027', 'structures', 'mechanisms2027'}:
     outpost_2027()
     rune_2027()
 if PARTS&{'season2027','robots2027','map2027'}:season2027_assets()
-if 'legacy' in PARTS:
+if 'roles' in PARTS:
     for role in CONFIG['specs']:robot(role)
 if 'robots' in PARTS:
     BUILDING_ROBOT=True
@@ -317,7 +232,6 @@ if 'structures' in PARTS or 'units' in PARTS:
 if 'map' in PARTS:
     for name,data in CONFIG['maps'].items():
         if data.get('season')=='2027':chapter4_2027_arena(data)
-        elif data.get('layout_revision'):chapter4_arena(data)
-        else:arena(name,data)
+        else:chapter4_arena(data)
 manifest={'author':'RMUC Arena procedural Blender source','units':'meters','forward':'+X','format':'glTF 2.0 GLB','assets':sorted(p.name for p in OUT.glob('*.glb'))}
 (OUT/'manifest.json').write_text(json.dumps(manifest,indent=2))

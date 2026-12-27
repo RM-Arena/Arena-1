@@ -58,7 +58,7 @@ export interface Metadata {battle_settings?:Record<string,number>;save_mp4?:bool
   skins?:Record<TeamId,Record<string,RobotSkin>>}
 export interface Prematch {stage:'self_check'|'countdown';remaining:number;duration:number}
 export interface ServerState {frame:Frame;revision:number;paused:boolean;speed:number;error:string|null;metadata:Metadata|null;sandbox:string;match_id:string|null;events:MatchEvent[];diagnostics?:MatchEvent[];busy:boolean;prematch?:Prematch|null;strategy_version?:string|null}
-export interface Replay {format:'rmuc-replay-v1'|'rmuc-replay-v2'|'rmuc-replay-v3'|'rmuc-replay-v4';static?:Partial<Frame>;metadata:Metadata;frames:Frame[];actions:unknown[];diagnostics:MatchEvent[];result:{policy_lags?:number;runtime_warnings?:number;winner:TeamId|null;reason:string;time:number;digest:string;policy_errors:number}}
+export interface Replay {format:'rmuc-replay-v2'|'rmuc-replay-v3'|'rmuc-replay-v4';static?:Partial<Frame>;metadata:Metadata;frames:Frame[];actions:unknown[];diagnostics:MatchEvent[];result:{policy_lags?:number;runtime_warnings?:number;winner:TeamId|null;reason:string;time:number;digest:string;policy_errors:number}}
 export interface CatalogEntry{name:string;version:string;mode:ControlMode;season?:Season;robot?:number;model_name?:string;role?:Role;preset?:{id:'balanced'|'assault'|'guard';name:string;description:string};team_lineup?:TeamLineup;agent?:AgentInfo;display_name?:string}
 // Display sidecars of a submission (rmuc_arena/showcase.py): the upload questionnaire and the agent-written showcase.json.
 export type Tactic='balanced'|'assault'|'siege'|'guard'|'economy';

@@ -44,7 +44,6 @@ def main():
     args = parser.parse_args()
     if not args.skip_build:
         run("cargo", "build", "--locked", "--release", "--manifest-path", "simulation/Cargo.toml")
-        run("cargo", "build", "--locked", "--release", "--manifest-path", "legacy/v2/simulation/Cargo.toml")
         run("bun", "run", "build")
     stage = ROOT / "build/desktop-runtime"
     if stage.exists():
@@ -63,7 +62,7 @@ def main():
     run("uv", "pip", "install", "--python", python, "--break-system-packages", "--require-hashes", "-r", requirements)
     app = stage / "app"
     app.mkdir()
-    for directory in ("rmuc_arena", "config", "examples", "docs", "scripts", "legacy/v2/config"):
+    for directory in ("rmuc_arena", "config", "examples", "docs", "scripts"):
         for filename in app_files(directory):
             source = ROOT / filename
             if source.suffix == ".pyc" or "__pycache__" in source.parts or filename.endswith(".test.cjs"):
@@ -93,10 +92,9 @@ def main():
         "  '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-movflags', '+faststart', str(pathlib.Path(temporary)/'smoke.mp4')], check=True)\n"
         "print('Bundled H.264/AAC MP4 encoder OK')", app / "third_party_licenses/ffmpeg")
     executable = "rmuc-sim.exe" if os.name == "nt" else "rmuc-sim"
-    for engine in ("simulation", "legacy/v2/simulation"):
-        target = app / engine / "target/release" / executable
-        target.parent.mkdir(parents=True)
-        shutil.copy2(ROOT / engine / "target/release" / executable, target)
+    engine = Path("simulation/target/release") / executable
+    (app / engine).parent.mkdir(parents=True)
+    shutil.copy2(ROOT / engine, app / engine)
     # Includes the original frontend assets byte for byte; no desktop-specific
     # texture compression, model simplification or reduced renderer settings.
     manifest = {str(p.relative_to(app)).replace(os.sep, "/"): hashlib.sha256(p.read_bytes()).hexdigest()
@@ -105,16 +103,15 @@ def main():
     print(f"Desktop runtime ready: {stage}", flush=True)
     run(python, "-B", "-X", "utf8", "-c", "import fastapi, uvicorn, httpx; print('Bundled Python dependencies OK')")
     subprocess.run([str(python), "-B", "-X", "utf8", "-c",
-                    "import json\nfrom rmuc_arena.engine import Match\nfrom rmuc_arena.paths import ROOT\n"
+                    "from rmuc_arena.engine import Match\n"
                     "from rmuc_arena.strategy_sources import ASTRA_PATH\n"
                     "from rmuc_arena.submissions import load_submission\n"
                     "assert load_submission(ASTRA_PATH)[0]['team_lineup'] == {'1':2712,'3':305,'4':305,'6':2763,'7':2772}\n"
-                    "legacy_maps = json.loads((ROOT/'legacy/v2/config/rules.json').read_text(encoding='utf-8'))['maps']\n"
-                    "for options in ({}, {'replay_version': 2, 'map_name': next(iter(legacy_maps))}):\n"
-                    " with Match(duration=1, **options) as match:\n"
-                    "  assert match.snapshot()['engine'] == 'rust'\n"
-                    "print('Current and historical bundled engines OK')"],
-                   cwd=app, env={**os.environ, "RMUC_RESOURCE_ROOT": str(app)}, check=True)
+                    "for name in ('rmuc2026', 'rmuc2027'):\n"
+                    " with Match(duration=1, map_name=name) as match:\n"
+                    "  assert match.snapshot()['engine'] == 'rust' and match.arena['name'] == name\n"
+                    "print('Bundled Rust engine OK for both seasons')"],
+                   cwd=app, env={**os.environ, "RMUC_RESOURCE_ROOT": str(app), "RMUC_SIM_BINARY": str(app / engine)}, check=True)
 
 
 if __name__ == "__main__":

@@ -46,7 +46,6 @@ def main():
         run("uv", "sync", "--locked")
         run("bun", "install", "--frozen-lockfile")
         run("cargo", "build", "--locked", "--release", "--manifest-path", "simulation/Cargo.toml")
-        run("cargo", "build", "--locked", "--release", "--manifest-path", "legacy/v2/simulation/Cargo.toml")
         run("bun", "run", "build")
         if args.docker:
             run("docker", "build", "-t", "rmuc-arena-policy:0.5", "-f", "sandbox/Dockerfile", ".")

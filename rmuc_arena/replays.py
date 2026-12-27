@@ -87,23 +87,23 @@ def write_replay(path, metadata, frames, actions, diagnostics, result):
 
 def verify_replay(path):
     replay = json.loads(Path(path).read_text(encoding="utf-8"))
-    if replay.get("format") not in ("rmuc-replay-v1", "rmuc-replay-v2", "rmuc-replay-v3", "rmuc-replay-v4"):
+    if replay.get("format") in ("rmuc-replay-v1", "rmuc-replay-v2"):
+        raise ValueError(
+            f"{replay['format']} verification requires the original Arena version. "
+            "Use 'replay info' to inspect the saved metadata."
+        )
+    if replay.get("format") not in ("rmuc-replay-v3", "rmuc-replay-v4"):
         raise ValueError("Unsupported replay format")
     if replay["format"]=="rmuc-replay-v4":
         replay["frames"]=[{**replay["static"],**frame} for frame in replay["frames"]]
     meta = replay["metadata"]
-    if replay["format"] == "rmuc-replay-v1":
-        from .legacy_engine import Match as ReplayEngine
-    else:
-        ReplayEngine = Match
-    options = {"replay_version":2} if replay["format"]=="rmuc-replay-v2" else {"lineups":meta["lineups"]} if meta.get("lineups") else {}
+    options = {"lineups": meta["lineups"]} if meta.get("lineups") else {}
     if meta.get("battle_settings"):
         options["battle_settings"] = meta["battle_settings"]
     if meta.get("training_scenario") is not None:
         options["training_scenario"] = meta["training_scenario"]
-    match = ReplayEngine(meta["seed"], meta["duration"], meta["map"], **options)
-    try:
-        if replay["format"] in ("rmuc-replay-v2", "rmuc-replay-v3", "rmuc-replay-v4") and meta.get("engine_hash") != match.snapshot().get("engine_hash"):
+    with Match(meta["seed"], meta["duration"], meta["map"], **options) as match:
+        if meta.get("engine_hash") != match.snapshot().get("engine_hash"):
             raise ValueError("Replay was recorded with a different Rust engine build")
         if len(replay["frames"]) != len(replay["actions"]) + 1:
             raise ValueError("Frame/action count mismatch")
@@ -124,11 +124,7 @@ def verify_replay(path):
                 frame = match.snapshot()
             if canonical(frame) != canonical(replay["frames"][i]):
                 raise ValueError(f"Replay diverges at tick {i}")
-        if match.digest() != replay["result"]["digest"]:
+        digest = match.digest()
+        if digest != replay["result"]["digest"]:
             raise ValueError("Final digest mismatch")
-        result = {"verified_ticks": len(replay["actions"]), "digest": match.digest(), "winner": match.winner}
-        return result
-
-    finally:
-        if hasattr(match, "close"):
-            match.close()
+        return {"verified_ticks": len(replay["actions"]), "digest": digest, "winner": match.winner}

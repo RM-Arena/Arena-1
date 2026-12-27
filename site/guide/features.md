@@ -286,15 +286,16 @@ python scripts/install_music.py "D:/music/mvp.mp3" --slot mvp
 | 视频录像 | 当时选定镜头和界面的画面与音轨 | 在播放器中观看和分享 |
 | 数值重演校验 | 用记录的动作重新运行匹配引擎 | 检查重演结果，需要相同规则与仿真构建 |
 
-在“比赛与回放”中选择记录可加载、导出或删除，也可以导入本地回放文件。删除数据前请保留想长期保存的导出副本。当前 v4 回放复用静态场景数据，桌面包保留历史素材与 v2 引擎用于兼容。
+在“比赛与回放”中选择记录可加载、导出或删除，也可以导入本地回放文件。删除数据前请保留想长期保存的导出副本。播放器可直接显示 v2、v3 和 v4 文件中保存的快照。当前 v4 回放复用静态场景数据。
 
-源码环境中可执行：
+在源码环境中，可以查看比赛信息，或用匹配的引擎验证 v3、v4 回放。
 
 ```sh
-uv run python -m rmuc_arena verify-replay path/to/match.json
+uv run python -m rmuc_arena replay info path/to/match.json
+uv run python -m rmuc_arena replay verify path/to/match.json
 ```
 
-**能够播放旧回放，不等于能用当前引擎通过数值重演。** 2026 回放也不会因为你当前选择 2027 而更换比赛规则。
+v1 和 v2 的数值重演需要录制时的旧版程序。回放使用比赛当时的赛季规则，与当前选择的赛季无关。
 
 ## 画面不流畅时怎样排查 {#performance}
 

@@ -41,9 +41,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: |
-            simulation
-            legacy/v2/simulation
+          workspaces: simulation
       - run: uv sync --locked
       - run: bun install --frozen-lockfile
       - run: bun run desktop:prepare

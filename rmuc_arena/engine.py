@@ -36,12 +36,9 @@ def binary_path():
 
 
 class Match:
-    def __init__(self, seed=42, duration=420, map_name="rmuc2026", replay_version=None, lineups=None, battle_settings=None, training_scenario=None):
+    def __init__(self, seed=42, duration=420, map_name="rmuc2026", *, lineups=None, battle_settings=None, training_scenario=None):
         self.lock = threading.RLock()
-        binary = ROOT / "legacy/v2/simulation/target/release" / ("rmuc-sim.exe" if os.name == "nt" else "rmuc-sim") if replay_version == 2 else binary_path()
-        if not binary.is_file():
-            raise RuntimeError("Build legacy/v2/simulation/Cargo.toml to verify a v2 replay")
-        self.process = subprocess.Popen([str(binary)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        self.process = subprocess.Popen([str(binary_path())], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=subprocess.DEVNULL)
         self.closed = False
         self._responses = queue.Queue()
@@ -54,8 +51,7 @@ class Match:
             self._static = {key: self._frame[key] for key in STATIC_FRAME_KEYS if key in self._frame}
             # The latest compact step's JSON, for callers that store frames without static fields.
             self.raw_frame = None
-            rule_path = ROOT / "legacy/v2/config/rules.json" if replay_version == 2 else ROOT / "config/rules.json"
-            expected = hashlib.sha256(rule_path.read_bytes()).hexdigest()
+            expected = hashlib.sha256((ROOT / "config/rules.json").read_bytes()).hexdigest()
             if self._frame.get("rules_hash") != expected:
                 raise RuntimeError("Rust engine contains old rules; rebuild simulation/Cargo.toml")
         except BaseException:
@@ -115,7 +111,7 @@ class Match:
     def step(self, commands):
         frame, line = self._request({"op": "step", "commands": commands, "static": False}, raw=True)
         if any(key in frame for key in STATIC_FRAME_KEYS):
-            # Engines without compact steps (legacy v2) still send whole frames.
+            # A full snapshot already contains the static fields.
             self._frame, self.raw_frame = frame, None
         else:
             # Restore the static fields, shared between frames, in the engine's sorted key order.

@@ -21,7 +21,7 @@ macOS 已安装 Blender 时也可以使用 `/Applications/Blender.app/Contents/M
 
 29 款内置整机和 3 款独立无人机由 `blender/robot_specs.py`、`blender/season2027.py` 和共享构建脚本生成。配置中的 `robot_designs[*].asset` 指向对局加载的 GLB。[2027 检录说明](../docs/ROBOT_INSPECTION_2027.md) 列出对应条款、尺寸和检查边界。
 
-增量构建可指定 `RMUC_ASSETS=robots,structures,map`。机器人可用 `RMUC_ROBOTS=2,3` 筛选。省略变量时执行完整构建。旧版文件留给历史回放。
+增量构建可指定 `RMUC_ASSETS=robots,structures,map`。机器人可用 `RMUC_ROBOTS=2,3` 筛选。`RMUC_ASSETS=roles` 单独生成按兵种加载的通用模型。省略变量时执行完整构建。历史回放仍按文件中记录的路径读取旧版 GLB。
 
 - 工程和重装的机械臂由 `ArmSlew`、三级 `ArmMastStage`、`ArmLift`、四级 `ArmSlide_*`、`ArmReach`、`ArmWristYaw/Pitch/Roll` 和 `GripperJaw_0/1` 驱动。第二只臂使用 `Aux_` 前缀。`GraspDatum` 标出实际工具末端。
 - 双轮足：`LegRF/RB/LF/LB_Upper/Lower` 和 `Wheel_0/1`；五连杆几何保存在 GLB 的 `leg_geometry` extras 中，前端按腿长解算。

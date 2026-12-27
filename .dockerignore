@@ -5,7 +5,6 @@ workspaces
 submissions
 replays
 tests
-web
 __pycache__
 *.webm
 .venv
@@ -13,4 +12,3 @@ __pycache__
 assets
 frontend
 simulation
-legacy

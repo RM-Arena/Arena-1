@@ -28,11 +28,11 @@ def collect(root, output):
     for manifest in [*modules.glob("*/package.json"), *modules.glob("@*/*/package.json")]:
         info = json.loads(manifest.read_text(encoding="utf-8"))
         package("javascript", info["name"], info["version"], manifest.parent, info.get("license"))
-    for manifest in ("simulation/Cargo.toml", "legacy/v2/simulation/Cargo.toml"):
-        metadata = json.loads(subprocess.check_output(["cargo", "metadata", "--locked", "--format-version", "1", "--manifest-path", manifest], cwd=root))
-        for info in metadata["packages"]:
-            if info["source"] is not None:
-                package("rust", info["name"], info["version"], Path(info["manifest_path"]).parent, info.get("license"))
+    metadata = json.loads(subprocess.check_output(
+        ["cargo", "metadata", "--locked", "--format-version", "1", "--manifest-path", "simulation/Cargo.toml"], cwd=root))
+    for info in metadata["packages"]:
+        if info["source"] is not None:
+            package("rust", info["name"], info["version"], Path(info["manifest_path"]).parent, info.get("license"))
     output.mkdir(parents=True, exist_ok=True)
     (output / "index.json").write_text(json.dumps(records, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Dependency license records retained: {len(records)}", flush=True)
