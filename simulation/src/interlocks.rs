@@ -1,7 +1,12 @@
 //! Internal clearances are evaluated in the robot frame, before the new pose
 //! is sent to the collider, telemetry, gripper and muzzle solution. Rapier
 //! does not collide two parts of a compound collider with one another.
-use super::{approach, physics::arm_points, turn, Robot, Value};
+use super::{
+    approach,
+    hardware::{ArmSpec, Hardware},
+    physics::arm_points,
+    turn, Robot,
+};
 use rapier3d::math::Vector;
 use rapier3d::parry::{
     query::{details::closest_points_segment_segment, ClosestPoints},
@@ -60,10 +65,10 @@ impl Link {
 
 /// Stem, beam and end effector. The fingers are separated across the tool
 /// axis. Account for roll when they are spread far enough to pass a neighbour.
-fn links(arm: &Value, joints: &Joints, load: bool) -> [Link; 7] {
+fn links(arm: &ArmSpec, joints: &Joints, load: bool) -> [Link; 7] {
     let [tail, shoulder, wrist, tip] = arm_points(arm, joints);
     let mut lower = shoulder;
-    lower.z = arm["base_m"][2].as_f64().unwrap_or(0.245);
+    lower.z = arm.base_m[2];
     let mut upper = shoulder;
     // The post is wide sideways, but only the 21 mm shoe sits above the
     // boom. Inset the capsule ends so a depressed muzzle clears the stowed
@@ -91,7 +96,8 @@ fn links(arm: &Value, joints: &Joints, load: bool) -> [Link; 7] {
 }
 
 fn carrying(r: &Robot, second: bool) -> bool {
-    r.unit_pickup
+    r.arms
+        .unit_pickup
         .as_ref()
         .is_some_and(|p| p.held && p.arm == second as u32 && p.stage != "stowing")
 }
@@ -163,7 +169,7 @@ fn clear_body(segments: &[Link; 7], heavy: bool, bays: usize) -> bool {
 }
 
 fn installed(r: &Robot) -> bool {
-    matches!(r.launcher.as_str(), "fitted" | "installed")
+    matches!(r.weapon.launcher.as_str(), "fitted" | "installed")
 }
 
 /// Rotate the boom into launcher coordinates. The barrel, the wide sensor on
@@ -209,20 +215,20 @@ fn hits_gun(parts: &[Link; 7], z: f64, yaw: f64, pitch: f64) -> bool {
     false
 }
 
-pub(super) fn gun_clear(d: &Value, r: &Robot, yaw: f64, pitch: f64) -> bool {
+pub(super) fn gun_clear(d: &Hardware, r: &Robot, yaw: f64, pitch: f64) -> bool {
     if r.role != "heavy" {
         return true;
     }
-    for second in [false, true].into_iter().take(r.arm_count as usize) {
-        let arm = &d[if second { "arm2" } else { "arm" }];
+    for second in [false, true].into_iter().take(r.arms.arm_count as usize) {
+        let arm = &d.arms[usize::from(second)];
         let joints = if second {
-            &r.arm2_joints
+            &r.arms.arm2_joints
         } else {
-            &r.arm_joints
+            &r.arms.arm_joints
         };
         if hits_gun(
             &links(arm, joints, carrying(r, second)),
-            r.muzzle_height_m,
+            r.weapon.muzzle_height_m,
             yaw,
             pitch,
         ) {
@@ -232,12 +238,12 @@ pub(super) fn gun_clear(d: &Value, r: &Robot, yaw: f64, pitch: f64) -> bool {
     true
 }
 
-pub(super) fn guard_aim(d: &Value, r: &mut Robot, previous: (f64, f64)) {
-    r.launcher_interlock = false;
+pub(super) fn guard_aim(d: &Hardware, r: &mut Robot, previous: (f64, f64)) {
+    r.weapon.launcher_interlock = false;
     if !installed(r) || gun_clear(d, r, r.aim - r.heading, r.pitch) {
         return;
     }
-    r.launcher_interlock = true;
+    r.weapon.launcher_interlock = true;
     // Slide along the limit when one axis still has room to move.
     if gun_clear(d, r, r.aim - r.heading, previous.1) {
         r.pitch = previous.1;
@@ -253,13 +259,13 @@ pub(super) fn guard_aim(d: &Value, r: &mut Robot, previous: (f64, f64)) {
 /// Keep this separate from mechanical travel, so the pilot can still traverse
 /// a blocked sector. Body axes are simulation axes (Blender Y is reflected).
 pub(super) fn obstructed_exit(r: &Robot) -> bool {
-    let low = r.crouched && matches!(r.design_slot(), 7 | 301 | 2732);
+    let low = r.chassis.crouched;
     if !low && !(r.role == "heavy" && installed(r)) {
         return false;
     }
     let (s, c) = libm::sincos(r.aim - r.heading);
     let (sp, cp) = libm::sincos(r.pitch);
-    let along = |x: f64| Vector::new(x * cp * c, x * cp * s, r.muzzle_height_m + x * sp);
+    let along = |x: f64| Vector::new(x * cp * c, x * cp * s, r.weapon.muzzle_height_m + x * sp);
     if !low {
         return Link(along(0.300), along(0.42), 0.021).hits(
             Vector::new(-0.254, -0.262, 0.24),
@@ -311,7 +317,7 @@ pub(super) fn obstructed_exit(r: &Robot) -> bool {
 /// Move through the clear front quadrant to change levels. On the parallel
 /// engineer lift first, so an occupied gripper can remain at the other side.
 fn transfer_waypoint(r: &Robot, second: bool, q: Joints, mut target: Joints) -> Joints {
-    if r.arm_count != 2 {
+    if r.arms.arm_count != 2 {
         return target;
     }
     if r.role == "heavy" && !second {
@@ -329,7 +335,8 @@ fn transfer_waypoint(r: &Robot, second: bool, q: Joints, mut target: Joints) -> 
             target = [0.53, lift, 0.18, 0., 0., 0., 0.];
         }
     } else if r.role == "engineer"
-        && r.unit_pickup
+        && r.arms
+            .unit_pickup
             .as_ref()
             .is_some_and(|p| p.arm == second as u32)
     {
@@ -345,7 +352,7 @@ fn transfer_waypoint(r: &Robot, second: bool, q: Joints, mut target: Joints) -> 
 /// Respect every actuator's normal speed. When a proposed substep is blocked,
 /// other degrees of freedom may still move, e.g. slewing out before lifting.
 pub(super) fn advance(
-    d: &Value,
+    d: &Hardware,
     r: &mut Robot,
     second: bool,
     target: Joints,
@@ -353,7 +360,11 @@ pub(super) fn advance(
     dt: f64,
     previous: (f64, f64),
 ) -> Joints {
-    let q = if second { r.arm2_joints } else { r.arm_joints };
+    let q = if second {
+        r.arms.arm2_joints
+    } else {
+        r.arms.arm_joints
+    };
     let target = transfer_waypoint(r, second, q, target);
     let next: Joints = std::array::from_fn(|k| approach(q[k], target[k], rates[k] * dt));
     guard_motion(d, r, second, next, previous)
@@ -362,32 +373,32 @@ pub(super) fn advance(
 /// Recheck the physical links after the solver. Contact or momentum can push
 /// a joint away from the commanded motion.
 pub(super) fn guard_motion(
-    d: &Value,
+    d: &Hardware,
     r: &mut Robot,
     second: bool,
     next: Joints,
     previous: (f64, f64),
 ) -> Joints {
     let (arm, q) = if second {
-        (&d["arm2"], r.arm2_joints)
+        (&d.arms[1], r.arms.arm2_joints)
     } else {
-        (&d["arm"], r.arm_joints)
+        (&d.arms[0], r.arms.arm_joints)
     };
     if next == q {
         return q;
     }
-    let other = if r.arm_count == 2 {
+    let other = if r.arms.arm_count == 2 {
         let (design, joints) = if second {
-            (&d["arm"], &r.arm_joints)
+            (&d.arms[0], &r.arms.arm_joints)
         } else {
-            (&d["arm2"], &r.arm2_joints)
+            (&d.arms[1], &r.arms.arm2_joints)
         };
         Some(links(design, joints, carrying(r, !second)))
     } else {
         None
     };
     let (heavy, has_gun, load) = (r.role == "heavy", installed(r), carrying(r, second));
-    let (bays, z) = (r.carried_units as usize, r.muzzle_height_m);
+    let (bays, z) = (r.arms.carried_units as usize, r.weapon.muzzle_height_m);
     let clear = |joints: &Joints, aim: f64, pitch: f64| {
         let moving = links(arm, joints, load);
         if !clear_body(&moving, heavy, bays) {
@@ -413,10 +424,9 @@ pub(super) fn guard_motion(
     if gun {
         // Yield the gun at the normal servo rate. Never shoot a round in the
         // automatically chosen clearance direction.
-        r.launcher_interlock = true;
-        let yaw_step = d["turret_yaw_rate_rad_s"].as_f64().unwrap() * super::physics::PHYSICS_DT;
-        let pitch_step =
-            d["turret_pitch_rate_rad_s"].as_f64().unwrap() * super::physics::PHYSICS_DT;
+        r.weapon.launcher_interlock = true;
+        let yaw_step = d.turret.turret_yaw_rate_rad_s * super::physics::PHYSICS_DT;
+        let pitch_step = d.turret.turret_pitch_rate_rad_s * super::physics::PHYSICS_DT;
         let park = turn(previous.0, std::f64::consts::PI, yaw_step);
         let level = approach(previous.1, 0., pitch_step);
         for (y, p) in [(park, level), (park, previous.1), (previous.0, level)] {

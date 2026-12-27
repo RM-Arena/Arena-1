@@ -5,6 +5,9 @@ use std::collections::{BTreeMap, HashMap};
 mod rulebook;
 mod penalties;
 mod season2027;
+mod hardware;
+mod robot;
+pub use robot::*;
 mod physics;
 mod interlocks;
 mod pickup;
@@ -114,6 +117,26 @@ pub struct Zone {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub polygon: Vec<[f64; 2]>,
 }
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all="snake_case")]
+pub enum RestrictedAreaKind { Base, DartStation, Pad, Highway, Assembly, Supply }
+#[derive(Clone, Serialize, Deserialize)]
+pub struct RestrictedArea {
+    pub kind: RestrictedAreaKind,
+    pub owner: Option<String>,
+    pub x:f64, pub y:f64, pub w:f64, pub h:f64,
+}
+#[derive(Clone, Serialize, Deserialize)]
+pub struct FlightLane {
+    pub min_x:f64,
+    pub max_x:f64,
+    pub center_y:f64,
+}
+#[derive(Clone, Serialize, Deserialize)]
+pub struct ChargingDock {
+    pub transmitter:[f64;3],
+    pub normal:[f64;3],
+}
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Arena {
     pub name: String,
@@ -128,8 +151,8 @@ pub struct Arena {
     pub bases: BTreeMap<String, [f64; 2]>,
     pub outposts: BTreeMap<String, [f64; 2]>,
     pub pads: BTreeMap<String, [f64; 2]>,
-    pub flight_lanes: Value,
-    pub forbidden: Vec<Value>,
+    pub flight_lanes: BTreeMap<String,FlightLane>,
+    pub forbidden: Vec<RestrictedArea>,
     pub rune: Value,
     #[serde(default)]
     pub layout_revision: String,
@@ -140,7 +163,7 @@ pub struct Arena {
     #[serde(default)]
     pub navigation: Value,
     #[serde(default)]
-    pub charging_docks: Value,
+    pub charging_docks: Option<BTreeMap<String, ChargingDock>>,
     #[serde(default)]
     pub assembly_frames: Value,
     /// Rules season of this field ("2026" or "2027").
@@ -180,276 +203,6 @@ pub fn config() -> Config {
 pub struct Deployment {
     pub slot: u32,
     pub model: u32,
-}
-
-#[derive(Clone, Serialize, Deserialize)]
-pub struct Robot {
-    pub id: String,
-    pub slot: u32,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub model_slot: Option<u32>,
-    pub team: String,
-    pub role: String,
-    pub x: f64,
-    pub y: f64,
-    pub z: f64,
-    pub vx: f64,
-    pub vy: f64,
-    pub vz: f64,
-    pub hp: f64,
-    pub max_hp: f64,
-    pub ammo: u32,
-    pub aim: f64,
-    pub pitch: f64,
-    pub heading: f64,
-    pub radius: f64,
-    pub cooldown: f64,
-    pub skill_cooldown: f64,
-    pub shield: f64,
-    pub energy: f64,
-    pub heat: f64,
-    pub overheated: bool,
-    pub dash: f64,
-    pub armor: f64,
-    pub level: u32,
-    pub kills: u32,
-    pub damage: f64,
-    pub alive: bool,
-    pub upgrades: BTreeMap<String, u32>,
-    pub experience: f64,
-    pub profile: String,
-    pub chassis_profile: String,
-    pub weapon_profile: String,
-    pub profile_locked: bool,
-    pub power_limit: f64,
-    pub power_w: f64,
-    pub buffer_energy_j: f64,
-    pub power_cutoff_until: f64,
-    pub power_boost_until: f64,
-    pub max_heat: f64,
-    pub cooling_rate: f64,
-    pub heat_permanent_lock: bool,
-    #[serde(default)]
-    pub overspeed_lock_until: f64,
-    #[serde(default)]
-    pub overspeed_permanent_lock: bool,
-    #[serde(default)]
-    pub overspeed_locked: bool,
-    #[serde(default)]
-    pub launcher_fault: bool,
-    #[serde(default)]
-    pub yellow_cards: u32,
-    #[serde(default)]
-    pub last_yellow_time: f64,
-    #[serde(default)]
-    pub yellow_damage_ratio: f64,
-    #[serde(default)]
-    pub fpv_blocked_until: f64,
-    #[serde(default)]
-    pub red_card: bool,
-    pub last_shot_time: f64,
-    pub last_damage_time: f64,
-    pub death_time: f64,
-    pub armor_hit_times: Vec<f64>,
-    pub invulnerable_until: f64,
-    pub invulnerable: bool,
-    pub weak: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub weak_until: Option<f64>,
-    pub respawn_progress: f64,
-    pub respawn_required: f64,
-    pub instant_revives: u32,
-    pub pending_ammo: Vec<(f64, u32)>,
-    pub pending_heal: Option<f64>,
-    pub deployed: bool,
-    pub deploy_at: Option<f64>,
-    pub support_active: bool,
-    pub support_time: f64,
-    pub support_paid_fraction: f64,
-    pub carried_units: u32,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unit_pickup: Option<pickup::PickupState>,
-    pub attack_multiplier: f64,
-    pub defense_buff: f64,
-    pub vulnerability: f64,
-    pub cooling_multiplier: f64,
-    pub cooling_bonus: f64,
-    pub assembly_invulnerable_spent: f64,
-    pub zone_contacts: BTreeMap<String, f64>,
-    pub last_raw_zones: Vec<String>,
-    pub crossings: BTreeMap<String, f64>,
-    pub design_name: String,
-    pub design_focus: String,
-    pub model_asset: String,
-    pub mass_kg: f64,
-    pub bare_mass_kg: f64,
-    pub chassis_size_m: [f64; 3],
-    pub quaternion: [f64; 4],
-    pub angular_velocity: [f64; 3],
-    pub suspension: [f64; 4],
-    pub wheel_loads_n: [f64; 4],
-    pub wheel_angular_velocity: [f64; 4],
-    pub grounded: bool,
-    pub motor_power_w: f64,
-    pub battery_remaining_wh: f64,
-    pub supercap_energy_j: f64,
-    pub charging_power_w: f64,
-    pub arm_extension: f64,
-    /// An arm is obstructing the requested gimbal motion. Never fire while yielding.
-    #[serde(default)]
-    pub launcher_interlock: bool,
-    pub crouched: bool,
-    pub muzzle_height_m: f64,
-    pub muzzle_reach_m: f64,
-    pub armor_center_z_m: f64,
-    /// Side (left/right) plate height when it differs from the front/rear plates.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub armor_side_center_z_m: Option<f64>,
-    pub armor_inset_m: f64,
-    pub armor_mount_offset_m: f64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub armor_side_mount_offset_m: Option<f64>,
-    pub armor_hit_face_offset_m: f64,
-    pub speed_reference_mps: f64,
-    pub crossing_firsts: Vec<String>,
-    pub crossing_defense: f64,
-    pub crossing_defense_until: f64,
-    pub crossing_cooling_until: f64,
-    pub road_cooldown_until: f64,
-    /// R58 fly-slope run: 1 after the low end, 2 after reaching the crest from it (may
-    /// then enter the highway no-go area); cleared off the ramp and outside that area.
-    #[serde(skip)]
-    pub fly_pass: u8,
-    pub fortress_hold: f64,
-    pub fortress_last_contact: f64,
-    /// Engineer arm joints: slew, lift, reach, wrist yaw/pitch/roll, grip.
-    #[serde(default, skip_serializing_if = "zeros")]
-    pub arm_joints: [f64; 7],
-    #[serde(default, skip_serializing_if = "zeros")]
-    pub arm_tip: [f64; 3],
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub arm_mode: String,
-    #[serde(default, skip_serializing_if = "zeros")]
-    pub arm2_joints: [f64; 7],
-    #[serde(default, skip_serializing_if = "zeros")]
-    pub arm2_tip: [f64; 3],
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub arm2_mode: String,
-    /// Measured 2712 axes in arm_joints order. Rates are rad/s, m/s, and grip fraction/s.
-    /// Efforts are N·m or N. Arm electrical power is separate from drive power.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub arm_joint_velocities: Option<[f64; 7]>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub arm2_joint_velocities: Option<[f64; 7]>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub arm_joint_efforts: Option<[f64; 7]>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub arm2_joint_efforts: Option<[f64; 7]>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub arm_motor_power_w: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub arm2_motor_power_w: Option<f64>,
-    #[serde(default)]
-    pub arm_count: u32,
-    #[serde(default)]
-    pub deploy_allowed: bool,
-    #[serde(default)]
-    pub transform_allowed: bool,
-    #[serde(default)]
-    pub transform_progress: f64,
-    #[serde(default)]
-    pub steering_angles: [f64; 4],
-    #[serde(default)]
-    pub chassis_type: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rescue_target: Option<String>,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub rescue_contact: bool,
-    /// Body z axis against world up; a ground robot below 0.5 has tipped over.
-    #[serde(default)]
-    pub upright: f64,
-    #[serde(default)]
-    pub tipped: bool,
-    /// False while the referee has cut chassis power (destroyed, over-power, flat battery).
-    #[serde(default = "powered_default")]
-    pub powered: bool,
-    /// Wheel-legged leg lengths (left, right), hip axle to wheel axle, metres.
-    #[serde(default, skip_serializing_if = "zeros")]
-    pub legs: [f64; 2],
-    /// Tallest step the legs can mount, metres (0: the chassis cannot step-climb).
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub step_climb_m: f64,
-    /// Serial-leg hip angle about the body's lateral axis (0 = legs straight down, + swings
-    /// the wheels rearward), unwrapped: flipping back from the roof turns it a full revolution.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub hip_angle: Option<f64>,
-    /// Model 305 output angles in radians, sides -Y/+Y. Hip relative to the body,
-    /// knee relative to the thigh, wheel relative to the body. Positive about +Y.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub serial_leg_joints: Option<[[f64; 2]; 2]>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub wheel_angles: Option<[f64; 2]>,
-    /// Hip, knee and hub motor shafts, per side (N·m, rad/s).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub serial_motor_torques: Option<[[f64; 3]; 2]>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub serial_motor_speeds: Option<[[f64; 3]; 2]>,
-    /// A serial-leg robot is swinging its legs round to flip itself back upright.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub self_righting: bool,
-    /// 2027 heavy robot's modular 42 mm launcher: locked, unlocked, installing, fitted
-    /// (on the robot, waiting for its first detected shot) or installed.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub launcher: String,
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub launcher_progress: f64,
-    /// 2027 sentry posture (attack, defense, move) and its cumulative timers.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub posture: String,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub posture_enhanced: bool,
-    #[serde(default, skip_serializing_if = "zeros")]
-    pub posture_time: [f64; 3],
-    #[serde(default, skip_serializing_if = "zeros")]
-    pub posture_enhanced_time: [f64; 3],
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub posture_ready_at: f64,
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
-    pub supply_grants_taken: u32,
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub respawned_at: f64,
-    /// 2027 terrain-crossing buffs held, by kind, until the given time.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub crossing_buffs: BTreeMap<String, f64>,
-    /// S79 safety receiver. Autonomous flight commands never clear its stop latch.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub rotors_stopped: bool,
-    /// Aerial robots carried by a 2027 aerial system's hangar.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub drones: Vec<season2027::Drone>,
-}
-impl Robot {
-    pub fn design_slot(&self) -> u32 {
-        self.model_slot.unwrap_or(self.slot)
-    }
-    /// The third energy unit a heavy robot carries in its gripper once both storage bays are full.
-    pub fn gripper_unit(&self) -> bool {
-        self.unit_pickup
-            .as_ref()
-            .is_some_and(|s| s.stage == "carrying")
-    }
-    /// Units on board, stowed bays plus the one clamped in the gripper.
-    pub fn units_on_board(&self) -> u32 {
-        self.carried_units + u32::from(self.gripper_unit())
-    }
-    /// A heavy robot has two bays and a gripper; every other arm carrier only has the bays.
-    pub fn unit_capacity(&self) -> u32 {
-        if self.role == "heavy" {
-            3
-        } else {
-            2
-        }
-    }
 }
 
 fn powered_default() -> bool {
@@ -547,6 +300,68 @@ pub struct Projectile {
     pub radius: f64,
     pub deployed: bool,
 }
+/// Remote controls sampled once per action. Absent safety input leaves the receiver latched.
+#[derive(Clone, Default)]
+struct DroneControls {
+    rotors_stopped: Option<bool>,
+    aircraft: Vec<DroneCommand>,
+}
+
+#[derive(Clone, Copy, Default)]
+struct DroneCommand {
+    launch: bool,
+    flight: FlightCommand,
+}
+
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+enum FlightCommand {
+    #[default]
+    Hover,
+    Land,
+    Dock,
+    // An omitted/non-numeric coordinate follows the live position on each substep.
+    Goto([Option<f64>; 3]),
+    Move([f64; 3]),
+}
+
+impl DroneControls {
+    fn parse(raw: &Value, count: usize) -> Self {
+        if count == 0 || !raw.is_object() {
+            return Self::default();
+        }
+        let safety = &raw["safety"];
+        let rotors_stopped = if safety["stop"] == true || safety["signal"] == false {
+            Some(true)
+        } else if safety["signal"] == true && safety["reset"] == true {
+            Some(false)
+        } else {
+            None
+        };
+        let aircraft = (1..=count)
+            .map(|bay| {
+                let cmd = &raw[bay.to_string()];
+                // Presence requests takeoff even if a malformed vector later falls back to hover.
+                let launch = cmd["launch"] == true || cmd.get("move").is_some() || cmd.get("goto").is_some();
+                let flight = if cmd["land"] == true {
+                    FlightCommand::Land
+                } else if cmd["dock"] == true {
+                    FlightCommand::Dock
+                } else if let Some(g) = cmd["goto"].as_array().filter(|g| g.len() == 3) {
+                    FlightCommand::Goto(std::array::from_fn(|k| g[k].as_f64()))
+                } else if let Some(m) = cmd["move"].as_array().filter(|m| m.len() == 3) {
+                    FlightCommand::Move(std::array::from_fn(|k| {
+                        m[k].as_f64().filter(|v| v.is_finite()).unwrap_or(0.0).clamp(-1.0, 1.0)
+                    }))
+                } else {
+                    FlightCommand::Hover
+                };
+                DroneCommand { launch, flight }
+            })
+            .collect();
+        Self { rotors_stopped, aircraft }
+    }
+}
+
 #[derive(Clone, Default)]
 struct Action {
     mv: [f64; 2],
@@ -574,6 +389,7 @@ struct Action {
     /// Step-climbing mode (0..1): with a climbable step in front, the legs lift the hull onto it
     /// and then retract, so a step-climbing chassis mounts kerbs and stairs without a full jump.
     climb: f64,
+    drones: DroneControls,
     rpc: Value,
 }
 
@@ -601,6 +417,7 @@ pub struct Engine {
     referee_recent_events: Vec<Value>,
     specs: BTreeMap<String, Spec>,
     pub robot_models: BTreeMap<String, Value>,
+    hardware: hardware::Catalog,
     rng: u64,
     next_projectile: u64,
     rules: Value,
@@ -711,19 +528,15 @@ pub fn fly_slope_progress(arena: &Arena, x: f64, y: f64) -> Option<f64> {
         })
 }
 /// R58: ground robots stay out of the highway no-go area unless they flew the slope in.
-pub fn forbidden_for(zone: &Value, team: &str, fly_pass: u8) -> bool {
-    zone["kind"] == "base"
-        || zone["kind"] == "dart_station"
-        || zone["kind"] == "pad"
-        || (zone["kind"] == "highway" && fly_pass < 2)
-        || zone["owner"].as_str().map(|t| t != team).unwrap_or(false)
+pub fn forbidden_for(zone: &RestrictedArea, team: &str, fly_pass: u8) -> bool {
+    use RestrictedAreaKind::*;
+    matches!(zone.kind, Base | DartStation | Pad)
+        || (zone.kind == Highway && fly_pass < 2)
+        || zone.owner.as_deref().is_some_and(|owner| owner != team)
 }
-pub fn in_zone_rect(zone: &Value, x: f64, y: f64, margin: f64) -> bool {
-    let n = |k: &str| zone[k].as_f64().unwrap_or(0.0);
-    x >= n("x") - margin
-        && x <= n("x") + n("w") + margin
-        && y >= n("y") - margin
-        && y <= n("y") + n("h") + margin
+pub fn in_zone_rect(zone: &RestrictedArea, x: f64, y: f64, margin: f64) -> bool {
+    x >= zone.x - margin && x <= zone.x + zone.w + margin
+        && y >= zone.y - margin && y <= zone.y + zone.h + margin
 }
 pub fn height_at(arena: &Arena, x: f64, y: f64) -> f64 {
     field_height(arena, x, y, false)
@@ -896,6 +709,7 @@ impl Engine {
         settings: Option<Value>,
     ) -> Result<Self, String> {
         let conf = config();
+        let hardware = hardware::catalog(&conf.robot_designs)?;
         if let Some(ref teams) = lineups {
             if teams.len() != 2 || !["red", "blue"].iter().all(|t| teams.contains_key(*t)) {
                 return Err("Lineups require red and blue".into());
@@ -906,7 +720,7 @@ impl Engine {
                     || ids.len() != list.len()
                     || list
                         .iter()
-                        .any(|d| d.slot == 0 || !conf.robot_designs.contains_key(&d.model.to_string()))
+                        .any(|d| d.slot == 0 || !hardware.contains_key(&d.model))
                 {
                     return Err(
                         "Each lineup requires unique positive instances with valid models".into(),
@@ -930,7 +744,7 @@ impl Engine {
                     return Err(format!("Model {} does not pass the {} construction rules", d.model, season_key));
                 }
                 if season == 2027
-                    && list.iter().filter(|d| conf.robot_designs[&d.model.to_string()]["role"] == "aerial").count() > 1
+                    && list.iter().filter(|d| hardware[&d.model].role == "aerial").count() > 1
                 {
                     return Err("A 2027 team has one hangar platform and at most one aerial system".into());
                 }
@@ -969,7 +783,7 @@ impl Engine {
         let mut robots = Vec::new();
         let registered = |items: &[Deployment]| {
             items.len() == slot_ids.len() && slot_ids.iter().zip(&roles).all(|(slot, role)| {
-                items.iter().any(|d| d.slot == *slot && conf.robot_designs[&d.model.to_string()]["role"] == *role)
+                items.iter().any(|d| d.slot == *slot && hardware[&d.model].role == *role)
             })
         };
         for team in ["red", "blue"] {
@@ -992,12 +806,12 @@ impl Engine {
                         .collect()
                 });
             let (mut ground, mut air) = (0usize, 0usize);
-            let ground_count=deployments.iter().filter(|d|conf.robot_designs[&d.model.to_string()]["role"]!="aerial").count();
+            let ground_count=deployments.iter().filter(|d|hardware[&d.model].role!="aerial").count();
             let air_count=deployments.len()-ground_count;
             for deployment in deployments {
                 let slot = deployment.slot;
-                let d = &conf.robot_designs[&deployment.model.to_string()];
-                let role = d["role"].as_str().ok_or("Model role missing")?;
+                let d = &hardware[&deployment.model];
+                let role = d.role.as_str();
                 let spec = specs.get(role).ok_or("Role has no spec in this season")?;
                 let pos = if fixed_slots {
                     arena.spawn_points[team][&slot.to_string()]
@@ -1029,7 +843,7 @@ impl Engine {
                         [arena.width - x, arena.height - y]
                     }
                 };
-                let size: [f64; 3] = serde_json::from_value(d["chassis_size_m"].clone()).unwrap();
+                let size: [f64; 3] = d.body.chassis_size_m;
                 robots.push(Robot {
                     id: format!("{team}-{slot}"),
                     slot,
@@ -1048,7 +862,6 @@ impl Engine {
                     vz: 0.0,
                     hp: spec.hp,
                     max_hp: spec.hp,
-                    ammo: if season == 2027 { rules["initial_ammo"][role].as_u64().unwrap_or(0) as u32 } else { spec.ammo },
                     aim: if team == "red" {
                         0.0
                     } else {
@@ -1062,195 +875,201 @@ impl Engine {
                     } else {
                         std::f64::consts::PI
                     },
-                    radius: libm::hypot(size[0], size[1]) / 2.0,
-                    cooldown: 0.0,
                     skill_cooldown: 0.0,
                     shield: 0.0,
-                    energy: if season == 2026 && ["hero", "infantry"].contains(&role) {
-                        20000.0
-                    } else {
-                        0.0
-                    },
-                    heat: 0.0,
-                    overheated: false,
                     dash: 0.0,
                     armor: 0.0,
-                    level: 1,
                     kills: 0,
                     damage: 0.0,
                     alive: role != "aerial" || season == 2027,
-                    upgrades: BTreeMap::new(),
-                    experience: 0.0,
-                    profile: d["hero_profile"].as_str().unwrap().into(),
-                    chassis_profile: if season == 2027 && role == "infantry" {
-                        rules["profiles"]["defaults"]["infantry_chassis"].as_str().unwrap_or("hp").into()
-                    } else { d["chassis_profile"].as_str().unwrap().into() },
-                    weapon_profile: if season == 2027 && role == "infantry" {
-                        rules["profiles"]["defaults"]["infantry_weapon"].as_str().unwrap_or("cooling").into()
-                    } else { d["weapon_profile"].as_str().unwrap().into() },
-                    profile_locked: false,
-                    power_limit: if season == 2027 {
-                        50.0
-                    } else {
-                        conf.rulebook["profiles"]["engineer"]["power_w"].as_f64().unwrap_or(120.0)
-                    },
-                    power_w: 0.0,
-                    buffer_energy_j: 60.0,
-                    power_cutoff_until: 0.0,
-                    power_boost_until: 0.0,
-                    max_heat: spec.max_heat,
-                    cooling_rate: spec.cooling,
-                    heat_permanent_lock: false,
-                    overspeed_lock_until: 0.0,
-                    overspeed_permanent_lock: false,
-                    overspeed_locked: false,
-                    launcher_fault: false,
-                    yellow_cards: 0,
-                    last_yellow_time: -1000.0,
-                    yellow_damage_ratio: 0.0,
-                    fpv_blocked_until: 0.0,
-                    red_card: false,
-                    last_shot_time: -1000.0,
-                    last_damage_time: -1000.0,
-                    death_time: -1000.0,
-                    armor_hit_times: vec![-1000.0; 4],
-                    invulnerable_until: 0.0,
-                    invulnerable: false,
-                    weak: false,
-                    weak_until: None,
-                    respawn_progress: 0.0,
-                    respawn_required: 0.0,
-                    instant_revives: 0,
-                    pending_ammo: Vec::new(),
-                    pending_heal: None,
-                    deployed: false,
-                    deploy_at: None,
-                    support_active: false,
-                    support_time: if role == "aerial" { 30.0 } else { 0.0 },
-                    support_paid_fraction: 0.0,
-                    carried_units: 0,
-                    unit_pickup: None,
-                    attack_multiplier: 1.0,
-                    defense_buff: 0.0,
-                    vulnerability: 0.0,
-                    cooling_multiplier: 1.0,
-                    cooling_bonus: 0.0,
-                    assembly_invulnerable_spent: 0.0,
-                    zone_contacts: BTreeMap::new(),
-                    last_raw_zones: Vec::new(),
-                    crossings: BTreeMap::new(),
-                    crossing_firsts: Vec::new(),
-                    crossing_defense: 0.0,
-                    crossing_defense_until: 0.0,
-                    crossing_cooling_until: 0.0,
-                    road_cooldown_until: 0.0,
-                    fly_pass: 0,
-                    fortress_hold: 0.0,
-                    fortress_last_contact: -1000.0,
-                    design_name: d["name"].as_str().unwrap().into(),
-                    design_focus: d["focus"].as_str().unwrap().into(),
-                    model_asset: d["asset"].as_str().unwrap().into(),
-                    mass_kg: d["mass_kg"].as_f64().unwrap(),
-                    bare_mass_kg: d["bare_mass_kg"].as_f64().unwrap(),
-                    chassis_size_m: size,
+                    design_name: d.name.clone(),
+                    design_focus: d.focus.clone(),
+                    model_asset: d.asset.clone(),
                     quaternion: if season == 2027 && role == "aerial" {
-                        let (s,c) = libm::sincos(arena.hangars[team]["yaw"].as_f64().unwrap_or(0.)*0.5);
-                        [0.,0.,s,c]
+                        let (s, c) = libm::sincos(arena.hangars[team]["yaw"].as_f64().unwrap_or(0.) * 0.5);
+                        [0., 0., s, c]
                     } else if team == "red" {
                         [0.0, 0.0, 0.0, 1.0]
                     } else {
                         [0.0, 0.0, 1.0, 0.0]
                     },
                     angular_velocity: [0.0; 3],
-                    suspension: [0.09; 4],
-                    wheel_loads_n: [0.0; 4],
-                    wheel_angular_velocity: [0.0; 4],
-                    grounded: role != "aerial",
-                    motor_power_w: 0.0,
-                    battery_remaining_wh: d["battery_wh"].as_f64().unwrap(),
-                    supercap_energy_j: d["supercap_nominal_j"].as_f64().unwrap(),
-                    charging_power_w: 0.0,
-                    arm_extension: 0.0,
-                    launcher_interlock: false,
-                    crouched: false,
-                    muzzle_height_m: d["muzzle_z_m"].as_f64().unwrap(),
-                    muzzle_reach_m: d["muzzle_reach_m"].as_f64().unwrap(),
-                    armor_center_z_m: d["armor_center_z_m"].as_f64().unwrap(),
-                    armor_side_center_z_m: d["armor_side_center_z_m"].as_f64(),
-                    armor_inset_m: d["armor_inset_m"].as_f64().unwrap(),
-                    armor_mount_offset_m: d["armor_mount_offset_m"].as_f64().unwrap_or(0.0),
-                    armor_side_mount_offset_m: d["armor_side_mount_offset_m"].as_f64(),
-                    armor_hit_face_offset_m: d["armor_hit_face_offset_m"].as_f64().unwrap_or(0.0),
-                    // The 2027 rulebook caps an infantry chassis at 5 m/s: a design that asks for
-                    // more is driven at the cap instead of being fielded faster than the rules allow.
-                    speed_reference_mps: {
-                        let configured = d["speed_reference_mps"].as_f64().unwrap();
-                        match rules["speed_limits"]["infantry_mps"].as_f64() {
-                            Some(cap) if role == "infantry" => configured.min(cap),
-                            _ => configured,
-                        }
+                    chassis: ChassisState {
+                        radius: libm::hypot(size[0], size[1]) / 2.0,
+                        mass_kg: d.body.mass_kg,
+                        bare_mass_kg: d.body.bare_mass_kg,
+                        chassis_size_m: size,
+                        // The 2027 rulebook caps an infantry chassis at 5 m/s: a design that asks for
+                        // more is driven at the cap instead of being fielded faster than the rules allow.
+                        speed_reference_mps: {
+                            let configured = d.drive.speed_reference_mps;
+                            match rules["speed_limits"]["infantry_mps"].as_f64() {
+                                Some(cap) if role == "infantry" => configured.min(cap),
+                                _ => configured,
+                            }
+                        },
+                        chassis_type: d.drive.chassis_type.name().into(),
+                        grounded: role != "aerial",
+                        upright: 1.0,
+                        tipped: false,
+                        crouched: false,
+                        transform_allowed: d.telescope.is_some(),
+                        transform_progress: 0.0,
+                        suspension: [0.09; 4],
+                        steering_angles: [0.0; 4],
+                        wheel_loads_n: [0.0; 4],
+                        wheel_angular_velocity: [0.0; 4],
                     },
-                    arm_joints: if d["arm"].is_object() {
-                        physics::arm_stowed(&d["arm"])
-                    } else {
-                        [0.0; 7]
+                    power: PowerState {
+                        energy: if season == 2026 && ["hero", "infantry"].contains(&role) {
+                            20000.0
+                        } else {
+                            0.0
+                        },
+                        power_limit: if season == 2027 {
+                            50.0
+                        } else {
+                            conf.rulebook["profiles"]["engineer"]["power_w"]
+                                .as_f64()
+                                .unwrap_or(120.0)
+                        },
+                        power_w: 0.0,
+                        buffer_energy_j: 60.0,
+                        power_cutoff_until: 0.0,
+                        power_boost_until: 0.0,
+                        motor_power_w: 0.0,
+                        battery_remaining_wh: d.power.battery_wh,
+                        supercap_energy_j: d.power.supercap_nominal_j,
+                        charging_power_w: 0.0,
+                        powered: true,
                     },
-                    arm_tip: [0.0; 3],
-                    arm_mode: if d["arm"].is_object() {
-                        "stow".into()
-                    } else {
-                        String::new()
+                    arms: ArmState::new(d),
+                    wheel_legs: WheelLegState::new(d),
+                    aerial: AerialState {
+                        support_active: false,
+                        support_time: if role == "aerial" { 30.0 } else { 0.0 },
+                        support_paid_fraction: 0.0,
+                        rotors_stopped: false,
+                        drones: if let Some(hangar) = &d.hangar {
+                            season2027::make_drones(team, slot, hangar, &arena)
+                        } else {
+                            Vec::new()
+                        },
                     },
-                    arm2_joints: if d["arm_count"].as_u64().unwrap_or(0)==2 {physics::arm_stowed(&d["arm2"])} else {[0.0;7]},
-                    arm2_tip:[0.0;3], arm2_mode: if d["arm_count"]==2 {"stow".into()} else {String::new()},
-                    arm_joint_velocities: (d["slot"] == 2712).then_some([0.0; 7]),
-                    arm2_joint_velocities: (d["slot"] == 2712).then_some([0.0; 7]),
-                    arm_joint_efforts: (d["slot"] == 2712).then_some([0.0; 7]),
-                    arm2_joint_efforts: (d["slot"] == 2712).then_some([0.0; 7]),
-                    arm_motor_power_w: (d["slot"] == 2712).then_some(0.0),
-                    arm2_motor_power_w: (d["slot"] == 2712).then_some(0.0),
-                    arm_count:d["arm_count"].as_u64().unwrap_or(if d["arm"].is_object() {1} else {0}) as u32,
-                    deploy_allowed:d["deploy_allowed"].as_bool().unwrap_or(role=="hero"),
-                    transform_allowed:d["transform_allowed"].as_bool().unwrap_or(false),
-                    transform_progress:0.0,steering_angles:[0.0;4],chassis_type:d["chassis_type"].as_str().unwrap_or("mecanum").into(),
-                    rescue_target: None,
-                    rescue_contact: false,
-                    upright: 1.0,
-                    tipped: false,
-                    powered: true,
-                    legs: if deployment.model == 305 {
-                        [physics::serial305::initial_length(d); 2]
-                    } else if d["chassis_type"] == "wheel_legged" {
-                        [d["leg_nominal_m"].as_f64().unwrap(); 2]
-                    } else {
-                        [0.0; 2]
+                    sentry: SentryState {
+                        posture: if season == 2027 && role == "sentry" {
+                            "move".into()
+                        } else {
+                            String::new()
+                        },
+                        posture_enhanced: false,
+                        posture_time: [0.0; 3],
+                        posture_enhanced_time: [0.0; 3],
+                        posture_ready_at: 0.0,
                     },
-                    step_climb_m: if d["chassis_type"] == "wheel_legged" {
-                        d["step_climb_m"].as_f64().unwrap_or(0.0)
-                    } else {
-                        0.0
+                    weapon: WeaponState {
+                        ammo: if season == 2027 {
+                            rules["initial_ammo"][role].as_u64().unwrap_or(0) as u32
+                        } else {
+                            spec.ammo
+                        },
+                        cooldown: 0.0,
+                        heat: 0.0,
+                        overheated: false,
+                        max_heat: spec.max_heat,
+                        cooling_rate: spec.cooling,
+                        heat_permanent_lock: false,
+                        overspeed_lock_until: 0.0,
+                        overspeed_permanent_lock: false,
+                        overspeed_locked: false,
+                        launcher_fault: false,
+                        last_shot_time: -1000.0,
+                        deployed: false,
+                        deploy_at: None,
+                        deploy_allowed: d.drive.deploy_allowed,
+                        launcher: if season == 2027 && role == "heavy" {
+                            "locked".into()
+                        } else {
+                            String::new()
+                        },
+                        launcher_progress: 0.0,
+                        launcher_interlock: false,
+                        muzzle_height_m: d.turret.muzzle_z_m,
+                        muzzle_reach_m: d.turret.muzzle_reach_m,
                     },
-                    hip_angle: (d["leg_type"] == "serial").then_some(0.0),
-                    serial_leg_joints: (deployment.model == 305).then(||physics::serial305::initial_joints(d)),
-                    wheel_angles: (deployment.model == 305).then_some([0.;2]),
-                    serial_motor_torques: (deployment.model == 305).then_some([[0.;3];2]),
-                    serial_motor_speeds: (deployment.model == 305).then_some([[0.;3];2]),
-                    self_righting: false,
-                    launcher: if season == 2027 && role == "heavy" { "locked".into() } else { String::new() },
-                    launcher_progress: 0.0,
-                    posture: if season == 2027 && role == "sentry" { "move".into() } else { String::new() },
-                    posture_enhanced: false,
-                    posture_time: [0.0; 3],
-                    posture_enhanced_time: [0.0; 3],
-                    posture_ready_at: 0.0,
-                    supply_grants_taken: 0,
-                    respawned_at: 0.0,
-                    crossing_buffs: BTreeMap::new(),
-                    rotors_stopped: false,
-                    drones: if season == 2027 && role == "aerial" {
-                        season2027::make_drones(team, slot, d, &arena)
-                    } else {
-                        Vec::new()
+                    referee: RefereeState {
+                        yellow_cards: 0,
+                        last_yellow_time: -1000.0,
+                        yellow_damage_ratio: 0.0,
+                        fpv_blocked_until: 0.0,
+                        red_card: false,
+                        last_damage_time: -1000.0,
+                        death_time: -1000.0,
+                        invulnerable_until: 0.0,
+                        invulnerable: false,
+                        weak: false,
+                        weak_until: None,
+                        respawn_progress: 0.0,
+                        respawn_required: 0.0,
+                        instant_revives: 0,
+                        respawned_at: 0.0,
+                    },
+                    supply: SupplyState {
+                        pending_ammo: Vec::new(),
+                        pending_heal: None,
+                        supply_grants_taken: 0,
+                    },
+                    buffs: BuffState {
+                        attack_multiplier: 1.0,
+                        defense_buff: 0.0,
+                        vulnerability: 0.0,
+                        cooling_multiplier: 1.0,
+                        cooling_bonus: 0.0,
+                        assembly_invulnerable_spent: 0.0,
+                        zone_contacts: BTreeMap::new(),
+                        last_raw_zones: Vec::new(),
+                        crossings: BTreeMap::new(),
+                        crossing_firsts: Vec::new(),
+                        crossing_defense: 0.0,
+                        crossing_defense_until: 0.0,
+                        crossing_cooling_until: 0.0,
+                        road_cooldown_until: 0.0,
+                        fly_pass: 0,
+                        fortress_hold: 0.0,
+                        fortress_last_contact: -1000.0,
+                        crossing_buffs: BTreeMap::new(),
+                    },
+                    armor_plates: ArmorPlateState {
+                        armor_hit_times: vec![-1000.0; 4],
+                        armor_center_z_m: d.body.armor_center_z_m,
+                        armor_side_center_z_m: d.body.armor_side_center_z_m,
+                        armor_inset_m: d.body.armor_inset_m,
+                        armor_mount_offset_m: d.body.armor_mount_offset_m,
+                        armor_side_mount_offset_m: d.body.armor_side_mount_offset_m,
+                        armor_hit_face_offset_m: d.body.armor_hit_face_offset_m,
+                    },
+                    progression: ProgressionState {
+                        experience: 0.0,
+                        upgrades: BTreeMap::new(),
+                        level: 1,
+                        profile: d.hero_profile.clone(),
+                        chassis_profile: if season == 2027 && role == "infantry" {
+                            rules["profiles"]["defaults"]["infantry_chassis"]
+                                .as_str()
+                                .unwrap_or("hp")
+                                .into()
+                        } else {
+                            d.chassis_profile.clone()
+                        },
+                        weapon_profile: if season == 2027 && role == "infantry" {
+                            rules["profiles"]["defaults"]["infantry_weapon"]
+                                .as_str()
+                                .unwrap_or("cooling")
+                                .into()
+                        } else {
+                            d.weapon_profile.clone()
+                        },
+                        profile_locked: false,
                     },
                 });
             }
@@ -1324,12 +1143,10 @@ impl Engine {
         let drone_radius = robots
             .iter()
             .map(|r| {
-                if r.drones.is_empty() {
+                if r.aerial.drones.is_empty() {
                     return 0.0;
                 }
-                conf.robot_designs[&r.design_slot().to_string()]["drone"]["radius_m"]
-                    .as_f64()
-                    .unwrap_or(0.07)
+                hardware[&r.design_slot()].hangar().drone.radius_m
             })
             .collect::<Vec<f64>>();
         let mut engine = Self {
@@ -1367,6 +1184,7 @@ impl Engine {
             events: Vec::new(),
             referee_recent_events: Vec::new(),
             robot_models,
+            hardware,
             specs,
             rng: seed as u64 ^ 0x9e3779b97f4a7c15,
             next_projectile: 1,
@@ -1418,11 +1236,11 @@ impl Engine {
         } else {
             engine.update_rulebook_buffs();
         }
-        engine.rebuild_physics(&conf.robot_designs);
+        engine.rebuild_physics();
         Ok(engine)
     }
-    fn rebuild_physics(&mut self, designs: &BTreeMap<String, Value>) {
-        let world = physics::PhysicsWorld::new(&self.arena, &self.robots, designs);
+    fn rebuild_physics(&mut self) {
+        let world = physics::PhysicsWorld::new(&self.arena, &self.robots, &self.hardware);
         world.initial_tool_tips(&mut self.robots);
         self.physics = Some(world);
     }
@@ -1506,7 +1324,7 @@ impl Engine {
             .iter()
             .map(|r| {
                 json!({"id":r.id,"slot":r.slot,"team":r.team,"role":r.role,
-                "hp":r.hp,"max_hp":r.max_hp,"alive":r.alive,"yellow_cards":r.yellow_cards,"red_card":r.red_card})
+                "hp":r.hp,"max_hp":r.max_hp,"alive":r.alive,"yellow_cards":r.referee.yellow_cards,"red_card":r.referee.red_card})
             })
             .collect();
         let public_kinds = [
@@ -1624,11 +1442,11 @@ impl Engine {
                 v[2] + w * t[2] + (x * t[1] - y * t[0]),
             ]
         };
-        let armor = r.armor_center_z_m.max(0.20);
-        let (hx, hy) = (r.chassis_size_m[0] * 0.45, r.chassis_size_m[1] * 0.45);
+        let armor = r.armor_plates.armor_center_z_m.max(0.20);
+        let (hx, hy) = (r.chassis.chassis_size_m[0] * 0.45, r.chassis.chassis_size_m[1] * 0.45);
         let mut local = vec![
             [0.0, 0.0, armor],
-            [0.0, 0.0, r.muzzle_height_m.max(armor) + 0.06],
+            [0.0, 0.0, r.weapon.muzzle_height_m.max(armor) + 0.06],
         ];
         if r.role != "aerial" {
             local.extend([
@@ -1651,13 +1469,13 @@ impl Engine {
         let height = if r.role == "engineer" {
             0.50
         } else {
-            r.muzzle_height_m + 0.08
+            r.weapon.muzzle_height_m + 0.08
         };
         let offset=Self::camera_rotation(r)*rapier3d::na::Vector3::new(0.0,0.0,height);
         [r.x+offset.x, r.y+offset.y, r.z+offset.z]
     }
     pub(crate) fn effective_vision(&self, r: &Robot) -> f64 {
-        self.specs[&r.role].vision * if r.overheated && r.heat > 1e-8 {
+        self.specs[&r.role].vision * if r.weapon.overheated && r.weapon.heat > 1e-8 {
             self.sim["overheat_vision_range_multiplier"].as_f64().unwrap_or(0.35)
         } else {1.0}
     }
@@ -1696,8 +1514,8 @@ impl Engine {
             .copied()
             .filter(|r| {
                 r.alive
-                    && !r.deployed
-                    && self.time() >= r.fpv_blocked_until
+                    && !r.weapon.deployed
+                    && self.time() >= r.referee.fpv_blocked_until
                     && slots.map(|s| s.contains(&r.slot)).unwrap_or(true)
                     // A 2027 hangar has no camera, and its automatic aerial robots report nothing.
                     && !(self.season == 2027 && r.role == "aerial")
@@ -1721,7 +1539,7 @@ impl Engine {
                     seen.entry(r.id.clone()).or_default().push(a.slot);
                 }
             }
-            vision.insert(a.slot.to_string(), json!({"enemies":foes,"allies":allies,"range_m":self.effective_vision(a),"fpv_dimmed":a.overheated&&a.heat>1e-8,"camera":self.camera_metadata(a)}));
+            vision.insert(a.slot.to_string(), json!({"enemies":foes,"allies":allies,"range_m":self.effective_vision(a),"fpv_dimmed":a.weapon.overheated&&a.weapon.heat>1e-8,"camera":self.camera_metadata(a)}));
         }
         let enemies: Vec<Value> = self
             .robots
@@ -1729,34 +1547,34 @@ impl Engine {
             .filter(|r| r.team != team && seen.contains_key(&r.id))
             .map(|r| {
                 let mut v = json!({"id":r.id,"slot":r.slot,"team":r.team,"role":r.role,"x":r.x,"y":r.y,"z":r.z,
-                "vx":r.vx,"vy":r.vy,"vz":r.vz,"angular_velocity":r.angular_velocity,"hp":r.hp,"max_hp":r.max_hp,"alive":r.alive,"powered":r.powered,
-                "targetable":r.role!="aerial"&&r.alive,"radius":r.radius,"quaternion":r.quaternion,"heading":r.heading,"aim":r.aim,"pitch":r.pitch,
-                "tipped":r.tipped,"upright":r.upright,"grounded":r.grounded,"crouched":r.crouched,"deployed":r.deployed,"invulnerable":r.invulnerable,
-                "carried_units":r.carried_units,"chassis_size_m":r.chassis_size_m,"armor_center_z_m":r.armor_center_z_m,"muzzle_height_m":r.muzzle_height_m,
-                "design_name":r.design_name,"model_slot":r.model_slot,"transform_allowed":r.transform_allowed,"transform_progress":r.transform_progress,
-                "steering_angles":r.steering_angles,"chassis_type":r.chassis_type,"seen_by":seen[&r.id]});
+                "vx":r.vx,"vy":r.vy,"vz":r.vz,"angular_velocity":r.angular_velocity,"hp":r.hp,"max_hp":r.max_hp,"alive":r.alive,"powered":r.power.powered,
+                "targetable":r.role!="aerial"&&r.alive,"radius":r.chassis.radius,"quaternion":r.quaternion,"heading":r.heading,"aim":r.aim,"pitch":r.pitch,
+                "tipped":r.chassis.tipped,"upright":r.chassis.upright,"grounded":r.chassis.grounded,"crouched":r.chassis.crouched,"deployed":r.weapon.deployed,"invulnerable":r.referee.invulnerable,
+                "carried_units":r.arms.carried_units,"chassis_size_m":r.chassis.chassis_size_m,"armor_center_z_m":r.armor_plates.armor_center_z_m,"muzzle_height_m":r.weapon.muzzle_height_m,
+                "design_name":r.design_name,"model_slot":r.model_slot,"transform_allowed":r.chassis.transform_allowed,"transform_progress":r.chassis.transform_progress,
+                "steering_angles":r.chassis.steering_angles,"chassis_type":r.chassis.chassis_type,"seen_by":seen[&r.id]});
                 if r.role == "engineer" {
-                    v["arm_joints"] = json!(r.arm_joints);
-                    v["arm_tip"] = json!(r.arm_tip);
-                    v["arm_mode"] = json!(r.arm_mode);
-                    v["arm_count"]=json!(r.arm_count);
-                    if r.arm_count==2 {v["arm2_joints"]=json!(r.arm2_joints);v["arm2_tip"]=json!(r.arm2_tip);v["arm2_mode"]=json!(r.arm2_mode);}
+                    v["arm_joints"] = json!(r.arms.arm_joints);
+                    v["arm_tip"] = json!(r.arms.arm_tip);
+                    v["arm_mode"] = json!(r.arms.arm_mode);
+                    v["arm_count"]=json!(r.arms.arm_count);
+                    if r.arms.arm_count==2 {v["arm2_joints"]=json!(r.arms.arm2_joints);v["arm2_tip"]=json!(r.arms.arm2_tip);v["arm2_mode"]=json!(r.arms.arm2_mode);}
                 }
-                if r.legs != [0.0; 2] {
-                    v["legs"] = json!(r.legs);
+                if r.wheel_legs.legs != [0.0; 2] {
+                    v["legs"] = json!(r.wheel_legs.legs);
                 }
-                v["armor_inset_m"]=json!(r.armor_inset_m);
-                v["armor_mount_offset_m"]=json!(r.armor_mount_offset_m);
-                v["armor_hit_face_offset_m"]=json!(r.armor_hit_face_offset_m);
-                if let Some(offset)=r.armor_side_mount_offset_m {
+                v["armor_inset_m"]=json!(r.armor_plates.armor_inset_m);
+                v["armor_mount_offset_m"]=json!(r.armor_plates.armor_mount_offset_m);
+                v["armor_hit_face_offset_m"]=json!(r.armor_plates.armor_hit_face_offset_m);
+                if let Some(offset)=r.armor_plates.armor_side_mount_offset_m {
                     v["armor_side_mount_offset_m"]=json!(offset);
                 }
-                if let Some(z) = r.armor_side_center_z_m {
+                if let Some(z) = r.armor_plates.armor_side_center_z_m {
                     v["armor_side_center_z_m"] = json!(z);
                 }
-                if let Some(hip) = r.hip_angle {
+                if let Some(hip) = r.wheel_legs.hip_angle {
                     v["hip_angle"] = json!(hip);
-                    v["self_righting"] = json!(r.self_righting);
+                    v["self_righting"] = json!(r.wheel_legs.self_righting);
                 }
                 v
             })
@@ -1781,7 +1599,7 @@ impl Engine {
             .filter(|r|r.team==team||seen.contains_key(&r.id))
             .map(|r|{let key=r.design_slot().to_string();(key.clone(),self.robot_models[&key].clone())}).collect();
         let enemy_drones: Vec<Value> = if self.season == 2027 {
-            self.robots.iter().filter(|r| r.team != team).flat_map(|r| r.drones.iter())
+            self.robots.iter().filter(|r| r.team != team).flat_map(|r| r.aerial.drones.iter())
                 .filter(|d| d.state == "flying" || d.state == "down")
                 .filter(|d| observers.iter().any(|a| dist(a.x, a.y, d.x, d.y) < self.effective_vision(a)
                     && self.point_in_camera(a, [d.x, d.y, d.z])
@@ -1830,7 +1648,7 @@ impl Engine {
                 .any(|b| dist(x, y, b.x, b.y) < radius + b.radius)
     }
     fn normalize(&mut self, raw: &Value, i: usize) -> Action {
-        if self.robots[i].red_card {
+        if self.robots[i].referee.red_card {
             return Action::default();
         }
         let id = self.robots[i].id.clone();
@@ -1846,6 +1664,7 @@ impl Engine {
             );
             return a;
         }
+        a.drones = DroneControls::parse(&raw["drones"], self.robots[i].aerial.drones.len());
         if let Some(mv) = raw.get("move") {
             if let Some(v) = mv
                 .as_array()
@@ -1917,7 +1736,7 @@ impl Engine {
             .filter(|v| v.is_finite());
         a.crouch = raw.get("crouch").and_then(Value::as_bool).unwrap_or(false);
         a.transform = raw.get("transform").and_then(Value::as_bool);
-        if a.transform.is_some() && !self.robots[i].transform_allowed {self.event("invalid_action",json!({"robot":id,"reason":"This model cannot transform"}));a.transform=None;}
+        if a.transform.is_some() && !self.robots[i].chassis.transform_allowed {self.event("invalid_action",json!({"robot":id,"reason":"This model cannot transform"}));a.transform=None;}
         let number = |key: &str| {
             raw.get(key)
                 .and_then(Value::as_f64)
@@ -1936,7 +1755,7 @@ impl Engine {
         if raw.get("climb").and_then(Value::as_bool) == Some(true) {
             a.climb = 1.0;
         }
-        let legged = self.robots[i].legs != [0.0; 2];
+        let legged = self.robots[i].wheel_legs.legs != [0.0; 2];
         if !legged && (a.leg_height.is_some() || a.jump > 0.0 || a.lean != 0.0 || a.climb > 0.0) {
             self.event(
                 "invalid_action",
@@ -1944,7 +1763,7 @@ impl Engine {
             );
             (a.leg_height, a.jump, a.lean, a.climb) = (None, 0.0, 0.0, 0.0);
         }
-        if a.climb > 0.0 && self.robots[i].step_climb_m <= 0.0 {
+        if a.climb > 0.0 && self.robots[i].wheel_legs.step_climb_m <= 0.0 {
             self.event(
                 "invalid_action",
                 json!({"robot":id,"reason":"this model cannot step-climb"}),
@@ -2007,7 +1826,7 @@ impl Engine {
                 } else {
                     self.select_profile(i, &actions[i].rpc);
                 }
-                self.robots[i].profile_locked = true;
+                self.robots[i].progression.profile_locked = true;
             }
         }
         self.process_referee_commands(commands.get("referee"));
@@ -2167,11 +1986,11 @@ impl Engine {
             // 2027: flying aerial robots stop projectiles and are pushed by them.
             if self.season == 2027 {
                 for (ri, r) in self.robots.iter().enumerate() {
-                    if r.drones.is_empty() {
+                    if r.aerial.drones.is_empty() {
                         continue;
                     }
                     let radius = self.drone_radius[ri];
-                    for (k, d) in r.drones.iter().enumerate() {
+                    for (k, d) in r.aerial.drones.iter().enumerate() {
                         if (d.state == "flying" || d.state == "down") && r.id != p.source {
                             if let Some(t) = segment_cylinder([p.x - d.x, p.y - d.y, p.z - d.z], p.radius,
                                 dx, dy, dz, 0.0, 0.0, radius + p.radius, -radius * 0.5, radius * 0.5) {

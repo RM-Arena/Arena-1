@@ -72,13 +72,13 @@ fn source_defaults_roster_and_structures() {
     assert_eq!(
         (
             m.robots[0].hp,
-            m.robots[0].power_limit,
-            m.robots[0].max_heat,
-            m.robots[0].cooling_rate
+            m.robots[0].power.power_limit,
+            m.robots[0].weapon.max_heat,
+            m.robots[0].weapon.cooling_rate
         ),
         (150.0, 50.0, 100.0, 20.0)
     );
-    assert_eq!((m.robots[1].hp, m.robots[1].power_limit), (250.0, 120.0));
+    assert_eq!((m.robots[1].hp, m.robots[1].power.power_limit), (250.0, 120.0));
     for slot in [3, 4, 7] {
         let r = m
             .robots
@@ -92,7 +92,7 @@ fn source_defaults_roster_and_structures() {
             _ => (200.0, 45.0, 40.0, 12.0, 0),
         };
         assert_eq!(
-            (r.hp, r.power_limit, r.max_heat, r.cooling_rate, r.ammo),
+            (r.hp, r.power.power_limit, r.weapon.max_heat, r.weapon.cooling_rate, r.weapon.ammo),
             expected
         );
     }
@@ -101,7 +101,7 @@ fn source_defaults_roster_and_structures() {
             .iter()
             .find(|r| r.team == "red" && r.slot == 6)
             .unwrap()
-            .ammo,
+            .weapon.ammo,
         750
     );
     assert_eq!(m.bases["red"].hp, 5000.0);
@@ -116,9 +116,9 @@ fn full_performance_tables_and_profile_lock() {
     assert_eq!(
         (
             m.robots[0].hp,
-            m.robots[0].power_limit,
-            m.robots[0].max_heat,
-            m.robots[0].cooling_rate
+            m.robots[0].power.power_limit,
+            m.robots[0].weapon.max_heat,
+            m.robots[0].weapon.cooling_rate
         ),
         (200.0, 70.0, 140.0, 12.0)
     );
@@ -127,24 +127,24 @@ fn full_performance_tables_and_profile_lock() {
         .iter()
         .position(|r| r.team == "red" && r.slot == 3)
         .unwrap();
-    assert_eq!((m.robots[i].hp, m.robots[i].max_heat), (150.0, 170.0));
+    assert_eq!((m.robots[i].hp, m.robots[i].weapon.max_heat), (150.0, 170.0));
     m.step(&json!({"red":{"1":{"profile":"ranged"}}}));
-    assert_eq!(m.robots[0].profile, "melee");
-    m.robots[0].level = 10;
+    assert_eq!(m.robots[0].progression.profile, "melee");
+    m.robots[0].progression.level = 10;
     m.apply_performance(0, true);
     assert_eq!(
         (
             m.robots[0].max_hp,
-            m.robots[0].power_limit,
-            m.robots[0].max_heat,
-            m.robots[0].cooling_rate
+            m.robots[0].power.power_limit,
+            m.robots[0].weapon.max_heat,
+            m.robots[0].weapon.cooling_rate
         ),
         (450.0, 120.0, 240.0, 30.0)
     );
-    m.robots[i].level = 9;
-    m.robots[i].weapon_profile = "cooling".into();
+    m.robots[i].progression.level = 9;
+    m.robots[i].progression.weapon_profile = "cooling".into();
     m.apply_performance(i, true);
-    assert_eq!(m.robots[i].max_heat, 114.0);
+    assert_eq!(m.robots[i].weapon.max_heat, 114.0);
 }
 #[test]
 fn same_trace_is_deterministic() {
@@ -177,7 +177,7 @@ fn whole_team_dead_is_not_a_win() {
         if r.team == "red" && r.role != "aerial" {
             r.alive = false;
             r.hp = 0.0;
-            r.respawn_required = 1000.0;
+            r.referee.respawn_required = 1000.0;
         }
     }
     m.step(&json!({}));
@@ -327,7 +327,7 @@ fn highway_no_go_area_admits_only_robots_that_flew_the_slope() {
     assert!(r.x > 16.79 && (r.y - 14.4).abs() < 0.3, "drove into the no-go area to x {}", r.x);
     let m = fly_slope_run(2, 10.0, 1.0, 1.0, f64::INFINITY, 0.0, 40);
     let r = &m.robots[2];
-    assert!(r.x > 14.6 && r.x < 16.79 && r.fly_pass == 2, "flew to x {} pass {}", r.x, r.fly_pass);
+    assert!(r.x > 14.6 && r.x < 16.79 && r.buffs.fly_pass == 2, "flew to x {} pass {}", r.x, r.buffs.fly_pass);
 }
 
 #[test]
@@ -358,7 +358,7 @@ fn fly_slope_continues_the_highway_without_a_kerb() {
     }
     let r = &m.robots[3];
     assert!(
-        r.x > lip[0] + 0.6 && r.z > 0.35 && r.upright > 0.9,
+        r.x > lip[0] + 0.6 && r.z > 0.35 && r.chassis.upright > 0.9,
         "stopped at x {} z {}",
         r.x,
         r.z
@@ -380,8 +380,8 @@ fn hardware_variants_are_identical_between_teams_and_inside_construction_limits(
             .iter()
             .find(|r| r.team == "blue" && r.slot == slot)
             .unwrap();
-        assert_eq!(red.mass_kg, blue.mass_kg);
-        assert_eq!(red.chassis_size_m, blue.chassis_size_m);
+        assert_eq!(red.chassis.mass_kg, blue.chassis.mass_kg);
+        assert_eq!(red.chassis.chassis_size_m, blue.chassis.chassis_size_m);
         assert_eq!(red.model_asset, blue.model_asset);
         let d = &cfg.robot_designs[&slot.to_string()];
         let limits = &cfg.rulebook["construction"]["envelope"][&red.role];
@@ -392,8 +392,8 @@ fn hardware_variants_are_identical_between_teams_and_inside_construction_limits(
         assert!(d["battery_wh"].as_f64().unwrap() <= limits["battery_wh"].as_f64().unwrap());
         assert!(d["voltage_v"].as_f64().unwrap() <= limits["voltage_v"].as_f64().unwrap());
     }
-    assert!(m.robots[2].speed_reference_mps > m.robots[3].speed_reference_mps);
-    assert!(m.robots[3].max_heat > m.robots[5].max_heat);
+    assert!(m.robots[2].chassis.speed_reference_mps > m.robots[3].chassis.speed_reference_mps);
+    assert!(m.robots[3].weapon.max_heat > m.robots[5].weapon.max_heat);
     assert!(m.robots[5].hp > m.robots[2].hp);
 }
 
@@ -430,9 +430,9 @@ fn suspension_supports_weight_and_parking_holds_a_sloped_floor() {
     let r = &m.robots[0];
     assert!((r.y - start).abs() < 0.05);
     assert!(
-        (r.wheel_loads_n.iter().sum::<f64>() - r.mass_kg * 9.81).abs() < r.mass_kg * 9.81 * 0.1
+        (r.chassis.wheel_loads_n.iter().sum::<f64>() - r.chassis.mass_kg * 9.81).abs() < r.chassis.mass_kg * 9.81 * 0.1
     );
-    assert!(r.grounded);
+    assert!(r.chassis.grounded);
     assert!(r.quaternion[0].abs() > 0.005);
 }
 
@@ -443,9 +443,9 @@ fn aerial_remains_in_sustained_flight_and_obeys_the_tether() {
         m.step(&json!({"red":{"6":{"support":true,"altitude":1.9,"move":[1,0]}}}));
     }
     let r = m.robots.iter().find(|r| r.id == "red-6").unwrap();
-    assert!(r.z > 1.5 && r.support_active);
-    assert!(r.battery_remaining_wh > 0.0);
-    assert!(r.power_w > 500.0);
+    assert!(r.z > 1.5 && r.aerial.support_active);
+    assert!(r.power.battery_remaining_wh > 0.0);
+    assert!(r.power.power_w > 500.0);
     let mast = rapier3d::na::UnitQuaternion::new_normalize(rapier3d::na::Quaternion::new(
         r.quaternion[3],
         r.quaternion[0],
@@ -461,7 +461,7 @@ fn aerial_remains_in_sustained_flight_and_obeys_the_tether() {
 fn only_the_four_exposed_armor_planes_register_hits() {
     let m = Engine::new(42, 2.0, "rmuc2026").unwrap();
     let r = &m.robots[2];
-    let z = r.z + r.armor_center_z_m;
+    let z = r.z + r.armor_plates.armor_center_z_m;
     assert!(physics::armor_hit(r, [r.x + 1.0, r.y, z], [-2.0, 0.0, 0.0]).is_some());
     assert!(physics::armor_hit(r, [r.x + 1.0, r.y, z + 0.20], [-2.0, 0.0, 0.0]).is_none());
     assert!(physics::armor_hit(r, [r.x + 1.0, r.y + 0.15, z], [-2.0, 0.0, 0.0]).is_none());
@@ -489,15 +489,12 @@ fn aerial_world_control_is_symmetric_with_opposite_initial_yaw() {
 fn docked_robots_recharge_chassis_energy_inside_the_supply_area() {
     let mut m = Engine::new(42, 6.0, "rmuc2026").unwrap();
     for (index, team) in [(2, "red"), (8, "blue")] {
-        let dock = m.arena.charging_docks[team].clone();
-        let (tx, ty, nx) = (
-            dock["transmitter"][0].as_f64().unwrap(),
-            dock["transmitter"][1].as_f64().unwrap(),
-            dock["normal"][0].as_f64().unwrap(),
-        );
+        let dock = &m.arena.charging_docks.as_ref().unwrap()[team];
+        let [tx, ty, _] = dock.transmitter;
+        let nx = dock.normal[0];
         let r = &mut m.robots[index];
         // Receiver on the chassis front, facing the transmitter's coupling face.
-        r.x = tx + nx * (0.24 + r.chassis_size_m[0] / 2.0);
+        r.x = tx + nx * (0.24 + r.chassis.chassis_size_m[0] / 2.0);
         r.y = ty;
         r.heading = if nx > 0.0 { std::f64::consts::PI } else { 0.0 };
         r.quaternion = if nx > 0.0 {
@@ -508,19 +505,19 @@ fn docked_robots_recharge_chassis_energy_inside_the_supply_area() {
         let (x, y) = (r.x, r.y);
         m.robots[index].z = height_at(&m.arena, x, y);
     }
-    let before = [m.robots[2].energy, m.robots[8].energy];
+    let before = [m.robots[2].power.energy, m.robots[8].power.energy];
     for _ in 0..40 {
         m.step(&json!({}));
     }
     for (k, index) in [2, 8].into_iter().enumerate() {
         let r = &m.robots[index];
-        assert_eq!(r.charging_power_w, 100.0, "{} must be docked", r.id);
+        assert_eq!(r.power.charging_power_w, 100.0, "{} must be docked", r.id);
         assert!(
-            r.energy > before[k] + 1000.0,
+            r.power.energy > before[k] + 1000.0,
             "{} energy {} -> {}",
             r.id,
             before[k],
-            r.energy
+            r.power.energy
         );
     }
 }
@@ -539,7 +536,7 @@ fn a_deployed_hero_holds_its_position_on_the_sloped_floor() {
         m.step(&json!({"red":{"1":{"deploy":true}}}));
     }
     let r = &m.robots[0];
-    assert!(r.deployed);
+    assert!(r.weapon.deployed);
     assert!(
         (r.x - x).hypot(r.y - y) < 0.05,
         "drifted to ({}, {})",
@@ -580,7 +577,7 @@ fn rescue_robot(
         let (e, t) = (&m.robots[1], &m.robots[index]);
         let (dx, dy) = (t.x - e.x, t.y - e.y);
         let gap = dx.hypot(dy);
-        let mv = if chase && !e.rescue_contact && gap > 0.78 {
+        let mv = if chase && !e.arms.rescue_contact && gap > 0.78 {
             [dx / gap * 0.25, dy / gap * 0.25]
         } else {
             [0.0, 0.0]
@@ -614,20 +611,20 @@ fn engineer_arm_rights_tipped_robots() {
         assert!(
             events.iter().any(|e| e["type"] == "rescue_complete"),
             "{label}: not righted, upright {}",
-            t.upright
+            t.chassis.upright
         );
         assert!(
-            !t.tipped && t.upright > 0.93 && t.grounded,
+            !t.chassis.tipped && t.chassis.upright > 0.93 && t.chassis.grounded,
             "{label}: upright {}",
-            t.upright
+            t.chassis.upright
         );
         assert!(
-            !e.tipped && e.upright > 0.9,
+            !e.chassis.tipped && e.chassis.upright > 0.9,
             "{label}: engineer tipped itself {}",
-            e.upright
+            e.chassis.upright
         );
         assert!(
-            t.wheel_loads_n.iter().all(|f| *f > 1.0),
+            t.chassis.wheel_loads_n.iter().all(|f| *f > 1.0),
             "{label}: not back on its wheels"
         );
     }
@@ -636,7 +633,7 @@ fn engineer_arm_rights_tipped_robots() {
     assert!(
         events.iter().any(|e| e["type"] == "rescue_complete"),
         "hero upright {}",
-        m.robots[0].upright
+        m.robots[0].chassis.upright
     );
 }
 
@@ -645,21 +642,21 @@ fn rescue_needs_reach_and_a_friendly_tipped_robot() {
     let h = std::f64::consts::FRAC_1_SQRT_2;
     let (m, events) = rescue_robot(3, [h, 0.0, 0.0, h], 1.8, 60, false);
     assert!(events.iter().all(|e| e["type"] != "rescue_grip"));
-    assert!(m.robots[3].tipped);
+    assert!(m.robots[3].chassis.tipped);
     // Upright robots are left alone and the arm returns to its stowed pose.
     let mut m = Engine::new(42, 10.0, "rmuc2026").unwrap();
     for _ in 0..40 {
         m.step(&json!({"red":{"2":{"rescue":3}}}));
     }
-    assert!(m.robots[1].arm_mode == "rescue" && !m.robots[1].rescue_contact);
-    let stowed = physics::arm_stowed(&config().robot_designs["2"]["arm"]);
+    assert!(m.robots[1].arms.arm_mode == "rescue" && !m.robots[1].arms.rescue_contact);
+    let stowed = crate::hardware::catalog(&config().robot_designs).unwrap()[&2].arms[0].stowed;
     assert!(m.robots[1]
-        .arm_joints
+        .arms.arm_joints
         .iter()
         .zip(stowed)
         .all(|(a, b)| (a - b).abs() < 1e-6));
     m.step(&json!({"red":{"2":{"rescue":9}},"blue":{"2":{"rescue":"red-3"}}}));
-    assert!(m.robots[1].rescue_target.is_none() && m.robots[7].rescue_target.is_none());
+    assert!(m.robots[1].arms.rescue_target.is_none() && m.robots[7].arms.rescue_target.is_none());
 }
 
 #[test]
@@ -675,11 +672,7 @@ fn engineer_cannot_grip_a_teammate_through_a_wall() {
     wall.bottom = 0.0;
     wall.rotation = 0.0;
     m.arena.obstacles.push(wall);
-    m.physics = Some(physics::PhysicsWorld::new(
-        &m.arena,
-        &m.robots,
-        &config().robot_designs,
-    ));
+    m.rebuild_physics();
     place(&mut m, 1, 6.08, 9.8, 0.0);
     place(&mut m, 3, 6.8, 9.8, 0.0);
     let h = std::f64::consts::FRAC_1_SQRT_2;
@@ -688,13 +681,13 @@ fn engineer_cannot_grip_a_teammate_through_a_wall() {
     for _ in 0..30 {
         m.step(&json!({}));
     }
-    assert!(m.robots[3].tipped);
+    assert!(m.robots[3].chassis.tipped);
     for _ in 0..80 {
         m.step(&json!({"red":{"2":{"rescue":4}}}));
-        assert!(!m.robots[1].rescue_contact);
+        assert!(!m.robots[1].arms.rescue_contact);
         assert!(!m.events.iter().any(|e| e["type"] == "rescue_grip"));
     }
-    assert!(m.robots[3].tipped);
+    assert!(m.robots[3].chassis.tipped);
 }
 
 #[test]
@@ -753,23 +746,23 @@ fn wheel_legged_infantry_balances_drives_and_cannot_strafe() {
         m.step(&json!({}));
     }
     let r = &m.robots[2];
-    assert_eq!(r.legs.len(), 2);
+    assert_eq!(r.wheel_legs.legs.len(), 2);
     assert!(
-        r.upright > 0.97 && r.grounded && !r.tipped,
+        r.chassis.upright > 0.97 && r.chassis.grounded && !r.chassis.tipped,
         "standing {}",
-        r.upright
+        r.chassis.upright
     );
-    assert!((r.legs[0] - 0.20).abs() < 0.05, "legs {:?}", r.legs);
+    assert!((r.wheel_legs.legs[0] - 0.20).abs() < 0.05, "legs {:?}", r.wheel_legs.legs);
     // Commanded sideways: the chassis turns onto the course rather than strafing.
     for _ in 0..24 {
         m.step(&json!({"red":{"3":{"move":[0.0, 1.0]}}}));
     }
     let r = &m.robots[2];
     assert!(
-        r.vy > 1.5 && r.upright > 0.9,
+        r.vy > 1.5 && r.chassis.upright > 0.9,
         "vy {} upright {}",
         r.vy,
-        r.upright
+        r.chassis.upright
     );
     let course = r.heading.rem_euclid(std::f64::consts::PI);
     assert!(
@@ -781,7 +774,7 @@ fn wheel_legged_infantry_balances_drives_and_cannot_strafe() {
     for _ in 0..30 {
         m.step(&json!({"red":{"3":{"leg_height":0.05}}}));
     }
-    assert!(m.robots[2].legs[0] < 0.15 && m.robots[2].upright > 0.95);
+    assert!(m.robots[2].wheel_legs.legs[0] < 0.15 && m.robots[2].chassis.upright > 0.95);
     m.step(&json!({"red":{"4":{"jump":1.0}}}));
     assert!(m.events.iter().any(|e| e["type"] == "invalid_action"));
 }
@@ -792,7 +785,7 @@ fn wheel_legged_infantry_jumps_a_step_and_lands_upright() {
     // Isolate the 400 mm step capability. The real deck now has a 150 mm
     // protective kerb here; jumping that 550 mm obstacle is a different test.
     m.arena.obstacles.retain(|w| w.id != "central_kerb_5");
-    m.physics = Some(physics::PhysicsWorld::new(&m.arena,&m.robots,&config().robot_designs));
+    m.rebuild_physics();
     // Central highland west face: a 400 mm vertical step at x = 10.15 beside the ramp.
     place(&mut m, 2, 8.6, 10.5, 0.0);
     for _ in 0..30 {
@@ -820,7 +813,7 @@ fn wheel_legged_infantry_jumps_a_step_and_lands_upright() {
         r.x,
         r.z - floor
     );
-    assert!(r.upright > 0.9 && r.grounded, "upright {}", r.upright);
+    assert!(r.chassis.upright > 0.9 && r.chassis.grounded, "upright {}", r.chassis.upright);
     assert!(peak < 0.8, "unrealistic jump {peak}");
 }
 
@@ -867,7 +860,7 @@ fn a_step_climbing_infantry_walks_up_the_high_point_stairs() {
     // The first riser of this flight is 0.4 m, so mounting it while the centre is still over the
     // lower tread reads higher on this metric than a 0.2 m stair; keep it well under a jump.
     assert!(clearance < 0.78, "the climb became a jump {clearance}");
-    assert!(r.upright > 0.85 && r.grounded, "upright {} grounded {}", r.upright, r.grounded);
+    assert!(r.chassis.upright > 0.85 && r.chassis.grounded, "upright {} grounded {}", r.chassis.upright, r.chassis.grounded);
 }
 
 #[test]
@@ -897,10 +890,10 @@ fn a_step_ahead_never_reads_as_the_ground_under_a_parked_chassis() {
     let r = &m.robots[1];
     assert!(climbs >= 3, "stalled on the tread after {climbs} climbs at x {}", r.x);
     assert!(
-        r.grounded && r.upright > 0.9,
+        r.chassis.grounded && r.chassis.upright > 0.9,
         "left hanging on the edge: grounded {} upright {}",
-        r.grounded,
-        r.upright
+        r.chassis.grounded,
+        r.chassis.upright
     );
     assert!(r.z > floor + 0.55, "did not reach the top tread: dz {}", r.z - floor);
 }
@@ -926,7 +919,7 @@ fn a_step_climb_starts_even_when_the_nose_already_touches_the_face() {
     let r = &m.robots[1];
     assert!(climbed, "a pressed chassis did not start a climb at x {}", r.x);
     assert!(r.z > floor + 0.12, "did not mount the step: dz {}", r.z - floor);
-    assert!(r.upright > 0.7, "upright {}", r.upright);
+    assert!(r.chassis.upright > 0.7, "upright {}", r.chassis.upright);
 }
 
 #[test]
@@ -984,7 +977,7 @@ fn destroyed_robots_lose_chassis_power_and_coast() {
     for i in [2, 3] {
         m.robots[i].alive = false;
         m.robots[i].hp = 0.0;
-        m.robots[i].respawn_required = 1e9;
+        m.robots[i].referee.respawn_required = 1e9;
     }
     let mut reach3: f64 = 0.0;
     for _ in 0..80 {
@@ -992,7 +985,7 @@ fn destroyed_robots_lose_chassis_power_and_coast() {
         reach3 = reach3.max(m.robots[2].x - x3);
     }
     let (a, b) = (&m.robots[3], &m.robots[2]);
-    assert!(!a.powered && !b.powered);
+    assert!(!a.power.powered && !b.power.powered);
     // Momentum carries both on; friction, not a parking brake, stops them.
     let slide4 = a.x - x4;
     assert!(slide4 > 0.6 && slide4 < 4.0, "mecanum slide {slide4}");
@@ -1000,11 +993,11 @@ fn destroyed_robots_lose_chassis_power_and_coast() {
     assert!(a.vx.hypot(a.vy) < 0.05, "mecanum still moving {}", a.vx);
     // Limp legs fold and the unbalanced two-wheeler tips onto its body.
     assert!(
-        b.upright < 0.95,
+        b.chassis.upright < 0.95,
         "wheel-legged still balancing {}",
-        b.upright
+        b.chassis.upright
     );
-    assert!(b.legs.iter().all(|l| *l < 0.15), "legs {:?}", b.legs);
+    assert!(b.wheel_legs.legs.iter().all(|l| *l < 0.15), "legs {:?}", b.wheel_legs.legs);
 }
 
 #[test]
@@ -1018,17 +1011,17 @@ fn wheel_legged_robot_stands_up_from_its_front_but_needs_help_from_its_side() {
         m.step(&json!({}));
     }
     assert!(
-        m.robots[2].upright > 0.93 && m.robots[2].grounded,
+        m.robots[2].chassis.upright > 0.93 && m.robots[2].chassis.grounded,
         "front: {}",
-        m.robots[2].upright
+        m.robots[2].chassis.upright
     );
     let (m, events) = rescue_robot(2, [h, 0.0, 0.0, h], 0.72, 240, true);
     assert!(
         events.iter().any(|e| e["type"] == "rescue_complete"),
         "side: {}",
-        m.robots[2].upright
+        m.robots[2].chassis.upright
     );
-    assert!(m.robots[2].upright > 0.93 && m.robots[2].grounded);
+    assert!(m.robots[2].chassis.upright > 0.93 && m.robots[2].chassis.grounded);
 }
 
 #[test]
@@ -1050,11 +1043,11 @@ fn engineer_arm_can_be_driven_directly_and_blocks_sight() {
         m.step(&json!({"red":{"2":{"arm":{"tip":tip,"dir":[0.0, 1.0, 0.0]}}}}));
     }
     let e = &m.robots[1];
-    assert_eq!(e.arm_mode, "manual");
-    let error = (e.arm_tip[0] - tip[0])
-        .hypot(e.arm_tip[1] - tip[1])
-        .hypot(e.arm_tip[2] - tip[2]);
-    assert!(error < 0.03, "arm tip {:?}", e.arm_tip);
+    assert_eq!(e.arms.arm_mode, "manual");
+    let error = (e.arms.arm_tip[0] - tip[0])
+        .hypot(e.arms.arm_tip[1] - tip[1])
+        .hypot(e.arms.arm_tip[2] - tip[2]);
+    assert!(error < 0.03, "arm tip {:?}", e.arms.arm_tip);
     assert!(
         !m.physics.as_ref().unwrap().visible_point(3, from, to),
         "raised arm must block the line"
@@ -1063,7 +1056,7 @@ fn engineer_arm_can_be_driven_directly_and_blocks_sight() {
     for _ in 0..40 {
         m.step(&json!({"red":{"2":{"arm":{"joints":[0.0, 9.0, 0.1, 0.0, 0.0, 0.0, 0.0]}}}}));
     }
-    let q = m.robots[1].arm_joints;
+    let q = m.robots[1].arms.arm_joints;
     assert!(
         (q[1] - 0.5).abs() < 1e-6 && (q[2] - 0.22).abs() < 1e-6,
         "{q:?}"
@@ -1078,7 +1071,7 @@ fn observations_report_every_visible_robot_with_its_exterior_state() {
     place(&mut m, 8, 8.5, 10.6, std::f64::consts::PI);
     m.robots[8].alive = false;
     m.robots[8].hp = 0.0;
-    m.robots[8].respawn_required = 1e9;
+    m.robots[8].referee.respawn_required = 1e9;
     for _ in 0..6 {
         m.step(&json!({}));
     }
@@ -1134,7 +1127,7 @@ fn fly_slope_run(
     );
     m.robots[idx].z = height_at(&m.arena, start_x, 14.4);
     // A run starting in the no-go area behind the slope has flown in (R58).
-    m.robots[idx].fly_pass = 2;
+    m.robots[idx].buffs.fly_pass = 2;
     for _ in 0..20 {
         m.step(&json!({}));
     }
@@ -1158,21 +1151,21 @@ fn wheel_legged_infantry_flies_the_fly_slope_both_ways() {
     let m = fly_slope_run(2, 10.0, 1.0, 1.0, f64::INFINITY, 0.0, 45);
     let r = &m.robots[2];
     assert!(
-        r.x > 14.6 && r.z > 0.12 && r.upright > 0.9 && !r.tipped,
+        r.x > 14.6 && r.z > 0.12 && r.chassis.upright > 0.9 && !r.chassis.tipped,
         "landed x {} z {} up {}",
         r.x,
         r.z,
-        r.upright
+        r.chassis.upright
     );
     // Reverse: from the landing, jump the gap up onto the 553 mm crest and drive down.
     let m = fly_slope_run(2, 15.6, -1.0, 0.6, 14.7, 1.0, 90);
     let r = &m.robots[2];
     assert!(
-        r.x < 12.55 && (r.y - 14.4).abs() < 0.6 && r.upright > 0.9 && !r.tipped,
+        r.x < 12.55 && (r.y - 14.4).abs() < 0.6 && r.chassis.upright > 0.9 && !r.chassis.tipped,
         "reverse ended x {} y {} up {}",
         r.x,
         r.y,
-        r.upright
+        r.chassis.upright
     );
 }
 
@@ -1200,7 +1193,7 @@ fn qa_scenario_replay() {
     m.robots[3].quaternion = [h, 0.0, 0.0, h];
     let blue_heading = (-0.70710678f64).atan2(-0.70710678);
     place(&mut m, 7, 14.665, 8.165, blue_heading);
-    m.robots[7].carried_units = 2;
+    m.robots[7].arms.carried_units = 2;
     place(&mut m, 9, 24.0, 5.2, std::f64::consts::PI);
     for _ in 0..20 {
         m.step(&json!({}));
@@ -1269,8 +1262,8 @@ fn qa_scenario_replay() {
             for i in [i] {
                 m.robots[i].alive = false;
                 m.robots[i].hp = 0.0;
-                m.robots[i].respawn_required = 8.0;
-                m.robots[i].respawn_progress = 0.0;
+                m.robots[i].referee.respawn_required = 8.0;
+                m.robots[i].referee.respawn_progress = 0.0;
             }
         }
         let commands = json!({
@@ -1297,4 +1290,41 @@ fn qa_scenario_replay() {
         "static":stat,"frames":frames,"actions":[],"diagnostics":[],
         "result":{"winner":null,"reason":"timeout","time":40.0,"digest":"","policy_errors":0}});
     std::fs::write(path, serde_json::to_vec(&replay).unwrap()).unwrap();
+}
+
+#[test]
+fn robot_components_keep_flat_snapshot_fields_and_defaults() {
+    for season in ["rmuc2026", "rmuc2027"] {
+        let mut game = Engine::new(3, 10.0, season).unwrap();
+        for _ in 0..5 {
+            game.advance(&json!({"red": {"3": {"move": [0.34, 0.19]}}}));
+        }
+        for robot in &game.robots {
+            let value = serde_json::to_value(robot).unwrap();
+            assert_eq!(value["power_w"], json!(robot.power.power_w));
+            assert_eq!(value["ammo"], json!(robot.weapon.ammo));
+            assert_eq!(value["grounded"], json!(robot.chassis.grounded));
+            assert_eq!(value["posture"].as_str().unwrap_or(""), robot.sentry.posture);
+            assert_eq!(value.get("drones").is_none(), robot.aerial.drones.is_empty());
+            assert!(value.get("fly_pass").is_none());
+            assert!(value.get("arms").is_none());
+            assert!(value.get("chassis").is_none());
+            let bytes = serde_json::to_vec(robot).unwrap();
+            let decoded: Robot = serde_json::from_slice(&bytes).unwrap();
+            assert_eq!(serde_json::to_value(decoded).unwrap(), value);
+            let decoded: Robot = serde_json::from_value(value.clone()).unwrap();
+            assert_eq!(serde_json::to_value(decoded).unwrap(), value);
+
+            let mut legacy = value;
+            for name in ["powered", "arm_count", "upright", "wheel_angles", "rotors_stopped"] {
+                legacy.as_object_mut().unwrap().remove(name);
+            }
+            let restored: Robot = serde_json::from_value(legacy).unwrap();
+            assert!(restored.power.powered);
+            assert_eq!(restored.arms.arm_count, 0);
+            assert_eq!(restored.chassis.upright, 0.0);
+            assert_eq!(restored.wheel_legs.wheel_angles, None);
+            assert!(!restored.aerial.rotors_stopped);
+        }
+    }
 }

@@ -231,19 +231,19 @@ impl Engine {
         let restitution = self.sim["drone_impact"]["restitution"].as_f64().unwrap_or(0.35);
         let now = self.time();
         for i in 0..self.robots.len() {
-            if self.robots[i].role != "aerial" || self.robots[i].drones.is_empty() {
+            if self.robots[i].role != "aerial" || self.robots[i].aerial.drones.is_empty() {
                 continue;
             }
-            let radius = self.robot_models[&self.robots[i].design_slot().to_string()]["drone"]["radius_m"].as_f64().unwrap_or(0.07);
+            let radius = self.hardware[&self.robots[i].design_slot()].hangar().drone.radius_m;
             // The guard ducts' corners reach about 1.23 radii; the frame is 0.4 radii high.
             let (corner, hz) = (radius * 1.23, radius * 0.4);
-            for k in 0..self.robots[i].drones.len() {
-                if self.robots[i].drones[k].state == "docked" {
+            for k in 0..self.robots[i].aerial.drones.len() {
+                if self.robots[i].aerial.drones[k].state == "docked" {
                     continue;
                 }
                 let mut moved = false;
                 for _ in 0..3 {
-                    let d = &self.robots[i].drones[k];
+                    let d = &self.robots[i].aerial.drones[k];
                     let p = [d.x, d.y, d.z];
                     let mut contact = None;
                     for team in ["red", "blue"] {
@@ -261,7 +261,7 @@ impl Engine {
                     let Some((push, armor, spin, cx, cy)) = contact else { break };
                     let length = (push[0] * push[0] + push[1] * push[1] + push[2] * push[2]).sqrt().max(1e-12);
                     let n = [push[0] / length, push[1] / length, push[2] / length];
-                    let d = &mut self.robots[i].drones[k];
+                    let d = &mut self.robots[i].aerial.drones[k];
                     d.x += push[0];
                     d.y += push[1];
                     d.z += push[2];
@@ -276,7 +276,7 @@ impl Engine {
                     moved = true;
                 }
                 if moved {
-                    let d = &self.robots[i].drones[k];
+                    let d = &self.robots[i].aerial.drones[k];
                     let (at, v) = ([d.x, d.y, d.z], [d.vx, d.vy, d.vz]);
                     if let Some(world) = self.physics.as_mut() {
                         world.place_drone(i, k, at, v);

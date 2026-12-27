@@ -26,19 +26,19 @@ const PICKUP_STALL_S: f64 = 8.0;
 impl Engine {
     pub(super) fn request_pickup(&mut self, i: usize, rpc: &Value) {
         let r = &self.robots[i];
-        if r.arm_count == 0 {
+        if r.arms.arm_count == 0 {
             return;
         }
-        let arm=rpc["pickup_arm"].as_u64().unwrap_or(if r.arm_count==2 {r.carried_units as u64%2} else {0}) as u32;
+        let arm=rpc["pickup_arm"].as_u64().unwrap_or(if r.arms.arm_count==2 {r.arms.carried_units as u64%2} else {0}) as u32;
         let requested = rpc["pick_unit"].as_bool() == Some(true)
-            && arm<r.arm_count
+            && arm<r.arms.arm_count
             && !rpc[if arm==0 {"arm"}else{"arm2"}].is_object()
             && (arm==1 || rpc.get("rescue").is_none());
         let eligible = requested
             && r.alive
-            && !r.weak
-            && !r.red_card
-            && r.unit_pickup.as_ref().map(|s|s.arm==arm).unwrap_or(true)
+            && !r.referee.weak
+            && !r.referee.red_card
+            && r.arms.unit_pickup.as_ref().map(|s|s.arm==arm).unwrap_or(true)
             && r.units_on_board() < r.unit_capacity()
             && self.teams[&r.team].energy_units_left.map(|left| left > 0).unwrap_or(true)
             && self.raw_zone(i, "resource", Some(&r.team));
@@ -46,12 +46,12 @@ impl Engine {
             // A unit already clamped in the gripper is cargo, not a grab in progress: releasing the
             // key (or backing away) must not throw the third unit away.
             let carrying = r.gripper_unit();
-            if !carrying && self.robots[i].unit_pickup.take().is_some() {
+            if !carrying && self.robots[i].arms.unit_pickup.take().is_some() {
                 self.event("unit_pickup_cancelled", json!({"robot":self.robots[i].id}));
             }
             return;
         }
-        if r.unit_pickup.is_some() {
+        if r.arms.unit_pickup.is_some() {
             // A unit already clamped in the gripper rides there until it is inserted or the robot
             // dies; asking again must not restart the sequence.
             return;
@@ -59,7 +59,7 @@ impl Engine {
         // A card lineup may contain multiple engineers. The physical dispenser
         // presents one unit at a time, so only one arm can claim that unit.
         if self.robots.iter().enumerate().any(|(j, other)| {
-            j != i && other.team == r.team && other.unit_pickup.is_some()
+            j != i && other.team == r.team && other.arms.unit_pickup.is_some()
         }) {
             return;
         }
@@ -76,7 +76,7 @@ impl Engine {
         let (Some(x), Some(y)) = (point[0].as_f64(), point[1].as_f64()) else {
             return;
         };
-        self.robots[i].unit_pickup = Some(PickupState {
+        self.robots[i].arms.unit_pickup = Some(PickupState {
             stage: "approaching".into(),
             elapsed: 0.0,
             phase_elapsed: 0.0,
@@ -97,33 +97,32 @@ impl Engine {
     pub(super) fn advance_pickups(&mut self) {
         for i in 0..self.robots.len() {
             let r = &self.robots[i];
-            if r.unit_pickup.is_none() {
+            if r.arms.unit_pickup.is_none() {
                 continue;
             }
             // A unit in the gripper is carried across the field to the assembly plinth, so leaving
             // the resource zone must not cancel it; losing the chassis still does.
             let carrying = r.gripper_unit();
-            if !r.alive || r.weak || r.red_card || (!carrying && !self.raw_zone(i, "resource", Some(&r.team))) {
-                self.robots[i].unit_pickup = None;
+            if !r.alive || r.referee.weak || r.referee.red_card || (!carrying && !self.raw_zone(i, "resource", Some(&r.team))) {
+                self.robots[i].arms.unit_pickup = None;
                 self.event("unit_pickup_cancelled", json!({"robot":self.robots[i].id}));
                 continue;
             }
             if carrying {
                 continue;
             }
-            let selected=r.unit_pickup.as_ref().unwrap().arm;
-            let arm = self.physics.as_ref().unwrap().design(i)[if selected==0 {"arm"}else{"arm2"}].clone();
-            let stowed = physics::arm_stowed(&arm);
+            let selected=r.arms.unit_pickup.as_ref().unwrap().arm;
+            let stowed = self.physics.as_ref().unwrap().design(i).arms[selected as usize].stowed;
             let r = &mut self.robots[i];
-            let state = r.unit_pickup.as_mut().unwrap();
+            let state = r.arms.unit_pickup.as_mut().unwrap();
             state.elapsed += DT;
             let target = if state.stage == "lifting" {
                 [state.point[0], state.point[1], state.point[2] + 0.18]
             } else {
                 state.point
             };
-            let tip=if selected==0 {r.arm_tip}else{r.arm2_tip};
-            let joints=if selected==0 {r.arm_joints}else{r.arm2_joints};
+            let tip=if selected==0 {r.arms.arm_tip}else{r.arms.arm2_tip};
+            let joints=if selected==0 {r.arms.arm_joints}else{r.arms.arm2_joints};
             let error = tip
                 .iter()
                 .zip(target)
@@ -159,7 +158,7 @@ impl Engine {
                 // The unit is outside the arm's workspace (too far, wrong side, or the chassis is
                 // misaligned): stop pretending a grab is in progress and let the cockpit say why.
                 let id = r.id.clone();
-                r.unit_pickup = None;
+                r.arms.unit_pickup = None;
                 self.event("unit_pickup_cancelled", json!({"robot":id,"reason":"unreachable"}));
                 continue;
             }
@@ -168,14 +167,14 @@ impl Engine {
             }
             // Both storage bays fill first; the third unit the heavy robot is allowed to take stays
             // clamped in the gripper, ready to be pushed into a core or carried to another one.
-            let next = if next == "stowing" && r.carried_units >= 2 {
+            let next = if next == "stowing" && r.arms.carried_units >= 2 {
                 "carrying"
             } else {
                 next
             };
             if next == "complete" {
-                r.carried_units += 1;
-                r.unit_pickup = None;
+                r.arms.carried_units += 1;
+                r.arms.unit_pickup = None;
                 let team = r.team.clone();
                 if let Some(left) = self.teams.get_mut(&team).unwrap().energy_units_left.as_mut() {
                     *left = left.saturating_sub(1);
@@ -183,7 +182,7 @@ impl Engine {
                 self.event("unit_pickup", json!({"robot":self.robots[i].id,"amount":1}));
             } else if next == "carrying" {
                 let team = r.team.clone();
-                let state = r.unit_pickup.as_mut().unwrap();
+                let state = r.arms.unit_pickup.as_mut().unwrap();
                 state.stage = "carrying".into();
                 state.held = true;
                 state.phase_elapsed = 0.0;

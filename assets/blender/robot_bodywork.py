@@ -262,7 +262,7 @@ def head_hardware(d, turret, pitch, z, cheek, half, cx, width):
         for sign in (-1,1):
             fasteners('CassetteFix',[(cx+sign*.019,s*(width-.009),z0)],(0,0,1),pitch,.0027,.0014)
     # An actual dark camera surround, locking focus ring and captive clamp.
-    nested=d.get('transform_allowed') or d['slot']==7
+    nested=lowers_muzzle(d)
     x=.006 if nested else .027
     h=.031 if nested else .041
     fasteners('CameraTrim',[(x+.0146,s*.013,h+t*.007) for s in (-1,1) for t in (-1,1)],

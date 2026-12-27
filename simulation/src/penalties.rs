@@ -11,20 +11,20 @@ impl Engine {
             let r = &self.robots[i];
             if self.season == 2027 {
                 let r = &mut self.robots[i];
-                r.overspeed_locked = r.overspeed_permanent_lock || r.overspeed_lock_until > now + 1e-8;
-                r.launcher_fault = false;
+                r.weapon.overspeed_locked = r.weapon.overspeed_permanent_lock || r.weapon.overspeed_lock_until > now + 1e-8;
+                r.weapon.launcher_fault = false;
                 continue;
             }
             let heavy = r.role == "hero";
             let caliber = if heavy { "42mm" } else { "17mm" };
-            let speed = if heavy && r.deployed {
+            let speed = if heavy && r.weapon.deployed {
                 16.5
             } else {
                 self.specs[&r.role].projectile_speed
             };
             let limit = n(
                 &self.rules["projectiles"][caliber],
-                if heavy && r.deployed {
+                if heavy && r.weapon.deployed {
                     "deployed_muzzle_limit_mps"
                 } else {
                     "muzzle_limit_mps"
@@ -33,8 +33,8 @@ impl Engine {
             let fault =
                 r.role != "engineer" && self.overspeed_penalty(heavy, speed, limit).is_err();
             let r = &mut self.robots[i];
-            r.overspeed_locked = r.overspeed_permanent_lock || r.overspeed_lock_until > now + 1e-8;
-            r.launcher_fault = fault;
+            r.weapon.overspeed_locked = r.weapon.overspeed_permanent_lock || r.weapon.overspeed_lock_until > now + 1e-8;
+            r.weapon.launcher_fault = fault;
         }
     }
     /// A muzzle sensor measures launch speed relative to the launcher, not the
@@ -79,13 +79,13 @@ impl Engine {
         let now = self.time();
         let r = &mut self.robots[i];
         if seconds.is_infinite() {
-            r.overspeed_permanent_lock = true;
+            r.weapon.overspeed_permanent_lock = true;
         } else {
-            r.overspeed_lock_until = r.overspeed_lock_until.max(now + seconds);
+            r.weapon.overspeed_lock_until = r.weapon.overspeed_lock_until.max(now + seconds);
         }
-        r.overspeed_locked = true;
+        r.weapon.overspeed_locked = true;
         let payload = json!({"robot":r.id,"team":r.team,"speed":speed,
-            "permanent":r.overspeed_permanent_lock,"locked_until":r.overspeed_lock_until});
+            "permanent":r.weapon.overspeed_permanent_lock,"locked_until":r.weapon.overspeed_lock_until});
         self.event("overspeed", payload);
     }
     fn penalty_hp(&mut self, i: usize, fraction: f64, floor: f64) {
@@ -99,11 +99,11 @@ impl Engine {
             return;
         }
         r.hp -= taken;
-        r.last_damage_time = now;
+        r.referee.last_damage_time = now;
         let team = r.team.clone();
         let robot = r.id.clone();
         let hp = r.hp;
-        let victim_level = if r.role == "sentry" { 1 } else { r.level.max(1) };
+        let victim_level = if r.role == "sentry" { 1 } else { r.progression.level.max(1) };
         let opponent = if team == "red" { "blue" } else { "red" };
         let t = self.teams.get_mut(opponent).unwrap();
         t.attack_damage += taken;
@@ -123,49 +123,49 @@ impl Engine {
         );
     }
     fn red_card(&mut self, i: usize, reason: &str) {
-        if self.robots[i].red_card {
+        if self.robots[i].referee.red_card {
             return;
         }
         self.penalty_hp(i, 1.0, 0.0);
         let now = self.time();
         let r = &mut self.robots[i];
-        r.red_card = true;
+        r.referee.red_card = true;
         r.alive = false;
         r.hp = 0.0;
-        r.powered = false;
-        r.death_time = now;
-        r.support_active = false;
-        r.deployed = false;
-        r.deploy_at = None;
-        r.pending_heal = None;
-        r.weak_until = None;
-        r.zone_contacts.clear();
-        r.last_raw_zones.clear();
-        r.invulnerable_until = 0.0;
-        r.invulnerable = false;
+        r.power.powered = false;
+        r.referee.death_time = now;
+        r.aerial.support_active = false;
+        r.weapon.deployed = false;
+        r.weapon.deploy_at = None;
+        r.supply.pending_heal = None;
+        r.referee.weak_until = None;
+        r.buffs.zone_contacts.clear();
+        r.buffs.last_raw_zones.clear();
+        r.referee.invulnerable_until = 0.0;
+        r.referee.invulnerable = false;
         let payload =
-            json!({"robot":r.id,"team":r.team,"reason":reason,"card_count":r.yellow_cards});
+            json!({"robot":r.id,"team":r.team,"reason":reason,"card_count":r.referee.yellow_cards});
         self.event("red_card", payload);
     }
     fn yellow_card(&mut self, i: usize, reason: &str) {
-        if self.robots[i].red_card {
+        if self.robots[i].referee.red_card {
             return;
         }
         let now = self.time();
         let team = self.robots[i].team.clone();
         let r = &mut self.robots[i];
         let rule = self.rules["penalties"].clone();
-        let ratio = if r.yellow_cards > 0
-            && now - r.last_yellow_time < n(&rule, "repeat_window_s") - 1e-8
+        let ratio = if r.referee.yellow_cards > 0
+            && now - r.referee.last_yellow_time < n(&rule, "repeat_window_s") - 1e-8
         {
-            r.yellow_damage_ratio * 2.0
+            r.referee.yellow_damage_ratio * 2.0
         } else {
             n(&rule, "offender_hp_ratio")
         };
-        r.yellow_cards += 1;
-        r.last_yellow_time = now;
-        r.yellow_damage_ratio = ratio;
-        let count = r.yellow_cards;
+        r.referee.yellow_cards += 1;
+        r.referee.last_yellow_time = now;
+        r.referee.yellow_damage_ratio = ratio;
+        let count = r.referee.yellow_cards;
         let limit = if rule["yellow_limit"].is_number() {
             n(&rule, "yellow_limit")
         } else if r.role == "engineer" {
@@ -188,9 +188,9 @@ impl Engine {
             );
             if i == j && sentry {
                 // A sentry has no operator screen: its chassis loses power instead (7.1.2).
-                self.robots[j].power_cutoff_until = self.robots[j].power_cutoff_until.max(now) + n(&rule, "sentry_chassis_off_s");
+                self.robots[j].power.power_cutoff_until = self.robots[j].power.power_cutoff_until.max(now) + n(&rule, "sentry_chassis_off_s");
             } else {
-                self.robots[j].fpv_blocked_until = self.robots[j].fpv_blocked_until.max(now) + duration;
+                self.robots[j].referee.fpv_blocked_until = self.robots[j].referee.fpv_blocked_until.max(now) + duration;
             }
             self.penalty_hp(
                 j,
@@ -203,7 +203,7 @@ impl Engine {
             );
         }
         self.event("yellow_card", json!({"robot":self.robots[i].id,"team":team,
-            "reason":reason,"card_count":count,"hp_ratio":ratio,"fpv_blocked_until":self.robots[i].fpv_blocked_until}));
+            "reason":reason,"card_count":count,"hp_ratio":ratio,"fpv_blocked_until":self.robots[i].referee.fpv_blocked_until}));
         if count >= limit {
             self.red_card(i, "yellow_card_limit");
         }
@@ -277,8 +277,8 @@ impl Engine {
                 "yellow_both" => {
                     let now = self.time();
                     for i in 0..self.robots.len() {
-                        self.robots[i].fpv_blocked_until =
-                            self.robots[i].fpv_blocked_until.max(now)
+                        self.robots[i].referee.fpv_blocked_until =
+                            self.robots[i].referee.fpv_blocked_until.max(now)
                                 + n(&self.rules["penalties"], "teammate_fpv_s");
                         self.penalty_hp(i, n(&self.rules["penalties"], "teammate_hp_ratio"), 1.0);
                     }

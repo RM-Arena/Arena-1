@@ -42,8 +42,8 @@ fn model_face(
         .unwrap_or(if r.slot == 3 { 0.03 } else { 0.0 });
     let extra = if face%2==1 {d["armor_side_mount_offset_m"].as_f64().unwrap_or(extra)} else {extra};
     let skin = d["armor_hit_face_offset_m"].as_f64().unwrap_or(0.011);
-    let distance = r.chassis_size_m[face % 2] / 2.0 - d["armor_inset_m"].as_f64().unwrap() + extra;
-    let point = Vector3::new(a.cos() * distance, a.sin() * distance, r.armor_center_z_m)
+    let distance = r.chassis.chassis_size_m[face % 2] / 2.0 - d["armor_inset_m"].as_f64().unwrap() + extra;
+    let point = Vector3::new(a.cos() * distance, a.sin() * distance, r.armor_plates.armor_center_z_m)
         + normal * skin
         + Vector3::new(-a.sin(), a.cos(), 0.0) * horizontal
         + Vector3::new(-a.cos() * tilt.sin(), -a.sin() * tilt.sin(), tilt.cos()) * vertical;
@@ -71,7 +71,7 @@ fn queue_shot(
         .iter()
         .position(|r| r.team == team && r.slot == slot)
         .unwrap();
-    m.robots[source].last_shot_time = m.time();
+    m.robots[source].weapon.last_shot_time = m.time();
     let origin = point + normal * 0.12;
     let velocity = -normal * if heavy { 12.0 } else { 25.0 };
     m.projectiles.push(Projectile {
@@ -113,9 +113,9 @@ fn every_visible_ground_armor_face_takes_17mm_and_42mm_damage() {
                         let max_hp = m.robots[i].max_hp;
                         m.robots[i].alive = true;
                         m.robots[i].hp = max_hp;
-                        m.robots[i].weak = false;
-                        m.robots[i].invulnerable_until = 0.0;
-                        m.robots[i].armor_hit_times.fill(-1000.0);
+                        m.robots[i].referee.weak = false;
+                        m.robots[i].referee.invulnerable_until = 0.0;
+                        m.robots[i].armor_plates.armor_hit_times.fill(-1000.0);
                         m.update_rulebook_buffs();
                         let (point, normal) = model_face(&m.robots[i], face, horizontal, vertical);
                         shoot(&mut m, i, point, normal, heavy);
@@ -144,10 +144,10 @@ fn natural_and_paid_respawns_are_protected_during_the_first_physics_tick() {
             let (mut m, i) = fixture("blue", slot);
             m.robots[i].alive = false;
             m.robots[i].hp = 0.0;
-            m.robots[i].respawn_required = 100.0;
+            m.robots[i].referee.respawn_required = 100.0;
             m.step(&json!({}));
             if !paid {
-                m.robots[i].respawn_progress = 100.0 - DT;
+                m.robots[i].referee.respawn_progress = 100.0 - DT;
             }
             m.teams.get_mut("blue").unwrap().resources = 10000.0;
             // Purchase RPCs run at 10 Hz.
@@ -171,7 +171,7 @@ fn natural_and_paid_respawns_are_protected_during_the_first_physics_tick() {
                 m.robots[i].hp, expected,
                 "slot {slot}, paid={paid}: a respawn-frame shot must not deal damage"
             );
-            assert!(m.robots[i].alive && m.robots[i].invulnerable);
+            assert!(m.robots[i].alive && m.robots[i].referee.invulnerable);
         }
     }
 }
@@ -179,13 +179,13 @@ fn natural_and_paid_respawns_are_protected_during_the_first_physics_tick() {
 #[test]
 fn expired_respawn_protection_does_not_block_another_tick_of_damage() {
     let (mut m, i) = fixture("blue", 4);
-    m.robots[i].invulnerable = true;
-    m.robots[i].invulnerable_until = m.time();
+    m.robots[i].referee.invulnerable = true;
+    m.robots[i].referee.invulnerable_until = m.time();
     let hp = m.robots[i].hp;
     let (point, normal) = model_face(&m.robots[i], 0, 0.0, 0.0);
     shoot(&mut m, i, point, normal, false);
     assert_eq!(m.robots[i].hp, hp - 20.0);
-    assert!(!m.robots[i].invulnerable);
+    assert!(!m.robots[i].referee.invulnerable);
 }
 
 #[test]
@@ -243,7 +243,7 @@ fn body_hits_and_friendly_fire_do_not_deduct_hp() {
         let body_z = if slot == 3 {
             0.30
         } else {
-            0.065 + r.chassis_size_m[2] / 2.0
+            0.065 + r.chassis.chassis_size_m[2] / 2.0
         };
         let normal = rotation(r) * Vector3::new(1.0, 1.0, 0.0).normalize();
         let center = Vector3::new(r.x, r.y, r.z) + rotation(r) * Vector3::new(0.0, 0.0, body_z);
@@ -283,11 +283,7 @@ fn a_wall_in_front_of_the_armor_blocks_damage() {
     wall.height = 2.0;
     wall.rotation = 0.0;
     m.arena.obstacles.push(wall);
-    m.physics = Some(physics::PhysicsWorld::new(
-        &m.arena,
-        &m.robots,
-        &config().robot_designs,
-    ));
+    m.rebuild_physics();
     let hp = m.robots[i].hp;
     shoot(&mut m, i, point, normal, false);
     assert_eq!(m.robots[i].hp, hp);
@@ -303,8 +299,8 @@ fn defense_and_attack_multipliers_are_applied_once_and_use_the_strongest_buff() 
     ] {
         let (mut m, i) = fixture("blue", 4);
         m.teams.get_mut("blue").unwrap().tech_defense = tech;
-        m.robots[i].crossing_defense = crossing;
-        m.robots[i].crossing_defense_until = m.time() + 10.0;
+        m.robots[i].buffs.crossing_defense = crossing;
+        m.robots[i].buffs.crossing_defense_until = m.time() + 10.0;
         m.update_rulebook_buffs();
         let hp = m.robots[i].hp;
         let (point, normal) = model_face(&m.robots[i], 0, 0.0, 0.0);
@@ -367,7 +363,7 @@ fn resource_protection_and_assembly_budget_are_only_for_the_engineer() {
     for _ in 0..20 {
         m.step(&json!({}));
     }
-    assert!(m.robots[i].invulnerable);
+    assert!(m.robots[i].referee.invulnerable);
     let hp = m.robots[i].hp;
     let (point, normal) = model_face(&m.robots[i], 2, 0.0, 0.0);
     shoot(&mut m, i, point, normal, false);
@@ -385,11 +381,11 @@ fn resource_protection_and_assembly_budget_are_only_for_the_engineer() {
     for _ in 0..50 {
         m.step(&json!({}));
     } // Let the resource contact's 2s retention expire.
-    assert!(m.robots[i].invulnerable);
-    m.robots[i].assembly_invulnerable_spent = 180.0 - DT / 2.0;
+    assert!(m.robots[i].referee.invulnerable);
+    m.robots[i].buffs.assembly_invulnerable_spent = 180.0 - DT / 2.0;
     m.step(&json!({}));
     assert!(
-        !m.robots[i].invulnerable,
+        !m.robots[i].referee.invulnerable,
         "assembly protection ends at the 180s budget"
     );
     let hp = m.robots[i].hp;
@@ -410,7 +406,7 @@ fn hit_structure(m: &mut Engine, outpost: bool, heavy: bool) {
     let origin = point + normal * 0.12;
     let velocity = -normal * if heavy { 12.0 } else { 25.0 };
     let source = if heavy { 0 } else { 3 };
-    m.robots[source].last_shot_time = m.time();
+    m.robots[source].weapon.last_shot_time = m.time();
     m.projectiles.push(Projectile {
         id: 900,
         source: m.robots[source].id.clone(),

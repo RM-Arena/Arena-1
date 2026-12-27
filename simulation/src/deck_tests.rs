@@ -19,7 +19,7 @@ fn deck_models_are_independent_from_deployment_ids() {
     assert_eq!(engine.robots.len(), 4);
     assert_eq!(engine.robots[0].design_slot(), 7);
     assert_eq!(engine.robots[1].design_slot(), 3);
-    assert!(engine.robots[1].legs[0] > 0.0);
+    assert!(engine.robots[1].wheel_legs.legs[0] > 0.0);
     assert_ne!(
         (engine.robots[1].x, engine.robots[1].y),
         (engine.robots[2].x, engine.robots[2].y)
@@ -29,7 +29,7 @@ fn deck_models_are_independent_from_deployment_ids() {
     assert_eq!(obs["robots"].as_array().unwrap().len(), 3);
     assert_eq!(obs["roster"]["red"], json!([1, 8, 9]));
     engine.step(&json!({"red":{"1":{"crouch":true}},"blue":{}}));
-    assert!(engine.robots[0].crouched);
+    assert!(engine.robots[0].chassis.crouched);
 }
 
 #[test]
@@ -47,7 +47,7 @@ fn maximum_deck_spawns_distinct_instances_for_repeated_models() {
         let robots: Vec<_> = engine.robots.iter().filter(|r| r.team == team).collect();
         for (i, a) in robots.iter().enumerate() {
             for b in &robots[i + 1..] {
-                assert!((a.x - b.x).hypot(a.y - b.y) > a.radius + b.radius);
+                assert!((a.x - b.x).hypot(a.y - b.y) > a.chassis.radius + b.chassis.radius);
             }
         }
     }

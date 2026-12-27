@@ -232,11 +232,16 @@ def mecanum_chassis(slot,d,body,well=False):
     return deck
 
 
+def lowers_muzzle(d):
+    """The turret sinks into the chassis well, by folding or by crouching."""
+    return bool(d.get('transform_allowed')) or 'crouched_muzzle_z_m' in d
+
+
 def gimbal(slot,d,carrier,deck):
     """Low profile trunnions with a clear swept volume between the cheeks.
     The yaw bearing stays below the lowest corner of the pitching cassette."""
     z=d['muzzle_z_m']; reach=d['muzzle_reach_m']; hero=d['role']=='hero'
-    nested=d.get('transform_allowed') or d['slot']==7
+    nested=lowers_muzzle(d)
     base=z-(.106 if hero else .074)
     if not nested and deck<base:
         cyl('GimbalColumn',.034,base-deck,(0,0,(base+deck)/2),ROBOT_ALUMINUM,carrier,vertices=20)
@@ -308,12 +313,12 @@ def gimbal(slot,d,carrier,deck):
 
 def spec_ground_robot(slot,d):
     reset();root=empty('Robot');body=empty('Chassis',root)
-    nested=d.get('transform_allowed') or d['slot']==7
+    nested=lowers_muzzle(d)
     deck=mecanum_chassis(d.get('base_model',slot),d,body,well=nested)
     if nested:
         # Two rail packs and a screw terminate immediately below the bearing.
         # All three are based in the fixed seat, not in the travelling cassette.
-        raised=d['muzzle_z_m']-.074; lowered=d.get('folded_muzzle_z_m',.185)-.074
+        raised=d['muzzle_z_m']-.074; lowered=d.get('folded_muzzle_z_m',d.get('crouched_muzzle_z_m'))-.074
         foot=.050
         for k,(x,y) in enumerate(((0,-.021),(0,.021),(-.020,0))):
             h=raised-foot

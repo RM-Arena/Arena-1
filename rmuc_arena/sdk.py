@@ -37,18 +37,23 @@ class RobotState(TypedDict, total=False):
     legs: list[float]
     hip_angle: float
     wheel_angular_velocity: list[float]
-    # Optional measured 305 joints, in chassis -Y then +Y order.
+    # Serial legs only, in chassis -Y then +Y order. Each leg reports hip
+    # and relative knee angles (rad), with continuous wheel angles (rad).
+    # Speed (rad/s) and torque (N·m) rows are ordered hip, knee, wheel.
     serial_leg_joints: list[list[float]]
     wheel_angles: list[float]
     serial_motor_speeds: list[list[float]]
     serial_motor_torques: list[list[float]]
+    arm_count: int
     arm_mode: str
     arm_joints: list[float]
     arm_tip: list[float]
     arm2_mode: str
     arm2_joints: list[float]
     arm2_tip: list[float]
-    # Optional measured 2712 drive states, in arm_joints order.
+    # Measured per installed arm, in that arm's joint order. Angles are in
+    # radians, lift and reach in metres, grip in [0, 1]. Efforts use N·m for
+    # rotary axes and N for lift, reach and grip.
     arm_joint_velocities: list[float]
     arm2_joint_velocities: list[float]
     arm_joint_efforts: list[float]
@@ -182,7 +187,8 @@ def action(move=(0.0, 0.0), aim=None, fire=False, skill=False, pitch=0.04, upgra
     rescue=<own slot> makes the engineer grip and right that tipped robot;
     arm={"tip":[x,y,z],"dir":[dx,dy,dz],"frame":"world"|"robot"} or
     {"joints":[7 values]} or {"stow":True} sets an arm target. Use arm2 for
-    the second arm. Read arm_joints/arm_tip to check the measured pose.
+    the second arm when fitted. Read arm_joints/arm_tip or arm2_joints/arm2_tip
+    to check the measured pose. Joint velocities, efforts and power are read-only.
     The profile is selectable only on the first decision (tick 0).
     """
     if skill or upgrade is not None:

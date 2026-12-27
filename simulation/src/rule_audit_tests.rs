@@ -36,12 +36,12 @@ fn fortress_reserve_capacity_tracks_current_base_hp_without_refilling_on_reentry
 fn permanent_heat_lock_survives_natural_and_paid_revival() {
     for paid in [false, true] {
         let mut m = match_();
-        m.robots[0].heat_permanent_lock = true;
+        m.robots[0].weapon.heat_permanent_lock = true;
         m.robots[0].alive = false;
         m.robots[0].hp = 0.0;
         m.respawn(0, paid);
-        assert!(m.robots[0].heat_permanent_lock);
-        m.robots[0].ammo = 100;
+        assert!(m.robots[0].weapon.heat_permanent_lock);
+        m.robots[0].weapon.ammo = 100;
         let mut a = vec![Action::default(); 12];
         a[0].fire = true;
         m.rulebook_fire(&a);
@@ -54,14 +54,14 @@ fn interrupted_engineer_can_finish_during_the_fifteen_second_buffer() {
     let mut m = match_();
     m.tick = 4000;
     zone(&mut m, 1, "red_assembly");
-    m.robots[1].carried_units = 1;
+    m.robots[1].arms.carried_units = 1;
     let s = m.assemblies.get_mut("red").unwrap();
     s.difficulty = 1;
     s.stage = "buffered".into();
     s.ready_at = 200.0;
     s.inserted = 0.1;
     zone(&mut m, 7, "blue_assembly");
-    m.robots[7].carried_units = 2;
+    m.robots[7].arms.carried_units = 2;
     m.teams.get_mut("blue").unwrap().completed_difficulties = vec![1, 2, 3];
     m.assemblies.get_mut("red").unwrap().stage = "inserting".into();
     m.assembly_rpc(7, &json!({"assembly":4}));
@@ -79,7 +79,7 @@ fn interrupted_engineer_can_finish_during_the_fifteen_second_buffer() {
 fn actual_overspeed_is_detected_by_the_launcher_sensor() {
     let mut m = match_();
     m.specs.get_mut("infantry").unwrap().projectile_speed = 30.0;
-    m.robots[3].ammo = 100;
+    m.robots[3].weapon.ammo = 100;
     let mut actions = vec![Action::default(); 12];
     actions[3].fire = true;
     m.rulebook_fire(&actions);
@@ -91,7 +91,7 @@ fn actual_overspeed_is_detected_by_the_launcher_sensor() {
 fn yellow_card_deducts_direct_hp_and_credits_damage_without_experience() {
     let mut m = match_();
     let hp = m.robots[3].max_hp;
-    m.robots[3].invulnerable_until = 100.0;
+    m.robots[3].referee.invulnerable_until = 100.0;
     m.step(&json!({"referee":[{"kind":"yellow","robot":"red-4","reason":"test"}]}));
     assert_eq!(m.snapshot()["robots"][3]["yellow_cards"], 1);
     assert_eq!(m.robots[3].hp, hp - (hp * 0.15).round());
@@ -100,7 +100,7 @@ fn yellow_card_deducts_direct_hp_and_credits_damage_without_experience() {
         .robots
         .iter()
         .filter(|r| r.team == "blue")
-        .all(|r| r.experience == 0.0));
+        .all(|r| r.progression.experience == 0.0));
 }
 
 #[test]
@@ -112,13 +112,13 @@ fn enemy_fortress_requires_three_minutes_and_destroyed_enemy_outpost_and_twenty_
         m.outposts.get_mut(enemy).unwrap().hp = 0.0;
         m.outposts.get_mut(enemy).unwrap().ever_destroyed = true;
         m.update_rulebook_buffs();
-        assert_eq!(m.robots[i].fortress_hold, 0.0);
+        assert_eq!(m.robots[i].buffs.fortress_hold, 0.0);
         for _ in 0..400 {
             m.tick += 1;
             m.update_rulebook_buffs();
         }
         assert!(!m.bases[enemy].armor_open);
-        assert_eq!(m.robots[i].vulnerability, 1.0);
+        assert_eq!(m.robots[i].buffs.vulnerability, 1.0);
         m.tick += 1;
         m.update_rulebook_buffs();
         assert!(m.bases[enemy].armor_open, "{team} occupation");
@@ -134,7 +134,7 @@ fn enemy_fortress_requires_three_minutes_and_destroyed_enemy_outpost_and_twenty_
         m.tick += 1;
         m.update_rulebook_buffs();
         assert!(m.bases[enemy].armor_open);
-        assert_eq!(m.robots[i].vulnerability, 0.0);
+        assert_eq!(m.robots[i].buffs.vulnerability, 0.0);
     }
 }
 
@@ -148,7 +148,7 @@ fn fortress_does_not_open_the_base_before_enemy_outpost_destruction() {
         m.update_rulebook_buffs();
     }
     assert!(!m.bases["blue"].armor_open);
-    assert_eq!(m.robots[3].fortress_hold, 0.0);
+    assert_eq!(m.robots[3].buffs.fortress_hold, 0.0);
 }
 
 #[test]
@@ -165,8 +165,8 @@ fn fortress_is_single_occupant_for_defenders_but_allows_multiple_attackers() {
     assert!(occupants.contains(&"blue-4".into()));
     assert!(!occupants.contains(&"blue-7".into()));
     assert!(occupants.contains(&"red-4".into()) && occupants.contains(&"red-7".into()));
-    assert_eq!(m.robots[3].vulnerability, 1.0);
-    assert_eq!(m.robots[9].defense_buff, 0.5);
+    assert_eq!(m.robots[3].buffs.vulnerability, 1.0);
+    assert_eq!(m.robots[9].buffs.defense_buff, 0.5);
 }
 
 #[test]
@@ -178,7 +178,7 @@ fn fortress_pause_survives_three_seconds_but_not_reentry_on_the_next_frame() {
         m.outposts.get_mut("blue").unwrap().ever_destroyed = true;
         zone(&mut m, 3, "blue_fortress");
         m.update_rulebook_buffs();
-        m.robots[3].fortress_hold = 5.0;
+        m.robots[3].buffs.fortress_hold = 5.0;
         m.robots[3].alive = false;
         m.robots[3].hp = 0.0;
         let start = m.tick;
@@ -192,7 +192,7 @@ fn fortress_pause_survives_three_seconds_but_not_reentry_on_the_next_frame() {
         m.update_rulebook_buffs();
         let expected = if pause == 3.0 { 5.0 } else { 0.0 };
         assert!(
-            (m.robots[3].fortress_hold - expected).abs() < 1e-8,
+            (m.robots[3].buffs.fortress_hold - expected).abs() < 1e-8,
             "pause={pause}"
         );
     }
@@ -206,13 +206,13 @@ fn own_fortress_works_after_reconstruction_and_uses_reserve_before_personal_ammo
     m.outposts.get_mut("red").unwrap().hp = 750.0;
     m.bases.get_mut("red").unwrap().hp = 3000.0;
     m.update_rulebook_buffs();
-    assert_eq!(m.robots[3].cooling_bonus, 50.0);
-    m.robots[3].ammo = 10;
+    assert_eq!(m.robots[3].buffs.cooling_bonus, 50.0);
+    m.robots[3].weapon.ammo = 10;
     let reserve = m.teams["red"].fortress_ammo;
     let mut a = vec![Action::default(); 12];
     a[3].fire = true;
     m.rulebook_fire(&a);
-    assert_eq!(m.robots[3].ammo, 10);
+    assert_eq!(m.robots[3].weapon.ammo, 10);
     assert_eq!(m.teams["red"].fortress_ammo, reserve - 1);
 }
 
@@ -253,51 +253,51 @@ fn overspeed_table_boundaries_and_undefined_42mm_band_are_explicit() {
 fn overspeed_and_heat_locks_are_independent_and_do_not_disappear_on_revive() {
     let mut m = match_();
     m.specs.get_mut("infantry").unwrap().projectile_speed = 30.0;
-    m.robots[3].ammo = 20;
+    m.robots[3].weapon.ammo = 20;
     let mut a = vec![Action::default(); 12];
     a[3].fire = true;
     m.rulebook_fire(&a);
-    assert_eq!(m.robots[3].overspeed_lock_until, 20.0);
+    assert_eq!(m.robots[3].weapon.overspeed_lock_until, 20.0);
     m.robots[3].alive = false;
     m.respawn(3, true);
-    m.robots[3].cooldown = 0.0;
-    m.robots[3].overheated = false;
+    m.robots[3].weapon.cooldown = 0.0;
+    m.robots[3].weapon.overheated = false;
     m.rulebook_fire(&a);
     assert_eq!(m.projectiles.len(), 1);
     m.specs.get_mut("infantry").unwrap().projectile_speed = 25.0;
     m.tick = 400;
-    m.robots[3].overheated = true;
+    m.robots[3].weapon.overheated = true;
     m.update_referee_locks();
-    assert!(!m.robots[3].overspeed_locked);
+    assert!(!m.robots[3].weapon.overspeed_locked);
     m.rulebook_fire(&a);
     assert_eq!(m.projectiles.len(), 1);
-    m.robots[3].overheated = false;
+    m.robots[3].weapon.overheated = false;
     m.rulebook_fire(&a);
     assert_eq!(m.projectiles.len(), 2);
     m.record_overspeed(3, 35.0, f64::INFINITY);
     m.respawn(3, true);
-    assert!(m.robots[3].overspeed_permanent_lock);
+    assert!(m.robots[3].weapon.overspeed_permanent_lock);
 }
 
 #[test]
 fn inherited_world_velocity_does_not_trigger_overspeed_and_invalid_hardware_fails_closed() {
     let mut m = match_();
-    m.robots[3].ammo = 5;
+    m.robots[3].weapon.ammo = 5;
     m.robots[3].vx = 20.0;
     let mut a = vec![Action::default(); 12];
     a[3].fire = true;
     m.rulebook_fire(&a);
-    assert!(!m.robots[3].overspeed_locked);
+    assert!(!m.robots[3].weapon.overspeed_locked);
     assert!(!m.events.iter().any(|e| e["type"] == "overspeed"));
     let mut m = match_();
-    m.robots[0].ammo = 5;
+    m.robots[0].weapon.ammo = 5;
     m.specs.get_mut("hero").unwrap().projectile_speed = 17.0;
     let mut a = vec![Action::default(); 12];
     a[0].fire = true;
     m.rulebook_fire(&a);
     assert!(m.projectiles.is_empty());
-    assert_eq!(m.robots[0].ammo, 5);
-    assert!(m.robots[0].launcher_fault);
+    assert_eq!(m.robots[0].weapon.ammo, 5);
+    assert!(m.robots[0].weapon.launcher_fault);
 }
 
 fn card(m: &mut Engine, kind: &str, id: Option<&str>) {
@@ -316,18 +316,18 @@ fn yellow_repetition_uses_the_thirty_second_boundary_and_escalates_to_red() {
         m.tick = (second / DT).round() as u64;
         card(&mut m, "yellow", Some("red-4"));
         assert_eq!(
-            m.robots[3].yellow_damage_ratio,
+            m.robots[3].referee.yellow_damage_ratio,
             if second < 30.0 { 0.30 } else { 0.15 }
         );
-        assert!(!m.robots[3].red_card);
+        assert!(!m.robots[3].referee.red_card);
         card(&mut m, "yellow", Some("red-4"));
-        assert!(m.robots[3].red_card);
+        assert!(m.robots[3].referee.red_card);
         assert_eq!(m.robots[3].hp, 0.0);
         assert!(!m.robots[3].alive);
         let mut m = match_();
         card(&mut m, "yellow", Some("red-2"));
         card(&mut m, "yellow", Some("red-2"));
-        assert!(m.robots[1].red_card);
+        assert!(m.robots[1].referee.red_card);
     }
 }
 
@@ -353,8 +353,8 @@ fn simultaneous_yellow_does_not_count_as_individual_cards() {
     let old = m.robots.iter().map(|r| r.hp).collect::<Vec<_>>();
     card(&mut m, "yellow_both", None);
     for (i, r) in m.robots.iter().enumerate() {
-        assert_eq!(r.yellow_cards, 0);
-        assert_eq!(r.fpv_blocked_until, 2.0);
+        assert_eq!(r.referee.yellow_cards, 0);
+        assert_eq!(r.referee.fpv_blocked_until, 2.0);
         if r.role != "aerial" {
             assert_eq!(r.hp, old[i] - (r.max_hp * 0.05).round());
         }
@@ -368,12 +368,12 @@ fn red_card_prevents_revival_support_and_future_gameplay() {
         m.teams.get_mut("red").unwrap().resources = 10000.0;
         card(&mut m, "red", Some(id));
         m.tick = 400;
-        m.robots[i].respawn_progress = 1000.0;
+        m.robots[i].referee.respawn_progress = 1000.0;
         m.rulebook_rpc(i, &json!({"revive":true,"support":true,"pick_unit":true}));
         m.rulebook_before_step(&vec![Action::default(); 12]);
-        assert!(m.robots[i].red_card);
+        assert!(m.robots[i].referee.red_card);
         assert!(!m.robots[i].alive);
-        assert!(!m.robots[i].support_active);
+        assert!(!m.robots[i].aerial.support_active);
         assert_eq!(m.teams["red"].resources, 10000.0);
     }
 }
@@ -384,7 +384,7 @@ fn referee_batches_are_atomic_and_forfeit_finishes_the_match() {
     m.process_referee_commands(Some(
         &json!([{"kind":"yellow","robot":"red-4"},{"kind":"red","robot":"red-5"}]),
     ));
-    assert_eq!(m.robots[3].yellow_cards, 0);
+    assert_eq!(m.robots[3].referee.yellow_cards, 0);
     assert!(m.events.iter().any(|e| e["type"] == "referee_error"));
     let result = m.step(&json!({"referee":[{"kind":"forfeit","team":"blue"}]}));
     assert_eq!(result["status"], "finished");
@@ -397,8 +397,8 @@ fn referee_batches_are_atomic_and_forfeit_finishes_the_match() {
 fn yellow_camera_blackout_is_individual_and_teammate_times_stack() {
     let mut m = match_();
     card(&mut m, "yellow", Some("red-4"));
-    assert_eq!(m.robots[3].fpv_blocked_until, 5.0);
-    assert_eq!(m.robots[2].fpv_blocked_until, 2.0);
+    assert_eq!(m.robots[3].referee.fpv_blocked_until, 5.0);
+    assert_eq!(m.robots[2].referee.fpv_blocked_until, 2.0);
     let blocked = m.observation("red", Some(&[4]));
     assert!(blocked["vision"].as_object().unwrap().is_empty());
     assert!(blocked["runes"]["red"]["targets"]
@@ -415,8 +415,8 @@ fn yellow_camera_blackout_is_individual_and_teammate_times_stack() {
         .unwrap()
         .is_empty());
     card(&mut m, "yellow", Some("red-4"));
-    assert_eq!(m.robots[3].fpv_blocked_until, 10.0);
-    assert_eq!(m.robots[2].fpv_blocked_until, 4.0);
+    assert_eq!(m.robots[3].referee.fpv_blocked_until, 10.0);
+    assert_eq!(m.robots[2].referee.fpv_blocked_until, 4.0);
 }
 
 #[test]
@@ -435,8 +435,8 @@ fn base_hp_threshold_opens_armor_and_tech_healing_never_closes_it() {
     let mut m = match_();
     m.outposts.get_mut("blue").unwrap().hp = 0.0;
     m.bases.get_mut("blue").unwrap().hp = 2100.0;
-    m.robots[0].last_shot_time = 0.0;
-    m.robots[0].ammo = 10;
+    m.robots[0].weapon.last_shot_time = 0.0;
+    m.robots[0].weapon.ammo = 10;
     let b = m.bases["blue"].clone();
     let point = structures::plates(&b,false)[0].center;
     let p = Projectile {

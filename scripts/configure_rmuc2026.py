@@ -100,7 +100,7 @@ from robot_designs import construction_limits, make_designs, validate_designs
 construction=construction_limits();designs=make_designs();validate_designs(designs,construction)
 rulebook['construction']=construction
 rulebook['power']['wireless_transfer_max_w']=120
-sim['physics_engine']='rapier3d-f64 0.26.1 enhanced-determinism; 120Hz rigid bodies and ray suspension'
+sim['physics_engine']='rapier3d-f64 0.36.1 enhanced-determinism, 120 Hz rigid bodies, articulated arms and wheel suspension'
 sim['physics_dt_s']=1/120
 sim['robot_hardware']='18 selectable symmetric hardware designs; default six-model lineup preserved; construction bounds enforced'
 sim['hardware_authority']='robot_designs is authoritative; family specs speed/acceleration are retained only for old SDK compatibility'

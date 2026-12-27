@@ -7,8 +7,8 @@ fn setup(difficulty: u32) -> (Engine, usize) {
     m.robots[h].x = z.x;
     m.robots[h].y = z.y;
     m.robots[h].z = height_at(&m.arena, z.x, z.y);
-    m.robots[h].carried_units = 2;
-    m.robots[h].upright = 1.0;
+    m.robots[h].arms.carried_units = 2;
+    m.robots[h].chassis.upright = 1.0;
     m.robots[h].quaternion = [0.0, 0.0, 0.0, 1.0];
     m.tick = 3600;
     m.teams.get_mut("red").unwrap().completed_difficulties = (1..difficulty).collect();
@@ -27,9 +27,9 @@ fn ready(m: &mut Engine) {
 fn align(m: &mut Engine, h: usize, core: usize) {
     let (point, direction, roll) = m.core_goal_2027("red", core).unwrap();
     let r = &mut m.robots[h];
-    let secondary = core == 1 && r.arm_count == 2;
-    if secondary { r.arm2_tip = point; } else { r.arm_tip = point; }
-    let joints = if secondary { &mut r.arm2_joints } else { &mut r.arm_joints };
+    let secondary = core == 1 && r.arms.arm_count == 2;
+    if secondary { r.arms.arm2_tip = point; } else { r.arms.arm_tip = point; }
+    let joints = if secondary { &mut r.arms.arm2_joints } else { &mut r.arms.arm_joints };
     joints[0] = direction[1].atan2(direction[0]);
     joints[3] = 0.0;
     joints[4] = -direction[2].atan2(direction[0].hypot(direction[1]));
@@ -58,14 +58,14 @@ fn failed_retry_preserves_pose_and_rotation_until_success() {
 fn insert_requires_actual_tool_contact() {
     let (mut m, h) = setup(1);
     ready(&mut m);
-    m.robots[h].arm_tip = [-10.0; 3];
+    m.robots[h].arms.arm_tip = [-10.0; 3];
     for _ in 0..30 { m.assembly_rpc_2027(h, &json!({"assembly_insert":true})); }
     assert_eq!(m.assemblies["red"].inserted, 0.0);
-    assert_eq!(m.robots[h].carried_units, 2);
+    assert_eq!(m.robots[h].arms.carried_units, 2);
     align(&mut m, h, 0);
     m.assembly_rpc_2027(h, &json!({"assembly_insert":true}));
     assert!(m.assemblies["red"].inserted > 0.0);
-    assert_eq!(m.robots[h].carried_units, 1);
+    assert_eq!(m.robots[h].arms.carried_units, 1);
 }
 
 #[test]
@@ -75,7 +75,7 @@ fn wrist_roll_must_match_the_unit_during_confirmation() {
     let s = m.assemblies.get_mut("red").unwrap();
     s.inserted = 0.1; s.lifted = 0.1; s.flipped = 90.0; s.rotation = s.target_rotation;
     align(&mut m, h, 0);
-    m.robots[h].arm_joints[5] += std::f64::consts::PI;
+    m.robots[h].arms.arm_joints[5] += std::f64::consts::PI;
     for _ in 0..20 { m.assembly_rpc_2027(h, &json!({"assembly_confirm":true})); }
     assert!(!m.assemblies["red"].confirmed);
     align(&mut m, h, 0);
@@ -112,8 +112,8 @@ fn level_four_pair_deadline_runs_even_without_step_commands() {
 fn default_infantry_performance_is_hp_and_cooling() {
     let m = Engine::new(42, 420.0, "rmuc2027").unwrap();
     for r in m.robots.iter().filter(|r| r.role == "infantry") {
-        assert_eq!((r.chassis_profile.as_str(), r.weapon_profile.as_str()), ("hp", "cooling"));
-        assert_eq!((r.max_hp, r.power_limit, r.max_heat, r.cooling_rate), (200.0, 45.0, 40.0, 12.0));
+        assert_eq!((r.progression.chassis_profile.as_str(), r.progression.weapon_profile.as_str()), ("hp", "cooling"));
+        assert_eq!((r.max_hp, r.power.power_limit, r.weapon.max_heat, r.weapon.cooling_rate), (200.0, 45.0, 40.0, 12.0));
     }
 }
 
@@ -156,7 +156,7 @@ fn a_tool_line_the_arm_cannot_hold_does_not_deadlock_the_flip() {
     align(&mut m, h, 0);
     let before = m.assemblies["red"].core(0).flipped;
     // Saturated wrist: the tip is still on the unit, the tool line is ~45° off the goal.
-    m.robots[h].arm_joints[4] = -1.0;
+    m.robots[h].arms.arm_joints[4] = -1.0;
     for _ in 0..6 {
         m.assembly_rpc_2027(h, &json!({"assembly_flip":true}));
     }
@@ -165,7 +165,7 @@ fn a_tool_line_the_arm_cannot_hold_does_not_deadlock_the_flip() {
     assert!(after > 0.0, "the flip stalled while the tool line was out of reach");
     // A tool that has left the core still blocks it.
     let (point, _, _) = m.core_goal_2027("red", 0).unwrap();
-    m.robots[h].arm_tip = [point[0] + 0.5, point[1], point[2]];
+    m.robots[h].arms.arm_tip = [point[0] + 0.5, point[1], point[2]];
     let held = m.assemblies["red"].core(0).flipped;
     m.assembly_rpc_2027(h, &json!({"assembly_flip":true}));
     assert_eq!(m.assemblies["red"].core(0).flipped, held, "the unit left the core");
@@ -194,7 +194,7 @@ fn all_assembly_grades_accept_aligned_sequential_operations() {
         }
         assert_eq!(m.assemblies["red"].stage,"complete","grade {difficulty}");
         assert!(m.teams["red"].completed_difficulties.contains(&difficulty));
-        assert_eq!(m.robots[h].carried_units, if difficulty == 4 {0} else {1});
+        assert_eq!(m.robots[h].arms.carried_units, if difficulty == 4 {0} else {1});
     }
 }
 
@@ -207,7 +207,7 @@ fn dual_arms_use_independent_physical_poses_and_target_rotations() {
     let z = m.arena.zones.iter().find(|z| z.id == "red_assembly").unwrap();
     let r = &mut m.robots[h];
     r.x=z.x; r.y=z.y; r.z=height_at(&m.arena,z.x,z.y);
-    r.quaternion=[0.0,0.0,0.0,1.0];r.upright=1.0;r.carried_units=2;
+    r.quaternion=[0.0,0.0,0.0,1.0];r.chassis.upright=1.0;r.arms.carried_units=2;
     m.tick=3600;
     m.teams.get_mut("red").unwrap().completed_difficulties=vec![1,2,3];
     m.assembly_rpc_2027(h,&json!({"assembly":4}));
@@ -216,7 +216,7 @@ fn dual_arms_use_independent_physical_poses_and_target_rotations() {
     m.assemblies.get_mut("red").unwrap().started=now;
     assert_ne!(m.assemblies["red"].target_rotation,m.assemblies["red"].core(1).target_rotation);
     align(&mut m,h,0);align(&mut m,h,1);
-    m.robots[h].arm2_joints[5]+=std::f64::consts::PI;
+    m.robots[h].arms.arm2_joints[5]+=std::f64::consts::PI;
     m.assembly_rpc_2027(h,&json!({"assembly_core":2,"assembly_insert":true}));
     assert!(m.assemblies["red"].inserted>0.0);
     assert_eq!(m.assemblies["red"].core(1).inserted,0.0);

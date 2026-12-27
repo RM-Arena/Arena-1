@@ -73,7 +73,7 @@ def fit_competition_modules(designs):
                      stowed_m=[.74,.78,.78])
         if role not in ('infantry','heavy','sentry'):continue
         legged=m['chassis_type']=='wheel_legged'
-        short=m['slot'] in (7,301,2732)
+        short=bool(m.get('transform_allowed')) or 'crouched_muzzle_z_m' in m
         # Figure 3-24. A stationary plate outside the complete lateral sweep
         # makes the side light strips readable even with the legs fully tucked.
         front=.248 if legged else .261
@@ -167,13 +167,14 @@ def make_designs():
         # wrist roll, gripper opening. Lengths in metres from the robot ground origin.
         result[str(slot)]['arm']=dict(
           joints=['slew','lift','reach','wrist_yaw','wrist_pitch','wrist_roll','grip'],
-          base_m=[0,0,.245],shoulder_rest_z_m=.30,tool_length_m=.15,jaw_travel_m=.032,
+          base_m=[0,0,.245],shoulder_rest_z_m=.30,tool_length_m=.15,moving_mass_kg=2.4,jaw_travel_m=.032,
           limits=[[-2.97,2.97],[0,.50],[.22,.70],[-1.75,1.75],[-1.66,1.75],[-3.14159,3.14159],[0,1]],
           rates=[2.4,.6,.7,3.0,3.0,4.0,4.0],stowed=[0,.10,.22,0,-1.5708,0,0],
           boom_tail_m=.06,mast_half_size_m=[.05,.05,.16],
           grip_force_max_n=320,grasp_tolerance_m=.05,rescue_upright_cos=.93,
           source_status='chosen lift/boom/wrist hardware inside the 600 mm stowed and 1200x1200x1100 mm extended envelopes')
     add_variants(result)
+    result["7"]["crouched_muzzle_z_m"] = .185
     english={101:'H-S Swerve Hero',102:'H-O Omni Assault Hero',103:'H-W Wheel-legged Hero',201:'E-D Dual-arm Engineer',202:'E-S Swerve Rescue Engineer',203:'E-O Omni Assembly Engineer',301:'I-T Transforming Tunnel Infantry',302:'I-S Swerve Assault Infantry',303:'I-O Light Omni Infantry',304:'I-W Long-stroke Wheel-legged Infantry',305:'I-L Serial-leg Self-righting Infantry',601:'A-Q Compact Quadrotor',602:'A-H Endurance Hexarotor'}
     focus_english={101:'High-traction swerve support platform',102:'Light omnidirectional chassis and melee firepower',103:'Wheel-legged jumps and fly-slopes; no deployment hardware',201:'Two independent manipulators for pickup and rescue',202:'High-traction swerve drive and single-arm rescue',203:'Light omni drive and faster manipulator joints',301:'Telescoping turret for low side tunnels',302:'High-traction swerve drive and burst launcher',303:'Light omni drive and sustained cooling',304:'Longer legs and stronger jumps; smaller battery',305:'Full-turn hip joints flip it back upright after a fall',601:'Compact guards, faster flight and smaller battery',602:'Six enclosed rotors, larger battery and slower flight'}
     for design in result.values():

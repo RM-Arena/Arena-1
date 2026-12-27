@@ -82,12 +82,12 @@ fn a_heavy_standing_in_its_assembly_bay_is_invulnerable() {
     assert!(m.robot_invulnerable_2027(heavy), "the bay itself protects the heavy");
     // Protection is positional, not a budget: a heavy that already burned the old protection time
     // stays safe, and an assembly does not have to be running.
-    m.robots[heavy].assembly_invulnerable_spent = 999.0;
+    m.robots[heavy].buffs.assembly_invulnerable_spent = 999.0;
     m.update_buffs_2027();
     assert!(m.robot_invulnerable_2027(heavy));
     // Driving out of the bay ends it, and the enemy bay never protects.
     place_on_card(&mut m, heavy, "blue_assembly");
-    m.robots[heavy].zone_contacts.clear();
+    m.robots[heavy].buffs.zone_contacts.clear();
     m.tick += 400;
     m.update_buffs_2027();
     assert!(!m.robot_invulnerable_2027(heavy));
@@ -134,8 +134,8 @@ fn tunnel_time_window_covers_the_whole_crossing() {
         place_on_card(&mut m, i, id);
         m.update_buffs_2027();
     }
-    assert!(!m.robots[i].crossing_buffs.contains_key("tunnel_through"));
-    assert!(!m.robots[i].crossing_buffs.contains_key("tunnel_over"));
+    assert!(!m.robots[i].buffs.crossing_buffs.contains_key("tunnel_through"));
+    assert!(!m.robots[i].buffs.crossing_buffs.contains_key("tunnel_over"));
 }
 
 #[test]
@@ -147,7 +147,7 @@ fn another_crossing_card_interrupts_the_road_on_the_default_map() {
         place_on_card(&mut m, i, id);
         m.update_buffs_2027();
     }
-    assert!(!m.robots[i].crossing_buffs.contains_key("road"));
+    assert!(!m.robots[i].buffs.crossing_buffs.contains_key("road"));
 }
 
 #[test]
@@ -165,8 +165,8 @@ fn tunnel_floor_contact_and_roof_crossing_give_different_buffs() {
             }
             m.update_buffs_2027();
         }
-        assert_eq!(m.robots[i].crossing_buffs.contains_key("tunnel_through"), through);
-        assert_eq!(m.robots[i].crossing_buffs.contains_key("tunnel_over"), !through);
+        assert_eq!(m.robots[i].buffs.crossing_buffs.contains_key("tunnel_through"), through);
+        assert_eq!(m.robots[i].buffs.crossing_buffs.contains_key("tunnel_over"), !through);
     }
 }
 
@@ -222,9 +222,9 @@ fn a_card_cannot_end_the_three_second_instant_respawn_weakness_early() {
     let mut m = arena();
     let i = robot(&m, "red-3");
     place_on_card(&mut m, i, "red_base");
-    m.robots[i].weak = true;
-    m.robots[i].weak_until = Some(3.0);
+    m.robots[i].referee.weak = true;
+    m.robots[i].referee.weak_until = Some(3.0);
     m.tick = 20;
     m.update_buffs_2027();
-    assert!(m.robots[i].weak);
+    assert!(m.robots[i].referee.weak);
 }

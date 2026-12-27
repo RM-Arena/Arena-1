@@ -31,7 +31,7 @@ fn slain(m: &mut Engine, id: &str) {
     let i = robot(m, id);
     m.robots[i].hp = 5.0;
     let r = m.robots[i].clone();
-    let face = [r.x + r.chassis_size_m[0] / 2.0, r.y, r.z + r.armor_center_z_m];
+    let face = [r.x + r.chassis.chassis_size_m[0] / 2.0, r.y, r.z + r.armor_plates.armor_center_z_m];
     let p = Projectile { id: 1, source: "blue-4".into(), team: "blue".into(), role: "infantry".into(),
         x: face[0] + 0.2, y: face[1], z: face[2], vx: -25.0, vy: 0.0, vz: 0.0, remaining: 1.0, damage: 20.0,
         radius: 0.0084, deployed: false };
@@ -48,10 +48,10 @@ fn an_infantry_chassis_never_drives_faster_than_the_rulebook_cap() {
     for model in [3, 4, 7, 301, 302, 303, 304, 305, 2731, 2732] {
         let m = Engine::new_with_lineups(42, 420.0, "rmuc2027", lineup(&[(1, 2711), (3, model), (4, 2732), (6, 2761), (7, 2771)])).unwrap();
         let r = &m.robots[robot(&m, "red-3")];
-        assert!(r.speed_reference_mps <= 5.0, "{model}: {} m/s", r.speed_reference_mps);
+        assert!(r.chassis.speed_reference_mps <= 5.0, "{model}: {} m/s", r.chassis.speed_reference_mps);
     }
     let m = match_();
-    assert_eq!(m.robots[robot(&m, "red-3")].speed_reference_mps, 4.3);
+    assert_eq!(m.robots[robot(&m, "red-3")].chassis.speed_reference_mps, 4.3);
 }
 
 #[test]
@@ -61,13 +61,13 @@ fn default_lineup_fields_heavy_infantry_sentry_and_aerial_system() {
     let slots: Vec<u32> = m.robots.iter().filter(|r| r.team == "red").map(|r| r.slot).collect();
     assert_eq!(slots, vec![1, 3, 4, 6, 7]);
     let heavy = &m.robots[robot(&m, "red-1")];
-    assert_eq!((heavy.role.as_str(), heavy.design_slot(), heavy.hp, heavy.launcher.as_str()), ("heavy", 2711, 400.0, "locked"));
-    assert_eq!(heavy.speed_reference_mps, 2.5);
+    assert_eq!((heavy.role.as_str(), heavy.design_slot(), heavy.hp, heavy.weapon.launcher.as_str()), ("heavy", 2711, 400.0, "locked"));
+    assert_eq!(heavy.chassis.speed_reference_mps, 2.5);
     let sentry = &m.robots[robot(&m, "red-7")];
-    assert_eq!((sentry.role.as_str(), sentry.hp, sentry.ammo, sentry.max_heat, sentry.posture.as_str()), ("sentry", 400.0, 300, 260.0, "move"));
+    assert_eq!((sentry.role.as_str(), sentry.hp, sentry.weapon.ammo, sentry.weapon.max_heat, sentry.sentry.posture.as_str()), ("sentry", 400.0, 300, 260.0, "move"));
     let aerial = &m.robots[robot(&m, "red-6")];
-    assert_eq!((aerial.role.as_str(), aerial.drones.len()), ("aerial", 4));
-    assert!(aerial.drones.iter().all(|d| d.state == "docked"));
+    assert_eq!((aerial.role.as_str(), aerial.aerial.drones.len()), ("aerial", 4));
+    assert!(aerial.aerial.drones.iter().all(|d| d.state == "docked"));
     assert_eq!((m.bases["red"].max_hp, m.outposts["red"].max_hp), (10000.0, 1000.0));
     assert_eq!(m.teams["red"].energy_units_left, Some(6));
     for id in ["red_outpost", "red_base", "blue_outpost", "blue_base"] {
@@ -95,7 +95,7 @@ fn every_wheel_legged_infantry_model_supports_f_step_climbing() {
             "rmuc2027",
             lineup(&[(1, 2711), (3, model), (4, 2732), (6, 2761), (7, 2771)]),
         ).unwrap();
-        assert_eq!(m.robots[robot(&m, "red-3")].step_climb_m, 0.2, "model {model}");
+        assert_eq!(m.robots[robot(&m, "red-3")].wheel_legs.step_climb_m, 0.2, "model {model}");
         m.step(&json!({"red":{"3":{"climb":1.0}}}));
         assert!(
             !m.events.iter().any(|event| event["type"] == "invalid_action"),
@@ -179,7 +179,7 @@ fn occupying_an_outpost_position_takes_temporary_control_and_strips_the_base_def
     let blue = robot(&m, "blue-3");
     let card = zone_center(&m, "red_outpost");
     place(&mut m, blue, card[0], card[1]);
-    m.physics = Some(physics::PhysicsWorld::new(&m.arena, &m.robots, &config().robot_designs));
+    m.rebuild_physics();
     assert_eq!(m.structure_defense("red", false), 1.0);
     for _ in 0..140 {
         m.robots[blue].x = card[0];
@@ -195,7 +195,7 @@ fn occupying_an_outpost_position_takes_temporary_control_and_strips_the_base_def
     assert!(m.fortress_active("red"));
     // Absent for five seconds, the temporary holder hands it back.
     place(&mut m, blue, 20.0, 7.5);
-    m.physics = Some(physics::PhysicsWorld::new(&m.arena, &m.robots, &config().robot_designs));
+    m.rebuild_physics();
     for _ in 0..200 {
         m.step(&json!({}));
     }
@@ -236,8 +236,8 @@ fn an_aerial_robot_strike_damages_enemy_outpost_armor_and_wears_its_guard() {
     let n = plate.normal;
     let start = [plate.center[0] + n[0] * 0.5, plate.center[1] + n[1] * 0.5, plate.center[2]];
     let speed = 3.0;
-    m.robots[a].drones[0].state = "flying".into();
-    m.robots[a].drones[0].launch_until = 0.0;
+    m.robots[a].aerial.drones[0].state = "flying".into();
+    m.robots[a].aerial.drones[0].launch_until = 0.0;
     m.physics.as_mut().unwrap().place_drone(a, 0, start, [-n[0] * speed, -n[1] * speed, 0.0]);
     let before = m.outposts["red"].hp;
     let mut struck = false;
@@ -248,9 +248,9 @@ fn an_aerial_robot_strike_damages_enemy_outpost_armor_and_wears_its_guard() {
             break;
         }
     }
-    assert!(struck, "{:?}", m.robots[a].drones[0].z);
+    assert!(struck, "{:?}", m.robots[a].aerial.drones[0].z);
     assert_eq!(m.outposts["red"].hp, before - 200.0);
-    assert_eq!(m.robots[a].drones[0].integrity, 2.0);
+    assert_eq!(m.robots[a].aerial.drones[0].integrity, 2.0);
     assert_eq!(m.teams["blue"].attack_damage, 200.0);
 }
 
@@ -260,30 +260,30 @@ fn the_heavy_launcher_unlocks_fits_at_the_workbench_and_installs_with_its_first_
     let h = robot(&m, "red-1");
     m.teams.get_mut("red").unwrap().completed_difficulties = vec![1, 2, 3];
     m.step(&json!({}));
-    assert_eq!(m.robots[h].launcher, "unlocked");
+    assert_eq!(m.robots[h].weapon.launcher, "unlocked");
     let dock = m.arena.zones.iter().find(|z| z.id == "red_workbench").map(|z| [z.x, z.y]).unwrap();
     place(&mut m, h, dock[0], dock[1]);
-    m.physics = Some(physics::PhysicsWorld::new(&m.arena, &m.robots, &config().robot_designs));
+    m.rebuild_physics();
     for _ in 0..160 {
         m.step(&json!({"red":{"1":{"install_launcher":true,"brake":true}}}));
-        if m.robots[h].launcher == "fitted" {
+        if m.robots[h].weapon.launcher == "fitted" {
             break;
         }
     }
-    assert_eq!(m.robots[h].launcher, "fitted");
-    m.robots[h].ammo = 3;
+    assert_eq!(m.robots[h].weapon.launcher, "fitted");
+    m.robots[h].weapon.ammo = 3;
     let mut shots = 0;
     for _ in 0..10 {
         m.step(&json!({"red":{"1":{"fire":true,"aim":0.0,"pitch":0.1,"brake":true}}}));
         shots += m.events.iter().filter(|e| e["type"] == "shot").count();
-        if m.robots[h].launcher == "installed" {
+        if m.robots[h].weapon.launcher == "installed" {
             break;
         }
     }
-    assert_eq!(m.robots[h].launcher, "installed");
+    assert_eq!(m.robots[h].weapon.launcher, "installed");
     assert!(shots >= 1);
     assert_eq!(m.robots[h].max_hp, 600.0);
-    assert_eq!(m.robots[h].max_heat, 300.0);
+    assert_eq!(m.robots[h].weapon.max_heat, 300.0);
     assert!(m.projectiles.iter().any(|p| p.source == "red-1" && p.damage == 0.0) || shots == 1);
 }
 
@@ -296,8 +296,8 @@ fn launcher_unlocks_earlier_for_the_team_that_falls_behind() {
     assert_eq!(m.teams["blue"].launcher_unlock_s, Some(300.0));
     m.tick = 250 * 20;
     m.step(&json!({}));
-    assert_eq!(m.robots[robot(&m, "red-1")].launcher, "unlocked");
-    assert_eq!(m.robots[robot(&m, "blue-1")].launcher, "locked");
+    assert_eq!(m.robots[robot(&m, "red-1")].weapon.launcher, "unlocked");
+    assert_eq!(m.robots[robot(&m, "blue-1")].weapon.launcher, "locked");
 }
 
 #[test]
@@ -305,37 +305,37 @@ fn a_locked_heavy_fits_early_but_cannot_fire_until_the_unlock() {
     let mut m = match_();
     let h = robot(&m, "red-1");
     m.step(&json!({}));
-    assert_eq!(m.robots[h].launcher, "locked");
+    assert_eq!(m.robots[h].weapon.launcher, "locked");
     let dock = m.arena.zones.iter().find(|z| z.id == "red_workbench").map(|z| [z.x, z.y]).unwrap();
     place(&mut m, h, dock[0], dock[1]);
-    m.physics = Some(physics::PhysicsWorld::new(&m.arena, &m.robots, &config().robot_designs));
+    m.rebuild_physics();
     // Installing is allowed at any time in the match, before the rules' unlock.
     for _ in 0..200 {
         m.step(&json!({"red":{"1":{"install_launcher":true,"brake":true}}}));
-        if m.robots[h].launcher == "fitted" {
+        if m.robots[h].weapon.launcher == "fitted" {
             break;
         }
     }
-    assert_eq!(m.robots[h].launcher, "fitted");
+    assert_eq!(m.robots[h].weapon.launcher, "fitted");
     assert!(m.teams["red"].launcher_unlock_s.unwrap() > 200.0);
     // …but the trigger stays dead while the team has not unlocked it: no round leaves the magazine.
-    m.robots[h].ammo = 5;
+    m.robots[h].weapon.ammo = 5;
     for _ in 0..40 {
         m.step(&json!({"red":{"1":{"fire":true,"aim":0.0,"pitch":0.1,"brake":true}}}));
     }
-    assert_eq!(m.robots[h].ammo, 5);
+    assert_eq!(m.robots[h].weapon.ammo, 5);
     assert!(!m.events.iter().any(|e| e["type"] == "shot" && e["robot"] == "red-1"));
-    assert_eq!(m.robots[h].launcher, "fitted");
+    assert_eq!(m.robots[h].weapon.launcher, "fitted");
     // Finish difficulty 3 and the same trigger fires, installing the module on its first shot.
     m.teams.get_mut("red").unwrap().completed_difficulties = vec![1, 2, 3];
     for _ in 0..20 {
         m.step(&json!({"red":{"1":{"fire":true,"aim":0.0,"pitch":0.1,"brake":true}}}));
-        if m.robots[h].ammo < 5 {
+        if m.robots[h].weapon.ammo < 5 {
             break;
         }
     }
     assert!(m.events.iter().any(|e| e["type"] == "shot" && e["robot"] == "red-1"));
-    assert_eq!(m.robots[h].launcher, "installed");
+    assert_eq!(m.robots[h].weapon.launcher, "installed");
 }
 
 #[test]
@@ -343,23 +343,23 @@ fn sentry_postures_trade_power_cooling_and_protection() {
     let mut m = match_();
     let s = robot(&m, "red-7");
     m.step(&json!({}));
-    assert_eq!(m.robots[s].power_limit, 150.0); // move posture: 100 W x 1.5
-    assert_eq!(m.robots[s].vulnerability, 0.25);
+    assert_eq!(m.robots[s].power.power_limit, 150.0); // move posture: 100 W x 1.5
+    assert_eq!(m.robots[s].buffs.vulnerability, 0.25);
     m.tick = 200;
     m.step(&json!({"red":{"7":{"posture":"attack"}}}));
-    assert_eq!(m.robots[s].posture, "attack");
-    assert_eq!((m.robots[s].power_limit, m.robots[s].cooling_multiplier), (50.0, 3.0));
+    assert_eq!(m.robots[s].sentry.posture, "attack");
+    assert_eq!((m.robots[s].power.power_limit, m.robots[s].buffs.cooling_multiplier), (50.0, 3.0));
     m.step(&json!({"red":{"7":{"posture":"defense"}}}));
-    assert_eq!(m.robots[s].posture, "attack", "5 s switch cooldown");
+    assert_eq!(m.robots[s].sentry.posture, "attack", "5 s switch cooldown");
     m.tick = 320;
     m.step(&json!({"red":{"7":{"posture":"defense","posture_enhanced":true}}}));
-    assert_eq!((m.robots[s].posture.as_str(), m.robots[s].posture_enhanced), ("defense", true));
-    assert_eq!(m.robots[s].defense_buff, 0.99);
+    assert_eq!((m.robots[s].sentry.posture.as_str(), m.robots[s].sentry.posture_enhanced), ("defense", true));
+    assert_eq!(m.robots[s].buffs.defense_buff, 0.99);
     for _ in 0..320 {
         m.step(&json!({}));
     }
-    assert!(!m.robots[s].posture_enhanced, "15 s enhanced budget");
-    assert_eq!(m.robots[s].defense_buff, 0.5);
+    assert!(!m.robots[s].sentry.posture_enhanced, "15 s enhanced budget");
+    assert_eq!(m.robots[s].buffs.defense_buff, 0.5);
 }
 
 #[test]
@@ -369,11 +369,11 @@ fn sentry_collects_one_hundred_rounds_per_minute_at_its_supply_area() {
     m.tick = 20 * 125;
     let supply = zone_center(&m, "red_supply");
     place(&mut m, s, supply[0], supply[1]);
-    m.physics = Some(physics::PhysicsWorld::new(&m.arena, &m.robots, &config().robot_designs));
+    m.rebuild_physics();
     m.step(&json!({}));
-    assert_eq!(m.robots[s].ammo, 500);
+    assert_eq!(m.robots[s].weapon.ammo, 500);
     m.step(&json!({}));
-    assert_eq!(m.robots[s].ammo, 500);
+    assert_eq!(m.robots[s].weapon.ammo, 500);
 }
 
 // Rulebook p.74: death clears the shot heat and hands the chassis a buffer full to its ceiling.
@@ -382,12 +382,12 @@ fn a_destroyed_chassis_clears_its_heat_and_refills_the_buffer() {
     let mut m = match_();
     let i = robot(&m, "red-3");
     let capacity = m.rules["power"]["buffer_capacity_j"].as_f64().unwrap();
-    m.robots[i].heat = m.robots[i].max_heat;
-    m.robots[i].buffer_energy_j = 0.0;
+    m.robots[i].weapon.heat = m.robots[i].weapon.max_heat;
+    m.robots[i].power.buffer_energy_j = 0.0;
     slain(&mut m, "red-3");
     assert!(!m.robots[i].alive);
-    assert_eq!(m.robots[i].heat, 0.0);
-    assert_eq!(m.robots[i].buffer_energy_j, capacity);
+    assert_eq!(m.robots[i].weapon.heat, 0.0);
+    assert_eq!(m.robots[i].power.buffer_energy_j, capacity);
 }
 
 // Rulebook p.74 worked example: 120 s left and two paid revives already taken -> 10 + 30 + 40 = 80.
@@ -395,15 +395,15 @@ fn a_destroyed_chassis_clears_its_heat_and_refills_the_buffer() {
 fn the_free_revive_bar_matches_the_published_formula() {
     let mut m = match_();
     let i = robot(&m, "red-3");
-    m.robots[i].instant_revives = 2;
+    m.robots[i].referee.instant_revives = 2;
     m.tick = 20 * 300;
     slain(&mut m, "red-3");
-    assert_eq!(m.robots[i].respawn_required, 80.0);
+    assert_eq!(m.robots[i].referee.respawn_required, 80.0);
     // Each paid revive taken earlier adds its own 20 s to the next bar.
     let j = robot(&m, "red-4");
-    m.robots[j].instant_revives = 3;
+    m.robots[j].referee.instant_revives = 3;
     slain(&mut m, "red-4");
-    assert_eq!(m.robots[j].respawn_required, 100.0);
+    assert_eq!(m.robots[j].referee.respawn_required, 100.0);
 }
 
 // Rulebook p.74: 1 point per second, 4 while on the supply buff card or with the own base below 4000.
@@ -412,25 +412,25 @@ fn the_revive_bar_runs_four_times_faster_at_supply_or_below_four_thousand_base_h
     let mut m = match_();
     let i = robot(&m, "red-3");
     slain(&mut m, "red-3");
-    m.robots[i].respawn_required = 1000.0;
-    m.robots[i].zone_contacts.clear();
+    m.robots[i].referee.respawn_required = 1000.0;
+    m.robots[i].buffs.zone_contacts.clear();
     m.bases.get_mut("red").unwrap().hp = 4000.0;
     assert!(!m.contacted_zone_2027(i, "supply", Some("red")));
     m.step(&json!({}));
-    assert!((m.robots[i].respawn_progress - 0.05).abs() < 1e-9, "4000 is not below the threshold");
+    assert!((m.robots[i].referee.respawn_progress - 0.05).abs() < 1e-9, "4000 is not below the threshold");
     m.bases.get_mut("red").unwrap().hp = 3999.0;
     m.step(&json!({}));
-    let fast = m.robots[i].respawn_progress;
+    let fast = m.robots[i].referee.respawn_progress;
     assert!((fast - 0.25).abs() < 1e-9, "below 4000 the bar runs at 4/s: {fast}");
     m.bases.get_mut("red").unwrap().hp = 10000.0;
     let supply = zone_center(&m, "red_supply");
     place(&mut m, i, supply[0], supply[1]);
-    m.physics = Some(physics::PhysicsWorld::new(&m.arena, &m.robots, &config().robot_designs));
+    m.rebuild_physics();
     m.step(&json!({}));
     assert!(m.contacted_zone_2027(i, "supply", Some("red")), "the supply card is detected");
-    let before = m.robots[i].respawn_progress;
+    let before = m.robots[i].referee.respawn_progress;
     m.step(&json!({}));
-    let fast = m.robots[i].respawn_progress - before;
+    let fast = m.robots[i].referee.respawn_progress - before;
     assert!((fast - 0.2).abs() < 1e-9, "on the supply card the bar runs at 4/s: {fast}");
 }
 
@@ -447,11 +447,11 @@ fn lost_base_hp_slows_respawn_and_remote_healing() {
     m.tick = 2000; // 100 s: (10 + 10) / 0.8 = 25
     let r = m.robots[i].clone();
     let (origin, _) = physics::muzzle(&r);
-    let face = [r.x + r.chassis_size_m[0] / 2.0, r.y, r.z + r.armor_center_z_m];
+    let face = [r.x + r.chassis.chassis_size_m[0] / 2.0, r.y, r.z + r.armor_plates.armor_center_z_m];
     let _ = origin;
     m.robot_hit_2027(i, &Projectile { x: face[0] + 0.2, y: face[1], z: face[2], ..p }, face[0], face[1], face[2]);
     assert!(!m.robots[i].alive);
-    assert_eq!(m.robots[i].respawn_required, 25.0);
+    assert_eq!(m.robots[i].referee.respawn_required, 25.0);
 }
 
 #[test]
@@ -481,8 +481,8 @@ fn a_fully_controlled_outpost_heals_at_half_the_supply_rate_and_clears_weakness(
     let i = robot(&m, "red-3");
     let spot = zone_center(&m, "red_outpost");
     place(&mut m, i, spot[0], spot[1]);
-    m.robots[i].last_shot_time = -1000.0;
-    m.robots[i].last_damage_time = -1000.0;
+    m.robots[i].weapon.last_shot_time = -1000.0;
+    m.robots[i].referee.last_damage_time = -1000.0;
     for _ in 0..4 {
         m.step(&json!({}));
     }
@@ -496,14 +496,14 @@ fn a_fully_controlled_outpost_heals_at_half_the_supply_rate_and_clears_weakness(
     let expected = cap * 0.05;
     assert!((gained - expected).abs() <= 2.0, "outpost healed {gained:+}, expected about {expected:+} (half of the supply rate)");
     // The buff card also lifts weakness and the protection that came with it.
-    m.robots[i].weak = true;
-    m.robots[i].respawned_at = m.time() - 20.0;
-    m.robots[i].invulnerable_until = m.time() + 30.0;
+    m.robots[i].referee.weak = true;
+    m.robots[i].referee.respawned_at = m.time() - 20.0;
+    m.robots[i].referee.invulnerable_until = m.time() + 30.0;
     for _ in 0..4 {
         m.step(&json!({}));
     }
-    assert!(!m.robots[i].weak);
-    assert!(m.robots[i].invulnerable_until <= m.time() + 1e-6);
+    assert!(!m.robots[i].referee.weak);
+    assert!(m.robots[i].referee.invulnerable_until <= m.time() + 1e-6);
 }
 
 #[test]
@@ -511,17 +511,17 @@ fn supercap_drain_includes_the_forty_percent_conversion_loss() {
     let mut m = match_();
     let i = robot(&m, "red-3");
     place(&mut m, i, 5.0, 7.5);
-    m.robots[i].supercap_energy_j = 1500.0;
+    m.robots[i].power.supercap_energy_j = 1500.0;
     let order = json!({"red": {"3": {"move": [1.0, 0.0], "heading": 0.0, "power": 200.0}}});
     for _ in 0..10 {
         m.step(&order);
     }
-    let limit = m.robots[i].power_limit;
-    let e0 = m.robots[i].supercap_energy_j;
-    let before = m.robots[i].motor_power_w;
+    let limit = m.robots[i].power.power_limit;
+    let e0 = m.robots[i].power.supercap_energy_j;
+    let before = m.robots[i].power.motor_power_w;
     m.step(&order);
-    let drop = e0 - m.robots[i].supercap_energy_j;
-    let motor = (before + m.robots[i].motor_power_w) / 2.0;
+    let drop = e0 - m.robots[i].power.supercap_energy_j;
+    let motor = (before + m.robots[i].power.motor_power_w) / 2.0;
     let excess = motor - limit;
     assert!(excess > 10.0, "chassis drew only {motor} W against a {limit} W limit");
     let ideal = excess * DT;
@@ -540,7 +540,7 @@ fn tunnel_cards_in_order_give_the_through_or_over_buffs() {
             m.update_buffs_2027();
             m.tick += 4;
         }
-        assert!(m.robots[i].crossing_buffs.contains_key(buff), "{buff}: {:?}", m.robots[i].crossing_buffs);
+        assert!(m.robots[i].buffs.crossing_buffs.contains_key(buff), "{buff}: {:?}", m.robots[i].buffs.crossing_buffs);
     }
 }
 
@@ -570,9 +570,9 @@ fn a_level_order_always_gets_an_answer_so_the_panel_never_looks_dead() {
     let z0 = m.arena.assembly_frames["red"]["z0_m"].as_f64().unwrap();
     place(&mut m, h, ax, ay);
     m.robots[h].z = z0;
-    m.robots[h].carried_units = 0;
+    m.robots[h].arms.carried_units = 0;
     m.robots[h].heading = 0.0;
-    m.physics = Some(physics::PhysicsWorld::new(&m.arena, &m.robots, &config().robot_designs));
+    m.rebuild_physics();
     let mut reasons = Vec::new();
     for _ in 0..12 {
         m.step(&json!({"red":{"1":{"assembly":1,"brake":true}}}));
@@ -598,19 +598,19 @@ fn mining_one_unit_takes_the_deliberate_slow_arm_time() {
     r.heading = dy.atan2(dx);
     r.aim = r.heading;
     r.quaternion = [0.0, 0.0, (r.heading / 2.0).sin(), (r.heading / 2.0).cos()];
-    m.physics = Some(physics::PhysicsWorld::new(&m.arena, &m.robots, &config().robot_designs));
+    m.rebuild_physics();
     let command = json!({"red":{"1":{"pick_unit":true,"brake":true,"heading":dy.atan2(dx)}}});
     let mut ticks = 0;
     let mut carried = false;
     for _ in 0..600 {
         m.step(&command);
         ticks += 1;
-        if m.robots[h].carried_units > 0 {
+        if m.robots[h].arms.carried_units > 0 {
             carried = true;
             break;
         }
     }
-    assert!(carried, "the grab never completed: {:?}", m.robots[h].unit_pickup.as_ref().map(|p| p.stage.clone()));
+    assert!(carried, "the grab never completed: {:?}", m.robots[h].arms.unit_pickup.as_ref().map(|p| p.stage.clone()));
     let seconds = ticks as f64 * DT;
     // A full grab is four stages held for 0.4 / 0.7 / 0.6 / 0.8 s plus the joint travel. At half
     // rate it measures about 7 s; the previous rate finished the same grab in roughly half that,
@@ -639,8 +639,8 @@ fn the_2027_heavy_completes_a_level_one_assembly_physically() {
     let r = &mut m.robots[h];
     r.heading = std::f64::consts::FRAC_PI_4;
     r.quaternion = [0.0, 0.0, (r.heading / 2.0).sin(), (r.heading / 2.0).cos()];
-    r.carried_units = 1;
-    m.physics = Some(physics::PhysicsWorld::new(&m.arena, &m.robots, &config().robot_designs));
+    r.arms.carried_units = 1;
+    m.rebuild_physics();
     for _ in 0..500 {
         m.step(&json!({"red":{"1":{"assembly":1,"assembly_insert":true,"assembly_confirm":true,"brake":true}}}));
         if ["complete", "failed"].contains(&m.assemblies["red"].stage.as_str()) {
@@ -648,7 +648,7 @@ fn the_2027_heavy_completes_a_level_one_assembly_physically() {
         }
     }
     assert_eq!(m.assemblies["red"].stage, "complete", "{}", m.assembly_snapshots()["red"]);
-    assert_eq!(m.robots[h].level, 5);
+    assert_eq!(m.robots[h].progression.level, 5);
     assert_eq!(m.robots[h].max_hp, 450.0);
     assert_eq!(m.teams["red"].tech_income, 40.0);
 }
@@ -670,14 +670,14 @@ fn every_heavy_picks_two_energy_units_at_the_resource_hub() {
         r.heading = dy.atan2(dx);
         r.aim = r.heading;
         r.quaternion = [0.0, 0.0, (r.heading / 2.0).sin(), (r.heading / 2.0).cos()];
-        m.physics = Some(physics::PhysicsWorld::new(&m.arena, &m.robots, &config().robot_designs));
+        m.rebuild_physics();
         for _ in 0..600 {
             m.step(&json!({"red":{"1":{"pick_unit":true,"brake":true,"heading":dy.atan2(dx)}}}));
-            if m.robots[h].carried_units == 2 {
+            if m.robots[h].arms.carried_units == 2 {
                 break;
             }
         }
-        assert_eq!(m.robots[h].carried_units, 2, "{model}: {:?}", m.robots[h].unit_pickup.as_ref().map(|p| p.stage.clone()));
+        assert_eq!(m.robots[h].arms.carried_units, 2, "{model}: {:?}", m.robots[h].arms.unit_pickup.as_ref().map(|p| p.stage.clone()));
         assert_eq!(m.teams["red"].energy_units_left, Some(4), "{model}");
     }
 }
@@ -699,7 +699,7 @@ fn a_heavy_carries_a_third_unit_in_its_gripper() {
     r.heading = dy.atan2(dx);
     r.aim = r.heading;
     r.quaternion = [0.0, 0.0, (r.heading / 2.0).sin(), (r.heading / 2.0).cos()];
-    m.physics = Some(physics::PhysicsWorld::new(&m.arena, &m.robots, &config().robot_designs));
+    m.rebuild_physics();
     let command = json!({"red":{"1":{"pick_unit":true,"brake":true,"heading":dy.atan2(dx)}}});
     for _ in 0..900 {
         m.step(&command);
@@ -707,10 +707,10 @@ fn a_heavy_carries_a_third_unit_in_its_gripper() {
             break;
         }
     }
-    assert_eq!(m.robots[h].carried_units, 2, "the bays fill before the gripper: {:?}", m.robots[h].unit_pickup.as_ref().map(|p| p.stage.clone()));
+    assert_eq!(m.robots[h].arms.carried_units, 2, "the bays fill before the gripper: {:?}", m.robots[h].arms.unit_pickup.as_ref().map(|p| p.stage.clone()));
     assert!(m.robots[h].gripper_unit(), "the third unit has to stay in the gripper");
-    assert_eq!(m.robots[h].unit_pickup.as_ref().map(|p| p.stage.as_str()), Some("carrying"));
-    assert!(m.robots[h].unit_pickup.as_ref().unwrap().held);
+    assert_eq!(m.robots[h].arms.unit_pickup.as_ref().map(|p| p.stage.as_str()), Some("carrying"));
+    assert!(m.robots[h].arms.unit_pickup.as_ref().unwrap().held);
     assert_eq!(m.robots[h].units_on_board(), 3);
     assert_eq!(m.teams["red"].energy_units_left, Some(3), "the third unit comes out of the team's stock");
     // Carrying across the field must not cancel the third unit, and asking again must not restart it.
@@ -739,10 +739,10 @@ fn a_grab_out_of_the_arms_reach_is_cancelled_instead_of_hanging_at_zero() {
     r.heading = dy.atan2(dx);
     r.aim = r.heading;
     r.quaternion = [0.0, 0.0, (r.heading / 2.0).sin(), (r.heading / 2.0).cos()];
-    m.physics = Some(physics::PhysicsWorld::new(&m.arena, &m.robots, &config().robot_designs));
+    m.rebuild_physics();
     let command = json!({"red":{"1":{"pick_unit":true,"brake":true,"heading":dy.atan2(dx)}}});
     m.step(&command);
-    assert!(m.robots[h].unit_pickup.is_some(), "the grab starts inside the zone");
+    assert!(m.robots[h].arms.unit_pickup.is_some(), "the grab starts inside the zone");
     // The arm now works at half rate, so the unreachable-grab window is twice as long: sample past
     // it instead of stopping at the old four-second mark.
     let mut cancelled = false;
@@ -753,9 +753,9 @@ fn a_grab_out_of_the_arms_reach_is_cancelled_instead_of_hanging_at_zero() {
             break;
         }
     }
-    assert!(cancelled, "an unreachable grab has to fail, not sit at {:?}", m.robots[h].unit_pickup.as_ref().map(|p| p.stage.clone()));
-    assert!(m.robots[h].unit_pickup.is_none());
-    assert_eq!(m.robots[h].carried_units, 0);
+    assert!(cancelled, "an unreachable grab has to fail, not sit at {:?}", m.robots[h].arms.unit_pickup.as_ref().map(|p| p.stage.clone()));
+    assert!(m.robots[h].arms.unit_pickup.is_none());
+    assert_eq!(m.robots[h].arms.carried_units, 0);
     assert_eq!(m.teams["red"].energy_units_left, Some(6), "a failed grab must not consume stock");
 }
 
@@ -767,16 +767,16 @@ fn launcher_fitting_restarts_when_the_heavy_robot_stops_asking_or_leaves_the_wor
     m.step(&json!({}));
     let dock = m.arena.zones.iter().find(|z| z.id == "red_workbench").map(|z| [z.x, z.y]).unwrap();
     place(&mut m, h, dock[0], dock[1]);
-    m.physics = Some(physics::PhysicsWorld::new(&m.arena, &m.robots, &config().robot_designs));
+    m.rebuild_physics();
     for _ in 0..6 {
         m.step(&json!({"red":{"1":{"install_launcher":true,"brake":true}}}));
     }
-    assert_eq!(m.robots[h].launcher, "installing");
-    assert!(m.robots[h].launcher_progress > 0.0);
+    assert_eq!(m.robots[h].weapon.launcher, "installing");
+    assert!(m.robots[h].weapon.launcher_progress > 0.0);
     for _ in 0..4 {
         m.step(&json!({"red":{"1":{"brake":true}}}));
     }
-    assert_eq!((m.robots[h].launcher.as_str(), m.robots[h].launcher_progress), ("unlocked", 0.0));
+    assert_eq!((m.robots[h].weapon.launcher.as_str(), m.robots[h].weapon.launcher_progress), ("unlocked", 0.0));
 }
 
 #[test]
@@ -812,7 +812,7 @@ fn a_folded_infantry_drives_up_the_road_tunnel_ramp_under_its_portal() {
     let r = &mut m.robots[i];
     r.heading = std::f64::consts::FRAC_PI_2;
     r.quaternion = [0.0, 0.0, (r.heading / 2.0).sin(), (r.heading / 2.0).cos()];
-    m.physics = Some(physics::PhysicsWorld::new(&m.arena, &m.robots, &config().robot_designs));
+    m.rebuild_physics();
     for _ in 0..60 {
         m.step(&json!({"red":{"4":{"transform":true,"heading":std::f64::consts::FRAC_PI_2}}}));
     }
@@ -824,8 +824,8 @@ fn a_folded_infantry_drives_up_the_road_tunnel_ramp_under_its_portal() {
         }
     }
     let r = &m.robots[i];
-    assert!(r.y > 13.4 && r.z > 0.15 && r.upright > 0.8 && !r.tipped, "stopped at y {} z {} up {}", r.y, r.z, r.upright);
-    assert!(r.crossing_buffs.contains_key("tunnel_through"), "{:?}", r.crossing_buffs);
+    assert!(r.y > 13.4 && r.z > 0.15 && r.chassis.upright > 0.8 && !r.chassis.tipped, "stopped at y {} z {} up {}", r.y, r.z, r.chassis.upright);
+    assert!(r.buffs.crossing_buffs.contains_key("tunnel_through"), "{:?}", r.buffs.crossing_buffs);
 }
 
 #[test]
@@ -840,17 +840,17 @@ fn drones_pushed_into_a_spinning_outpost_stay_outside_its_armor_and_tower() {
     let plate = Engine::structure_plates_2027(&m.outposts["red"], true)[1];
     let n = plate.normal;
     let start = [plate.center[0] + n[0] * 0.4, plate.center[1] + n[1] * 0.4, plate.center[2]];
-    m.robots[a].drones[0].state = "flying".into();
-    m.robots[a].drones[0].launch_until = 0.0;
+    m.robots[a].aerial.drones[0].state = "flying".into();
+    m.robots[a].aerial.drones[0].launch_until = 0.0;
     m.physics.as_mut().unwrap().place_drone(a, 0, start, [-n[0] * 0.8, -n[1] * 0.8, 0.0]);
     let mut contacts = 0;
     for tick in 0..150 {
-        let (o, d) = (&m.outposts["red"], &m.robots[a].drones[0]);
+        let (o, d) = (&m.outposts["red"], &m.robots[a].aerial.drones[0]);
         let to = [o.x - d.x, o.y - d.y, plate.center[2] - d.z];
         let length = (to[0] * to[0] + to[1] * to[1]).sqrt().max(1e-9);
         let gain = if tick < 60 { 0.2 } else { 1.0 };
         m.step(&json!({"blue":{"6":{"drones":{"1":{"move":[gain * to[0] / length, gain * to[1] / length, to[2]]}}}}}));
-        let (o, d) = (&m.outposts["red"], &m.robots[a].drones[0]);
+        let (o, d) = (&m.outposts["red"], &m.robots[a].aerial.drones[0]);
         let p = [d.x, d.y, d.z];
         assert!(structures::outpost_overlap(o, p, radius * 0.98, radius * 0.39).is_none(), "tick {tick}: drone inside the outpost at {p:?}");
         contacts += structures::outpost_overlap(o, p, radius * 1.3, radius * 0.6).is_some() as u32;
@@ -880,13 +880,13 @@ fn enemy_fortress_hold_opens_the_base_after_ten_seconds() {
     m.update_buffs_2027();
     m.tick += 1;
     m.update_buffs_2027();
-    assert!(m.robots[i].fortress_hold > 0.0, "the count did not start");
+    assert!(m.robots[i].buffs.fortress_hold > 0.0, "the count did not start");
     m.positions.get_mut("blue_outpost").unwrap().controller = "blue".into();
     for _ in 0..210 {
         m.tick += 1;
         m.update_buffs_2027();
     }
-    assert!(m.bases["blue"].armor_open, "hold={}", m.robots[i].fortress_hold);
+    assert!(m.bases["blue"].armor_open, "hold={}", m.robots[i].buffs.fortress_hold);
 }
 
 #[test]
@@ -903,7 +903,7 @@ fn enemy_fortress_cannot_activate_without_the_owner_outpost_position() {
         m.update_buffs_2027();
     }
     assert!(!m.bases["blue"].armor_open);
-    assert_eq!(m.robots[i].fortress_hold, 0.0);
+    assert_eq!(m.robots[i].buffs.fortress_hold, 0.0);
 }
 
 /// A heavy parked on the plinth with `units` cores, ready for an assembly order.
@@ -914,8 +914,8 @@ fn docked_heavy(m: &mut Engine, units: u32) -> usize {
     let r = &mut m.robots[h];
     r.heading = std::f64::consts::FRAC_PI_4;
     r.quaternion = [0.0, 0.0, (r.heading / 2.0).sin(), (r.heading / 2.0).cos()];
-    r.carried_units = units;
-    m.physics = Some(physics::PhysicsWorld::new(&m.arena, &m.robots, &config().robot_designs));
+    r.arms.carried_units = units;
+    m.rebuild_physics();
     h
 }
 /// Steps until the first unit sits in the core (or the attempt ends).
@@ -925,7 +925,7 @@ fn push_first_unit(m: &mut Engine, h: usize) {
         if m.assemblies["red"].core_units > 0 || m.assemblies["red"].stage == "failed" { break; }
     }
     assert_eq!(m.assemblies["red"].core_units, 1, "{}", m.assembly_snapshots()["red"]);
-    assert_eq!(m.robots[h].carried_units, 1, "the unit leaves the bays for the core");
+    assert_eq!(m.robots[h].arms.carried_units, 1, "the unit leaves the bays for the core");
 }
 
 #[test]
@@ -967,7 +967,7 @@ fn pulling_the_unit_back_out_fails_the_attempt_and_returns_it_to_the_robot() {
     assert_eq!(m.assemblies["red"].stage, "failed");
     assert_eq!(m.assemblies["red"].fail_reason.as_deref(), Some("unit_extracted"));
     assert_eq!(m.assemblies["red"].core_units, 0, "the unit left the core with the robot");
-    assert_eq!(m.robots[h].carried_units, 2, "the pulled unit goes back into the empty bay");
+    assert_eq!(m.robots[h].arms.carried_units, 2, "the pulled unit goes back into the empty bay");
     assert!(m.events.iter().any(|e| e["type"] == "assembly_unit_extracted"), "the pull has to be reported");
 }
 
@@ -1004,7 +1004,7 @@ fn a_destroyed_heavy_fails_the_attempt_and_the_core_keeps_the_unit_for_fifteen_s
     // The assembly bay keeps protecting the heavy for a moment after it is off the card, so drop the
     // stale zone contact, step once for the position-driven buffs, and square the chassis up so the
     // shot lands on its front plate instead of a corner.
-    m.robots[h].zone_contacts.clear();
+    m.robots[h].buffs.zone_contacts.clear();
     m.step(&json!({"red":{"1":{"brake":true}}}));
     m.robots[h].heading = 0.0;
     m.robots[h].quaternion = [0.0, 0.0, 0.0, 1.0];
@@ -1128,7 +1128,7 @@ fn both_hangars_rotate_with_the_platform_and_seat_their_drones() {
             let yaw = m.arena.hangars[owner]["yaw"].as_f64().unwrap();
             let (s,c) = yaw.sin_cos();
             assert!((r.heading-yaw).abs()<1e-6);
-            for (i,d) in r.drones.iter().enumerate() {
+            for (i,d) in r.aerial.drones.iter().enumerate() {
                 let (x,y) = (d.x-r.x,d.y-r.y);
                 let front = if i<2 { 0.075 } else { -0.075 };
                 let side = if i%2==0 { 0.075 } else { -0.075 };
@@ -1151,12 +1151,12 @@ fn every_hangar_bay_lifts_clear_on_both_sides() {
             lineup(&[(1, 2712), (3, 305), (4, 305), (6, model), (7, 2772)])).unwrap();
         let mut orders = json!({});
         for team in ["red", "blue"] {
-            for d in &m.robots[robot(&m, &format!("{team}-6"))].drones {
+            for d in &m.robots[robot(&m, &format!("{team}-6"))].aerial.drones {
                 orders[team]["6"]["drones"][d.index.to_string()] = json!({"launch":true});
             }
         }
         for _ in 0..25 { m.step(&orders); }
-        for d in m.robots.iter().flat_map(|r| &r.drones) {
+        for d in m.robots.iter().flat_map(|r| &r.aerial.drones) {
             assert!(d.z > d.dock[2] + 0.2, "{model} {} stuck at {}, dock {}", d.id, d.z, d.dock[2]);
             assert!((d.x - d.dock[0]).hypot(d.y - d.dock[1]) < 0.04,
                 "{model} {} sideways drift after vertical takeoff", d.id);
@@ -1171,20 +1171,20 @@ fn autonomous_flight_hovers_ten_seconds_and_the_dedicated_stop_latches() {
     let launch = json!({"red":{"6":{"drones":{"1":{"launch":true},"2":{"launch":true}}}}});
     m.step(&launch);
     for _ in 0..235 { m.step(&json!({})); }
-    for d in &m.robots[i].drones[..2] {
+    for d in &m.robots[i].aerial.drones[..2] {
         assert_eq!(d.state,"flying");
         assert!(d.z > d.dock[2]+0.14 && d.vz.abs()<0.1 && d.battery_wh>0., "{:.3} {:.3}", d.z,d.vz);
     }
     m.step(&json!({"red":{"6":{"drones":{"safety":{"signal":false}}}}}));
     m.step(&launch);
-    assert!(m.robots[i].rotors_stopped);
-    assert!(m.robots[i].drones.iter().all(|d| d.power_w==0.0 && d.state!="flying"));
+    assert!(m.robots[i].aerial.rotors_stopped);
+    assert!(m.robots[i].aerial.drones.iter().all(|d| d.power_w==0.0 && d.state!="flying"));
     m.step(&json!({"red":{"6":{"drones":{"safety":{"signal":true,"reset":true}}}}}));
-    assert!(!m.robots[i].rotors_stopped);
+    assert!(!m.robots[i].aerial.rotors_stopped);
     m.step(&launch);
     m.step(&json!({"red":{"6":{"drones":{"safety":{"stop":true}}}}}));
-    assert!(m.robots[i].rotors_stopped);
-    assert!(m.robots[i].drones.iter().all(|d| d.power_w==0.0 && d.state!="flying"));
+    assert!(m.robots[i].aerial.rotors_stopped);
+    assert!(m.robots[i].aerial.drones.iter().all(|d| d.power_w==0.0 && d.state!="flying"));
 }
 
 #[test]
@@ -1192,21 +1192,68 @@ fn aircraft_leave_and_return_to_the_same_open_cell() {
     for model in [2761, 2762, 2763] {
         let mut m = Engine::new_with_lineups(42, 60., "rmuc2027", lineup(&[(1,2711),(6,model)])).unwrap();
         let index = robot(&m,"blue-6");
-        let dock = m.robots[index].drones[0].dock;
+        let dock = m.robots[index].aerial.drones[0].dock;
         for _ in 0..35 {
             m.step(&json!({"blue":{"6":{"drones":{"1":{"launch":true}}}}}));
         }
-        assert!(m.robots[index].drones[0].z>dock[2]+0.2);
+        assert!(m.robots[index].aerial.drones[0].z>dock[2]+0.2);
         // Begin the final approach from a displaced hover.
         for _ in 0..15 {
             m.step(&json!({"blue":{"6":{"drones":{"1":{"goto":[dock[0]+0.24,dock[1],dock[2]+0.29]}}}}}));
         }
         for _ in 0..270 {
             m.step(&json!({"blue":{"6":{"drones":{"1":{"dock":true}}}}}));
-            if m.robots[index].drones[0].state=="docked" { break; }
+            if m.robots[index].aerial.drones[0].state=="docked" { break; }
         }
-        let dr=&m.robots[index].drones[0];
+        let dr=&m.robots[index].aerial.drones[0];
         assert_eq!(dr.state,"docked","{model} dock {dock:?}, at {:?}",[dr.x,dr.y,dr.z]);
         assert!((dr.x-dock[0]).abs()+(dr.y-dock[1]).abs()+(dr.z-dock[2]).abs()<0.0001);
     }
+}
+
+#[test]
+fn drone_action_preserves_safety_priority_launch_and_vector_fallbacks() {
+    let mut m = match_();
+    let i = robot(&m, "red-6");
+    let action = m.normalize(&json!({"drones": {
+        "safety": {"signal": true, "reset": true, "stop": true},
+        "1": {"move": null},
+        "2": {"goto": [1, "missing", 3], "move": [1, 1, 1]},
+        "3": {"goto": [1], "move": [-3, null, 2]},
+        "4": {"land": true, "dock": true, "goto": [1, 2, 3]},
+        "5": {"launch": true}
+    }}), i);
+    assert_eq!(action.drones.rotors_stopped, Some(true));
+    let orders = &action.drones.aircraft;
+    assert_eq!(orders.len(), 4);
+    assert!(orders.iter().all(|order| order.launch));
+    assert_eq!(orders[0].flight, FlightCommand::Hover);
+    assert_eq!(orders[1].flight, FlightCommand::Goto([Some(1.), None, Some(3.)]));
+    assert_eq!(orders[2].flight, FlightCommand::Move([-1., 0., 1.]));
+    assert_eq!(orders[3].flight, FlightCommand::Land);
+    let idle = m.normalize(&json!({"drones": {"1": {"dock": true}}}), i);
+    assert_eq!(idle.drones.rotors_stopped, None);
+    assert_eq!(idle.drones.aircraft[0].flight, FlightCommand::Dock);
+    assert!(!idle.drones.aircraft[0].launch);
+}
+
+#[test]
+fn manual_arm_slots_share_pose_parsing_but_keep_their_grip_conventions() {
+    let mut m = Engine::new_with_lineups(42, 60., "rmuc2027", lineup(&[(1, 2712)])).unwrap();
+    let i = robot(&m, "red-1");
+    let mut actions = vec![Action::default(); m.robots.len()];
+    let request = json!({"joints": [1,2], "tip": [0.4,0.1,0.5], "frame": "robot",
+                         "dir": ["bad", 1, 0], "grip": 1.5});
+    actions[i] = m.normalize(&json!({"arm": request, "arm2": request}), i);
+    let goals = m.arm_goals(&actions);
+    let primary = &goals[i];
+    let secondary = primary.secondary.as_ref().unwrap();
+    for goal in [primary, secondary] {
+        assert_eq!(goal.mode, "manual");
+        assert_eq!(goal.point, Some([0.4, 0.1, 0.5]));
+        assert_eq!(goal.dir, Some([1., 0., 0.]));
+        assert!(goal.local);
+    }
+    assert_eq!(primary.grip, 1.5);
+    assert_eq!(secondary.grip, 1.);
 }

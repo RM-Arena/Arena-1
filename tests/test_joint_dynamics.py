@@ -1,4 +1,4 @@
-"""Model-specific telemetry seen through the public API, including resets and replay."""
+"""Component telemetry seen through the public API, including resets and replay."""
 import math
 import tempfile
 import unittest
@@ -7,6 +7,7 @@ from pathlib import Path
 from rmuc_arena import sdk
 from rmuc_arena.engine import Match
 from rmuc_arena.env import ArenaEnv
+from rmuc_arena.models import robot_models
 from rmuc_arena.replays import verify_replay
 
 
@@ -31,6 +32,63 @@ def command(tick):
 
 
 class JointDynamicsTests(unittest.TestCase):
+    def test_installed_components_determine_telemetry_in_both_seasons(self):
+        # Deploy the catalogue on nonstandard slots. Include one five-bar and
+        # one conventional chassis as controls for the absence of serial data.
+        for season in ("2026", "2027"):
+            legal = [d for d in robot_models().values() if d["seasons"][season]["legal"]]
+            selected = [d for d in legal if d.get("leg_type") == "serial" or d.get("arm")]
+            selected.append(next(d for d in legal if d.get("leg_type") == "five_bar"))
+            selected.append(next(d for d in legal if d["chassis_type"] == "mecanum" and not d.get("arm")))
+            teams = lineups(*(d["slot"] for d in selected))
+            orders = {}
+            for slot, design in enumerate(selected, 8):
+                if design.get("leg_type") == "serial":
+                    orders[str(slot)] = sdk.action(move=(.5, 0), heading=0, leg_height=.30)
+                elif design.get("arm"):
+                    arms = {}
+                    for key in ("arm", "arm2"):
+                        if design.get(key):
+                            joints = design[key]["stowed"].copy()
+                            joints[1] += .06
+                            joints[6] = .4
+                            arms[key] = {"joints": joints}
+                    orders[str(slot)] = sdk.action(brake=True, **arms)
+
+            with Match(7, 3, "rmuc" + season, lineups=teams) as game:
+                initial = game.snapshot()
+                frames = [game.step({"red": orders}) for _ in range(12)]
+                self.assertFalse([e for f in frames for e in f["events"] if e["type"] == "invalid_action"])
+                observation = game.observation("red")
+            for slot, design in enumerate(selected, 8):
+                name = f"red-{slot}"
+                serial = design.get("leg_type") == "serial"
+                active = [by_id(f, name) for f in frames]
+                with self.subTest(season=season, model=design["slot"]):
+                    for robot in (by_id(initial, name), active[-1], by_id(observation, name)):
+                        self.assertEqual(robot["model_slot"], design["slot"])
+                        for field in ("serial_leg_joints", "wheel_angles", "serial_motor_speeds", "serial_motor_torques"):
+                            self.assertEqual(field in robot, serial, field)
+                            if serial:
+                                self.assertEqual(len(robot[field]), 2)
+                        for key in ("arm", "arm2"):
+                            for field in ("_joint_velocities", "_joint_efforts", "_motor_power_w"):
+                                self.assertEqual(key + field in robot, bool(design.get(key)), key + field)
+                            if design.get(key):
+                                for field in ("_joints", "_joint_velocities", "_joint_efforts"):
+                                    values = robot[key + field]
+                                    self.assertEqual(len(values), 7)
+                                    self.assertTrue(all(map(math.isfinite, values)))
+                                self.assertTrue(math.isfinite(robot[key + "_motor_power_w"]))
+                    if serial:
+                        self.assertTrue(any(abs(angle) > .1 for angle in active[-1]["wheel_angles"]))
+                        self.assertTrue(any(abs(row[2]) > .01 for r in active for row in r["serial_motor_torques"]))
+                    for key in ("arm", "arm2"):
+                        if design.get(key):
+                            self.assertTrue(any(r[key + "_motor_power_w"] > 0 for r in active))
+                            self.assertTrue(any(abs(r[key + "_joint_velocities"][1]) > .001 for r in active))
+                            self.assertGreater(active[-1][key + "_joints"][1], design[key]["stowed"][1])
+
     def test_crouched_305_can_use_its_full_stroke_on_the_double_riser(self):
         # Start on the low side of the 2027 highland, in one of the opening lanes.
         # The approach uses the same short legs and power request as existing pilots.
@@ -94,9 +152,10 @@ class JointDynamicsTests(unittest.TestCase):
                 self.assertEqual(len(walker["serial_motor_speeds"][i]), 3)
                 self.assertAlmostEqual(walker["wheel_angular_velocity"][i], walker["serial_motor_speeds"][i][2])
                 self.assertTrue(any(abs(by_id(f,"red-9")["serial_motor_torques"][i][2]) > .01 for f in frames))
-            # 2772 also has serial legs, but only 305 gets this drivetrain.
-            self.assertNotIn("serial_leg_joints", by_id(obs, "red-10"))
-            self.assertNotIn("arm_joint_efforts", by_id(obs, "red-11"))
+            self.assertEqual(len(by_id(obs, "red-10")["serial_leg_joints"]), 2)
+            single = by_id(obs, "red-11")
+            self.assertEqual(len(single["arm_joint_efforts"]), 7)
+            self.assertNotIn("arm2_joint_efforts", single)
 
     def test_2026_duplicate_305_instances_do_not_share_motors(self):
         with Match(17, 4, "rmuc2026", lineups=lineups(305, 305)) as game:

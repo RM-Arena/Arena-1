@@ -64,7 +64,7 @@ fn enemy_bullets_need_the_camera_cone_but_own_bullets_remain_known(){
 #[test]
 fn an_enemy_body_part_inside_the_edge_is_visible_even_if_the_center_is_outside(){
     let mut m=Engine::new(42,30.0,"rmuc2026").unwrap();m.physics=None;m.arena.obstacles.clear();place(&mut m,3,6.0,9.8,0.0);
-    let eye=Engine::eye(&m.robots[3]);let angle=50.5_f64.to_radians();let r=&mut m.robots[9];r.x=eye[0]+3.0*angle.cos();r.y=eye[1]+3.0*angle.sin();r.z=eye[2]-r.armor_center_z_m;r.quaternion=[0.0,0.0,0.0,1.0];
+    let eye=Engine::eye(&m.robots[3]);let angle=50.5_f64.to_radians();let r=&mut m.robots[9];r.x=eye[0]+3.0*angle.cos();r.y=eye[1]+3.0*angle.sin();r.z=eye[2]-r.armor_plates.armor_center_z_m;r.quaternion=[0.0,0.0,0.0,1.0];
     let center=[r.x,r.y,eye[2]];
     assert!(!m.point_in_camera(&m.robots[3],center));assert!(m.visible(&m.robots[3],&m.robots[9]));
 }

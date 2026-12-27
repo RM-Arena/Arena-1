@@ -25,7 +25,7 @@ macOS 已安装 Blender 时也可以使用 `/Applications/Blender.app/Contents/M
 
 - 工程和重装的机械臂由 `ArmSlew`、三级 `ArmMastStage`、`ArmLift`、四级 `ArmSlide_*`、`ArmReach`、`ArmWristYaw/Pitch/Roll` 和 `GripperJaw_0/1` 驱动。第二只臂使用 `Aux_` 前缀。`GraspDatum` 标出实际工具末端。
 - 双轮足：`LegRF/RB/LF/LB_Upper/Lower` 和 `Wheel_0/1`；五连杆几何保存在 GLB 的 `leg_geometry` extras 中，前端按腿长解算。
-- 305 与 2772 使用 `LegR/L_Thigh`、`LegR/L_Shank` 和 `Wheel_0/1`。前端按腿长和引擎的 `hip_angle` 解算。髋关节可整周旋转。
+- 305 与 2772 使用 `LegR/L_Thigh`、`LegR/L_Shank` 和 `Wheel_0/1`。前端按每侧的 `serial_leg_joints` 和 `wheel_angles` 显示实际姿态，旧快照沿用腿长和 `hip_angle` 解算。髋关节可整周旋转。
 - 能量机关在共同轴线两侧各 0.35 m 处各有一个 `RuneFace`。`RuneRotor`、`RuneArm_0..4`、箭头、靶区和激活环分别驱动。灯效使用比赛时间，暂停、倍速与回放定位保持一致。
 - 科技核心：`CoreCarriage/Lift/Yaw/Pitch/Roll` 对应装配坐标系的位姿，`CoreUnit` 显示插入的能量单元。
 

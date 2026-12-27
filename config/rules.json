@@ -1468,7 +1468,7 @@
       0.2,
       0.4
     ],
-    "physics_engine": "rapier3d-f64 0.26.1 enhanced-determinism; 120Hz rigid bodies and ray suspension",
+    "physics_engine": "rapier3d-f64 0.36.1 enhanced-determinism, 120 Hz rigid bodies, articulated arms and wheel suspension",
     "physics_dt_s": 0.008333333333333333,
     "robot_hardware": "19 selectable symmetric hardware designs; default six-model lineup preserved; construction bounds enforced",
     "hardware_authority": "robot_designs is authoritative; family specs speed/acceleration are retained only for old SDK compatibility",
@@ -1890,6 +1890,7 @@
         ],
         "shoulder_rest_z_m": 0.3,
         "tool_length_m": 0.15,
+        "moving_mass_kg": 2.4,
         "jaw_travel_m": 0.032,
         "limits": [
           [
@@ -2533,6 +2534,7 @@
         -0.2617993878,
         0.7853981634
       ],
+      "crouched_muzzle_z_m": 0.185,
       "muzzle_z_m": 0.45,
       "muzzle_reach_m": 0.144,
       "trigger_interval_s": 0.05,
@@ -3626,6 +3628,7 @@
         ],
         "shoulder_rest_z_m": 0.3,
         "tool_length_m": 0.15,
+        "moving_mass_kg": 2.4,
         "jaw_travel_m": 0.032,
         "limits": [
           [
@@ -3836,6 +3839,7 @@
         ],
         "shoulder_rest_z_m": 0.3,
         "tool_length_m": 0.15,
+        "moving_mass_kg": 2.4,
         "jaw_travel_m": 0.032,
         "limits": [
           [
@@ -5492,6 +5496,7 @@
         ],
         "shoulder_rest_z_m": 0.3,
         "tool_length_m": 0.15,
+        "moving_mass_kg": 2.4,
         "jaw_travel_m": 0.032,
         "limits": [
           [
@@ -6205,6 +6210,7 @@
         ],
         "shoulder_rest_z_m": 0.3,
         "tool_length_m": 0.15,
+        "moving_mass_kg": 2.4,
         "jaw_travel_m": 0.032,
         "limits": [
           [

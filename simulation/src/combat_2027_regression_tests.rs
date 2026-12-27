@@ -15,13 +15,13 @@ fn before_idle(m: &mut Engine) {
 }
 fn hit_robot(m: &mut Engine, source: &str, role: &str, victim: &str, damage: f64) {
     let i = robot(m, victim);
-    m.robots[i].defense_buff = 0.0;
-    m.robots[i].vulnerability = 0.0;
+    m.robots[i].buffs.defense_buff = 0.0;
+    m.robots[i].buffs.vulnerability = 0.0;
     let r = &m.robots[i];
     let point = [
-        r.x + r.chassis_size_m[0] / 2.0,
+        r.x + r.chassis.chassis_size_m[0] / 2.0,
         r.y,
-        r.z + r.armor_center_z_m,
+        r.z + r.armor_plates.armor_center_z_m,
     ];
     let normal = physics::armor_normal(r, physics::face_at_point(r, point));
     let p = Projectile {
@@ -44,8 +44,8 @@ fn hit_robot(m: &mut Engine, source: &str, role: &str, victim: &str, damage: f64
 }
 fn red_xp(m: &Engine) -> (f64, f64) {
     (
-        m.robots[robot(m, "red-3")].experience,
-        m.robots[robot(m, "red-4")].experience,
+        m.robots[robot(m, "red-3")].progression.experience,
+        m.robots[robot(m, "red-4")].progression.experience,
     )
 }
 
@@ -60,11 +60,11 @@ fn lobbed_42mm_follows_the_solved_flat_arc() {
     m.teams.get_mut("red").unwrap().completed_difficulties = vec![1, 2, 3];
     {
         let r = &mut m.robots[i];
-        r.launcher = "installed".into();
+        r.weapon.launcher = "installed".into();
         r.alive = true;
-        r.ammo = 20;
-        r.cooldown = 0.0;
-        r.heat = 0.0;
+        r.weapon.ammo = 20;
+        r.weapon.cooldown = 0.0;
+        r.weapon.heat = 0.0;
         r.x = 14.0;
         r.y = 7.5;
         r.z = height_at(&m.arena, 14.0, 7.5) + 0.02;
@@ -170,8 +170,8 @@ fn unknown_and_dead_sources_share_projectile_damage_xp() {
 fn capped_source_and_dead_recipients_do_not_swallow_team_xp() {
     let mut m = match_();
     let a = robot(&m, "red-3");
-    m.robots[a].level = m.teams["red"].level_cap;
-    m.robots[a].experience = 2200.0;
+    m.robots[a].progression.level = m.teams["red"].level_cap;
+    m.robots[a].progression.experience = 2200.0;
     hit_robot(&mut m, "red-3", "infantry", "blue-3", 20.0);
     assert_eq!(red_xp(&m), (2200.0, 80.0));
     let mut m = match_();
@@ -185,7 +185,7 @@ fn capped_source_and_dead_recipients_do_not_swallow_team_xp() {
 fn forty_two_mm_xp_is_not_shared_with_seventeen_mm_infantry() {
     let mut m = match_();
     let h = robot(&m, "red-1");
-    m.robots[h].last_shot_time = m.time();
+    m.robots[h].weapon.last_shot_time = m.time();
     hit_robot(&mut m, "red-1", "heavy", "blue-3", 20.0);
     assert_eq!(red_xp(&m), (0.0, 0.0));
 }
@@ -196,10 +196,10 @@ fn fallback_kill_level_comes_from_average_experience() {
     m.teams.get_mut("red").unwrap().level_cap = 10;
     let a = robot(&m, "red-3");
     let b = robot(&m, "red-4");
-    m.robots[a].experience = 1250.0;
-    m.robots[a].level = 3;
-    m.robots[b].experience = 4000.0;
-    m.robots[b].level = 8;
+    m.robots[a].progression.experience = 1250.0;
+    m.robots[a].progression.level = 3;
+    m.robots[b].progression.experience = 4000.0;
+    m.robots[b].progression.level = 8;
     m.award_kill_xp_2027(None, "red", 9, Some("17mm"));
     // Mean XP 2625 -> level 5; 50*9*(1+(9-5)*0.2)/2 = 405.
     assert_eq!(red_xp(&m), (1655.0, 4405.0));
@@ -245,7 +245,7 @@ fn drone_impact_experience_is_shared_with_living_infantry() {
     let mut m = match_();
     let i = robot(&m, "red-6");
     let plate = Engine::structure_plates_2027(&m.outposts["blue"], true)[0].clone();
-    let d = &mut m.robots[i].drones[0];
+    let d = &mut m.robots[i].aerial.drones[0];
     d.state = "flying".into();
     d.x = plate.center[0] + 0.03 * plate.normal[0];
     d.y = plate.center[1] + 0.03 * plate.normal[1];
@@ -280,11 +280,11 @@ fn instant_revive_weakness_expires_without_a_card() {
     m.respawn_2027(i, true);
     m.tick = 59;
     before_idle(&mut m);
-    assert!(m.robots[i].weak);
+    assert!(m.robots[i].referee.weak);
     m.tick = 60;
     before_idle(&mut m);
-    assert!(!m.robots[i].weak);
-    assert_eq!(m.robots[i].weak_until, None);
+    assert!(!m.robots[i].referee.weak);
+    assert_eq!(m.robots[i].referee.weak_until, None);
 }
 
 #[test]
@@ -295,8 +295,8 @@ fn normal_revive_still_requires_a_card_to_clear_weakness() {
     m.respawn_2027(i, false);
     m.tick = 620;
     before_idle(&mut m);
-    assert!(m.robots[i].weak);
-    assert_eq!(m.robots[i].weak_until, None);
+    assert!(m.robots[i].referee.weak);
+    assert_eq!(m.robots[i].referee.weak_until, None);
 }
 
 #[test]
@@ -310,7 +310,7 @@ fn supply_healing_and_fast_revive_use_delayed_card_contact() {
         .iter_mut()
         .filter(|z| z.kind == "supply" && z.owner.as_deref() == Some("red"))
         .for_each(|z| {
-            m.robots[i].zone_contacts.insert(z.id.clone(), 0.0);
+            m.robots[i].buffs.zone_contacts.insert(z.id.clone(), 0.0);
         });
     m.robots[i].hp = 1.0;
     m.tick = 20;
@@ -319,12 +319,12 @@ fn supply_healing_and_fast_revive_use_delayed_card_contact() {
     let remaining_hp = m.robots[i].hp;
     hit_robot(&mut m, "unidentified", "infantry", "red-3", remaining_hp);
     assert!(!m.robots[i].alive);
-    m.robots[i].respawn_required = 1000.0;
-    m.robots[i].respawn_progress = 0.0;
+    m.robots[i].referee.respawn_required = 1000.0;
+    m.robots[i].referee.respawn_progress = 0.0;
     before_idle(&mut m);
-    assert!((m.robots[i].respawn_progress - 0.2).abs() < 1e-8);
+    assert!((m.robots[i].referee.respawn_progress - 0.2).abs() < 1e-8);
     m.tick = 41;
-    m.robots[i].respawn_progress = 0.0;
+    m.robots[i].referee.respawn_progress = 0.0;
     before_idle(&mut m);
-    assert!((m.robots[i].respawn_progress - 0.05).abs() < 1e-8);
+    assert!((m.robots[i].referee.respawn_progress - 0.05).abs() < 1e-8);
 }

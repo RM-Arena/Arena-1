@@ -24,6 +24,33 @@ fn fixture() -> Engine {
 }
 
 #[test]
+fn stowed_inertia_does_not_depend_on_spawn_or_heading() {
+    for arena in ["rmuc2026", "rmuc2027"] {
+        let game = Engine::new(42, 5., arena).unwrap();
+        let world = game.physics.as_ref().unwrap();
+        let mut checked = 0;
+        for (i, red) in game.robots.iter().enumerate() {
+            if red.team != "red" || red.arms.arm_count == 0 {
+                continue;
+            }
+            let j = game
+                .robots
+                .iter()
+                .position(|blue| blue.team == "blue" && blue.design_slot() == red.design_slot())
+                .unwrap();
+            let body = |k: usize| {
+                world.bodies[world.handles[k]]
+                    .mass_properties()
+                    .local_mprops
+            };
+            assert_eq!(body(i), body(j), "model {}", red.design_slot());
+            checked += 1;
+        }
+        assert!(checked > 0);
+    }
+}
+
+#[test]
 fn the_arm_blocks_other_robots_but_never_its_own_camera_or_projectiles() {
     let mut engine = fixture();
     for _ in 0..45 {
@@ -72,7 +99,7 @@ fn articulated_mass_is_counted_once_and_commands_repeat_after_rebuild() {
                 .map(|h| world.bodies[h].mass())
                 .sum::<f64>();
         assert!(
-            (mass - engine.robots[i].mass_kg).abs() < 1e-6,
+            (mass - engine.robots[i].chassis.mass_kg).abs() < 1e-6,
             "total mass: {mass}"
         );
         let mut frames = Vec::new();
@@ -91,4 +118,101 @@ fn articulated_mass_is_counted_once_and_commands_repeat_after_rebuild() {
     let mut other = fixture();
     assert_eq!(first, run(&mut other));
     assert_eq!(engine.digest(), other.digest());
+}
+
+#[test]
+fn a_new_catalogue_key_uses_the_components_not_the_identifier() {
+    // Install a serial drive and an arm on arbitrary, non-catalogue model
+    // numbers. Selecting the solver must not depend on model or team slots.
+    let mut m = fixture();
+    let mut designs = crate::config().robot_designs;
+    for (i, new_id) in [(0, 9101u32), (1, 9102)] {
+        let robot = &mut m.robots[i];
+        let mut entry = designs[&robot.design_slot().to_string()].clone();
+        entry["slot"] = json!(new_id);
+        robot.model_slot = Some(new_id);
+        designs.insert(new_id.to_string(), entry);
+    }
+    m.hardware = crate::hardware::catalog(&designs).unwrap();
+    m.rebuild_physics();
+    let world = m.physics.as_ref().unwrap();
+    assert_eq!(world.arm_body_handles(0).count(), 16);
+    assert!(world.leg_controls[1].serial_drive.is_some());
+    assert!(world.leg_controls[0].serial_drive.is_none());
+    assert_eq!(world.arm_body_handles(1).count(), 0);
+    m.advance(
+        &json!({"red":{"8":{"arm":{"joints":[0.,0.44,0.29,0.,0.,0.,0.]}},
+        "9":{"move":[0.5,0.],"heading":0.}}}),
+    );
+    assert!(m.robots[0].arms.arm_motor_power_w.unwrap() > 0.);
+    assert!(m.robots[1]
+        .wheel_legs
+        .serial_motor_torques
+        .unwrap()
+        .iter()
+        .any(|axis| axis[2].abs() > 0.));
+}
+
+#[test]
+fn a_no_go_edge_stops_a_robot_but_not_its_fall() {
+    let mut m = fixture();
+    let i = m.robots.iter().position(|r| r.id == "red-9").unwrap();
+    let zone = m
+        .arena
+        .forbidden
+        .iter()
+        .find(|z| crate::forbidden_for(z, "red", 0) && z.x > 1.)
+        .unwrap()
+        .clone();
+    let (x, y) = (zone.x - 0.05, zone.y + zone.h * 0.5);
+    let floor = height_at(&m.arena, x, y);
+    m.apply_training_scenario(&json!({"robots":{"red-9":{"x":x,"y":y,"heading":0.}}}))
+        .unwrap();
+    let world = m.physics.as_mut().unwrap();
+    let h = world.handles[i];
+    world.bodies[h].set_translation(Vector::new(x, y, floor + 1.2), true);
+    let mut held = 0;
+    for _ in 0..20 {
+        let world = m.physics.as_mut().unwrap();
+        let mut v = world.bodies[h].linvel();
+        v.x = 1.5;
+        world.bodies[h].set_linvel(v, true);
+        m.advance(&json!({}));
+        held += (m.robots[i].x < zone.x + 0.01) as usize;
+    }
+    assert!(held == 20, "the robot crossed the no-go edge");
+    let height = m.robots[i].z - floor;
+    assert!(height < 0.3, "still airborne {height} m up");
+}
+
+#[test]
+fn a_beached_legged_chassis_reaches_down_and_drives_off() {
+    // Belly on the edge of a 200 mm riser with short legs and no tyre on the floor.
+    for past_lip in [-0.2, 0., 0.04, 0.08] {
+        let mut m = fixture();
+        let i = m.robots.iter().position(|r| r.id == "red-9").unwrap();
+        let (lip, y, heading) = (3.13, 2.9, std::f64::consts::PI);
+        m.apply_training_scenario(
+            &json!({"robots":{"red-9":{"x":lip + past_lip,"y":y,"heading":heading}}}),
+        )
+        .unwrap();
+        let tread = height_at(&m.arena, lip - 0.13, y);
+        assert!((tread - height_at(&m.arena, lip + 0.13, y) - 0.2).abs() < 0.01);
+        let world = m.physics.as_mut().unwrap();
+        let h = world.handles[i];
+        world.bodies[h].set_translation(Vector::new(lip + past_lip, y, tread + 0.03), true);
+        for _ in 0..60 {
+            m.advance(&json!({"red":{"9":{"heading":heading,"leg_height":0.13}}}));
+        }
+        for _ in 0..60 {
+            m.advance(&json!({"red":{"9":{"move":[0.5,0.],"heading":heading,"leg_height":0.13}}}));
+        }
+        let r = &m.robots[i];
+        assert!(
+            r.x > lip + 0.5 && r.chassis.grounded && r.chassis.upright > 0.95,
+            "start {past_lip}: x {} up {}",
+            r.x - lip,
+            r.chassis.upright
+        );
+    }
 }

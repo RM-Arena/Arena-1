@@ -27,7 +27,7 @@ impl Engine {
                 }
             };
             let (x, y) = (finite("x", r.x)?, finite("y", r.y)?);
-            if !(r.radius..=self.arena.width-r.radius).contains(&x) || !(r.radius..=self.arena.height-r.radius).contains(&y) {
+            if !(r.chassis.radius..=self.arena.width-r.chassis.radius).contains(&x) || !(r.chassis.radius..=self.arena.height-r.chassis.radius).contains(&y) {
                 return Err("Training robot is outside the field".into());
             }
             let heading = finite("heading", r.heading)?;
@@ -38,17 +38,17 @@ impl Engine {
             }
             let ammo = match pose.get("ammo") {
                 Some(v) => v.as_u64().filter(|n| *n <= 5000).ok_or("Invalid training ammunition")? as u32,
-                None => r.ammo,
+                None => r.weapon.ammo,
             };
             updates.push((index, x, y, heading, aim, pitch, ammo));
         }
         for (index, x, y, heading, aim, pitch, ammo) in updates {
             let r = &mut self.robots[index];
             r.x=x; r.y=y; r.z=height_at(&self.arena,x,y);
-            r.heading=heading; r.aim=aim; r.pitch=pitch; r.ammo=ammo;
+            r.heading=heading; r.aim=aim; r.pitch=pitch; r.weapon.ammo=ammo;
             r.quaternion=[0.0,0.0,libm::sin(heading/2.0),libm::cos(heading/2.0)];
         }
-        self.rebuild_physics(&config().robot_designs);
+        self.rebuild_physics();
         Ok(())
     }
 }

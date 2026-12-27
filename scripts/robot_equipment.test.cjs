@@ -90,7 +90,7 @@ test('live aiming and folding leave the sensor, barrel and preload at a fixed se
     // distance between the two actual housings.
     const a=new T.Box3(),b=new T.Box3(),gap=new T.Vector3();
     for(const progress of folding?[0,.35,.7,1]:[0]){
-      const drop=progress*(d.muzzle_z_m-(d.folded_muzzle_z_m??.185));
+      const drop=progress*(d.muzzle_z_m-(d.folded_muzzle_z_m??d.crouched_muzzle_z_m??d.muzzle_z_m));
       for(let i=0;i<24;i++){
         const yaw=i*Math.PI/12,pitch=(-15+(i%3)*.5*(60-37*progress))*Math.PI/180;
         rig.poseGun(gun,yaw,pitch,drop,progress);
@@ -113,8 +113,9 @@ test('the moving suction lip follows the engine tip on both sides, including the
   for(const d of Object.values(designs).filter(d=>d.arm)){
     const scene=batchRigidMeshes(await load(d.asset));
     for(const [spec,prefix] of [[d.arm,''],[d.arm2,'Aux_']]){
-      if(!spec)continue;
       const arm=rig.armRig(scene,prefix);
+      if(!spec){assert.equal(arm,null,d.slot+' has no auxiliary arm');continue;}
+      assert.ok(arm,d.slot+' missing '+prefix+' arm rig');
       const datum=get(scene,prefix+'GraspDatum');
       const [x,y]=spec.base_m;
       for(const q of [spec.stowed,[.3,.28,.25,-.42,.51,.78,.5],[-.27,.36,.28,.42,-.35,2.6,1],spec.stowed]){
@@ -274,7 +275,7 @@ for(const role of ['infantry','heavy','sentry']){
       const scene=await load(d.asset),g=rig.gunRig(scene),w=rig.wheelRig(scene);
       const inspect=checkView(scene,d);
       for(const fold of d.transform_allowed||d.slot===7?[0,.5,1]:[0]){
-        const drop=(d.muzzle_z_m-(d.folded_muzzle_z_m??.185))*fold;
+        const drop=(d.muzzle_z_m-(d.folded_muzzle_z_m??d.crouched_muzzle_z_m??d.muzzle_z_m))*fold;
         for(let i=0;i<12;i++){
           const yaw=i*Math.PI/6;
           for(const pitch of [d.pitch_limits_rad[0],d.pitch_limits_rad[1]*(1-fold)+fold*.139626]){
@@ -344,13 +345,14 @@ async function mountedChassis(d){
   return {chassis,gear,contacts};
 }
 
-test('305 measured hip, relative knee and continuous wheel phases drive the loaded GLB',async()=>{
-  const d=designs[305],{chassis,gear,contacts}=await mountedChassis(d);
+for(const d of Object.values(designs).filter(design=>design.leg_type==='serial')){
+test(d.slot+' measured hip, relative knee and continuous wheel phases drive the loaded GLB',async()=>{
+  const {chassis,gear,contacts}=await mountedChassis(d);
   const frame={tick:42,arena:{width:28,height:15,terrain:[]},robot_models:designs};
   // The -Y wheel is loaded, the +Y leg is tucked. A second floor fit would
   // move the first axle and overwrite both measured knee angles.
   const old={serial_leg_joints:[[.95,-2.095],[1.24,-2.15]],wheel_angles:[20,-7.9]};
-  const r={slot:3,model_slot:305,grounded:true,upright:1,legs:[.12,.12],hip_angle:0,
+  const r={slot:8,model_slot:d.slot,grounded:true,upright:1,legs:[.12,.12],hip_angle:0,
     wheel_loads_n:[95,0],serial_leg_joints:[[1.15,-1.895],[1.38,-2.21]],wheel_angles:[25,-11.5]};
   const raw=JSON.stringify([r,old]);
   contacts.update(frame,r,old,.5,gear);
@@ -382,10 +384,10 @@ test('305 measured hip, relative knee and continuous wheel phases drive the load
   contacts.dispose();
 });
 
-test('305 hip wrap, walk-on pose and legacy leg lengths stay independent',async()=>{
-  const {gear,contacts}=await mountedChassis(designs[305]);
+test(d.slot+' hip wrap, walk-on pose and legacy leg lengths stay independent',async()=>{
+  const {gear,contacts}=await mountedChassis(d);
   const frame={tick:7,arena:{width:28,height:15,terrain:[]},robot_models:designs};
-  const legacy={slot:3,model_slot:305,grounded:false,legs:[.12,.18],hip_angle:0};
+  const legacy={slot:8,model_slot:d.slot,grounded:false,legs:[.12,.18],hip_angle:0};
   const before={...legacy,serial_leg_joints:[[Math.PI-.05,-2],[1,-2]]};
   const now={...legacy,serial_leg_joints:[[-Math.PI+.05,-2],[1,-2]],wheel_angles:[6,7]};
   contacts.update(frame,now,before,.5,gear);
@@ -403,6 +405,7 @@ test('305 hip wrap, walk-on pose and legacy leg lengths stay independent',async(
   assert.equal(contacts.count,2);
   contacts.dispose();
 });
+}
 
 // Measure actual transformed tread vertices, not the reported axle or wheel
 // radius. This also catches a reversed leg index, or a disconnected carrier.

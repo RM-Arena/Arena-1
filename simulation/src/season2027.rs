@@ -49,11 +49,11 @@ pub struct Drone {
     pub launch_until: f64,
 }
 
-pub fn make_drones(team: &str, slot: u32, design: &Value, arena: &Arena) -> Vec<Drone> {
+pub fn make_drones(team: &str, slot: u32, design: &hardware::Hangar, arena: &Arena) -> Vec<Drone> {
     let h = &arena.hangars[team];
     let (hx, hy, hz) = (n(h, "x"), n(h, "y"), n(h, "z"));
-    let drone = &design["drone"];
-    let count = design["drone_count"].as_u64().unwrap_or(0) as usize;
+    let drone = &design.drone;
+    let count = design.drone_count;
     // DroneBay_0..3 are Blender X,Y; engine y is the reflected coordinate.
     let offsets = [[0.075, 0.075], [0.075, -0.075], [-0.075, 0.075], [-0.075, -0.075]];
     let yaw = n(h,"yaw");
@@ -63,7 +63,7 @@ pub fn make_drones(team: &str, slot: u32, design: &Value, arena: &Arena) -> Vec<
         .map(|k| {
             let [x,y] = offsets[k];
             let dock = [hx + x*cy - y*sy, hy + x*sy + y*cy,
-                        hz + n(design,"dock_pad_m") + n(drone,"height_m")/2.0];
+                        hz + design.dock_pad_m + drone.height_m/2.0];
             Drone {
                 id: format!("{team}-{slot}-d{}", k + 1),
                 index: k as u32 + 1,
@@ -75,8 +75,8 @@ pub fn make_drones(team: &str, slot: u32, design: &Value, arena: &Arena) -> Vec<
                 vy: 0.0,
                 vz: 0.0,
                 quaternion: [0.0, 0.0, s, c],
-                battery_wh: n(drone, "battery_wh"),
-                integrity: n(drone, "impact_integrity"),
+                battery_wh: drone.battery_wh,
+                integrity: drone.impact_integrity,
                 strikes: 0,
                 power_w: 0.0,
                 dock,
@@ -137,7 +137,7 @@ impl Engine {
     fn heavy_stage(&self, i: usize) -> usize {
         let r = &self.robots[i];
         let done = &self.teams[&r.team].completed_difficulties;
-        if done.contains(&3) || r.launcher == "installed" {
+        if done.contains(&3) || r.weapon.launcher == "installed" {
             3
         } else if done.contains(&2) {
             2
@@ -150,15 +150,15 @@ impl Engine {
     pub(super) fn apply_performance_2027(&mut self, i: usize, add_delta: bool) {
         let r = &self.robots[i];
         let old = r.max_hp;
-        let level = (r.level.clamp(1, 10) - 1) as usize;
+        let level = (r.progression.level.clamp(1, 10) - 1) as usize;
         let (hp, power, heat, cooling) = match r.role.as_str() {
             "heavy" => {
                 let v = &self.rules["heavy"]["stages"][self.heavy_stage(i)];
                 (n(v, "hp"), n(v, "power_w"), n(v, "max_heat"), n(v, "cooling"))
             }
             "infantry" => {
-                let c = &self.rules["profiles"]["infantry_chassis"][&r.chassis_profile][level];
-                let w = &self.rules["profiles"]["infantry_weapon"][&r.weapon_profile][level];
+                let c = &self.rules["profiles"]["infantry_chassis"][&r.progression.chassis_profile][level];
+                let w = &self.rules["profiles"]["infantry_weapon"][&r.progression.weapon_profile][level];
                 (n(c, "hp"), n(c, "power_w"), n(w, "max_heat"), n(w, "cooling"))
             }
             "sentry" => {
@@ -169,12 +169,12 @@ impl Engine {
         };
         let r = &mut self.robots[i];
         r.max_hp = hp;
-        r.power_limit = power;
-        r.max_heat = heat;
-        r.cooling_rate = cooling;
+        r.power.power_limit = power;
+        r.weapon.max_heat = heat;
+        r.weapon.cooling_rate = cooling;
         if add_delta && r.alive {
             r.hp = (r.hp + (hp - old).max(0.0)).min(hp);
-        } else if !r.profile_locked && r.alive {
+        } else if !r.progression.profile_locked && r.alive {
             r.hp = hp;
         }
     }
@@ -185,10 +185,10 @@ impl Engine {
         let Some(profile) = rpc.get("profile") else { return };
         let r = &mut self.robots[i];
         if let Some(s) = profile["chassis"].as_str().filter(|s| ["hp", "power"].contains(s)) {
-            r.chassis_profile = s.into();
+            r.progression.chassis_profile = s.into();
         }
         if let Some(s) = profile["weapon"].as_str().filter(|s| ["burst", "cooling"].contains(s)) {
-            r.weapon_profile = s.into();
+            r.progression.weapon_profile = s.into();
         }
         self.apply_performance_2027(i, false);
     }
@@ -229,33 +229,33 @@ impl Engine {
     }
     pub(super) fn gain_xp_2027(&mut self, i: usize, value: f64) {
         let r = &self.robots[i];
-        if r.role != "infantry" || !r.alive || value <= 0.0 || r.level >= self.teams[&r.team].level_cap {
+        if r.role != "infantry" || !r.alive || value <= 0.0 || r.progression.level >= self.teams[&r.team].level_cap {
             return;
         }
         let team = r.team.clone();
         let cap = self.teams[&team].level_cap;
         let thresholds = self.rules["experience"]["thresholds"].as_array().unwrap().clone();
-        let room = (thresholds[cap as usize - 1].as_f64().unwrap() - r.experience).max(0.0);
+        let room = (thresholds[cap as usize - 1].as_f64().unwrap() - r.progression.experience).max(0.0);
         let base_gain = value.min(room);
         let mut bonus = 0.0;
         if self.runes[&team].status == "active" && self.runes[&team].mode == "small" {
             bonus = base_gain.min((room - base_gain).max(0.0)).min((1200.0 - self.teams[&team].small_bonus_xp).max(0.0));
             self.teams.get_mut(&team).unwrap().small_bonus_xp += bonus;
         }
-        self.robots[i].experience += base_gain + bonus;
-        let mut level = self.robots[i].level;
-        while level < cap && self.robots[i].experience >= thresholds[level as usize].as_f64().unwrap() {
+        self.robots[i].progression.experience += base_gain + bonus;
+        let mut level = self.robots[i].progression.level;
+        while level < cap && self.robots[i].progression.experience >= thresholds[level as usize].as_f64().unwrap() {
             level += 1;
         }
-        if level != self.robots[i].level {
-            self.robots[i].level = level;
+        if level != self.robots[i].progression.level {
+            self.robots[i].progression.level = level;
             self.apply_performance_2027(i, true);
             self.event("level_up", json!({"robot":self.robots[i].id,"level":level,"team":team}));
         }
     }
     fn can_gain_xp_2027(&self, i: usize) -> bool {
         let r = &self.robots[i];
-        r.role == "infantry" && r.alive && !r.red_card && r.level < self.teams[&r.team].level_cap
+        r.role == "infantry" && r.alive && !r.referee.red_card && r.progression.level < self.teams[&r.team].level_cap
     }
     /// Table 5-14: only living infantry can receive unattributed XP. None denotes
     /// non-projectile damage; infantry cannot normally deal 42 mm damage.
@@ -293,7 +293,7 @@ impl Engine {
         let killer_level = if let Some(i) = direct {
             self.xp_level(i)
         } else {
-            let average = recipients.iter().map(|i| self.robots[*i].experience).sum::<f64>() / recipients.len() as f64;
+            let average = recipients.iter().map(|i| self.robots[*i].progression.experience).sum::<f64>() / recipients.len() as f64;
             self.rules["experience"]["thresholds"].as_array().unwrap().iter()
                 .take_while(|threshold| threshold.as_f64().unwrap() <= average).count().max(1) as u32
         };
@@ -307,7 +307,7 @@ impl Engine {
     }
     /// The level a robot counts as when killed (sentry counts as level 1).
     fn xp_level(&self, i: usize) -> u32 {
-        if self.robots[i].role == "sentry" { 1 } else { self.robots[i].level.max(1) }
+        if self.robots[i].role == "sentry" { 1 } else { self.robots[i].progression.level.max(1) }
     }
 
     // ---- Control positions ------------------------------------------------------------
@@ -333,8 +333,8 @@ impl Engine {
     fn enemy_fortress_hold_ongoing(&self, i: usize, owner: &str) -> bool {
         let r = &self.robots[i];
         let retention = n(&self.rules["buffs"]["fortress"], "enemy_timer_retention_s");
-        r.fortress_hold > 1e-9
-            && self.time() - r.fortress_last_contact <= retention + 1e-8
+        r.buffs.fortress_hold > 1e-9
+            && self.time() - r.buffs.fortress_last_contact <= retention + 1e-8
             && !self.bases[owner].armor_open
     }
     fn update_positions(&mut self) {
@@ -475,26 +475,26 @@ impl Engine {
             }
         }
         for i in 0..self.robots.len() {
-            if self.robots[i].red_card {
+            if self.robots[i].referee.red_card {
                 continue;
             }
             self.select_profile_2027(i, &actions[i].rpc);
             if self.tick == 0 {
-                self.robots[i].profile_locked = true;
+                self.robots[i].progression.profile_locked = true;
             }
             let team = self.robots[i].team.clone();
-            if self.robots[i].alive && self.robots[i].weak_until.map(|until| now + 1e-8 >= until).unwrap_or(false) {
-                self.robots[i].weak = false;
-                self.robots[i].weak_until = None;
+            if self.robots[i].alive && self.robots[i].referee.weak_until.map(|until| now + 1e-8 >= until).unwrap_or(false) {
+                self.robots[i].referee.weak = false;
+                self.robots[i].referee.weak_until = None;
             }
-            let deliveries: Vec<u32> = self.robots[i].pending_ammo.iter().filter(|(due, _)| *due <= now + 1e-8).map(|(_, a)| *a).collect();
+            let deliveries: Vec<u32> = self.robots[i].supply.pending_ammo.iter().filter(|(due, _)| *due <= now + 1e-8).map(|(_, a)| *a).collect();
             for amount in deliveries {
-                self.robots[i].ammo += amount;
+                self.robots[i].weapon.ammo += amount;
                 self.event("ammo_delivered", json!({"robot":self.robots[i].id,"amount":amount}));
             }
-            self.robots[i].pending_ammo.retain(|(due, _)| *due > now + 1e-8);
-            if self.robots[i].pending_heal.map(|due| due <= now + 1e-8).unwrap_or(false) {
-                self.robots[i].pending_heal = None;
+            self.robots[i].supply.pending_ammo.retain(|(due, _)| *due > now + 1e-8);
+            if self.robots[i].supply.pending_heal.map(|due| due <= now + 1e-8).unwrap_or(false) {
+                self.robots[i].supply.pending_heal = None;
                 if self.robots[i].alive {
                     let ratio = n(&self.rules["heal"], "remote_ratio") * self.logistics(&team);
                     let r = &mut self.robots[i];
@@ -515,8 +515,8 @@ impl Engine {
                 let fast = self.contacted_zone_2027(i, "supply", Some(&team))
                     || self.bases[&team].hp < n(&self.rules["respawn"], "fast_when_base_hp_below");
                 let rate = if fast { n(&self.rules["respawn"], "fast_progress_per_s") } else { 1.0 };
-                self.robots[i].respawn_progress += rate * DT;
-                if self.robots[i].respawn_progress + 1e-8 >= self.robots[i].respawn_required {
+                self.robots[i].referee.respawn_progress += rate * DT;
+                if self.robots[i].referee.respawn_progress + 1e-8 >= self.robots[i].referee.respawn_required {
                     self.respawn_2027(i, false);
                 }
             } else if whole {
@@ -524,20 +524,20 @@ impl Engine {
                 let rate = self.supply_heal_rate(i);
                 let outpost = !supply && self.on_controlled_outpost(i);
                 let fraction = if supply { rate } else if outpost { rate * n(&self.rules["heal"], "outpost_ratio_of_supply") } else { 0.0 };
-                if fraction > 0.0 && !self.robots[i].weak {
+                if fraction > 0.0 && !self.robots[i].referee.weak {
                     let r = &mut self.robots[i];
                     r.hp = (r.hp + (r.max_hp * fraction).round()).min(r.max_hp);
                 }
             }
             // Sentry: 100 allowed rounds per elapsed minute, collected on its supply card.
-            if self.robots[i].role == "sentry" && self.robots[i].alive && !self.robots[i].weak && self.contacted_zone_2027(i, "supply", Some(&team)) {
+            if self.robots[i].role == "sentry" && self.robots[i].alive && !self.robots[i].referee.weak && self.contacted_zone_2027(i, "supply", Some(&team)) {
                 let interval = n(&self.rules["sentry"]["supply_grant"], "interval_s").max(1.0);
                 let due = (now / interval).floor() as u32;
-                let taken = self.robots[i].supply_grants_taken;
+                let taken = self.robots[i].supply.supply_grants_taken;
                 if due > taken {
                     let amount = (due - taken) * n(&self.rules["sentry"]["supply_grant"], "amount") as u32;
-                    self.robots[i].ammo += amount;
-                    self.robots[i].supply_grants_taken = due;
+                    self.robots[i].weapon.ammo += amount;
+                    self.robots[i].supply.supply_grants_taken = due;
                     self.event("ammo_delivered", json!({"robot":self.robots[i].id,"amount":amount,"reason":"sentry_supply"}));
                 }
             }
@@ -565,18 +565,18 @@ impl Engine {
     }
     fn disengaged_2027(&self, i: usize) -> bool {
         let r = &self.robots[i];
-        r.alive && self.time() - r.last_shot_time >= 6.0 - 1e-8 && self.time() - r.last_damage_time >= 6.0 - 1e-8
+        r.alive && self.time() - r.weapon.last_shot_time >= 6.0 - 1e-8 && self.time() - r.referee.last_damage_time >= 6.0 - 1e-8
     }
     /// Posture effect values: (cooling multiplier, cooling ratio, power ratio, power multiplier,
     /// fixed power, defense, vulnerability, no heat).
     fn posture_effect(&self, r: &Robot) -> Option<Value> {
-        if r.role != "sentry" || r.posture.is_empty() {
+        if r.role != "sentry" || r.sentry.posture.is_empty() {
             return None;
         }
-        let k = POSTURES.iter().position(|p| *p == r.posture)?;
+        let k = POSTURES.iter().position(|p| *p == r.sentry.posture)?;
         let decay = n(&self.rules["sentry"]["posture"], "decay_after_s");
-        let state = if r.posture_enhanced { "enhanced" } else if r.posture_time[k] > decay + 1e-8 { "decayed" } else { "normal" };
-        Some(self.rules["sentry"]["posture"][&r.posture][state].clone())
+        let state = if r.sentry.posture_enhanced { "enhanced" } else if r.sentry.posture_time[k] > decay + 1e-8 { "decayed" } else { "normal" };
+        Some(self.rules["sentry"]["posture"][&r.sentry.posture][state].clone())
     }
     /// Buffer energy ceiling (rulebook p.67): the power settlement drains into this reserve and a
     /// destroyed chassis is reset back to it.
@@ -590,27 +590,27 @@ impl Engine {
         let posture = self.posture_effect(&r);
         let p = posture.clone().unwrap_or(Value::Null);
         // Same-kind gains take the maximum; posture reductions multiply afterwards.
-        let mut cooling = (r.cooling_rate * r.cooling_multiplier).max(r.cooling_rate + r.cooling_bonus);
+        let mut cooling = (r.weapon.cooling_rate * r.buffs.cooling_multiplier).max(r.weapon.cooling_rate + r.buffs.cooling_bonus);
         if p["cooling_ratio"].is_number() {
             cooling *= n(&p, "cooling_ratio");
         }
         let actor = &mut self.robots[i];
-        actor.heat = (actor.heat - cooling * 0.1).max(0.0);
+        actor.weapon.heat = (actor.weapon.heat - cooling * 0.1).max(0.0);
         if p["no_heat"] == true {
-            actor.heat = 0.0;
+            actor.weapon.heat = 0.0;
         }
-        if actor.overheated && actor.heat <= 1e-8 && !actor.heat_permanent_lock {
-            actor.overheated = false;
+        if actor.weapon.overheated && actor.weapon.heat <= 1e-8 && !actor.weapon.heat_permanent_lock {
+            actor.weapon.overheated = false;
         }
         if !actor.alive {
             return;
         }
-        let limit = actor.power_limit;
-        actor.power_w = if active_until(actor.power_cutoff_until, now) { 0.0 } else { actor.power_w };
-        actor.buffer_energy_j = (actor.buffer_energy_j - (actor.power_w - limit) * 0.1).clamp(0.0, capacity);
-        if actor.buffer_energy_j <= 0.0 && actor.power_w > limit {
-            actor.power_cutoff_until = now + 5.0;
-            actor.power_w = 0.0;
+        let limit = actor.power.power_limit;
+        actor.power.power_w = if active_until(actor.power.power_cutoff_until, now) { 0.0 } else { actor.power.power_w };
+        actor.power.buffer_energy_j = (actor.power.buffer_energy_j - (actor.power.power_w - limit) * 0.1).clamp(0.0, capacity);
+        if actor.power.buffer_energy_j <= 0.0 && actor.power.power_w > limit {
+            actor.power.power_cutoff_until = now + 5.0;
+            actor.power.power_w = 0.0;
         }
     }
     /// Effective chassis power limit for physics: base, revive boost, sentry posture.
@@ -619,12 +619,12 @@ impl Engine {
         let now = self.time();
         let base = match r.role.as_str() {
             "heavy" => n(&self.rules["heavy"]["stages"][self.heavy_stage(i)], "power_w"),
-            "infantry" => n(&self.rules["profiles"]["infantry_chassis"][&r.chassis_profile][(r.level.clamp(1, 10) - 1) as usize], "power_w"),
+            "infantry" => n(&self.rules["profiles"]["infantry_chassis"][&r.progression.chassis_profile][(r.progression.level.clamp(1, 10) - 1) as usize], "power_w"),
             "sentry" => n(&self.rules["sentry"]["automatic"], "power_w"),
             _ => 0.0,
         };
         let mut multiplier = 1.0_f64;
-        if active_until(r.power_boost_until, now) {
+        if active_until(r.power.power_boost_until, now) {
             multiplier = multiplier.max(n(&self.rules["respawn"], "instant_power_multiplier"));
         }
         let p = self.posture_effect(r).unwrap_or(Value::Null);
@@ -650,7 +650,7 @@ impl Engine {
         let elapsed = self.time().max(0.0);
         (n(b, "progress_base")
             + elapsed / n(b, "elapsed_divisor")
-            + n(b, "instant_purchase_progress_penalty") * self.robots[i].instant_revives as f64)
+            + n(b, "instant_purchase_progress_penalty") * self.robots[i].referee.instant_revives as f64)
             / self.logistics(&self.robots[i].team)
     }
     pub(super) fn respawn_2027(&mut self, i: usize, instant: bool) {
@@ -661,21 +661,21 @@ impl Engine {
         let r = &mut self.robots[i];
         r.alive = true;
         r.hp = (r.max_hp * n(&b, if instant { "instant_hp_ratio" } else { "normal_hp_ratio" })).round();
-        r.weak = true;
-        r.weak_until = instant.then_some(now + n(&b, "instant_invulnerability_s"));
-        r.invulnerable_until = now + if instant { n(&b, "instant_invulnerability_s") } else { n(&b, "normal_invulnerability_s") };
-        r.invulnerable = true;
-        r.shield = r.invulnerable_until - now;
-        r.respawn_progress = 0.0;
-        r.respawned_at = now;
-        r.heat = 0.0;
-        r.overheated = r.heat_permanent_lock;
-        r.buffer_energy_j = capacity;
-        r.zone_contacts.clear();
-        r.crossing_buffs.clear();
+        r.referee.weak = true;
+        r.referee.weak_until = instant.then_some(now + n(&b, "instant_invulnerability_s"));
+        r.referee.invulnerable_until = now + if instant { n(&b, "instant_invulnerability_s") } else { n(&b, "normal_invulnerability_s") };
+        r.referee.invulnerable = true;
+        r.shield = r.referee.invulnerable_until - now;
+        r.referee.respawn_progress = 0.0;
+        r.referee.respawned_at = now;
+        r.weapon.heat = 0.0;
+        r.weapon.overheated = r.weapon.heat_permanent_lock;
+        r.power.buffer_energy_j = capacity;
+        r.buffs.zone_contacts.clear();
+        r.buffs.crossing_buffs.clear();
         if instant {
-            r.instant_revives += 1;
-            r.power_boost_until = now + n(&b, "instant_power_duration_s");
+            r.referee.instant_revives += 1;
+            r.power.power_boost_until = now + n(&b, "instant_power_duration_s");
         }
         self.event("respawn", json!({"robot":self.robots[i].id,"team":self.robots[i].team,"instant":instant,"weak":true,
             "cost":cost,"hp":self.robots[i].hp,"max_hp":self.robots[i].max_hp}));
@@ -685,7 +685,7 @@ impl Engine {
     }
     fn can_local_buy_2027(&self, i: usize) -> bool {
         let r = &self.robots[i];
-        !r.weak
+        !r.referee.weak
             && (self.contacted_zone_2027(i, "base", Some(&r.team))
                 || self.contacted_zone_2027(i, "supply", Some(&r.team))
                 || self.contacted_zone_2027(i, "high_point", Some(&r.team))
@@ -700,8 +700,7 @@ impl Engine {
         if r.role == "aerial" {
             return false;
         }
-        let design = &self.robot_models[&r.design_slot().to_string()];
-        let mount = n(design, "ground_clearance_m");
+        let mount = self.hardware[&r.design_slot()].body.ground_clearance_m;
         let [qx, qy, qz, qw] = r.quaternion;
         let receiver = [
             r.x + mount * 2.0 * (qx * qz + qw * qy),
@@ -738,13 +737,13 @@ impl Engine {
             z.kind == kind
                 && owner.map(|o| z.owner.as_deref() == Some(o)).unwrap_or(true)
                 && (self.card_contact_2027(i, z)
-                    || r.zone_contacts.get(&z.id).map(|t| self.time() - t <= release + 1e-8).unwrap_or(false))
+                    || r.buffs.zone_contacts.get(&z.id).map(|t| self.time() - t <= release + 1e-8).unwrap_or(false))
         })
     }
     fn rulebook_rpc_2027(&mut self, i: usize, rpc: &Value) {
         let now = self.time();
         let r = self.robots[i].clone();
-        if r.red_card {
+        if r.referee.red_card {
             return;
         }
         let team = r.team.clone();
@@ -761,11 +760,11 @@ impl Engine {
                 self.respawn_2027(i, true);
             }
         }
-        if rpc.get("remote_heal").and_then(Value::as_bool) == Some(true) && r.pending_heal.is_none() && self.disengaged_2027(i) {
+        if rpc.get("remote_heal").and_then(Value::as_bool) == Some(true) && r.supply.pending_heal.is_none() && self.disengaged_2027(i) {
             let cost = 50.0 + (now / 60.0 * 20.0).ceil();
             if self.teams[&team].resources >= cost {
                 self.teams.get_mut(&team).unwrap().resources -= cost;
-                self.robots[i].pending_heal = Some(now + 6.0);
+                self.robots[i].supply.pending_heal = Some(now + 6.0);
             }
         }
         if let Some(order) = rpc.get("buy_ammo") {
@@ -798,9 +797,9 @@ impl Engine {
                     t.resources -= cost;
                     if kind == "42mm" { t.purchased_42 += amount } else { t.purchased_17 += amount }
                     if remote {
-                        self.robots[i].pending_ammo.push((now + 6.0, amount));
+                        self.robots[i].supply.pending_ammo.push((now + 6.0, amount));
                     } else {
-                        self.robots[i].ammo += amount;
+                        self.robots[i].weapon.ammo += amount;
                     }
                     self.event("ammo_purchase", json!({"robot":r.id,"amount":amount,"cost":cost,"remote":remote}));
                 }
@@ -813,16 +812,16 @@ impl Engine {
         }
         if r.role == "heavy" && rpc.get("install_launcher").and_then(Value::as_bool) == Some(true) {
             self.install_launcher(i);
-        } else if r.role == "heavy" && self.robots[i].launcher == "installing" {
-            self.robots[i].launcher = self.launcher_idle_state(i);
-            self.robots[i].launcher_progress = 0.0;
+        } else if r.role == "heavy" && self.robots[i].weapon.launcher == "installing" {
+            self.robots[i].weapon.launcher = self.launcher_idle_state(i);
+            self.robots[i].weapon.launcher_progress = 0.0;
         }
         self.request_pickup(i, rpc);
         self.assembly_rpc_2027(i, rpc);
         if rpc.get("rune_start").and_then(Value::as_bool) == Some(true)
             && ["infantry", "sentry"].contains(&r.role.as_str())
             && r.alive
-            && !r.weak
+            && !r.referee.weak
         {
             self.start_rune_2027(&team);
         }
@@ -836,18 +835,18 @@ impl Engine {
             self.rpc_error_2027(i, "posture must be attack, defense or move");
             return;
         }
-        let next = wanted.clone().unwrap_or(r.posture.clone());
+        let next = wanted.clone().unwrap_or(r.sentry.posture.clone());
         let k = POSTURES.iter().position(|p| *p == next).unwrap_or(2);
         let budget = n(&self.rules["sentry"]["posture"], "enhanced_budget_s");
-        let next_enhanced = enhanced.unwrap_or(r.posture_enhanced && next == r.posture) && r.posture_enhanced_time[k] < budget - 1e-8;
-        if (next != r.posture || next_enhanced != r.posture_enhanced) && r.alive {
-            if now + 1e-8 < r.posture_ready_at {
+        let next_enhanced = enhanced.unwrap_or(r.sentry.posture_enhanced && next == r.sentry.posture) && r.sentry.posture_enhanced_time[k] < budget - 1e-8;
+        if (next != r.sentry.posture || next_enhanced != r.sentry.posture_enhanced) && r.alive {
+            if now + 1e-8 < r.sentry.posture_ready_at {
                 return;
             }
             let actor = &mut self.robots[i];
-            actor.posture = next.clone();
-            actor.posture_enhanced = next_enhanced;
-            actor.posture_ready_at = now + n(&self.rules["sentry"]["posture"], "switch_cooldown_s");
+            actor.sentry.posture = next.clone();
+            actor.sentry.posture_enhanced = next_enhanced;
+            actor.sentry.posture_ready_at = now + n(&self.rules["sentry"]["posture"], "switch_cooldown_s");
             self.event("posture", json!({"robot":r.id,"team":r.team,"posture":next,"enhanced":next_enhanced}));
         }
     }
@@ -886,28 +885,27 @@ impl Engine {
         let r = self.robots[i].clone();
         // Bolting the module on is allowed at any point in the match; whether it may *shoot* is what
         // the rules' unlock (difficulty 3 or 300 - M/50 - 2N/3 s) decides, in `fire_2027`.
-        if !r.alive || r.weak || !["locked", "unlocked", "installing"].contains(&r.launcher.as_str()) {
+        if !r.alive || r.referee.weak || !["locked", "unlocked", "installing"].contains(&r.weapon.launcher.as_str()) {
             return;
         }
         if !self.workbench_docked(i) {
-            if r.launcher == "installing" {
-                self.robots[i].launcher = self.launcher_idle_state(i);
-                self.robots[i].launcher_progress = 0.0;
+            if r.weapon.launcher == "installing" {
+                self.robots[i].weapon.launcher = self.launcher_idle_state(i);
+                self.robots[i].weapon.launcher_progress = 0.0;
             }
             return;
         }
-        let duration = self.robot_models[&r.design_slot().to_string()]["launcher_install_s"]
-            .as_f64().unwrap_or(n(&self.sim["launcher_install"], "stationary_s")).max(0.5);
+        let duration = self.physics.as_ref().unwrap().design(i).launcher.as_ref().map(|l|l.launcher_install_s).unwrap_or(n(&self.sim["launcher_install"], "stationary_s")).max(0.5);
         let actor = &mut self.robots[i];
-        actor.launcher = "installing".into();
-        actor.launcher_progress = (actor.launcher_progress + 0.1 / duration).min(1.0);
-        if actor.launcher_progress >= 1.0 - 1e-9 {
-            if !interlocks::gun_clear(&self.robot_models[&r.design_slot().to_string()],&r,r.aim-r.heading,r.pitch){
-                actor.launcher_interlock=true;
+        actor.weapon.launcher = "installing".into();
+        actor.weapon.launcher_progress = (actor.weapon.launcher_progress + 0.1 / duration).min(1.0);
+        if actor.weapon.launcher_progress >= 1.0 - 1e-9 {
+            if !interlocks::gun_clear(self.physics.as_ref().unwrap().design(i),&r,r.aim-r.heading,r.pitch){
+                actor.weapon.launcher_interlock=true;
                 return;
             }
-            actor.launcher = "fitted".into();
-            actor.launcher_progress = 1.0;
+            actor.weapon.launcher = "fitted".into();
+            actor.weapon.launcher_progress = 1.0;
             self.event("launcher_fitted", json!({"robot":r.id,"team":r.team}));
         }
     }
@@ -930,8 +928,8 @@ impl Engine {
             let unlocked = self.teams[team].completed_difficulties.contains(&3) || now + 1e-8 >= self.teams[team].launcher_unlock_s.unwrap();
             if unlocked {
                 for k in 0..self.robots.len() {
-                    if self.robots[k].team == team && self.robots[k].launcher == "locked" {
-                        self.robots[k].launcher = "unlocked".into();
+                    if self.robots[k].team == team && self.robots[k].weapon.launcher == "locked" {
+                        self.robots[k].weapon.launcher = "unlocked".into();
                         self.event("launcher_unlocked", json!({"robot":self.robots[k].id,"team":team}));
                     }
                 }
@@ -945,8 +943,8 @@ impl Engine {
         for i in 0..self.robots.len() {
             let r = self.robots[i].clone();
             if r.role == "aerial" {
-                self.robots[i].zone_contacts.clear();
-                self.robots[i].last_raw_zones.clear();
+                self.robots[i].buffs.zone_contacts.clear();
+                self.robots[i].buffs.last_raw_zones.clear();
                 continue;
             }
             // Dead ground robots retain physical RFID contact for supply respawn speed,
@@ -956,18 +954,18 @@ impl Engine {
             let raw: Vec<String> = cards.iter().map(|z| z.id.clone()).collect();
             // Detecting any other card interrupts a pending crossing, including a card
             // belonging to another crossing group. Check before awarding this frame.
-            let interrupted: Vec<String> = self.robots[i].crossings.keys()
+            let interrupted: Vec<String> = self.robots[i].buffs.crossings.keys()
                 .filter(|key| !key.contains(':') && cards.iter().any(|z| z.group.as_deref() != Some(key.as_str())))
                 .cloned().collect();
             for group in interrupted {
                 for key in [group.clone(), format!("{group}:order"), format!("{group}:path")] {
-                    self.robots[i].crossings.remove(&key);
+                    self.robots[i].buffs.crossings.remove(&key);
                 }
             }
             for zone in self.arena.zones.clone() {
                 if raw.contains(&zone.id) {
-                    self.robots[i].zone_contacts.insert(zone.id.clone(), now);
-                    if r.alive && !r.weak && !r.last_raw_zones.contains(&zone.id) {
+                    self.robots[i].buffs.zone_contacts.insert(zone.id.clone(), now);
+                    if r.alive && !r.referee.weak && !r.buffs.last_raw_zones.contains(&zone.id) {
                         if let (Some(group), Some(order)) = (&zone.group, zone.order) {
                             if cards.iter().all(|z| z.group.as_deref() == Some(group.as_str())) {
                                 let kind = zone.crossing.clone().unwrap_or(zone.kind.clone());
@@ -975,33 +973,33 @@ impl Engine {
                             }
                         }
                         if zone.kind == "high_point" && zone.owner.as_deref() == Some(&r.team)
-                            && !self.robots[i].crossing_firsts.contains(&"high_point".to_string())
+                            && !self.robots[i].buffs.crossing_firsts.contains(&"high_point".to_string())
                         {
-                            self.robots[i].crossing_firsts.push("high_point".into());
+                            self.robots[i].buffs.crossing_firsts.push("high_point".into());
                             self.gain_xp_2027(i, n(&self.rules["experience"], "terrain_first_xp"));
                         }
                     }
                 }
             }
-            self.robots[i].last_raw_zones = raw;
+            self.robots[i].buffs.last_raw_zones = raw;
             let release = n(&self.rules["buffs"], "release_delay_s");
-            self.robots[i].zone_contacts.retain(|_, time| now - *time <= release + 1e-8);
+            self.robots[i].buffs.zone_contacts.retain(|_, time| now - *time <= release + 1e-8);
             let clears = self.contacted_zone_2027(i, "base", Some(&r.team))
                 || self.contacted_zone_2027(i, "supply", Some(&r.team))
                 || ["red", "blue"].iter().any(|o| self.fully_controls(&format!("{o}_outpost"), &r.team) && self.contacted_zone_2027(i, "outpost", Some(o)));
-            if r.alive && r.weak && clears && r.weak_until.map(|until| now + 1e-8 >= until).unwrap_or(true) {
+            if r.alive && r.referee.weak && clears && r.referee.weak_until.map(|until| now + 1e-8 >= until).unwrap_or(true) {
                 let actor = &mut self.robots[i];
-                actor.weak = false;
-                actor.weak_until = None;
+                actor.referee.weak = false;
+                actor.referee.weak_until = None;
                 // Respawn protection then ends, but not before 10 s after the respawn.
-                let floor = (actor.respawned_at + n(&self.rules["respawn"], "weak_clear_invulnerability_min_s")).max(now);
-                actor.invulnerable_until = actor.invulnerable_until.min(floor);
+                let floor = (actor.referee.respawned_at + n(&self.rules["respawn"], "weak_clear_invulnerability_min_s")).max(now);
+                actor.referee.invulnerable_until = actor.referee.invulnerable_until.min(floor);
             }
         }
         // Card occupancy: central cards are exclusive between teams; fortress cards take one own robot.
         for z in self.arena.zones.clone() {
             let candidates: Vec<usize> = self.robots.iter().enumerate()
-                .filter(|(_, r)| r.role != "aerial" && r.alive && !r.weak && r.zone_contacts.contains_key(&z.id))
+                .filter(|(_, r)| r.role != "aerial" && r.alive && !r.referee.weak && r.buffs.zone_contacts.contains_key(&z.id))
                 .map(|(i, _)| i).collect();
             let mut occupants: Vec<String> = Vec::new();
             let mut owner = z.owner.clone();
@@ -1059,8 +1057,8 @@ impl Engine {
             let r = self.robots[i].clone();
             let team = r.team.clone();
             let retention = n(&self.rules["buffs"]["fortress"], "enemy_timer_retention_s");
-            if now - r.fortress_last_contact > retention + 1e-8 {
-                self.robots[i].fortress_hold = 0.0;
+            if now - r.buffs.fortress_last_contact > retention + 1e-8 {
+                self.robots[i].buffs.fortress_hold = 0.0;
             }
             let rune = self.runes[&team].clone();
             let mut defense = self.teams[&team].tech_defense;
@@ -1070,13 +1068,13 @@ impl Engine {
                 attack = attack.max(rune.attack);
                 cooling = cooling.max(rune.cooling);
             }
-            if r.role == "heavy" && now < n(&self.rules["heavy"], "early_defense_until_s") && r.launcher != "installed" {
+            if r.role == "heavy" && now < n(&self.rules["heavy"], "early_defense_until_s") && r.weapon.launcher != "installed" {
                 defense = defense.max(n(&self.rules["heavy"], "early_defense"));
             }
-            self.robots[i].crossing_buffs.retain(|_, until| *until > now + 1e-8);
-            let held = self.robots[i].crossing_buffs.clone();
-            if active_until(r.crossing_defense_until, now) {
-                defense = defense.max(r.crossing_defense);
+            self.robots[i].buffs.crossing_buffs.retain(|_, until| *until > now + 1e-8);
+            let held = self.robots[i].buffs.crossing_buffs.clone();
+            if active_until(r.buffs.crossing_defense_until, now) {
+                defense = defense.max(r.buffs.crossing_defense);
             }
             if held.contains_key("tunnel_through") {
                 cooling = cooling.max(n(&self.rules["buffs"]["crossings"]["tunnel_through"], "cooling_multiplier"));
@@ -1088,7 +1086,7 @@ impl Engine {
                     cooling = cooling.max(n(&p, "cooling_multiplier"));
                 }
             }
-            if r.alive && !r.weak && r.role != "aerial" {
+            if r.alive && !r.referee.weak && r.role != "aerial" {
                 for zone in self.arena.zones.clone() {
                     if !self.zones[&zone.id].occupants.contains(&r.id) {
                         continue;
@@ -1102,7 +1100,7 @@ impl Engine {
                             // Protection is positional now, so the bay only records how long a heavy
                             // spent working under it; nothing gates on this any more.
                             if r.role == "heavy" {
-                                self.robots[i].assembly_invulnerable_spent += DT;
+                                self.robots[i].buffs.assembly_invulnerable_spent += DT;
                             }
                         }
                         "fortress" => {
@@ -1121,12 +1119,12 @@ impl Engine {
                                 t.fortress_ammo = t.fortress_ammo.min(cap);
                             } else if !self.bases[&o].armor_open {
                                 vuln = vuln.max(n(f, "enemy_vulnerability"));
-                                let elapsed = (now - self.robots[i].fortress_last_contact).max(0.0);
+                                let elapsed = (now - self.robots[i].buffs.fortress_last_contact).max(0.0);
                                 if elapsed <= DT + 1e-8 {
-                                    self.robots[i].fortress_hold += elapsed;
+                                    self.robots[i].buffs.fortress_hold += elapsed;
                                 }
-                                self.robots[i].fortress_last_contact = now;
-                                if self.robots[i].fortress_hold >= n(f, "enemy_hold_to_open_base_s") - 1e-8 {
+                                self.robots[i].buffs.fortress_last_contact = now;
+                                if self.robots[i].buffs.fortress_hold >= n(f, "enemy_hold_to_open_base_s") - 1e-8 {
                                     self.bases.get_mut(&o).unwrap().armor_open = true;
                                     self.event("base_armor_opened", json!({"team":o,"robot":r.id,"reason":"enemy_fortress"}));
                                 }
@@ -1137,16 +1135,16 @@ impl Engine {
                 }
             }
             let inv = self.robot_invulnerable_2027(i);
-            let limit = if r.alive { self.power_limit_2027(i) } else { r.power_limit };
+            let limit = if r.alive { self.power_limit_2027(i) } else { r.power.power_limit };
             let actor = &mut self.robots[i];
-            actor.attack_multiplier = attack;
-            actor.defense_buff = defense;
-            actor.vulnerability = vuln;
-            actor.cooling_multiplier = cooling;
-            actor.cooling_bonus = extra;
-            actor.invulnerable = inv;
-            actor.power_limit = limit;
-            actor.shield = if inv { (actor.invulnerable_until - now).max(0.05) } else { 0.0 };
+            actor.buffs.attack_multiplier = attack;
+            actor.buffs.defense_buff = defense;
+            actor.buffs.vulnerability = vuln;
+            actor.buffs.cooling_multiplier = cooling;
+            actor.buffs.cooling_bonus = extra;
+            actor.referee.invulnerable = inv;
+            actor.power.power_limit = limit;
+            actor.shield = if inv { (actor.referee.invulnerable_until - now).max(0.05) } else { 0.0 };
         }
     }
     fn assembly_active_for(&self, team: &str) -> bool {
@@ -1157,10 +1155,10 @@ impl Engine {
         if !r.alive {
             return false;
         }
-        if active_until(r.invulnerable_until, self.time()) {
+        if active_until(r.referee.invulnerable_until, self.time()) {
             return true;
         }
-        if r.role != "heavy" || r.weak {
+        if r.role != "heavy" || r.referee.weak {
             return false;
         }
         let supply = self.contacted_zone_2027(i, "supply", Some(&r.team));
@@ -1176,16 +1174,16 @@ impl Engine {
         let order_key = format!("{group}:order");
         let path_key = format!("{group}:path");
         let window = n(&self.rules["buffs"]["crossings"][if kind == "tunnel" { "tunnel_over" } else { kind }], "window_s");
-        let previous = self.robots[i].crossings.get(group).copied();
-        let previous_order = self.robots[i].crossings.get(&order_key).copied().map(|o| o as u32);
-        let path = self.robots[i].crossings.get(&path_key).copied().unwrap_or(0.0) as u32;
+        let previous = self.robots[i].buffs.crossings.get(group).copied();
+        let previous_order = self.robots[i].buffs.crossings.get(&order_key).copied().map(|o| o as u32);
+        let path = self.robots[i].buffs.crossings.get(&path_key).copied().unwrap_or(0.0) as u32;
         let fresh = previous.map(|t| now - t <= window + 1e-8).unwrap_or(false);
         let mut completed: Option<String> = None;
         if kind == "tunnel" {
             // Tunnel cards: 0 and 2 are the ends, 1 lies under the roof (table 5-27).
             if order == 1 {
                 if fresh && matches!(previous_order, Some(0) | Some(2)) {
-                    self.robots[i].crossings.insert(path_key.clone(), 1.0);
+                    self.robots[i].buffs.crossings.insert(path_key.clone(), 1.0);
                 }
                 return;
             }
@@ -1195,47 +1193,47 @@ impl Engine {
                 completed = Some("tunnel_through".into());
             }
             if completed.is_none() {
-                self.robots[i].crossings.insert(group.into(), now);
-                self.robots[i].crossings.insert(order_key, order as f64);
-                self.robots[i].crossings.insert(path_key, 0.0);
+                self.robots[i].buffs.crossings.insert(group.into(), now);
+                self.robots[i].buffs.crossings.insert(order_key, order as f64);
+                self.robots[i].buffs.crossings.insert(path_key, 0.0);
                 return;
             }
         } else {
             let complete = fresh && previous_order == Some(0) && order == 1;
             if !complete {
                 if order == 0 {
-                    self.robots[i].crossings.insert(group.into(), now);
-                    self.robots[i].crossings.insert(order_key, 0.0);
+                    self.robots[i].buffs.crossings.insert(group.into(), now);
+                    self.robots[i].buffs.crossings.insert(order_key, 0.0);
                 }
                 return;
             }
-            if kind == "road" && active_until(self.robots[i].road_cooldown_until, now) {
+            if kind == "road" && active_until(self.robots[i].buffs.road_cooldown_until, now) {
                 return;
             }
             completed = Some(kind.into());
         }
         let buff = completed.unwrap();
         for key in [group.to_string(), order_key, path_key] {
-            self.robots[i].crossings.remove(&key);
+            self.robots[i].buffs.crossings.remove(&key);
         }
         let v = self.rules["buffs"]["crossings"][&buff].clone();
         let duration = n(&v, "duration_s");
         // Holding a different crossing buff raises the defense to 50% (5.6.4.5).
-        let other = self.robots[i].crossing_buffs.iter().any(|(k, until)| k != &buff && *until > now + 1e-8);
-        self.robots[i].crossing_buffs.insert(buff.clone(), now + duration);
+        let other = self.robots[i].buffs.crossing_buffs.iter().any(|(k, until)| k != &buff && *until > now + 1e-8);
+        self.robots[i].buffs.crossing_buffs.insert(buff.clone(), now + duration);
         let r = &mut self.robots[i];
         if v["defense"].is_number() || other {
-            let remaining = (r.crossing_defense_until - now).max(0.0);
-            let value = if other { n(&self.rules["buffs"], "different_crossing_defense") } else { n(&v, "defense").max(if active_until(r.crossing_defense_until, now) { r.crossing_defense } else { 0.0 }) };
-            r.crossing_defense = value;
-            r.crossing_defense_until = now + duration.max(remaining);
+            let remaining = (r.buffs.crossing_defense_until - now).max(0.0);
+            let value = if other { n(&self.rules["buffs"], "different_crossing_defense") } else { n(&v, "defense").max(if active_until(r.buffs.crossing_defense_until, now) { r.buffs.crossing_defense } else { 0.0 }) };
+            r.buffs.crossing_defense = value;
+            r.buffs.crossing_defense_until = now + duration.max(remaining);
         }
         if buff == "road" {
-            r.road_cooldown_until = now + n(&v, "cooldown_s");
+            r.buffs.road_cooldown_until = now + n(&v, "cooldown_s");
         }
         let first_kind = if buff.starts_with("tunnel") { "tunnel".to_string() } else { buff.clone() };
-        if !r.crossing_firsts.contains(&first_kind) {
-            r.crossing_firsts.push(first_kind);
+        if !r.buffs.crossing_firsts.contains(&first_kind) {
+            r.buffs.crossing_firsts.push(first_kind);
             self.gain_xp_2027(i, n(&self.rules["experience"], "terrain_first_xp"));
         }
         self.event("terrain_buff", json!({"robot":self.robots[i].id,"kind":buff}));
@@ -1245,8 +1243,8 @@ impl Engine {
     fn heavy_42_enabled(&self, team: &str) -> bool {
         let now = self.time();
         self.robots.iter().filter(|r| r.team == team && r.role == "heavy").any(|h| {
-            now - h.last_shot_time < n(&self.rules["damage"], "heavy_idle_42_mask_s") - 1e-9
-                && (h.alive || now - h.death_time < n(&self.rules["damage"], "heavy_dead_42_mask_s") - 1e-9)
+            now - h.weapon.last_shot_time < n(&self.rules["damage"], "heavy_idle_42_mask_s") - 1e-9
+                && (h.alive || now - h.referee.death_time < n(&self.rules["damage"], "heavy_dead_42_mask_s") - 1e-9)
         })
     }
     pub(super) fn fire_2027(&mut self, actions: &[Action]) {
@@ -1257,11 +1255,11 @@ impl Engine {
             // Hard rule: the 42 mm may be bolted on early, but it only shoots once the team has
             // unlocked it (difficulty 3 or the 300 - M/50 - 2N/3 s timer).
             let launcher_ready = r.role != "heavy"
-                || (["fitted", "installed"].contains(&r.launcher.as_str()) && self.launcher_unlocked(&r.team));
+                || (["fitted", "installed"].contains(&r.weapon.launcher.as_str()) && self.launcher_unlocked(&r.team));
             let in_assembly = r.role == "heavy" && self.assembly_active_for(&r.team) && self.raw_zone(i, "assembly", Some(&r.team));
-            if !a.fire || !r.alive || r.red_card || r.role == "aerial" || r.weak || !launcher_ready || r.launcher_interlock || in_assembly
-                || r.overspeed_permanent_lock || active_until(r.overspeed_lock_until, now) || r.overheated || r.heat_permanent_lock
-                || r.cooldown > 1e-8 || (r.transform_allowed && r.transform_progress > 1e-8 && r.transform_progress < 1.0 - 1e-8)
+            if !a.fire || !r.alive || r.referee.red_card || r.role == "aerial" || r.referee.weak || !launcher_ready || r.weapon.launcher_interlock || in_assembly
+                || r.weapon.overspeed_permanent_lock || active_until(r.weapon.overspeed_lock_until, now) || r.weapon.overheated || r.weapon.heat_permanent_lock
+                || r.weapon.cooldown > 1e-8 || (r.chassis.transform_allowed && r.chassis.transform_progress > 1e-8 && r.chassis.transform_progress < 1.0 - 1e-8)
             {
                 continue;
             }
@@ -1271,40 +1269,40 @@ impl Engine {
             let reserve = self.fortress_active(&r.team)
                 && self.zones.get(&fortress).map(|z| z.occupants.contains(&r.id)).unwrap_or(false)
                 && self.teams[&r.team].fortress_ammo >= per_shot;
-            if r.ammo == 0 && !reserve {
+            if r.weapon.ammo == 0 && !reserve {
                 continue;
             }
-            let design = self.robot_models[&r.design_slot().to_string()].clone();
+            let turret = self.physics.as_ref().unwrap().design(i).turret;
             let spec = self.specs[&r.role].clone();
-            let speed = design["muzzle_speed_mps"].as_f64().unwrap_or(spec.projectile_speed);
+            let speed = turret.muzzle_speed_mps.unwrap_or(spec.projectile_speed);
             let caliber = if heavy { "42mm" } else { "17mm" };
             let limit = n(&self.rules["projectiles"][caliber], "muzzle_limit_mps");
-            let install_shot = r.launcher == "fitted";
+            let install_shot = r.weapon.launcher == "fitted";
             let penalty = if install_shot { None } else { self.overspeed_penalty_2027(heavy, speed, limit) };
             if reserve {
                 self.teams.get_mut(&r.team).unwrap().fortress_ammo -= per_shot;
             } else {
-                self.robots[i].ammo -= 1;
+                self.robots[i].weapon.ammo -= 1;
             }
-            self.robots[i].cooldown = design["trigger_interval_s"].as_f64().filter(|v| *v > 0.0).unwrap_or(spec.cooldown);
-            self.robots[i].last_shot_time = now;
+            self.robots[i].weapon.cooldown = if turret.trigger_interval_s>0. {turret.trigger_interval_s} else {spec.cooldown};
+            self.robots[i].weapon.last_shot_time = now;
             let no_heat = self.posture_effect(&r).map(|p| p["no_heat"] == true).unwrap_or(false);
             if !install_shot && !no_heat {
-                self.robots[i].heat += spec.heat_per_shot;
-                let q2 = r.max_heat + if heavy { 200.0 } else { 100.0 };
-                if self.robots[i].heat >= q2 {
-                    self.robots[i].heat_permanent_lock = true;
-                    self.robots[i].overheated = true;
-                } else if self.robots[i].heat > r.max_heat {
-                    self.robots[i].overheated = true;
-                    self.event("overheat", json!({"robot":r.id,"heat":self.robots[i].heat,"limit":r.max_heat}));
+                self.robots[i].weapon.heat += spec.heat_per_shot;
+                let q2 = r.weapon.max_heat + if heavy { 200.0 } else { 100.0 };
+                if self.robots[i].weapon.heat >= q2 {
+                    self.robots[i].weapon.heat_permanent_lock = true;
+                    self.robots[i].weapon.overheated = true;
+                } else if self.robots[i].weapon.heat > r.weapon.max_heat {
+                    self.robots[i].weapon.overheated = true;
+                    self.event("overheat", json!({"robot":r.id,"heat":self.robots[i].weapon.heat,"limit":r.weapon.max_heat}));
                 }
             }
             if r.role == "infantry" {
                 self.gain_xp_2027(i, n(&self.rules["experience"], "shot_xp_17"));
             }
             if install_shot {
-                self.robots[i].launcher = "installed".into();
+                self.robots[i].weapon.launcher = "installed".into();
                 self.apply_performance_2027(i, true);
                 self.event("launcher_installed", json!({"robot":r.id,"team":r.team}));
             }
@@ -1322,7 +1320,7 @@ impl Engine {
                 vy: direction[1] * speed + r.vy,
                 vz: direction[2] * speed + r.vz,
                 remaining: 40.0,
-                damage: if install_shot { 0.0 } else { spec.damage * r.attack_multiplier },
+                damage: if install_shot { 0.0 } else { spec.damage * r.buffs.attack_multiplier },
                 radius: if heavy { 0.02125 } else { 0.0084 },
                 deployed: false,
             });
@@ -1373,10 +1371,10 @@ impl Engine {
             return;
         }
         let interval = n(d, if heavy { "armor_interval_42_s" } else { "armor_interval_17_s" });
-        if self.time() - target.armor_hit_times[face] < interval - 1e-8 {
+        if self.time() - target.armor_plates.armor_hit_times[face] < interval - 1e-8 {
             return;
         }
-        let amount = (p.damage * (1.0 - target.defense_buff + target.vulnerability)).round().max(0.0).min(target.hp);
+        let amount = (p.damage * (1.0 - target.buffs.defense_buff + target.buffs.vulnerability)).round().max(0.0).min(target.hp);
         if amount <= 0.0 {
             return;
         }
@@ -1387,8 +1385,8 @@ impl Engine {
         let now = self.time();
         let r = &mut self.robots[index];
         r.hp -= amount;
-        r.last_damage_time = now;
-        r.armor_hit_times[face] = now;
+        r.referee.last_damage_time = now;
+        r.armor_plates.armor_hit_times[face] = now;
         self.record_damage_2027(source, &attacker, amount, n(&self.rules["experience"], "robot_damage_xp_per_hp"), caliber);
         // `source` names the shooter so the post-match reel can credit a burst to one chassis;
         // `robot` stays the victim, which is what the broadcast text reads.
@@ -1399,19 +1397,19 @@ impl Engine {
             let respawn_required = self.revive_bar_2027(index).round();
             let r = &mut self.robots[index];
             r.alive = false;
-            r.weak_until = None;
-            r.death_time = now;
+            r.referee.weak_until = None;
+            r.referee.death_time = now;
             // Death clears the shot heat and hands the chassis a full buffer.
-            r.heat = 0.0;
-            r.buffer_energy_j = capacity;
+            r.weapon.heat = 0.0;
+            r.power.buffer_energy_j = capacity;
             r.vx = 0.0;
             r.vy = 0.0;
-            r.crossing_buffs.clear();
-            r.crossing_defense_until = 0.0;
-            r.pending_heal = None;
-            r.respawn_progress = 0.0;
-            r.respawn_required = respawn_required;
-            if r.unit_pickup.take().is_some() {
+            r.buffs.crossing_buffs.clear();
+            r.buffs.crossing_defense_until = 0.0;
+            r.supply.pending_heal = None;
+            r.referee.respawn_progress = 0.0;
+            r.referee.respawn_required = respawn_required;
+            if r.arms.unit_pickup.take().is_some() {
                 self.event("unit_pickup_cancelled", json!({"robot":self.robots[index].id}));
             }
             if let Some(source) = source.filter(|i| self.robots[*i].team == attacker) {
@@ -1524,16 +1522,16 @@ impl Engine {
         let (min_speed, min_impulse, interval, restitution, recovery) = (
             n(&cfg, "min_normal_speed_mps"), n(&cfg, "min_impulse_n_s"), n(&cfg, "plate_interval_s"), n(&cfg, "restitution"), n(&cfg, "recovery_s"));
         for i in 0..self.robots.len() {
-            if self.robots[i].role != "aerial" || self.robots[i].drones.is_empty() {
+            if self.robots[i].role != "aerial" || self.robots[i].aerial.drones.is_empty() {
                 continue;
             }
             let team = self.robots[i].team.clone();
             let enemy = opponent(&team).to_string();
-            let design = self.robot_models[&self.robots[i].design_slot().to_string()].clone();
-            let mass = n(&design["drone"], "mass_kg");
-            let radius = n(&design["drone"], "radius_m");
-            for k in 0..self.robots[i].drones.len() {
-                let dr = self.robots[i].drones[k].clone();
+            let design = &self.hardware[&self.robots[i].design_slot()];
+            let mass = design.hangar().drone.mass_kg;
+            let radius = design.hangar().drone.radius_m;
+            for k in 0..self.robots[i].aerial.drones.len() {
+                let dr = self.robots[i].aerial.drones[k].clone();
                 if dr.state != "flying" {
                     continue;
                 }
@@ -1567,7 +1565,7 @@ impl Engine {
                         let attack = if self.runes[&team].status == "active" { self.runes[&team].attack } else { 1.0 };
                         let damage = (n(&self.rules["damage"], "aerial_impact") * attack * (1.0 - self.structure_defense(&owner, outpost))).round();
                         let actual = if fresh { self.damage_structure_2027(&owner, outpost, plate.face, damage, &team) } else { 0.0 };
-                        let d = &mut self.robots[i].drones[k];
+                        let d = &mut self.robots[i].aerial.drones[k];
                         // Bounce off the plate and wear the guard.
                         let vn = rel[0] * plate.normal[0] + rel[1] * plate.normal[1] + rel[2] * plate.normal[2];
                         d.vx -= (1.0 + restitution) * vn * plate.normal[0];
@@ -1607,12 +1605,12 @@ impl Engine {
     pub(super) fn drone_hit(&mut self, robot: usize, drone: usize, p: &Projectile) {
         let heavy = is_42(&p.role);
         let mass = if heavy { 0.0445 } else { 0.0032 };
-        let d = &mut self.robots[robot].drones[drone];
+        let d = &mut self.robots[robot].aerial.drones[drone];
         if d.state != "flying" && d.state != "down" {
             return;
         }
-        let design_mass = self.robot_models[&self.robots[robot].design_slot().to_string()]["drone"]["mass_kg"].as_f64().unwrap_or(0.15);
-        let d = &mut self.robots[robot].drones[drone];
+        let design_mass = self.hardware[&self.robots[robot].design_slot()].hangar().drone.mass_kg;
+        let d = &mut self.robots[robot].aerial.drones[drone];
         d.vx += p.vx * mass / design_mass;
         d.vy += p.vy * mass / design_mass;
         d.vz += p.vz * mass / design_mass;
@@ -1670,10 +1668,10 @@ impl Engine {
         // the engine answers. Every refusal therefore has to answer: a silently dropped order is
         // indistinguishable from a dead button, which is exactly how the panel used to feel.
         let ordered = rpc.get("assembly").and_then(Value::as_u64).filter(|d| (1..=4).contains(d)).map(|d| d as u32);
-        if !r.alive || r.weak || !in_zone {
+        if !r.alive || r.referee.weak || !in_zone {
             self.assemblies.get_mut(&team).unwrap().confirm_progress_s = 0.0;
             if let Some(d) = ordered {
-                let reason = if !r.alive { "destroyed" } else if r.weak { "penalised" } else { "outside_zone" };
+                let reason = if !r.alive { "destroyed" } else if r.referee.weak { "penalised" } else { "outside_zone" };
                 self.refuse_assembly_2027(&team, d, reason, now);
             }
             return;
@@ -1789,7 +1787,7 @@ impl Engine {
         // Which core the arm works on: 0 = own, 1 = the borrowed core of a level-4 attempt,
         // 2 = both (a dual-arm heavy robot, one arm per core).
         let choice = if state.difficulty == 4 { rpc.get("assembly_core").and_then(Value::as_u64).unwrap_or(0) } else { 0 };
-        let cores: Vec<usize> = if choice >= 2 && r.arm_count == 2 { vec![0, 1] } else { vec![choice.min(1) as usize] };
+        let cores: Vec<usize> = if choice >= 2 && r.arms.arm_count == 2 { vec![0, 1] } else { vec![choice.min(1) as usize] };
         for core in cores {
             if !self.assembly_core_step(i, core, rpc) {
                 return;
@@ -1804,8 +1802,8 @@ impl Engine {
             return;
         }
         self.assemblies.get_mut(&team).unwrap().core_units -= 1;
-        if r.carried_units < 2 {
-            self.robots[i].carried_units += 1;
+        if r.arms.carried_units < 2 {
+            self.robots[i].arms.carried_units += 1;
         } else if let Some(left) = self.teams.get_mut(&team).unwrap().energy_units_left.as_mut() {
             *left += 1;
         }
@@ -1845,9 +1843,9 @@ impl Engine {
                     // The unit leaves the robot's storage for the core's pillar. A unit clamped in
                     // the gripper is already at the core, so it goes in before the stowed bays.
                     if r.gripper_unit() {
-                        self.robots[i].unit_pickup = None;
+                        self.robots[i].arms.unit_pickup = None;
                     } else {
-                        self.robots[i].carried_units -= 1;
+                        self.robots[i].arms.carried_units -= 1;
                     }
                     // The core now holds a unit: the grade is latched until this attempt resolves.
                     let s = self.assemblies.get_mut(&team).unwrap();
@@ -1872,7 +1870,7 @@ impl Engine {
                 c.flipped = (c.flipped + n(&self.sim, "arm_flip_speed_deg_s") * 0.1).min(flip);
             }
         } else if needs(5) && (c.rotation - c.target_rotation).abs() > tolerance + 1e-8 {
-            let angle = if core == 1 && r.arm_count == 2 {
+            let angle = if core == 1 && r.arms.arm_count == 2 {
                 rpc.get("assembly_rotate2").or_else(|| rpc.get("assembly_rotate"))
             } else { rpc.get("assembly_rotate") };
             if let Some(angle) = angle.and_then(Value::as_f64).filter(|a| a.is_finite()) {
@@ -1942,7 +1940,7 @@ impl Engine {
         let needs = |k: u64| steps.as_array().map(|v| v.iter().any(|x| x.as_u64() == Some(k))).unwrap_or(false);
         let active = ["moving", "inserting"].contains(&s.stage.as_str());
         let heavy = self.robots.iter().enumerate().find(|(i, r)| {
-            r.team == team && r.role == "heavy" && r.alive && !r.weak && self.raw_zone(*i, "assembly", Some(team))
+            r.team == team && r.role == "heavy" && r.alive && !r.referee.weak && self.raw_zone(*i, "assembly", Some(team))
         });
         let count = if s.difficulty == 4 { 2 } else { 1 };
         let mut cores = Vec::new();
@@ -2060,13 +2058,13 @@ impl Engine {
     fn assembly_alignment_metrics_2027(&self, i: usize, core: usize) -> Option<(f64, f64, f64)> {
         let r = &self.robots[i];
         let (point, dir, roll) = self.core_goal_2027(&r.team, core)?;
-        let secondary = core == 1 && r.arm_count == 2;
-        let tip = if secondary { r.arm2_tip } else { r.arm_tip };
+        let secondary = core == 1 && r.arms.arm_count == 2;
+        let tip = if secondary { r.arms.arm2_tip } else { r.arms.arm_tip };
         let error = tip.iter().zip(point).map(|(a, b)| (a - b).powi(2)).sum::<f64>().sqrt();
         let direction = physics::arm_direction_for(r, secondary);
         let length = dir.iter().map(|v| v * v).sum::<f64>().sqrt().max(1e-9);
         let cosine = direction.iter().zip(dir).map(|(a, b)| a * b / length).sum::<f64>().clamp(-1.0, 1.0);
-        let actual_roll = if secondary { r.arm2_joints[5] } else { r.arm_joints[5] };
+        let actual_roll = if secondary { r.arms.arm2_joints[5] } else { r.arms.arm_joints[5] };
         let roll_error = (actual_roll - roll + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI;
         Some((error, libm::acos(cosine).to_degrees(), roll_error.abs().to_degrees()))
     }
@@ -2107,12 +2105,12 @@ impl Engine {
                 t.tech_defense = t.tech_defense.max(defense);
             }
             if let Some(level) = reward["heavy_level"].as_u64() {
-                self.robots[i].level = self.robots[i].level.max(level as u32);
+                self.robots[i].progression.level = self.robots[i].progression.level.max(level as u32);
             }
             // A new best level refreshes the 45 s assembly invulnerability budget.
             for k in 0..self.robots.len() {
                 if self.robots[k].team == team && self.robots[k].role == "heavy" {
-                    self.robots[k].assembly_invulnerable_spent = 0.0;
+                    self.robots[k].buffs.assembly_invulnerable_spent = 0.0;
                     self.apply_performance_2027(k, true);
                 }
             }
@@ -2259,20 +2257,20 @@ impl Engine {
             if r.role != "sentry" || !r.alive {
                 continue;
             }
-            if let Some(k) = POSTURES.iter().position(|p| *p == r.posture) {
-                r.posture_time[k] += DT;
-                if r.posture_enhanced {
-                    r.posture_enhanced_time[k] += DT;
-                    if r.posture_enhanced_time[k] >= n(&self.rules["sentry"]["posture"], "enhanced_budget_s") - 1e-8 {
-                        r.posture_enhanced = false;
+            if let Some(k) = POSTURES.iter().position(|p| *p == r.sentry.posture) {
+                r.sentry.posture_time[k] += DT;
+                if r.sentry.posture_enhanced {
+                    r.sentry.posture_enhanced_time[k] += DT;
+                    if r.sentry.posture_enhanced_time[k] >= n(&self.rules["sentry"]["posture"], "enhanced_budget_s") - 1e-8 {
+                        r.sentry.posture_enhanced = false;
                     }
                 }
             }
         }
         for i in 0..self.robots.len() {
-            if self.robots[i].launcher == "installing" && !self.workbench_docked(i) {
-                self.robots[i].launcher = self.launcher_idle_state(i);
-                self.robots[i].launcher_progress = 0.0;
+            if self.robots[i].weapon.launcher == "installing" && !self.workbench_docked(i) {
+                self.robots[i].weapon.launcher = self.launcher_idle_state(i);
+                self.robots[i].weapon.launcher_progress = 0.0;
             }
         }
     }

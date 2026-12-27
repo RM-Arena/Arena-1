@@ -7,6 +7,11 @@ const armAxes=['回转','升降','伸缩','腕偏航','腕俯仰','腕滚转','�
 const legAxes=['髋','膝','轮毂'];
 const value=(n:number,places:number)=>Number.isFinite(n)?Number(n.toFixed(places)).toString():'—';
 
+function armReadings(position?:number[],speed?:number[],effort?:number[],power?:number){
+  if(position?.length===armAxes.length&&speed?.length===armAxes.length&&effort?.length===armAxes.length)
+    return {position,speed,effort,power};
+}
+
 function Rows({title,names,position,speed,effort,power}:{
   title:string;names:string[];position:number[];speed:number[];effort:number[];power?:number;
 }){
@@ -34,20 +39,20 @@ export function JointTelemetry({robot:r}:{robot?:Robot}){
   const [open,setOpen]=useState(false);
   if(!r)return null;
   const {serial_leg_joints:legs,wheel_angles:wheels,serial_motor_speeds:speeds,serial_motor_torques:torques}=r;
-  const serial=legs&&wheels&&speeds&&torques;
-  const dual=r.arm_joints&&r.arm_joint_velocities&&r.arm_joint_efforts&&r.arm2_joints&&r.arm2_joint_velocities&&r.arm2_joint_efforts;
-  if(!serial&&!dual)return null;
+  const serial=legs?.length===2&&wheels?.length===2&&speeds?.length===2&&torques?.length===2&&
+    legs.every((pair,i)=>pair?.length===2&&speeds[i]?.length===3&&torques[i]?.length===3);
+  const main=armReadings(r.arm_joints,r.arm_joint_velocities,r.arm_joint_efforts,r.arm_motor_power_w);
+  const aux=armReadings(r.arm2_joints,r.arm2_joint_velocities,r.arm2_joint_efforts,r.arm2_motor_power_w);
+  if(!serial&&!main&&!aux)return null;
   return <details className="joint-telemetry" onToggle={e=>setOpen(e.currentTarget.open)}>
-    <summary>关节遥测 <span className={r.team}>{r.team==='red'?'红':'蓝'}方 {r.slot} 号 · {r.model_slot}</span></summary>
+    <summary>关节遥测 <span className={r.team}>{r.team==='red'?'红':'蓝'}方 {r.slot} 号 · {r.model_slot??r.slot}</span></summary>
     {open&&<table aria-label="关节实测数据">
       <thead><tr><th>关节</th><th>位置</th><th>速度</th><th>力矩 / 力</th></tr></thead>
       {serial&&legs.map(([hip,knee],i)=>
         <Rows key={i} title={i?'左腿':'右腿'} names={legAxes}
           position={[hip,knee,wheels[i]]} speed={speeds[i]} effort={torques[i]}/>)}
-      {dual&&<>
-        <Rows title="主臂" names={armAxes} position={r.arm_joints!} speed={r.arm_joint_velocities!} effort={r.arm_joint_efforts!} power={r.arm_motor_power_w}/>
-        <Rows title="副臂" names={armAxes} position={r.arm2_joints!} speed={r.arm2_joint_velocities!} effort={r.arm2_joint_efforts!} power={r.arm2_motor_power_w}/>
-      </>}
+      {main&&<Rows title="主臂" names={armAxes} {...main}/>}
+      {aux&&<Rows title="副臂" names={armAxes} {...aux}/>}
     </table>}
   </details>;
 }

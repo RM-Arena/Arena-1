@@ -40,7 +40,7 @@ fn pickup_needs_real_contact_and_all_four_phases_on_both_teams() {
         // rate, so the window doubles with the arm.
         for _ in 0..600 {
             m.step(&command);
-            if let Some(s) = &m.robots[i].unit_pickup {
+            if let Some(s) = &m.robots[i].arms.unit_pickup {
                 stages.insert(s.stage.clone());
             }
             pickups += m
@@ -48,16 +48,16 @@ fn pickup_needs_real_contact_and_all_four_phases_on_both_teams() {
                 .iter()
                 .filter(|e| e["type"] == "unit_pickup")
                 .count();
-            if m.robots[i].carried_units == 2 {
+            if m.robots[i].arms.carried_units == 2 {
                 break;
             }
         }
         assert_eq!(
-            m.robots[i].carried_units,
+            m.robots[i].arms.carried_units,
             2,
             "{team}: tip {:?}, pickup {}",
-            m.robots[i].arm_tip,
-            json!(m.robots[i].unit_pickup)
+            m.robots[i].arms.arm_tip,
+            json!(m.robots[i].arms.unit_pickup)
         );
         assert_eq!(pickups, 2);
         assert_eq!(stages.len(), 4);
@@ -65,8 +65,8 @@ fn pickup_needs_real_contact_and_all_four_phases_on_both_teams() {
         for _ in 0..10 {
             m.step(&command);
         }
-        assert_eq!(m.robots[i].carried_units, 2);
-        assert!(m.robots[i].unit_pickup.is_none());
+        assert_eq!(m.robots[i].arms.carried_units, 2);
+        assert!(m.robots[i].arms.unit_pickup.is_none());
     }
 }
 
@@ -79,27 +79,27 @@ fn pickup_outside_arm_reach_cancellation_and_weakness_never_grant_stock() {
     for _ in 0..100 {
         m.step(&command);
     }
-    assert_eq!(m.robots[i].carried_units, 0);
+    assert_eq!(m.robots[i].arms.carried_units, 0);
     m.step(&json!({}));
-    assert!(m.robots[i].unit_pickup.is_none());
+    assert!(m.robots[i].arms.unit_pickup.is_none());
     engineer_at_station(&mut m, "red");
     for _ in 0..50 {
         m.step(&command);
-        if m.robots[i].unit_pickup.as_ref().is_some_and(|s| s.held) {
+        if m.robots[i].arms.unit_pickup.as_ref().is_some_and(|s| s.held) {
             break;
         }
     }
-    assert!(m.robots[i].unit_pickup.as_ref().is_some_and(|s| s.held));
+    assert!(m.robots[i].arms.unit_pickup.as_ref().is_some_and(|s| s.held));
     m.robots[i].alive = false;
     m.robots[i].hp = 0.0;
     m.step(&command);
-    assert_eq!(m.robots[i].carried_units, 0);
-    assert!(m.robots[i].unit_pickup.is_none());
+    assert_eq!(m.robots[i].arms.carried_units, 0);
+    assert!(m.robots[i].arms.unit_pickup.is_none());
     m.robots[i].alive = true;
     m.robots[i].hp = 100.0;
-    m.robots[i].weak = true;
+    m.robots[i].referee.weak = true;
     m.step(&command);
-    assert!(m.robots[i].unit_pickup.is_none());
+    assert!(m.robots[i].arms.unit_pickup.is_none());
 }
 
 #[test]
@@ -123,7 +123,7 @@ fn finite_structure_panels_have_no_cylinder_damage_and_open_lower_targets_remain
         let origin = center + normal * 0.12;
         let speed = if heavy { 12.0 } else { 25.0 };
         let v = -normal * speed;
-        m.robots[0].last_shot_time = m.time();
+        m.robots[0].weapon.last_shot_time = m.time();
         let before = m.bases["blue"].hp;
         m.projectiles.push(Projectile {
             id: 99,
@@ -202,8 +202,8 @@ fn armor_geometry_is_public_and_top_modules_only_register_heavy_ammunition() {
 fn temporary_heat_visibility_stays_reduced_until_zero_without_hiding_public_health() {
     let mut m = Engine::new(42, 420.0, "rmuc2026").unwrap();
     let normal = m.effective_vision(&m.robots[3]);
-    m.robots[3].overheated = true;
-    m.robots[3].heat = 1.0;
+    m.robots[3].weapon.overheated = true;
+    m.robots[3].weapon.heat = 1.0;
     assert!(m.effective_vision(&m.robots[3]) < normal / 2.0);
     assert_eq!(
         m.observation("red", Some(&[4]))["vision"]["4"]["fpv_dimmed"],
@@ -216,8 +216,8 @@ fn temporary_heat_visibility_stays_reduced_until_zero_without_hiding_public_heal
             .len(),
         12
     );
-    m.robots[3].heat = 0.0;
-    m.robots[3].heat_permanent_lock = true;
+    m.robots[3].weapon.heat = 0.0;
+    m.robots[3].weapon.heat_permanent_lock = true;
     assert_eq!(m.effective_vision(&m.robots[3]), normal);
 }
 
@@ -246,9 +246,9 @@ fn multiple_engineers_cannot_claim_the_same_dispenser_unit() {
     for i in [0,1] {let z=m.arena.zones.iter().find(|z|z.id=="red_resource").unwrap();m.robots[i].x=z.x;m.robots[i].y=z.y;}
     m.request_pickup(0,&json!({"pick_unit":true}));
     m.request_pickup(1,&json!({"pick_unit":true}));
-    assert!(m.robots[0].unit_pickup.is_some());assert!(m.robots[1].unit_pickup.is_none());
+    assert!(m.robots[0].arms.unit_pickup.is_some());assert!(m.robots[1].arms.unit_pickup.is_none());
     m.request_pickup(0,&json!({}));
-    m.request_pickup(1,&json!({"pick_unit":true}));assert!(m.robots[1].unit_pickup.is_some());
+    m.request_pickup(1,&json!({"pick_unit":true}));assert!(m.robots[1].arms.unit_pickup.is_some());
 }
 
 /// Visual fixture; synthetic starting poses are deliberately outside ranked play.
@@ -265,7 +265,7 @@ fn realism_qa_replay() {
     r.x = b.x - 1.8;
     r.y = b.y - 0.75;
     r.z = height_at(&m.arena, r.x, r.y);
-    r.ammo = 200;
+    r.weapon.ammo = 200;
     let mut frames = vec![m.snapshot()];
     for _ in 0..240 {
         if m.time() >= 3.0 {
@@ -280,14 +280,14 @@ fn realism_qa_replay() {
             .unwrap();
         let distance = dist(r.x, r.y, plate.center[0], plate.center[1]);
         let aim = (plate.center[1] - r.y).atan2(plate.center[0] - r.x);
-        let pitch = (plate.center[2] - r.z - r.muzzle_height_m
+        let pitch = (plate.center[2] - r.z - r.weapon.muzzle_height_m
             + 0.5 * 9.81 * (distance / 25.0).powi(2))
-        .atan2((distance - r.muzzle_reach_m).max(0.1));
-        m.robots[3].heat = 0.0;
-        m.robots[3].overheated = false;
+        .atan2((distance - r.weapon.muzzle_reach_m).max(0.1));
+        m.robots[3].weapon.heat = 0.0;
+        m.robots[3].weapon.overheated = false;
         frames.push(m.step(&json!({"red":{"2":{"pick_unit":true,"heading":std::f64::consts::FRAC_PI_2},"4":{"aim":aim,"pitch":pitch,"fire":m.time()>5.0}},"blue":{"2":{"pick_unit":true,"heading":-std::f64::consts::FRAC_PI_2}}})));
     }
-    assert_eq!(m.robots[1].carried_units, 2);
+    assert_eq!(m.robots[1].arms.carried_units, 2);
     assert!(m.bases["blue"].hp < 5000.0);
     let mut fixed = serde_json::Map::new();
     for key in ["arena", "rulebook_rules", "simulation_assumptions"] {

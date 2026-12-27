@@ -27,11 +27,11 @@ pub(super) fn align_engineer(m: &mut Engine, i: usize) {
     let dir = q.inverse() * rapier3d::na::Vector3::from(normal.map(|v| -v));
     let roll = (s.current_pose[5] + s.rotation).to_radians();
     let r = &mut m.robots[i];
-    r.arm_tip = expected;
-    r.arm_joints[0] = 0.0;
-    r.arm_joints[3] = dir.y.atan2(dir.x);
-    r.arm_joints[4] = (-dir.z).atan2(dir.x.hypot(dir.y));
-    r.arm_joints[5] = roll;
+    r.arms.arm_tip = expected;
+    r.arms.arm_joints[0] = 0.0;
+    r.arms.arm_joints[3] = dir.y.atan2(dir.x);
+    r.arms.arm_joints[4] = (-dir.z).atan2(dir.x.hypot(dir.y));
+    r.arms.arm_joints[5] = roll;
 }
 fn operate(m: &mut Engine) {
     align_engineer(m, 1);
@@ -43,20 +43,20 @@ fn operate(m: &mut Engine) {
 #[test]
 fn confirmation_needs_physical_alignment_and_a_stationary_upright_engineer() {
     for reason in ["reach", "direction", "roll", "moving", "turning", "tipped"] {
-        let mut m = match_();in_zone(&mut m, 1, "assembly");m.robots[1].carried_units = 1;
+        let mut m = match_();in_zone(&mut m, 1, "assembly");m.robots[1].arms.carried_units = 1;
         let s = m.assemblies.get_mut("red").unwrap();s.stage = "inserting".into();s.difficulty = 1;s.inserted = 0.1;s.confirm_progress_s = 0.3;
         align_engineer(&mut m, 1);
         match reason {
-            "reach" => m.robots[1].arm_tip[0] += 0.2,
-            "direction" => m.robots[1].arm_joints[3] += 0.4,
-            "roll" => m.robots[1].arm_joints[5] += 0.4,
+            "reach" => m.robots[1].arms.arm_tip[0] += 0.2,
+            "direction" => m.robots[1].arms.arm_joints[3] += 0.4,
+            "roll" => m.robots[1].arms.arm_joints[5] += 0.4,
             "moving" => m.robots[1].vx = 0.3,
             "turning" => m.robots[1].angular_velocity[2] = 0.6,
-            _ => m.robots[1].tipped = true,
+            _ => m.robots[1].chassis.tipped = true,
         }
         m.assembly_rpc(1, &operations());
         assert_eq!(m.assemblies["red"].confirm_progress_s, 0.0, "{reason}");
-        assert_eq!(m.robots[1].carried_units, 1, "{reason}");
+        assert_eq!(m.robots[1].arms.carried_units, 1, "{reason}");
         assert_eq!(m.teams["red"].tech_income, 0.0, "{reason}");
         assert!(m.assembly_snapshots()["red"]["blocked_reason"].is_string(), "{reason}");
     }
@@ -64,7 +64,7 @@ fn confirmation_needs_physical_alignment_and_a_stationary_upright_engineer() {
 
 #[test]
 fn repeat_reset_blocks_farming_but_does_not_delay_a_new_difficulty() {
-    let mut m = match_();m.tick = 1200;in_zone(&mut m,1,"assembly");m.robots[1].carried_units = 2;
+    let mut m = match_();m.tick = 1200;in_zone(&mut m,1,"assembly");m.robots[1].arms.carried_units = 2;
     m.complete_assembly("red",1);
     let ready = m.assemblies["red"].repeat_ready_at;
     assert_eq!(ready,80.0);
@@ -84,9 +84,9 @@ fn basic_and_precise_physical_assembly_can_complete_on_both_sides() {
                 let sign=if team=="red" {1.0} else {-1.0};m.robots[i].x+=sign*0.14;m.robots[i].y+=sign*0.14;
                 let r=&mut m.robots[i];r.z=height_at(&m.arena,r.x,r.y);
                 r.heading=if team=="red" {std::f64::consts::FRAC_PI_4} else {-3.0*std::f64::consts::FRAC_PI_4};
-                r.quaternion=[0.0,0.0,(r.heading/2.0).sin(),(r.heading/2.0).cos()];r.carried_units=2;
+                r.quaternion=[0.0,0.0,(r.heading/2.0).sin(),(r.heading/2.0).cos()];r.arms.carried_units=2;
                 m.teams.get_mut(team).unwrap().completed_difficulties=(1..difficulty).collect();
-                m.physics=Some(physics::PhysicsWorld::new(&m.arena,&m.robots,&config().robot_designs));
+                m.rebuild_physics();
                 for _ in 0..400 {
                     let rotate=m.assemblies[team].target_rotation;
                     m.step(&json!({team:{"2":{"assembly":difficulty,"assembly_insert":true,"assembly_translate":true,"assembly_rotate":rotate,"assembly_confirm":true,"brake":true}}}));
@@ -132,7 +132,7 @@ fn shot_cone_is_seeded_bounded_and_widens_with_range() {
 #[test]
 fn firing_applies_spread_to_the_real_velocity_without_changing_muzzle_speed() {
     let mut m = match_();
-    m.robots[2].ammo = 1;
+    m.robots[2].weapon.ammo = 1;
     m.robots[2].vx = 1.0;
     m.robots[2].vy = -0.5;
     m.robots[2].vz = 0.25;
@@ -144,7 +144,7 @@ fn firing_applies_spread_to_the_real_velocity_without_changing_muzzle_speed() {
     let velocity = rapier3d::na::Vector3::new(p.vx - 1.0, p.vy + 0.5, p.vz - 0.25);
     assert!((velocity.norm() - 25.0).abs() < 1e-10);
     assert!(velocity.normalize().dot(&rapier3d::na::Vector3::from(axis)) < 1.0 - 1e-10);
-    assert_eq!(m.robots[2].ammo, 0);
+    assert_eq!(m.robots[2].weapon.ammo, 0);
 }
 
 #[test]
@@ -180,7 +180,7 @@ fn finite_plate_geometric_accuracy_falls_with_distance_for_both_calibres() {
 fn assembly_has_timed_sequential_phases_and_continuous_confirmation() {
     let mut m = match_();
     in_zone(&mut m, 1, "assembly");
-    m.robots[1].carried_units = 2;
+    m.robots[1].arms.carried_units = 2;
     m.assembly_rpc(
         1,
         &json!({"assembly":1,"assembly_insert":true,"assembly_confirm":true}),
@@ -204,7 +204,7 @@ fn assembly_has_timed_sequential_phases_and_continuous_confirmation() {
     for _ in 0..3 {
         operate(&mut m);
     }
-    assert_eq!(m.robots[1].carried_units, 2);
+    assert_eq!(m.robots[1].arms.carried_units, 2);
     m.assembly_rpc(1, &json!({"assembly_confirm":false}));
     assert_eq!(m.assemblies["red"].confirm_progress_s, 0.0);
     operate(&mut m);
@@ -217,7 +217,7 @@ fn assembly_has_timed_sequential_phases_and_continuous_confirmation() {
     }
     assert_eq!(m.assemblies["red"].stage, "complete");
     assert_eq!(m.teams["red"].tech_income, 50.0);
-    assert_eq!(m.robots[1].carried_units, 1);
+    assert_eq!(m.robots[1].arms.carried_units, 1);
     assert_eq!(m.assembly_snapshots()["red"]["progress"], 1.0);
 }
 
@@ -228,7 +228,7 @@ fn level_four_accepts_perfect_low_rotation_operations_inside_the_actuator_budget
     let mut m = match_();
     m.tick = 3600;
     in_zone(&mut m, 1, "assembly");
-    m.robots[1].carried_units = 2;
+    m.robots[1].arms.carried_units = 2;
     m.teams.get_mut("red").unwrap().completed_difficulties = vec![1, 2, 3];
     m.assembly_rpc(1, &json!({"assembly":4}));
     m.assemblies.get_mut("red").unwrap().target_rotation=0.0;
@@ -240,7 +240,7 @@ fn level_four_accepts_perfect_low_rotation_operations_inside_the_actuator_budget
     }
     let first = m.assemblies["red"].first_unit_at;
     assert_eq!(m.assemblies["red"].inserted_units, 1);
-    assert_eq!(m.robots[1].carried_units, 1);
+    assert_eq!(m.robots[1].arms.carried_units, 1);
     assert_eq!(m.teams["red"].tech_income, 0.0);
     let progress=m.assembly_snapshots()["red"]["progress"].as_f64().unwrap();
     assert!(progress>=0.5 && progress<1.0);
@@ -251,7 +251,7 @@ fn level_four_accepts_perfect_low_rotation_operations_inside_the_actuator_budget
     }
     assert_eq!(m.assemblies["red"].stage, "complete", "{}", m.assembly_snapshots()["red"]);
     assert!(m.time() - first <= window + 1e-8, "{} > {window}", m.time() - first);
-    assert_eq!(m.robots[1].carried_units, 0);
+    assert_eq!(m.robots[1].arms.carried_units, 0);
     assert!(m.teams["red"].completed_difficulties.contains(&4));
 }
 
@@ -259,7 +259,7 @@ fn level_four_accepts_perfect_low_rotation_operations_inside_the_actuator_budget
 fn interrupted_assembly_waits_for_positioning_and_dead_or_weak_engineers_cannot_confirm() {
     let mut m = match_();
     in_zone(&mut m, 1, "assembly");
-    m.robots[1].carried_units = 1;
+    m.robots[1].arms.carried_units = 1;
     let s = m.assemblies.get_mut("red").unwrap();
     s.difficulty = 1;
     s.stage = "buffered".into();
@@ -271,14 +271,14 @@ fn interrupted_assembly_waits_for_positioning_and_dead_or_weak_engineers_cannot_
     s.stage = "inserting".into();
     s.inserted = 0.1;
     s.confirm_progress_s = 0.3;
-    m.robots[1].weak = true;
+    m.robots[1].referee.weak = true;
     m.assembly_rpc(1, &operations());
     assert_eq!(m.assemblies["red"].confirm_progress_s, 0.0);
-    m.robots[1].weak = false;
+    m.robots[1].referee.weak = false;
     m.robots[1].alive = false;
     m.assembly_rpc(1, &operations());
     assert_eq!(m.teams["red"].tech_income, 0.0);
-    assert_eq!(m.robots[1].carried_units, 1);
+    assert_eq!(m.robots[1].arms.carried_units, 1);
 }
 
 #[test]
@@ -334,10 +334,10 @@ fn rebuild_reports_the_fastest_robot_and_resets_when_eligibility_changes() {
     m.rulebook_after_step();
     assert_eq!(m.outpost_snapshots()["red"]["rebuild"]["robot"], "red-2");
     assert!(!m.assemblies["red"].rebuild_hold.contains_key("red-3"));
-    m.robots[1].weak = true;
+    m.robots[1].referee.weak = true;
     m.rulebook_after_step();
     assert!(m.outpost_snapshots()["red"]["rebuild"].is_null());
-    m.robots[1].weak = false;
+    m.robots[1].referee.weak = false;
     for _ in 0..100 {
         m.rulebook_after_step();
         m.tick += 1;
@@ -375,17 +375,13 @@ fn mechanism_qa_replay() {
     place(&mut m, 5, 10.40, 11.357, 0.0);
     place(&mut m, 3, 5.5, 6.5, 0.0);
     place(&mut m, 9, 22.5, 8.5, std::f64::consts::PI);
-    m.robots[1].carried_units = 2;
-    m.robots[3].ammo = 100;
-    m.robots[9].ammo = 100;
+    m.robots[1].arms.carried_units = 2;
+    m.robots[3].weapon.ammo = 100;
+    m.robots[9].weapon.ammo = 100;
     m.outposts.get_mut("red").unwrap().hp = 0.0;
     m.outposts.get_mut("red").unwrap().ever_destroyed = true;
     m.teams.get_mut("red").unwrap().rebuild_credits = 1;
-    m.physics = Some(physics::PhysicsWorld::new(
-        &m.arena,
-        &m.robots,
-        &config().robot_designs,
-    ));
+    m.rebuild_physics();
     let mut frames = vec![m.snapshot()];
     for tick in 0..280 {
         let shot = (50..65).contains(&tick) && tick % 4 == 2;
@@ -443,13 +439,13 @@ fn dead_infantry_cannot_gain_health_from_initial_profile_selection() {
 #[test]
 fn infantry_natural_and_paid_revives_have_distinct_hp_and_paid_events() {
     let mut m=match_();m.tick=1000;m.robots[2].alive=false;m.robots[2].hp=0.0;
-    m.robots[2].respawn_required=15.0;m.robots[2].respawn_progress=0.0;m.teams.get_mut("red").unwrap().resources=1000.0;
+    m.robots[2].referee.respawn_required=15.0;m.robots[2].referee.respawn_progress=0.0;m.teams.get_mut("red").unwrap().resources=1000.0;
     m.rulebook_before_step(&vec![Action::default();12]);assert!(!m.robots[2].alive);assert_eq!(m.robots[2].hp,0.0);
-    m.respawn(2,false);assert_eq!(m.robots[2].hp,(m.robots[2].max_hp*0.1).round());assert!(m.robots[2].weak);
-    m.robots[2].alive=false;m.robots[2].hp=0.0;m.robots[2].respawn_progress=0.0;
-    let before=m.teams["red"].resources;let cost=80.0+m.robots[2].level as f64*20.0;
+    m.respawn(2,false);assert_eq!(m.robots[2].hp,(m.robots[2].max_hp*0.1).round());assert!(m.robots[2].referee.weak);
+    m.robots[2].alive=false;m.robots[2].hp=0.0;m.robots[2].referee.respawn_progress=0.0;
+    let before=m.teams["red"].resources;let cost=80.0+m.robots[2].progression.level as f64*20.0;
     m.rulebook_rpc(2,&json!({"revive":true}));
-    assert_eq!(m.robots[2].hp,m.robots[2].max_hp);assert!(m.robots[2].alive);assert!(!m.robots[2].weak);
+    assert_eq!(m.robots[2].hp,m.robots[2].max_hp);assert!(m.robots[2].alive);assert!(!m.robots[2].referee.weak);
     assert_eq!(m.teams["red"].resources,before-cost);
     let e=m.events.iter().rev().find(|e|e["type"]=="respawn").unwrap();assert_eq!(e["instant"],true);assert_eq!(e["cost"],cost);assert_eq!(e["team"],"red");
     m.rulebook_rpc(2,&json!({"revive":true}));assert_eq!(m.teams["red"].resources,before-cost);
@@ -476,21 +472,21 @@ fn identical_mechanical_error_is_easy_at_level_one_and_rejected_at_level_four() 
         let mut m=match_();in_zone(&mut m,1,"assembly");
         m.assemblies.get_mut("red").unwrap().difficulty=difficulty;
         align_engineer(&mut m,1);
-        m.robots[1].arm_tip[0]+=0.02;
+        m.robots[1].arms.arm_tip[0]+=0.02;
         assert_eq!(m.assembly_alignment_error(1).is_none(),accepted);
     }
     for (difficulty,accepted) in [(1,true),(2,false),(3,false),(4,false)] {
         let mut m=match_();in_zone(&mut m,1,"assembly");
         m.assemblies.get_mut("red").unwrap().difficulty=difficulty;
         align_engineer(&mut m,1);
-        m.robots[1].arm_joints[5]+=8.0_f64.to_radians();
+        m.robots[1].arms.arm_joints[5]+=8.0_f64.to_radians();
         assert_eq!(m.assembly_alignment_error(1).is_none(),accepted);
     }
     for (difficulty,accepted) in [(1,true),(2,true),(3,true),(4,false)] {
         let mut m=match_();in_zone(&mut m,1,"assembly");
         m.assemblies.get_mut("red").unwrap().difficulty=difficulty;
         align_engineer(&mut m,1);
-        m.robots[1].arm_tip[0]+=0.007;
+        m.robots[1].arms.arm_tip[0]+=0.007;
         assert_eq!(m.assembly_alignment_error(1).is_none(),accepted);
     }
     for (difficulty,accepted) in [(1,true),(2,true),(3,false),(4,false)] {
@@ -504,7 +500,7 @@ fn identical_mechanical_error_is_easy_at_level_one_and_rejected_at_level_four() 
 #[test]
 fn timed_out_lower_grade_can_be_retried_without_level_four_lock() {
     for difficulty in 1..=3 {
-        let mut m=match_();m.tick=3600;in_zone(&mut m,1,"assembly");m.robots[1].carried_units=2;
+        let mut m=match_();m.tick=3600;in_zone(&mut m,1,"assembly");m.robots[1].arms.carried_units=2;
         m.teams.get_mut("red").unwrap().completed_difficulties=(1..difficulty).collect();
         m.assembly_rpc(1,&json!({"assembly":difficulty}));
         let started=m.assemblies["red"].started;
@@ -520,7 +516,7 @@ fn timed_out_lower_grade_can_be_retried_without_level_four_lock() {
 
 #[test]
 fn failing_a_lower_grade_does_not_clear_an_existing_level_four_retry_lock() {
-    let mut m=match_();m.tick=3600;in_zone(&mut m,1,"assembly");m.robots[1].carried_units=2;
+    let mut m=match_();m.tick=3600;in_zone(&mut m,1,"assembly");m.robots[1].arms.carried_units=2;
     m.teams.get_mut("red").unwrap().completed_difficulties=vec![1,2,3];
     m.assembly_rpc(1,&json!({"assembly":4}));m.fail_assembly("red","timeout");
     let retry_at=m.assemblies["red"].retry_at;
@@ -542,9 +538,9 @@ fn physical_grade_attempt_with_model(seed: i64, team: &str, d: u32, dock: f64, m
     let mut m=Engine::new_with_lineups(seed,420.0,"rmuc2026",lineups).unwrap();m.tick=3600;
     let i=m.robots.iter().position(|r|r.team==team).unwrap();
     in_zone(&mut m,i,"assembly");let sign=if team=="red" {1.0}else{-1.0};
-    let r=&mut m.robots[i];r.x+=sign*dock;r.y+=sign*dock;r.z=height_at(&m.arena,r.x,r.y);r.heading=if team=="red"{std::f64::consts::FRAC_PI_4}else{-3.0*std::f64::consts::FRAC_PI_4};r.quaternion=[0.0,0.0,(r.heading/2.0).sin(),(r.heading/2.0).cos()];r.carried_units=2;
+    let r=&mut m.robots[i];r.x+=sign*dock;r.y+=sign*dock;r.z=height_at(&m.arena,r.x,r.y);r.heading=if team=="red"{std::f64::consts::FRAC_PI_4}else{-3.0*std::f64::consts::FRAC_PI_4};r.quaternion=[0.0,0.0,(r.heading/2.0).sin(),(r.heading/2.0).cos()];r.arms.carried_units=2;
     m.teams.get_mut(team).unwrap().completed_difficulties=(1..d).collect();
-    m.physics=Some(physics::PhysicsWorld::new(&m.arena,&m.robots,&config().robot_designs));
+    m.rebuild_physics();
     let duration=n(m.assembly_difficulty(d),"attempt_timeout_s")+3.0;
     for _ in 0..(duration/DT).ceil() as usize {
         let rotate=m.assemblies[team].target_rotation;
@@ -585,7 +581,7 @@ fn level_four_secondary_window_covers_the_actuator_budget_for_any_pose() {
 fn seeded_difficulty_poses_are_symmetric_and_respect_rulebook_envelopes() {
     let mut m=match_();m.tick=3600;
     for d in 1..=4 {
-        for i in [1,7] {in_zone(&mut m,i,"assembly");m.robots[i].carried_units=2;}
+        for i in [1,7] {in_zone(&mut m,i,"assembly");m.robots[i].arms.carried_units=2;}
         for team in ["red","blue"] {m.teams.get_mut(team).unwrap().completed_difficulties=(1..d).collect();m.assemblies.get_mut(team).unwrap().stage="idle".into();}
         m.assembly_rpc(1,&json!({"assembly":d}));m.assembly_rpc(7,&json!({"assembly":d}));
         // Level four mutual exclusion is normative; compare its generated pose in
@@ -625,7 +621,7 @@ fn assembly_difficulty_calibration() {
                 *reasons.entry(reason).or_default()+=1;
             }
             if std::env::var("RMUC_CALIBRATION_DIAGNOSTICS").is_ok() && seed<=3 {
-                let r=&m.robots[0];println!("DIAG {}",json!({"seed":seed,"dock":dock,"stage":m.assemblies["red"].stage,"inserted":m.assemblies["red"].inserted,"translate":m.assemblies["red"].translated,"rotate":m.assemblies["red"].rotation,"target_rotation":m.assemblies["red"].target_rotation,"held":m.assemblies["red"].confirm_progress_s,"upright":r.upright,"speed":(r.vx*r.vx+r.vy*r.vy+r.vz*r.vz).sqrt(),"angular_speed":r.angular_velocity.iter().map(|v|v*v).sum::<f64>().sqrt(),"alignment":m.assembly_alignment_metrics(0)}));
+                let r=&m.robots[0];println!("DIAG {}",json!({"seed":seed,"dock":dock,"stage":m.assemblies["red"].stage,"inserted":m.assemblies["red"].inserted,"translate":m.assemblies["red"].translated,"rotate":m.assemblies["red"].rotation,"target_rotation":m.assemblies["red"].target_rotation,"held":m.assemblies["red"].confirm_progress_s,"upright":r.chassis.upright,"speed":(r.vx*r.vx+r.vy*r.vy+r.vz*r.vz).sqrt(),"angular_speed":r.angular_velocity.iter().map(|v|v*v).sum::<f64>().sqrt(),"alignment":m.assembly_alignment_metrics(0)}));
             }
         }
         println!("CALIBRATION {}",json!({"grade":d,"model":model,"samples":samples,"dock":dock,"successes":successes.len(),"seeds":successes,"failures":reasons}));
@@ -656,7 +652,7 @@ fn the_2026_unit_turns_about_q_in_either_direction() {
         let mut m = Engine::new(seed, 420.0, "rmuc2026").unwrap();
         m.tick = (180.0 / DT) as u64;
         in_zone(&mut m, 1, "assembly");
-        m.robots[1].carried_units = 2;
+        m.robots[1].arms.carried_units = 2;
         m.teams.get_mut("red").unwrap().completed_difficulties = vec![1, 2];
         m.assembly_rpc(1, &json!({"assembly": 3}));
         let angle = m.assemblies["red"].target_rotation;

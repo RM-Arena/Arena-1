@@ -1,4 +1,4 @@
-//! HV-D uses one free chassis with two branches of a reduced-coordinate
+//! Each arm is a branch of a free-rooted, reduced-coordinate
 //! mechanism. Motors exchange force/torque with the parent link. No prescribed
 //! poses are sent to Rapier except at setup, respawn and mechanical stops.
 use super::*;
@@ -104,17 +104,41 @@ struct Chain {
     loaded: bool,
     span: f64,
 }
-pub(super) struct TwinArms {
+pub(super) struct ArticulatedArms {
     root: RigidBodyHandle,
-    arms: [Chain; 2],
+    arms: Vec<Chain>,
     base: MassProperties,
     cargo: (u32, bool),
+}
+
+/// The compliant grasp takes the place of a second hard contact between the
+/// two jaw pads, palm and selected chassis. Other collisions remain enabled.
+#[derive(Default)]
+pub(super) struct GripContacts(Vec<([RigidBodyHandle; 3], RigidBodyHandle)>);
+
+impl GripContacts {
+    pub(super) fn add(&mut self, arms: &ArticulatedArms, target: RigidBodyHandle) {
+        let hand = std::array::from_fn(|i| arms.arms[0].links[5 + i].body);
+        self.0.push((hand, target));
+    }
+}
+impl PhysicsHooks for GripContacts {
+    fn filter_contact_pair(&self, ctx: &PairFilterContext) -> Option<SolverFlags> {
+        if let (Some(a), Some(b)) = (ctx.rigid_body1, ctx.rigid_body2) {
+            if self.0.iter().any(|(hand, target)| {
+                (*target == a && hand.contains(&b)) || (*target == b && hand.contains(&a))
+            }) {
+                return None;
+            }
+        }
+        Some(SolverFlags::COMPUTE_RIGID_IMPULSES)
+    }
 }
 
 impl PhysicsWorld {
     #[cfg(test)]
     pub(super) fn arm_body_handles(&self, i: usize) -> impl Iterator<Item = RigidBodyHandle> + '_ {
-        self.twin_arms
+        self.articulated_arms
             .get(&i)
             .into_iter()
             .flat_map(|rig| rig.arms.iter())
@@ -130,7 +154,7 @@ impl PhysicsWorld {
             .get_multibody(link.multibody)?
             .root()
             .rigid_body_handle();
-        self.twin_arms
+        self.articulated_arms
             .iter()
             .find_map(|(i, arms)| (arms.root == root).then_some(*i))
     }
@@ -162,15 +186,20 @@ fn linear(k: usize) -> bool {
 }
 
 impl Chain {
-    fn install(world: &mut PhysicsWorld, i: usize, design: &Value) -> Self {
+    fn install(
+        world: &mut PhysicsWorld,
+        i: usize,
+        design: &ArmSpec,
+        chassis: &mut MassProperties,
+    ) -> Self {
         let root = world.handles[i];
-        let base = p3(&design["base_m"]);
-        let shoulder = Vector::new(base.x, base.y, n(design, "shoulder_rest_z_m"));
-        let tool = n(design, "tool_length_m");
-        let travel = n(design, "jaw_travel_m");
-        let stowed = arm_stowed(design);
-        let tail = n(design, "boom_tail_m");
-        let moving = n(design, "moving_mass_kg");
+        let base = Vector::from(design.base_m);
+        let shoulder = Vector::new(base.x, base.y, design.shoulder_rest_z_m);
+        let tool = design.tool_length_m;
+        let travel = design.jaw_travel_m;
+        let stowed = design.stowed;
+        let tail = design.boom_tail_m;
+        let moving = design.moving_mass_kg;
         // Estimated split of the design's moving mass. The fixed mast stays
         // with the chassis. Each telescopic stage has its own COM and inertia.
         let parts = [
@@ -197,6 +226,7 @@ impl Chain {
         ];
         let props = parts.map(|(kg, c, size)| cuboid_mass(moving * kg / 1.8, c, size));
         let mut links = Vec::<Link>::with_capacity(8);
+        let mut parent_in_chassis = Pose::IDENTITY;
         for (k, &joint_axis) in AXES.iter().enumerate() {
             let parent = match k {
                 0 => root,
@@ -235,7 +265,15 @@ impl Chain {
             let dof = link.assembly_id();
             link.joint
                 .apply_displacement(&[if k < 6 { stowed[k] } else { 0. }]);
-            let pose = *world.bodies[parent].position() * link.joint.body_to_parent();
+            // Subtract each stowed part in chassis coordinates. Cancelling
+            // world transforms would make a fixed inertia depend on spawn.
+            let relative = link.joint.body_to_parent();
+            let local = parent_in_chassis * relative;
+            *chassis -= props[k].transform_by(&local);
+            if k < FINGERS {
+                parent_in_chassis = local; // both jaws branch from the wrist
+            }
+            let pose = *world.bodies[parent].position() * relative;
             world.bodies[body].set_position(pose, true);
             let drive = MOTOR[k.min(FINGERS)];
             let share = if k >= FINGERS { 0.5 } else { 1. };
@@ -252,6 +290,11 @@ impl Chain {
             };
             let collider = world.colliders.insert_with_parent(
                 ColliderBuilder::new(geom)
+                    .active_hooks(if k >= 5 {
+                        ActiveHooks::FILTER_CONTACT_PAIRS
+                    } else {
+                        ActiveHooks::empty()
+                    })
                     .density(0.)
                     .friction(0.55)
                     .build(),
@@ -314,30 +357,25 @@ impl Chain {
     }
 }
 
-impl TwinArms {
+impl ArticulatedArms {
     pub(super) fn install(world: &mut PhysicsWorld, i: usize, r: &Robot) -> Self {
         let root = world.handles[i];
-        let arms = ["arm", "arm2"].map(|key| {
-            let design = world.designs[i][key].clone();
-            Chain::install(world, i, &design)
-        });
-        let design = &world.designs[i];
+        let design = Arc::clone(&world.designs[i]);
         // The quoted mass includes the stowed arms. Deduct their stowed
         // moments as well as mass so extending them actually changes inertia.
         let mut base = MassProperties::new(
-            p3(&design["com_m"]),
-            n(design, "mass_kg"),
-            p3(&design["inertia_kgm2"]),
+            Vector::from(design.body.com_m),
+            design.body.mass_kg,
+            Vector::from(design.body.inertia_kgm2),
         );
-        let inv = world.bodies[root].position().inverse();
+        let arms: Vec<_> = design
+            .arms
+            .iter()
+            .map(|arm| Chain::install(world, i, arm, &mut base))
+            .collect();
         for arm in &arms {
             for link in arm.links {
-                let b = &mut world.bodies[link.body];
-                b.recompute_mass_properties_from_colliders(&world.colliders);
-                base -= b
-                    .mass_properties()
-                    .local_mprops
-                    .transform_by(&(inv * *b.position()));
+                world.bodies[link.body].recompute_mass_properties_from_colliders(&world.colliders);
             }
         }
         world.bodies[root].set_additional_mass_properties(base, true);
@@ -351,6 +389,44 @@ impl TwinArms {
         rig.reset(&mut world.multibody, &mut world.bodies, r);
         rig
     }
+    /// The rescue transmission resists back-driving while the jaws hold an
+    /// edge. Project the actual gripper load onto each axis and use an
+    /// equal-and-opposite pair at the bearing. The grip limit bounds the load.
+    pub(super) fn apply_grip_reaction(
+        &self,
+        bodies: &mut RigidBodySet,
+        r: &mut Robot,
+        force: Vector,
+        tip: Vector,
+    ) {
+        let mut power = 0.;
+        let speeds = r.arms.arm_joint_velocities.unwrap();
+        let efforts = r.arms.arm_joint_efforts.as_mut().unwrap();
+        bodies[self.rescue_wrist()].add_force_at_point(-force, tip, true);
+        for (k, link) in self.arms[0].links[..FINGERS].iter().enumerate() {
+            let axis = *bodies[link.body].rotation() * axis(k);
+            let pivot = bodies[link.body].translation();
+            let support = 0.95
+                * axis.dot(if linear(k) {
+                    force
+                } else {
+                    (tip - pivot).cross(force)
+                });
+            let output = axis * support;
+            if linear(k) {
+                bodies[link.body].add_force_at_point(output, pivot, true);
+                bodies[link.parent].add_force_at_point(-output, pivot, true);
+            } else {
+                bodies[link.body].add_torque(output, true);
+                bodies[link.parent].add_torque(-output, true);
+            }
+            efforts[k] += support;
+            power += (support * speeds[k]).max(0.) / EFFICIENCY;
+        }
+        *r.arms.arm_motor_power_w.as_mut().unwrap() += power;
+        r.power.battery_remaining_wh =
+            (r.power.battery_remaining_wh - power * PHYSICS_DT / 3600.).max(0.);
+    }
     pub(super) fn rescue_wrist(&self) -> RigidBodyHandle {
         self.arms[0].links[5].body
     }
@@ -363,7 +439,11 @@ impl TwinArms {
         bodies[self.root].set_linvel(v, true);
         bodies[self.root].set_angvel(Vector::ZERO, true);
         mb.generalized_velocity_mut().as_mut_slice()[..3].copy_from_slice(&v.to_array());
-        for (arm, q) in self.arms.iter().zip([r.arm_joints, r.arm2_joints]) {
+        for (arm, q) in self
+            .arms
+            .iter()
+            .zip([r.arms.arm_joints, r.arms.arm2_joints])
+        {
             for (k, link) in arm.links.iter().enumerate() {
                 bodies[link.body].set_linvel(v, true);
                 bodies[link.body].set_angvel(Vector::ZERO, true);
@@ -381,7 +461,7 @@ impl TwinArms {
     }
 }
 
-impl TwinArms {
+impl ArticulatedArms {
     /// Rapier advances a free multibody from its generalized velocity. Writing
     /// only the root rigid body would lose a recoil impulse on the next step.
     pub(super) fn recoil(
@@ -425,27 +505,31 @@ impl TwinArms {
         bodies: &mut RigidBodySet,
         colliders: &mut ColliderSet,
         r: &mut Robot,
-        d: &Value,
+        d: &Hardware,
         reference: [[f64; 7]; 2],
         now: f64,
     ) {
-        let attached = matches!(r.launcher.as_str(), "fitted" | "installed");
-        let module = if attached {
-            n(d, "launcher_module_kg")
-        } else {
-            0.
-        };
+        let launcher = d
+            .launcher
+            .as_ref()
+            .filter(|_| matches!(r.weapon.launcher.as_str(), "fitted" | "installed"));
+        let module = launcher.map_or(0., |l| l.launcher_module_kg);
+        let attached = launcher.is_some();
         // Once stowing starts, the bay supports the unit even though the
         // pickup rules wait for the arm to fold before awarding stock.
-        let pickup = r.unit_pickup.as_ref().filter(|p| p.held);
+        let pickup = r.arms.unit_pickup.as_ref().filter(|p| p.held);
         let stowing = pickup.is_some_and(|p| p.stage == "stowing");
-        let stored = r.carried_units + u32::from(stowing);
+        let stored = r.arms.carried_units + u32::from(stowing);
         let held = pickup.filter(|_| !stowing).map(|p| p.arm as usize);
         if self.cargo != (stored, attached) {
             let mut mass = self.base;
-            if attached {
-                let size = p3(&d["launcher_module_stowed_m"]);
-                mass += cuboid_mass(module, Vector::Z * (n(d, "muzzle_z_m") - size.z / 2.), size);
+            if let Some(launcher) = launcher {
+                let size = Vector::from(launcher.launcher_module_stowed_m);
+                mass += cuboid_mass(
+                    module,
+                    Vector::Z * (d.turret.muzzle_z_m - size.z / 2.),
+                    size,
+                );
             }
             for bay in 0..stored {
                 let base = Vector::new(-0.143, if bay == 0 { 0.095 } else { -0.095 }, 0.257);
@@ -455,21 +539,22 @@ impl TwinArms {
             bodies[self.root].recompute_mass_properties_from_colliders(colliders);
             self.cargo = (stored, attached);
         }
-        r.mass_kg = n(d, "mass_kg")
+        r.chassis.mass_kg = d.body.mass_kg
             + module
             + UNIT_KG * (stored as f64 + if held.is_some() { 1. } else { 0. });
-        let voltage = if r.alive && now >= r.power_cutoff_until && r.battery_remaining_wh > 0. {
-            n(d, "voltage_v")
-        } else {
-            0.
-        };
+        let voltage =
+            if r.alive && now >= r.power.power_cutoff_until && r.power.battery_remaining_wh > 0. {
+                d.power.voltage_v
+            } else {
+                0.
+            };
         let index = set.rigid_body_link(self.root).unwrap().multibody;
         let mb = set.get_multibody(index).unwrap();
         for (side, arm) in self.arms.iter_mut().enumerate() {
             let q = if side == 0 {
-                r.arm_joints
+                r.arms.arm_joints
             } else {
-                r.arm2_joints
+                r.arms.arm2_joints
             };
             let loaded = held == Some(side);
             if loaded != arm.loaded {
@@ -489,6 +574,11 @@ impl TwinArms {
             }
             let mut power = 0.;
             let mut effort = [0.; 7];
+            let horizon = arm_tracking_horizon(if side == 0 {
+                &r.arms.arm_mode
+            } else {
+                &r.arms.arm2_mode
+            });
             for link in arm.links {
                 bodies[link.body].reset_forces(true);
                 bodies[link.body].reset_torques(true);
@@ -500,7 +590,7 @@ impl TwinArms {
                 let direction = if k == 7 { -1. } else { 1. };
                 let weight = if k >= FINGERS { 0.5 } else { 1. };
                 let speed = mb.generalized_velocity()[link.dof];
-                let mut requested_speed = (reference[side][j] - q[j]) / PHYSICS_DT;
+                let mut requested_speed = (reference[side][j] - q[j]) / horizon;
                 if k >= FINGERS {
                     requested_speed *= arm.travel * direction;
                 }
@@ -522,10 +612,7 @@ impl TwinArms {
                 }
                 let mut request = shaft.gain * (requested_speed - speed) + support;
                 if k >= FINGERS {
-                    let cap = n(
-                        &d[if side == 0 { "arm" } else { "arm2" }],
-                        "grip_force_max_n",
-                    );
+                    let cap = d.arms[side].grip_force_max_n;
                     request = request.clamp(-cap, cap);
                 }
                 let (force, watts) = shaft.output(request, speed, voltage);
@@ -540,13 +627,14 @@ impl TwinArms {
                     bodies[link.parent].add_torque(-output, true);
                 }
             }
-            r.battery_remaining_wh = (r.battery_remaining_wh - power * PHYSICS_DT / 3600.).max(0.);
+            r.power.battery_remaining_wh =
+                (r.power.battery_remaining_wh - power * PHYSICS_DT / 3600.).max(0.);
             if side == 0 {
-                r.arm_joint_efforts = Some(effort);
-                r.arm_motor_power_w = Some(power);
+                r.arms.arm_joint_efforts = Some(effort);
+                r.arms.arm_motor_power_w = Some(power);
             } else {
-                r.arm2_joint_efforts = Some(effort);
-                r.arm2_motor_power_w = Some(power);
+                r.arms.arm2_joint_efforts = Some(effort);
+                r.arms.arm2_motor_power_w = Some(power);
             }
         }
     }
@@ -556,7 +644,7 @@ impl TwinArms {
         set: &mut MultibodyJointSet,
         bodies: &mut RigidBodySet,
         r: &mut Robot,
-        d: &Value,
+        d: &Hardware,
         rolled_back: bool,
     ) -> bool {
         let index = set.rigid_body_link(self.root).unwrap().multibody;
@@ -566,25 +654,25 @@ impl TwinArms {
             Self::root_velocity(mb, &bodies[self.root]);
         }
         for (side, arm) in self.arms.iter().enumerate() {
-            let design = &d[if side == 0 { "arm" } else { "arm2" }];
+            let design = &d.arms[side];
             let stow = if side == 0 {
-                r.arm_mode == "stow"
+                r.arms.arm_mode == "stow"
             } else {
-                r.arm2_mode == "stow"
+                r.arms.arm2_mode == "stow"
             };
             let raw: [f64; 8] = std::array::from_fn(|k| {
                 mb.link(arm.links[k].id).unwrap().joint.coords()[AXES[k] as usize]
             });
             let old = if side == 0 {
-                r.arm_joints
+                r.arms.arm_joints
             } else {
-                r.arm2_joints
+                r.arms.arm2_joints
             };
             let mut velocity = [0.; 7];
             let mut next = [0.; 7];
             for k in 0..7 {
                 let (lo, hi) = arm_limit(design, k);
-                let rate = design["rates"][k].as_f64().unwrap();
+                let rate = design.rates[k];
                 let factor = if k == 6 { arm.travel } else { 1. };
                 let (solved, speed) = if k == 6 {
                     let speeds = mb.generalized_velocity();
@@ -639,13 +727,13 @@ impl TwinArms {
                 mb.generalized_velocity_mut()[link.dof] = velocity[j] * factor;
             }
             if side == 0 {
-                r.arm_joints = safe;
-                r.arm_joint_velocities = Some(velocity);
+                r.arms.arm_joints = safe;
+                r.arms.arm_joint_velocities = Some(velocity);
                 let (lo, hi) = arm_limit(design, 2);
-                r.arm_extension = ((safe[2] - lo) / (hi - lo)).clamp(0., 1.);
+                r.arms.arm_extension = ((safe[2] - lo) / (hi - lo)).clamp(0., 1.);
             } else {
-                r.arm2_joints = safe;
-                r.arm2_joint_velocities = Some(velocity);
+                r.arms.arm2_joints = safe;
+                r.arms.arm2_joint_velocities = Some(velocity);
             }
         }
         if corrected {
@@ -659,8 +747,10 @@ impl TwinArms {
         let tip = |arm: &Chain| {
             (bodies[arm.links[5].body].position() * (Vector::X * arm.tool)).to_array()
         };
-        r.arm_tip = tip(&self.arms[0]);
-        r.arm2_tip = tip(&self.arms[1]);
+        r.arms.arm_tip = tip(&self.arms[0]);
+        if let Some(second) = self.arms.get(1) {
+            r.arms.arm2_tip = tip(second);
+        }
     }
 
     // An interlock or detent may change a pose after Rapier has refreshed
@@ -715,6 +805,53 @@ mod tests {
     }
 
     #[test]
+    fn registered_arms_share_dynamics_across_seasons_and_deployment_slots() {
+        for (map, models) in [
+            ("rmuc2026", &[2, 201, 202, 203][..]),
+            ("rmuc2027", &[2711, 2712, 2713][..]),
+        ] {
+            for &model in models {
+                let lineup = ["red", "blue"]
+                    .map(|team| (team.into(), vec![Deployment { slot: 9, model }]))
+                    .into();
+                let mut game = Engine::new_with_lineups(43, 420., map, Some(lineup)).unwrap();
+                let count = game.robots[0].arms.arm_count as usize;
+                let mass = game.robots[0].chassis.mass_kg;
+                assert_eq!(game.robots[0].arms.arm_joint_velocities, Some([0.; 7]));
+                assert_eq!(
+                    game.robots[0].arms.arm2_joint_velocities.is_some(),
+                    count == 2
+                );
+                game.robots[0].arms.carried_units = 1;
+                game.advance(&json!({"red":{"9":{"arm":{"joints":[0.,0.4,0.25,0.,0.,0.,1.]}}}}));
+                let w = game.physics.as_ref().unwrap();
+                assert_eq!(w.arm_body_handles(0).count(), count * 8);
+                let rig = &w.articulated_arms[&0];
+                let total = w.bodies[rig.root].mass()
+                    + w.arm_body_handles(0)
+                        .map(|h| w.bodies[h].mass())
+                        .sum::<f64>();
+                let r = &game.robots[0];
+                assert!(
+                    (total - mass - UNIT_KG).abs() < 1e-8,
+                    "{model} {total} vs {mass}"
+                );
+                assert!((total - r.chassis.mass_kg).abs() < 1e-8);
+                assert!(rig.base.principal_inertia().min_element() > 0.);
+                assert!(r.arms.arm_motor_power_w.unwrap() > 0.);
+                assert_eq!(r.arms.arm2_motor_power_w.is_some(), count == 2);
+                assert_eq!(r.arms.arm2_joint_efforts.is_some(), count == 2);
+                assert!(r
+                    .arms
+                    .arm_joint_velocities
+                    .unwrap()
+                    .iter()
+                    .any(|speed| speed.abs() > 0.001));
+            }
+        }
+    }
+
+    #[test]
     fn actuator_motion_drives_actual_links_and_respects_stops() {
         let mut m = arena();
         let command = json!({"red":{"1":{"arm":{"joints":[0.,0.47,0.27,0.,0.,0.6,1.]},
@@ -726,19 +863,19 @@ mod tests {
             m.advance(&command);
             let r = &m.robots[0];
             let world = m.physics.as_ref().unwrap();
-            let rig = &world.twin_arms[&0];
+            let rig = &world.articulated_arms[&0];
             assert_eq!(world.arm_body_handles(0).count(), 16);
-            let velocities = r.arm_joint_velocities.unwrap();
-            let load = r.arm_joint_efforts.unwrap();
-            let design = &world.designs[0]["arm"];
+            let velocities = r.arms.arm_joint_velocities.unwrap();
+            let load = r.arms.arm_joint_efforts.unwrap();
+            let design = &world.designs[0].arms[0];
             for k in 0..7 {
                 let (lo, hi) = arm_limit(design, k);
-                assert!((lo..=hi).contains(&r.arm_joints[k]));
+                assert!((lo..=hi).contains(&r.arms.arm_joints[k]));
                 peak[k] = peak[k].max(velocities[k].abs());
                 peak_effort[k] = peak_effort[k].max(load[k].abs());
             }
-            max_power = max_power.max(r.arm_motor_power_w.unwrap());
-            for (arm, tip) in rig.arms.iter().zip([r.arm_tip, r.arm2_tip]) {
+            max_power = max_power.max(r.arms.arm_motor_power_w.unwrap());
+            for (arm, tip) in rig.arms.iter().zip([r.arms.arm_tip, r.arms.arm2_tip]) {
                 let wrist = &world.bodies[arm.links[5].body];
                 let physical = *wrist.position() * (Vector::X * arm.tool);
                 assert!(
@@ -749,14 +886,14 @@ mod tests {
             }
             if tick == 0 {
                 // Finite torque must accelerate the turntable from rest.
-                let full = design["rates"][0].as_f64().unwrap() * DT;
-                let slew = arm_stowed(design)[0] - r.arm_joints[0];
+                let full = design.rates[0] * DT;
+                let slew = design.stowed[0] - r.arms.arm_joints[0];
                 assert!(slew > 0. && slew < full);
             }
         }
-        let arm = &m.physics.as_ref().unwrap().designs[0]["arm"];
+        let arm = &m.physics.as_ref().unwrap().designs[0].arms[0];
         for k in 0..7 {
-            assert!(peak[k] <= arm["rates"][k].as_f64().unwrap());
+            assert!(peak[k] <= arm.rates[k]);
             assert!(peak_effort[k] <= MOTOR[k].amps * K_T * MOTOR[k].ratio * EFFICIENCY + 1e-9);
         }
         assert!(
@@ -764,8 +901,12 @@ mod tests {
             "the fingers should report their actual opening rate"
         );
         let r = &m.robots[0];
-        assert!((r.arm_joints[1] - 0.47).abs() < 0.005, "{:?}", r.arm_joints);
-        assert!(r.arm_joints[6] > 0.95);
+        assert!(
+            (r.arms.arm_joints[1] - 0.47).abs() < 0.005,
+            "{:?}",
+            r.arms.arm_joints
+        );
+        assert!(r.arms.arm_joints[6] > 0.95);
         assert!(max_power > 1.);
     }
 
@@ -786,8 +927,8 @@ mod tests {
         let world = m.physics.as_mut().unwrap();
         let d = &world.designs[0];
         let r = &mut m.robots[0];
-        let rig = world.twin_arms.get_mut(&0).unwrap();
-        let q = [r.arm_joints, r.arm2_joints];
+        let rig = world.articulated_arms.get_mut(&0).unwrap();
+        let q = [r.arms.arm_joints, r.arms.arm2_joints];
         assert!(rig.base.principal_inertia().min_element() > 0.);
         let mut sample = |r: &mut Robot| {
             rig.drive(
@@ -806,23 +947,23 @@ mod tests {
                     .flat_map(|arm| arm.links)
                     .map(|link| world.bodies[link.body].mass())
                     .sum::<f64>();
-            assert!((total - r.mass_kg).abs() < 1e-8);
+            assert!((total - r.chassis.mass_kg).abs() < 1e-8);
             [
-                r.arm_joint_efforts.unwrap()[1],
-                r.arm2_joint_efforts.unwrap()[1],
-                r.arm_motor_power_w.unwrap(),
-                r.arm2_motor_power_w.unwrap(),
-                r.mass_kg,
+                r.arms.arm_joint_efforts.unwrap()[1],
+                r.arms.arm2_joint_efforts.unwrap()[1],
+                r.arms.arm_motor_power_w.unwrap(),
+                r.arms.arm2_motor_power_w.unwrap(),
+                r.chassis.mass_kg,
             ]
         };
         let idle = sample(r);
-        assert!((idle[4] - n(d, "mass_kg")).abs() < 1e-8);
-        r.unit_pickup = Some(pickup::PickupState {
+        assert!((idle[4] - d.body.mass_kg).abs() < 1e-8);
+        r.arms.unit_pickup = Some(pickup::PickupState {
             stage: "carrying".into(),
             elapsed: 1.,
             phase_elapsed: 0.,
             progress: 1.,
-            point: r.arm2_tip,
+            point: r.arms.arm2_tip,
             direction: [1., 0., 0.],
             held: true,
             arm: 1,
@@ -832,19 +973,21 @@ mod tests {
         assert_eq!(loaded[0], idle[0]);
         assert!((loaded[1] - idle[1] - UNIT_KG * GRAVITY).abs() < 1e-7);
         assert!(loaded[3] > idle[3]);
-        r.unit_pickup.as_mut().unwrap().stage = "stowing".into();
+        r.arms.unit_pickup.as_mut().unwrap().stage = "stowing".into();
         let stowing = sample(r);
         assert_eq!(stowing[1], idle[1]);
         assert!((stowing[4] - loaded[4]).abs() < 1e-8);
-        r.unit_pickup = None;
-        r.carried_units = 1;
+        r.arms.unit_pickup = None;
+        r.arms.carried_units = 1;
         let stored = sample(r);
         assert!((stored[4] - loaded[4]).abs() < 1e-8);
         assert_eq!(stored[1], idle[1]);
-        r.launcher = "fitted".into();
+        r.weapon.launcher = "fitted".into();
         let fitted = sample(r);
-        assert!((fitted[4] - stored[4] - n(d, "launcher_module_kg")).abs() < 1e-8);
-        r.battery_remaining_wh = 0.;
+        assert!(
+            (fitted[4] - stored[4] - d.launcher.as_ref().unwrap().launcher_module_kg).abs() < 1e-8
+        );
+        r.power.battery_remaining_wh = 0.;
         assert_eq!(sample(r)[..4], [0.; 4]);
     }
 
@@ -871,7 +1014,7 @@ mod tests {
         r.vx = 1.2;
         r.vy = 0.;
         r.vz = 0.;
-        let rig = &world.twin_arms[&0];
+        let rig = &world.articulated_arms[&0];
         world.bodies[root].set_translation(Vector::new(5., 5., 1.), true);
         rig.reset(&mut world.multibody, &mut world.bodies, r);
         for h in world.arm_body_handles(0) {
@@ -929,23 +1072,23 @@ mod tests {
                             .is_some_and(|h| w.arm_body_owner(h) == Some(0))
                     })
             });
-            assert!(m.robots[0].arm_tip[0] < 28.02);
+            assert!(m.robots[0].arms.arm_tip[0] < 28.02);
         }
         assert!(
             contact,
             "the commanded fingers should collide with the boundary"
         );
-        let height = m.robots[0].arm_joints[1];
-        m.robots[0].power_cutoff_until = 100.;
+        let height = m.robots[0].arms.arm_joints[1];
+        m.robots[0].power.power_cutoff_until = 100.;
         for _ in 0..12 {
             m.advance(&cmd);
         }
         let r = &m.robots[0];
-        assert_eq!(r.arm_motor_power_w, Some(0.));
+        assert_eq!(r.arms.arm_motor_power_w, Some(0.));
         assert!(
-            r.arm_joints[1] < height - 0.01,
+            r.arms.arm_joints[1] < height - 0.01,
             "{height} -> {:?}",
-            r.arm_joints
+            r.arms.arm_joints
         );
     }
 }
