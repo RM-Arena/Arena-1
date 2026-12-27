@@ -12,8 +12,8 @@ OUT = ROOT / 'build/online'
 MODULES = """__init__ action_protocol battle_settings communication decks diagnostics engine
 health models online online_battle online_server paths platform_support referee robot_presets
 runner sdk seasons showcase strategy_names strategy_sources submissions worker""".split()
-SIM = """main lib interlocks penalties physics pickup rulebook season2027 structures
-training_scenario vision""".split()
+SIM = """main lib interlocks penalties physics physics/serial305 physics/arm2712
+pickup rulebook season2027 structures training_scenario vision""".split()
 RUNTIME = """annotated-doc annotated-types anyio click fastapi h11 idna opentelemetry-api
 pydantic pydantic-core starlette typing-extensions typing-inspection uvicorn websockets""".split()
 
