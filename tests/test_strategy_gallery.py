@@ -79,12 +79,14 @@ class ShowcaseFormatTests(unittest.TestCase):
                 validate_profile({"github": value})
 
     def test_intro_length_follows_the_lineup(self):
-        self.assertEqual(intro_seconds(12), 43.1)
-        self.assertEqual(intro_seconds(2), 19.1)
-        # Every card holds the screen for at least two seconds, so a long lineup lengthens the
-        # self-check instead of compressing its cuts.
-        self.assertEqual(intro_minimum_seconds(60), 128)
-        self.assertGreaterEqual(intro_seconds(60), intro_minimum_seconds(60))
+        # Small lineups play the full theme. Large lineups can extend it to
+        # keep five seconds per robot plus the opening, team cards and faceoff.
+        self.assertEqual(intro_seconds(12), 157)
+        self.assertEqual(intro_seconds(2), 157)
+        self.assertEqual(intro_seconds(2, free=True), 255)
+        self.assertEqual(intro_minimum_seconds(60), 10 + 2 * 8 + 60 * 5 + 10)
+        for free in (False, True):
+            self.assertEqual(intro_seconds(60, free=free), intro_minimum_seconds(60))
 
 
 class WorkspaceShowcaseTests(unittest.TestCase):
