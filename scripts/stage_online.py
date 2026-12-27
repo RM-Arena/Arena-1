@@ -22,6 +22,7 @@ def public_resources():
     config = json.loads((ROOT/'config/rules.json').read_text())
     arena = config['maps']['rmuc2027']
     assets = {arena['asset'], *arena['structure_assets'].values(), '/assets/energy-unit-ch4.glb',
+              '/assets/outpost-2027.glb', '/assets/rune-2027.glb',
               '/assets/court-pvc-2027.png','/assets/court-concrete-2027.png',
               '/assets/audio/match-foley.wav','/brand/arena-1.png','/favicon.svg'}
     for role in ['hero','engineer','infantry','aerial']:

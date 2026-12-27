@@ -26,12 +26,26 @@ macOS 已安装 Blender 时也可以使用 `/Applications/Blender.app/Contents/M
 - 工程和重装的机械臂由 `ArmSlew`、三级 `ArmMastStage`、`ArmLift`、四级 `ArmSlide_*`、`ArmReach`、`ArmWristYaw/Pitch/Roll` 和 `GripperJaw_0/1` 驱动。第二只臂使用 `Aux_` 前缀。`GraspDatum` 标出实际工具末端。
 - 双轮足：`LegRF/RB/LF/LB_Upper/Lower` 和 `Wheel_0/1`；五连杆几何保存在 GLB 的 `leg_geometry` extras 中，前端按腿长解算。
 - 305 与 2772 使用 `LegR/L_Thigh`、`LegR/L_Shank` 和 `Wheel_0/1`。前端按腿长和引擎的 `hip_angle` 解算。髋关节可整周旋转。
-- 能量机关：每队一个 `RuneFace`，共同轴线两侧各 0.35 m；`RuneRotor`、`RuneArm_0..4`、箭头/靶区/激活环材质分别驱动灯效。 有效命中后灯臂显示金色，普通撞击短暂白闪；激活后整面灯效保持阵营色常亮，至 `active_until` 结束。反馈使用比赛时间，暂停、倍速与回放定位保持一致。
+- 能量机关在共同轴线两侧各 0.35 m 处各有一个 `RuneFace`。`RuneRotor`、`RuneArm_0..4`、箭头、靶区和激活环分别驱动。灯效使用比赛时间，暂停、倍速与回放定位保持一致。
 - 科技核心：`CoreCarriage/Lift/Yaw/Pitch/Roll` 对应装配坐标系的位姿，`CoreUnit` 显示插入的能量单元。
 
 尺寸校验属于采样姿态检查；碰撞体使用低复杂度组合形状。机器人部件与未标注场地细节是本项目的工程设计，未作为赛事完整 CAD 复刻。
 
 ## RMUC 2027
+
+### 前哨站与能量机关
+
+`blender/mechanisms2027.py` 生成 `outpost-2027` 和 `rune-2027` 的 Blender 工程与 GLB。观战端按赛季加载这两份模型，2026 仍使用原资产。模型更新不改变比赛规则、碰撞代理或旧回放记录的命中面。
+
+- **前哨站**按图 4-13、4-34 制作。相对中央高地的顶高为 1578 mm，地图已含 100 mm 底座。三块中部装甲共用 `ArmorRotor`，转轴夹角 120°。图纸的 550 mm 节圆用于安装架，面板中心按引擎保留在 296.5 mm 半径及 1116、1216、1316 mm 高度。外壳折边、支架和紧固件按图估计。
+- **能量机关**按图 4-31 至 4-33、5-17 至 5-22 制作。五个圆靶绕轴半径 700 mm，靶盘直径 308 mm，有效检测直径 300 mm。每臂的箭头、可击打标记、命中外环、激活中心环和进度灯使用独立材质。由比赛状态决定哪个灯组亮起，红蓝两面互不影响。
+
+只重建这两个模型时运行以下命令。
+
+```sh
+RMUC_ASSETS=mechanisms2027 blender --background --factory-startup --disable-autoexec --python assets/blender/build_assets.py
+bun test scripts/mechanisms_2027.test.cjs
+```
 
 2027 资产源程序为 `blender/season2027.py`（由 `build_assets.py` 加载，复用第四章与制作规范模型的构建函数）。`RMUC_ASSETS=season2027` 只构建 2027 资产，`robots2027`、`map2027` 分别只构建机器人或地图，可再用 `RMUC_ROBOTS=2711,2761` 筛选；不会重新导出 2026 资产。完整构建时，`robots` 与 `map` 也会把 `season` 为 2027 的型号和地图交给这些构建函数。
 
@@ -48,6 +62,8 @@ RMUC_ASSETS=season2027 blender --background --factory-startup --disable-autoexec
 - `robot-<型号>-envelope.json` 为逐顶点测量结果。云台按 15° 步进，轮足检查极限行程和收腿翻转，重装收纳时排除快拆发射模块。构建失败会报告超限。机库的检录视图读取同一份报告。
 - `referee_hardware.py` 生成裁判模块和仓储姿态，`running_gear.py` 生成轮毂、滚子及悬挂，`robot_bodywork.py` 生成机架和外壳。`robot_surfaces.py` 在刚性组件内部烘焙近场遮蔽。调整造型时可用 `RMUC_ROBOT_AO_SAMPLES=0` 加速预览，正式导出使用默认值 9。
 - 2027 中央高地的碰撞网格和外观都沿场地中心脊线切分。装配台与堡垒斜坡按各边法线等距内缩。
+- `blender/gantry2027.py` 生成图 4-27 至 4-30 的装配区边线、龙门、滑台、支撑球铰和机库平台。修改球铰位置时需要一起核对 `frontend/src/CoreStrut.tsx` 的固定端。活动端跟随科技核心升降柱。
+- `blender/roadway2027.py` 生成两侧公路的相邻隧道和坡脚盖板。跨板宽 350 mm，护墙与饰条均在 800 mm 通道以外。用 `bun test scripts/gantry_2027.test.cjs scripts/roadway_2027.test.cjs` 检查导出的 GLB。
 
 ### 2027 场地与基地校对
 

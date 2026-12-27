@@ -1,32 +1,9 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
-const T=require(path.join(path.dirname(require.resolve('three')),'three.module.js'));
-const {GLTFLoader}=require('three/examples/jsm/loaders/GLTFLoader.js');
-const root=path.join(__dirname,'..');
-const arena=JSON.parse(fs.readFileSync(path.join(root,'config/rules.json'))).maps.rmuc2027;
-function load(name,imports={}){
-  const source=fs.readFileSync(path.join(root,'frontend/src',name+'.ts'),'utf8');
-  const scope={exports:{},require:n=>imports[n]??require(n)};
-  vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{
-    module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,
-  }}).outputText,scope);
-  return scope.exports;
-}
-const terrain=load('terrain');
-const {fitFieldPaint}=load('fieldPaint',{three:T,'./terrain':terrain});
+const {loadField,arena,terrain,T,fitFieldPaint}=require('./field_probe.cjs');
 
 test('blue 2772 spawn stripe sits below the tyre contact patch, without changing the cached map',async()=>{
-  const data=fs.readFileSync(path.join(root,'frontend/public',arena.asset));
-  // Strip the texture references in memory to load real ground geometry
-  // without an image decoder. Keep the binary chunk and its offsets intact.
-  const end=20+data.readUInt32LE(12),model=JSON.parse(data.subarray(20,end));
-  model.materials=model.materials.map(({name})=>({name,doubleSided:true}));
-  model.images=[];model.textures=[];
-  const json=Buffer.from(JSON.stringify(model));
-  assert.ok(json.length<=end-20);
-  data.fill(32,20,end);json.copy(data,20);
-  const {scene}=await new GLTFLoader().parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'');
+  const scene=await loadField(undefined,{fit:false});
   const paint=scene.getObjectByName('ArenaChapter4_WhiteFieldPaint');
   const clone=scene.clone(true),target=clone.getObjectByName(paint.name);
   const x=26.45,y=9.10,level=terrain.terrainHeight(arena,x,y);

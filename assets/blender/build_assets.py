@@ -279,6 +279,8 @@ def arena(name,arena):
 exec((SOURCE/'chapter4.py').read_text(),globals())
 exec((SOURCE/'robot_specs.py').read_text(),globals())
 exec((SOURCE/'season2027.py').read_text(),globals())
+exec((SOURCE/'gantry2027.py').read_text(),globals())
+exec((SOURCE/'roadway2027.py').read_text(),globals())
 exec((SOURCE/'referee_hardware.py').read_text(),globals())
 exec((SOURCE/'running_gear.py').read_text(),globals())
 exec((SOURCE/'robot_bodywork.py').read_text(),globals())
@@ -291,6 +293,13 @@ chapter4_materials()
 if PARTS & {'season2027', 'structures', 'base2027'}:
     exec((SOURCE/'base2027.py').read_text(), globals())
     chapter4_base_2027()
+if PARTS & {'season2027', 'structures', 'mechanisms2027'}:
+    # Reuse the small-part mesh builder without re-exporting the base.
+    if '_BaseParts' not in globals():
+        exec((SOURCE/'base2027.py').read_text(), globals())
+    exec((SOURCE/'mechanisms2027.py').read_text(), globals())
+    outpost_2027()
+    rune_2027()
 if PARTS&{'season2027','robots2027','map2027'}:season2027_assets()
 if 'legacy' in PARTS:
     for role in CONFIG['specs']:robot(role)

@@ -46,3 +46,32 @@ test('a previously hit large-rune arm can become a pending target again',()=>{
   assert.equal(runeArmLight(state,0,2.1),'hit');
   assert.equal(runeArmLight(state,0,3),'target');
 });
+
+const {runePanel}=context.exports;
+test('2027 small-rune confirmation, pending crosshairs and centre ring are different lamps',()=>{
+  const s={status:'activating',mode:'small',lit:[2],activated_arms:[3],
+    targets:[{arm:3,last_hit_at:10,last_hit_valid:true}]};
+  const complete=runePanel(s,3,10.25),pending=runePanel(s,2,10.25);
+  assert.ok(complete.confirm&&complete.progress&&!complete.active&&!complete.lit);
+  assert.ok(pending.lit&&!pending.progress&&!pending.confirm);
+  assert.equal(runePanel(s,3,9.9).flash,0);
+  assert.ok(runePanel(s,3,10.06).flash>0);
+  assert.equal(complete.flash,0);
+  for(const arm of [0,1,2,3,4]){
+    const all=runePanel({...s,status:'active',active_until:18},arm,15);
+    assert.ok(!all.lit&&all.active&&all.progress&&!all.confirm);
+    const dark=runePanel({...s,status:'active',active_until:18},arm,18);
+    assert.ok(!dark.lit&&!dark.active&&!dark.progress&&!dark.confirm);
+  }
+});
+test('large rune progress counts groups without relighting every historical target',()=>{
+  const s={status:'activating',mode:'large',lit:[1,3],activated_arms:[1,4],rounds:2};
+  const panels=state=>Array.from({length:5},(_,i)=>runePanel(state,i,42));
+  assert.equal(panels(s).filter(v=>v.lit).length,2);
+  assert.equal(panels(s).filter(v=>v.progress).length,2);
+  assert.equal(panels(s).filter(v=>v.confirm).length,0);
+  const paired=panels({...s,lit:[1],pair_deadline:42.4});
+  assert.equal(paired.filter(v=>v.lit).length,1);
+  assert.equal(paired.filter(v=>v.progress).length,3);
+  assert.ok(panels({...s,status:'idle'}).every(v=>!v.active&&!v.progress&&!v.lit&&!v.confirm));
+});

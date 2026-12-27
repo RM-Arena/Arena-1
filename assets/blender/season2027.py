@@ -347,43 +347,13 @@ def s27_workbench(fixture, root, color):
     return local
 
 
-def s27_hangar_platform(fixture, gantry, root, color):
-    """Hangar platform (figure 4-30): 400 x 400 deck with the 320 pad, its top `top_m` above
-    the field datum, cantilevered from the rune-gantry post on its outboard side. Local +X
-    points away from the post (the hangar's forward direction)."""
-    x, y = fixture['point']; size = fixture['size_m'][0]; pad = gantry['hangar_pad_m']
-    top = floor_z(y)+fixture['top_m']
-    local = s27_local(root, 'HangarPlatform', fixture['point'], fixture['yaw'], top)
-    post = gantry['hangar_platform_center_m']-gantry['post_center_m']; ps = gantry['post_size_m']
-    box('PlatformSlab', (size, size, .037), (0, 0, -.0215), KERB, local, .004)
-    box('HangarPad', (pad, pad, .003), (0, 0, -.0015), DARK, local, 0)
-    for s in (-1, 1):
-        box('PadOutline', (pad, .012, .001), (0, s*(pad/2-.006), .0005), color, local, 0)
-        box('PadOutline', (.012, pad, .001), (s*(pad/2-.006), 0, .0005), color, local, 0)
-        box('PlatformEdgeLamp', (size-.06, .004, .012), (0, s*(size/2+.002), -.02), color, local, .001)
-        box('PlatformKerb', (size-.02, .02, .02), (0, s*(size/2-.01), .007), STEEL, local, .004)
-    box('PlatformKerb', (.02, size-.06, .02), (size/2-.01, 0, .007), STEEL, local, .004)
-    box('PlatformEdgeLamp', (.004, size-.06, .012), (size/2+.002, 0, -.02), color, local, .001)
-    s27_flat_text('H', .16, (0, 0, .0004), math.pi/2, WHITE_PAINT, local, .0004)
-    # Cantilever arms from the post's outer face and diagonal braces down the post.
-    face = -post+ps/2
-    for s in (-1, 1):
-        box('PlatformArm', (size/2-face+.0, .04, .06), ((face+size/2)/2, s*.13, -.07), DARK, local, .006)
-        beam('PlatformBrace', (face, s*.13, -.48), (size/2-.03, s*.13, -.09), .035, DARK, local)
-    for z in (-.07, -.48):
-        box('PostClamp', (ps+.03, ps+.03, .05), (-post, 0, z), STEEL, local, .006)
-    # Infrared link to the hangar on the post (S109) and the platform's status beacon.
-    box('IrLinkModule', (.02, .06, .04), (face+.01, 0, .12), DARK, local, .004)
-    box('IrLinkWindow', (.003, .04, .02), (face+.021, 0, .12), GLASS, local, .001)
-    box('PlatformStatusLamp', (.02, .02, .02), (face+.01, 0, .2), color, local, .003)
-    return local
-
-
 def s27_field_paint(arena, root):
     """Floor markings exactly as listed in field_geometry.paint (measured on the manual's
     module drawings): team lines in the team colour, the rest white, each at its own width."""
     colour = {'red': RED_PAINT, 'blue': BLUE_PAINT, None: WHITE_PAINT}
     for m in arena['field_geometry']['paint']:
+        if s27_assembly_outline(m):
+            continue  # The deck builder clips the markings at each slope break.
         # The ground stripes disappear under the base plinth, never up its side.
         if m.get('width')==.034 and len(m['points'])==2 and m['team']:
             (x,y),(end,_) = m['points']
@@ -613,10 +583,12 @@ def chapter4_2027_arena(arena):
             s27_base_plinth(arena,t,root)
         elif t['kind'] == 'bumps':
             s27_bump_surface(t, root)
+        elif t['id'] == 'assembly_plinth':
+            s27_assembly_deck(arena, t, root)
         elif t.get('edge_ramp_m', 0):
-            # Fortress (20 deg) and assembly plinth (12 deg on the deck): flat top, sloped skirt.
+            # Fortress (20 deg): flat top, sloped skirt.
             inner = s27_inset(pts, t['edge_ramp_m'])
-            s27_prism(t['id']+'Top', inner, [t['elevation']]*len(inner), KERB if t['id'] == 'assembly_plinth' else material, root)
+            s27_prism(t['id']+'Top', inner, [t['elevation']]*len(inner), material, root)
             for i in range(len(pts)):
                 p = [pts[i], pts[(i+1) % len(pts)], inner[(i+1) % len(pts)], inner[i]]
                 base = t.get('base_elevation', 0)
@@ -630,7 +602,8 @@ def chapter4_2027_arena(arena):
     for w in arena['obstacles']:
         if w['id'].startswith('rune_') or w['id'].endswith(S27_FIXTURE_WALLS):
             continue
-        s27_wall(w, root)
+        if not s27_tunnel_wall(w, root):
+            s27_wall(w, root)
     s27_fence(root)
     # Fans on the ledges and on the polygonal road guard. Mirror fittings with the arena.
     for flip in (False,True):
@@ -638,6 +611,7 @@ def chapter4_2027_arena(arena):
                           (10.185,12.1,-2.553,.178)]:
             pt=(28-x,15-y) if flip else (x,y)
             s27_vent(root,pt,yaw+math.pi*flip,floor_z(pt[1])+z)
+    s27_tunnel_finish(arena, root)
     s27_field_paint(arena, root)
     fixtures = arena['field_geometry']['fixtures']
     gantry = next(f for f in fixtures if f['kind'] == 'rune_gantry')
@@ -645,7 +619,7 @@ def chapter4_2027_arena(arena):
         kind = fixture['kind']; team = fixture['team']
         color = RED_PAINT if team == 'red' else BLUE_PAINT
         if kind == 'rune_gantry':
-            rune_gantry(arena, fixture, root)
+            s27_gantry(arena, fixture, root)
         elif kind == 'dart_station':
             s27_dart_station(fixture, walls[team+'_dart_station'], root, color)
         elif kind == 'resource':
@@ -653,7 +627,7 @@ def chapter4_2027_arena(arena):
         elif kind == 'workbench':
             s27_workbench(fixture, root, color)
         elif kind == 'hangar_platform':
-            s27_hangar_platform(fixture, gantry, root, color)
+            s27_launch_platform(fixture, gantry, root, color)
         elif kind == 'road_guard':
             s27_road_guard(arena, fixture, root)
     s27_flatten_map(root)

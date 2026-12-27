@@ -106,7 +106,7 @@ def s27_stencils(arena, root):
         for tool in (wrench,driver):
             stencil('ServiceTools',x,y,tool,scale=scale)
     # Position fiducials, figure 4-29. Inset from the outline and clear of the moving carriage.
-    for x,y in [(13.31,6.81),(14.69,8.19),(2.16,12.16),(25.84,2.84)]:
+    for x,y in [(13.572,7.072),(14.428,7.928),(2.16,12.16),(25.84,2.84)]:
         ring = [(x+.065*math.cos(i*math.tau/24), y+.065*math.sin(i*math.tau/24)) for i in range(24)]
         s27_paint(arena,ring,WHITE_PAINT,root,.008,True)
         s27_paint(arena,[(x-.064,y),(x+.064,y)],WHITE_PAINT,root,.008)
