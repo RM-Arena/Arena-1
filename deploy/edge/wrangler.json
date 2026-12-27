@@ -1,0 +1,8 @@
+{
+  "name":"arena-online-preview",
+  "main":"dist/server/index.js",
+  "compatibility_date":"2025-12-01",
+  "assets":{"directory":"./dist/client","binding":"ASSETS","html_handling":"none"},
+  "d1_databases":[{"binding":"DB","database_name":"arena-preview","database_id":"00000000-0000-4000-8000-000000000000","migrations_dir":"drizzle"}],
+  "dev":{"ip":"127.0.0.1","port":18767}
+}

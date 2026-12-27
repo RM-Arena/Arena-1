@@ -1,5 +1,5 @@
 """FastAPI control plane with WebSocket broadcasts and durable match records."""
-from .strategy_sources import bundled_examples, bundled_manifests
+from .strategy_sources import ASTRA_KEY, DEFAULT_PAIRS, bundled_manifests
 import asyncio
 from contextlib import asynccontextmanager
 import copy
@@ -10,6 +10,7 @@ from pathlib import Path
 import tempfile
 import threading
 import time
+import traceback
 import uuid
 from typing import Literal
 
@@ -17,13 +18,15 @@ from fastapi import FastAPI, Header, HTTPException, Query, Request, WebSocket, W
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, StrictFloat
+from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.background import BackgroundTask
 
 from .paths import data_path
-from .engine import DT, Match, arena_map, SLOT_IDS, RULES_PROFILE, STATIC_FRAME_KEYS, _config as rules_config
+from .engine import DT, Match, arena_map, SLOT_IDS, RULES_PROFILE, STATIC_FRAME_KEYS
+from .health import health_info
 from .runner import Battle
+from .diagnostics import log_payload, normalize_log, replay_logs
 from .store import Store
 from .strategy_names import canonical_key
 from .battle_settings import BattleSettings, normalize as normalize_settings
@@ -31,7 +34,7 @@ from .submissions import ROOT, guide_path, load_submission, save_submission
 from .worker import SOURCE_LIMIT
 from .training import TrainingService
 from .decks import prepare_decks
-from .models import robot_models,normalize_team_lineup,mirrored_lineups,DEFAULT_TEAM_LINEUP
+from .models import robot_models,normalize_team_lineup,mirrored_lineups,DEFAULT_TEAM_LINEUP,lineup_deployments
 from . import __version__
 from .robot_presets import preset_metadata
 from .showcase import PROFILE_FILE, SHOWCASE_FILE, load_profile, load_showcase, validate_profile
@@ -41,23 +44,24 @@ from .video_export import JOB_PATTERN, MAX_VIDEO_BYTES, VideoExporter, VideoExpo
 from .submissions import write_json, manifest_season
 from . import seasons as season_rules
 
-# The bundled baseline pair each season starts with when a request names no strategies.
-DEFAULT_PAIRS = {"2026": ("claude_opus55_xhigh_team", "claude_opus55_xhigh_hold"), "2027": ("gpt61_sol_max_2027", "gpt61_sol_max_2027")}
-
-# Pre-match broadcast (rule 6.4 self-check): opening, a title card per team, one camera shot per robot and a face-off.
-# frontend/src/intro.ts lays out the same segments, scaled to the duration the server announces. Every segment
-# must stay on screen for at least INTRO_MIN_CUT seconds, so the self-check clock grows instead of compressing.
-INTRO = {"open": 5.0, "team": 2.4, "faceoff": 4.5, "shot": 2.4, "shots": 28.8, "min_shot": 2.0, "min_cut": 2.0}
-
-
-def intro_seconds(robots):
-    shot = min(INTRO["shot"], max(INTRO["min_shot"], INTRO["shots"] / max(1, robots)))
-    return round(INTRO["open"] + 2 * INTRO["team"] + robots * shot + INTRO["faceoff"], 2)
+# Keep the entire opening theme at its natural rate (156.36 / 253.91 s).
+# The same floors in frontend/src/intro.ts also govern replays.
+INTRO = {"open": 10, "team": 8, "faceoff": 10, "min_shot": 5, "standard": 157, "deck": 255}
 
 
 def intro_minimum_seconds(robots):
-    """Shortest walk-on that still shows both cards, every chassis and the face-off for `min_cut`."""
-    return round((robots + 4) * INTRO["min_cut"], 2)
+    return INTRO["open"] + 2 * INTRO["team"] + robots * INTRO["min_shot"] + INTRO["faceoff"]
+
+
+def intro_seconds(robots, free=False):
+    return max(INTRO["deck" if free else "standard"], intro_minimum_seconds(robots))
+
+
+class PreviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    map: Literal["rmuc2027", "rmuc2026"]
+    red_lineup: dict[str, StrictInt] = Field(max_length=6)
+    blue_lineup: dict[str, StrictInt] = Field(max_length=6)
 
 
 class StartRequest(BaseModel):
@@ -116,6 +120,10 @@ class ControlRequest(BaseModel):
     speed: float = 1
     # `extend_prematch`: seconds of extra self-check time, so the lineup intro is never compressed.
     seconds: float = Field(default=0.0, ge=0, le=30)
+    # Absolute rather than additive so a delayed/retried request cannot
+    # stretch the walk-on twice or change the next match.
+    intro_duration: float | None = Field(default=None, gt=0, le=1800)
+    match_id: str | None = None
 
 
 class PlayerRequest(BaseModel):
@@ -211,6 +219,25 @@ class PracticeRequest(BaseModel):
     swap_sides: bool = False
 
 
+class LiveClock:
+    """Pace fixed simulation steps without accumulating sleep jitter or replaying wall-clock stalls."""
+
+    def __init__(self):
+        self.period = None
+        self.due = 0.0
+
+    def begin(self, now, speed):
+        period = DT / speed
+        if period != self.period:
+            self.period, self.due = period, now
+        # Compensate a little for timer granularity. After a suspension or
+        # long render stall never run a string of unpaced catch-up ticks.
+        self.due = max(self.due, now - period * .25) + period
+        # Acceleration is best effort. A 15 ms container round-trip is fine
+        # at 1x and must not starve every decision when 8x asks for 6 ms.
+        return max(period, DT)
+
+
 class ArenaService:
     def __init__(self, sandbox="docker", submission_root=None, data_root=None, test_mode=False, workspace_registry=None):
         self.sandbox = sandbox
@@ -228,6 +255,8 @@ class ArenaService:
         if len(self.referee_token)<32:
             raise ValueError("Invalid organizer referee token")
         self.lock = threading.RLock()
+        self._wake = threading.Event()
+        self._raw_frame = None
         self.battle, self.thread, self.error = None, None, None
         self.speed, self.paused, self.stopping, self.revision = 1, False, False, 0
         with Match(duration=420, map_name=season_rules.map_of(season_rules.DEFAULT_SEASON)) as match:
@@ -252,9 +281,10 @@ class ArenaService:
         # below `min_cut` per segment, so its clock is stretched instead of its cards being cut short.
         self.prematch_extra = 0.0
 
-    def _publish(self, frame):
+    def _publish(self, frame, raw=None):
         """Keep the full frame for HTTP clients and the slim one for the snapshot stream."""
         self.frame = frame
+        self._raw_frame = raw
         self.public_frame = {key: value for key, value in frame.items() if key not in STATIC_FRAME_KEYS}
         self.static_frame = {key: frame[key] for key in STATIC_FRAME_KEYS if key in frame}
         return frame
@@ -264,7 +294,8 @@ class ArenaService:
         profiles = {season_rules.rules_profile(season)} if season else set(season_rules.profiles())
         bundled = {p.parent.name: p for p in bundled_manifests()}
         remote = {canonical_key(p.parent.name): p for p in self.strategy_library.paths()}
-        paths = [(p, "remote" if key in remote else "bundled") for key, p in (bundled | remote).items()]
+        paths = [(p, "bundled") for key, p in bundled.items() if key not in remote or key == ASTRA_KEY]
+        paths += [(p, "remote") for p in remote.values()]
         if self.submission_root.exists():
             paths += [(p, "local") for p in self.submission_root.glob("*/manifest.json")]
         choices = {}
@@ -279,7 +310,7 @@ class ArenaService:
                 if manifest["mode"] in modes and manifest.get("api_version")==3 and manifest.get("rules_profile") in profiles:
                     key = canonical_key(manifest_path.parent.name)
                     if key in choices:
-                        key = "submission-" + key
+                        key = ("remote-" if source == "remote" else "submission-") + key
                     strategy_season = manifest_season(manifest)
                     choices[key] = {"name": canonical_key(manifest_path.parent.name), "mode": manifest["mode"],
                                     "version": manifest["version"], "path": manifest_path.parent, "season": strategy_season, "source": source}
@@ -312,32 +343,52 @@ class ArenaService:
             team, slot = next(reversed(battle.manual))
         return {"team": team, "slot": int(slot)}
 
-    def state(self, since=-1, slim=False):
+    def state(self, since=-1, slim=False, known_revision=None):
         with self.lock:
             strategy_version = self.strategy_library.status()["version"]
             if strategy_version != self.strategy_version:
                 self.strategy_version = strategy_version
                 self.revision += 1
+            if known_revision == self.revision:
+                return None
             events = []
             if self.battle:
-                events = self.battle.frames.events_since(since)
+                events = self.battle.frames.events_since(since, through=self.frame["tick"])
             # Published frames and their events are never mutated, so they are shared rather
             # than copied on every websocket poll. `slim` leaves the static half of the frame out:
             # the snapshot stream delivers it once per match.
             return {"frame": self.public_frame if slim else self.frame, "revision": self.revision, "paused": self.paused,
                     "speed": self.speed, "error": self.error, "metadata": self.metadata, "sandbox": self.sandbox,
                     "match_id": self.match_id, "events": events, "player": self.pilot(),
+                    "diagnostics": [{k: v for k, v in d.items() if k != "logs"} for d in self.battle.diagnostics] if self.battle else [],
                     "busy": self.busy, "prematch": copy.copy(self.prematch), "strategy_version": strategy_version}
 
-    def preview(self, map_name):
-        """The empty arena of `map_name`: shown once a finished match has been left behind."""
+    def snapshot_text(self, state):
+        """Reuse the Rust step's compact JSON when no Python events were appended."""
         with self.lock:
-            frame = self.previews.get(map_name)
+            raw = self._raw_frame if state["frame"] is self.public_frame else None
+        if raw is None:
+            return json.dumps({"type": "snapshot", "state": state}, ensure_ascii=False, separators=(",", ":"))
+        header = json.dumps({k: v for k, v in state.items() if k != "frame"},
+                            ensure_ascii=False, separators=(",", ":"))
+        return '{"type":"snapshot","state":' + header[:-1] + ',"frame":' + raw.decode("utf-8") + '}}'
+
+    def preview(self, map_name, teams=None):
+        """Build an idle arena using the exact per-side hardware of a standard match."""
+        key, lineups = map_name, None
+        if teams is not None:
+            season = season_rules.season_of_map(map_name)
+            lineups = {team: lineup_deployments(teams[team], season) for team in ("red", "blue")}
+            key = (map_name, *(tuple(unit["model"] for unit in side) for side in lineups.values()))
+        with self.lock:
+            frame = self.previews.get(key)
         if frame is None:
-            with Match(duration=420, map_name=map_name) as match:
+            with Match(duration=420, map_name=map_name, lineups=lineups) as match:
                 frame = match.snapshot()
             with self.lock:
-                self.previews[map_name] = frame
+                self.previews[key] = frame
+                if len(self.previews) > 12:
+                    self.previews.pop(next(k for k in self.previews if isinstance(k, tuple)))
         return frame
 
     def static_state(self):
@@ -433,6 +484,7 @@ class ArenaService:
             return self.match_id
 
     def _run(self, match_id, red, blue, args, decks=None, free_team_strategies=None, skins=None, team_lineups=None):
+        battle = None
         try:
             with Battle(red,blue,args.seed,args.duration,args.map,self.sandbox,decks=decks,team_lineup=args.team_lineup,team_lineups=team_lineups,free_team_strategies=free_team_strategies,battle_settings=args.battle_settings) as battle:
                 battle.metadata["match_id"] = match_id
@@ -443,27 +495,31 @@ class ArenaService:
                     self.battle, self.metadata = battle, battle.metadata
                 self.store.running(match_id,battle.metadata)
                 self._prematch()
+                clock = LiveClock()
                 while battle.match.status != "finished":
                     with self.lock:
                         # A newer match may have replaced this one; a stale thread must not keep
                         # stepping or read the new match's pause/stop flags as its own.
                         if self.stopping or self.match_id != match_id:
                             break
+                        self._wake.clear()
                         paused,speed = self.paused,self.speed
                     if paused:
-                        time.sleep(.03)
+                        clock = LiveClock()
+                        self._wake.wait(.25)
                         continue
-                    started = time.monotonic()
                     # Step outside the lock: a policy decision may take up to 200 ms and must not
                     # delay a pilot's control request. Publishing the frame stays atomic.
-                    # `budget` keeps the match clock honest when an agent overruns: the team keeps its
-                    # previous command for this tick instead of holding the whole field still.
-                    frame = battle.step(budget=DT/max(.1,speed))
+                    # A missed decision only coasts the affected chassis; it
+                    # cannot request another volley or block the whole field.
+                    frame = battle.step(budget=clock.begin(time.monotonic(), speed))
                     with self.lock:
                         if self.match_id == match_id:
-                            self._publish(frame)
+                            self._publish(frame, battle.raw_frame)
                         self.revision += 1
-                    time.sleep(max(0,DT/speed-(time.monotonic()-started)))
+                    delay = clock.due - time.monotonic()
+                    if delay > 0 and battle.match.status != "finished":
+                        self._wake.wait(delay)
                 if self.stopping and battle.match.status != "finished":
                     battle.match.finish(None,"stopped")
                     with self.lock:
@@ -472,13 +528,20 @@ class ArenaService:
                             battle.frames[-1] = self.frame
                         self.revision += 1
                 replay_path = self.store.directory / "replays" / f"{match_id}.json"
+                battle.finish_diagnostics()
                 battle.save(replay_path)
                 self.store.finish(match_id,battle.result(),replay_path)
+                self.store.save_logs(match_id, self.match_logs(match_id, battle))
         except Exception as exc:
+            failure = {"type": "match_error", "tick": self.frame["tick"], "time": self.frame["time"],
+                       "message": str(exc), "logs": [traceback.format_exc()]}
             with self.lock:
                 self.error = str(exc)
                 self.revision += 1
             self.store.finish(match_id,{},error=str(exc))
+            payload = self.match_logs(match_id, battle)
+            payload["entries"].append(failure)
+            self.store.save_logs(match_id, payload)
         finally:
             with self.lock:
                 # Only the thread that still owns the arena may publish into it; a stale match
@@ -488,8 +551,35 @@ class ArenaService:
                     self.prematch = None
                 self.revision += 1
 
+    def match_logs(self, match_id, battle=None):
+        record = self.store.match(match_id)
+        if record is None:
+            raise ValueError("Unknown match")
+        if battle is None:
+            cached = self.store.logs(match_id)
+            if cached is not None and record["status"] not in ("initializing", "running"):
+                return normalize_log(cached)
+            with self.lock:
+                battle = self.battle if self.match_id == match_id else None
+        if battle is not None:
+            with battle.frames.lock:
+                events = [event for batch in battle.frames.events for event in batch][-20000:]
+            return log_payload(record, events, list(battle.diagnostics),
+                               [(team, slots, policy.recent_output()) for team, slots, policy in battle.policies],
+                               tick=battle.match.tick)
+        cached = self.store.logs(match_id)
+        if cached is not None:
+            return normalize_log(cached)
+        path = self.store.replay_path(match_id)
+        if path and path.is_file():
+            payload = replay_logs(path, record)
+            self.store.save_logs(match_id, payload)
+            return payload
+        # Initialization failures and interrupted games may have no replay at all.
+        return log_payload(record, [], [])
+
     def _prematch(self):
-        """Hold the initial frame through self-check and countdown; honours pause, speed, stop and skip.
+        """Hold the initial frame through self-check and countdown; honours pause, stop and skip.
 
         Only the self-check walk-on can be skipped: the 5-4-3-2-1 countdown always runs in full, because
         the match clock and the starting BGM are both cued off it.
@@ -500,7 +590,7 @@ class ArenaService:
         for stage, seconds in self.prematch_stages:
             if seconds is None:
                 with self.lock:
-                    seconds = intro_seconds(len(self.frame["robots"]))
+                    seconds = intro_seconds(len(self.frame["robots"]), (self.metadata or {}).get("match_mode") == "deck")
             with self.lock:
                 # A skip asked for during the walk-on must not bleed into the countdown.
                 if stage != "self_check":
@@ -513,7 +603,8 @@ class ArenaService:
                         break
                     now = time.monotonic()
                     if not self.paused:
-                        left -= (now - last) * self.speed
+                        # Speed changes apply once the referee starts the game.
+                        left -= now - last
                     last = now
                     # An extension grows the clock and the announced length by the same amount, so the
                     # client's "time already spent" stays put and only the window for the intro grows.
@@ -559,6 +650,7 @@ class ArenaService:
     def control(self, data):
         args = ControlRequest.model_validate(data)
         with self.lock:
+            old_speed = self.speed
             if args.command == "pause":
                 self.paused = not self.paused
             elif args.command == "stop":
@@ -578,7 +670,14 @@ class ArenaService:
                 # short, the self-check clock is stretched — the countdown simply starts later.
                 if not self.prematch or self.prematch["stage"] != "self_check":
                     raise ValueError("赛前自检已结束")
-                self.prematch_extra = min(120.0, self.prematch_extra + args.seconds)
+                if args.intro_duration is not None:
+                    if not args.match_id or args.match_id != self.match_id:
+                        raise ValueError("比赛已切换")
+                    self.prematch_extra = max(self.prematch_extra, args.intro_duration - self.prematch["duration"])
+                else:
+                    self.prematch_extra += min(args.seconds, max(0, 120.0 - self.prematch_extra))
+            if args.command in ("pause", "stop") or old_speed != self.speed:
+                self._wake.set()
             self.revision += 1
 
     def player_control(self, data):
@@ -593,10 +692,12 @@ class ArenaService:
             if battle.match.status == "finished":
                 raise ValueError("比赛已结束，请重新开始对局")
             battle.set_manual(args.team, args.slot, args.action, args.assist)
-            # A pilot needs the real-time tick rate, not a sped-up replay of their own inputs.
+            # The next simulation tick publishes the result. Sending an extra snapshot on
+            # each mouse event would reset interpolation halfway through the current tick.
             if args.action is not None and self.speed != 1:
                 self.speed = 1
-            self.revision += 1
+                self._wake.set()
+                self.revision += 1
             return self.pilot()
 
     def strategies(self):
@@ -619,24 +720,29 @@ class ArenaService:
 
     def shutdown(self):
         self.stopping = True
+        self._wake.set()
         self.strategy_library.shutdown()
         if self.thread:
             self.thread.join(timeout=30)
 
 
 def create_app(sandbox="docker",submission_root=None,data_root=None,test_mode=False,workspace_registry=None):
+    from .online import OnlineHub, mount_online
+    hub = OnlineHub(capacity=2)
     service = ArenaService(sandbox,submission_root,data_root,test_mode,workspace_registry)
     training = TrainingService(service.store.directory/"practice",workspace_registry,service.submission_root,sandbox,service.strategy_library)
     @asynccontextmanager
     async def lifespan(app):
         service.strategy_library.start()
         yield
+        await hub.close()
         await asyncio.to_thread(service.shutdown)
         await asyncio.to_thread(training.shutdown)
     app = FastAPI(title="RMUC Arena",version=__version__,lifespan=lifespan)
     @app.get("/api/desktop/health")
     def desktop_health():
         return {"application": "arena-1", "instance": os.environ.get("RMUC_DESKTOP_INSTANCE", ""), "engine": "rust"}
+    mount_online(app, hub)
     app.state.arena = service
     app.state.training = training
     video_exporter = VideoExporter(service.store.directory / "video-exports")
@@ -668,25 +774,7 @@ def create_app(sandbox="docker",submission_root=None,data_root=None,test_mode=Fa
 
     @app.get("/api/health")
     def health():
-        default=season_rules.DEFAULT_SEASON
-        # Ammunition prices per season, so the cockpit can price an order before sending it.
-        economy={}
-        # Heat each round adds, so the cockpit can stop firing before the barrel crosses its limit.
-        heat={}
-        for season in season_rules.seasons():
-            profile="rulebook_2027" if season=="2027" else "rulebook"
-            ammo=rules_config.get(profile,{}).get("economy",{}).get("ammo",{})
-            economy[season]={kind:{"local":{"batch":rule.get("local_batch",0),"cost":rule.get("local_cost",0),"cap":rule.get("team_purchase_cap",0)},
-                                    "remote":{"batch":rule.get("remote_batch",0),"cost":rule.get("remote_cost",0),"cap":rule.get("team_purchase_cap",0)}}
-                             for kind,rule in ammo.items()}
-            projectiles=rules_config.get(profile,{}).get("projectiles",{})
-            heat[season]={kind:rule.get("heat_per_shot",0) for kind,rule in projectiles.items() if isinstance(rule,dict)}
-        return {"version":__version__,"rules":season_rules.rules_profile(default),"season":default,"roster":list(season_rules.slots(default)),
-                "team_size":len(season_rules.slots(default)),"seasons":season_rules.summary(),"duration":420,"engine":service.frame["engine"],
-                "simulation_hz":20,"policy_hz":10,"transport":"websocket","sandbox":sandbox,
-                # Level spans, so a first-person HUD can draw the experience bar from the rules.
-                "experience":{"thresholds":rules_config["rulebook"]["experience"]["thresholds"]},
-                "economy":economy,"heat":heat}
+        return health_info(sandbox)
 
     @app.get("/api/video-export")
     def video_export_capabilities():
@@ -937,6 +1025,13 @@ def create_app(sandbox="docker",submission_root=None,data_root=None,test_mode=Fa
     def arena_preview(map: Literal["rmuc2027", "rmuc2026"] = "rmuc2027"):
         return {"frame": service.preview(map)}
 
+    @app.post("/api/arena-preview")
+    def lineup_preview(data: PreviewRequest):
+        try:
+            return {"frame": service.preview(data.map, {"red":data.red_lineup, "blue":data.blue_lineup})}
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
     @app.get("/api/maps")
     def maps():
         return {name:arena_map(name) for name in (season_rules.map_of(s) for s in season_rules.seasons())}
@@ -992,11 +1087,12 @@ def create_app(sandbox="docker",submission_root=None,data_root=None,test_mode=Fa
         # `match_id` is None before the first match starts, so the initial sentinel must be
         # something else or the idle arena never receives its static frame.
         revision,since,match_id=-1,-1,object()
+        poll=.025
         last_send=time.monotonic()
         try:
             while True:
-                current=await asyncio.to_thread(service.state,since,True)
-                if current["match_id"]!=match_id:
+                current=await asyncio.to_thread(service.state,since,True,revision)
+                if current is not None and current["match_id"]!=match_id:
                     match_id=current["match_id"]
                     since=-1
                     current=await asyncio.to_thread(service.state,since,True)
@@ -1007,10 +1103,11 @@ def create_app(sandbox="docker",submission_root=None,data_root=None,test_mode=Fa
                     if static["frame"]:
                         await websocket.send_json({"type":"static","state":static})
                         current=await asyncio.to_thread(service.state,since,True)
-                if current["revision"]!=revision:
-                    await websocket.send_json({"type":"snapshot","state":current})
+                if current is not None:
+                    await websocket.send_text(service.snapshot_text(current))
                     revision=current["revision"]
                     since=current["frame"]["tick"]
+                    poll=.008 if current.get("player") else .025
                     last_send=time.monotonic()
                 elif time.monotonic()-last_send>10:
                     await websocket.send_json({"type":"heartbeat"})
@@ -1021,7 +1118,7 @@ def create_app(sandbox="docker",submission_root=None,data_root=None,test_mode=Fa
                 # is driving, poll at 8 ms; spectators keep the cheaper 25 ms cadence, which is plenty
                 # for a broadcast and keeps a large fan-out cheap.
                 try:
-                    await asyncio.wait_for(websocket.receive_text(),timeout=.008 if current.get("player") else .025)
+                    await asyncio.wait_for(websocket.receive_text(),timeout=poll)
                 except asyncio.TimeoutError:
                     pass
         except (WebSocketDisconnect,RuntimeError,ConnectionError):
@@ -1037,6 +1134,15 @@ def create_app(sandbox="docker",submission_root=None,data_root=None,test_mode=Fa
         if not value:
             raise HTTPException(404,"Unknown match")
         return value
+
+    @app.get("/api/matches/{match_id}/logs")
+    def match_logs(match_id: str):
+        try:
+            return service.match_logs(match_id)
+        except ValueError as exc:
+            if not service.store.match(match_id):
+                raise HTTPException(404, "Unknown match") from exc
+            raise HTTPException(422, f"无法读取比赛日志：{exc}") from exc
 
     @app.delete("/api/matches/{match_id}")
     def delete_match(match_id:str):
@@ -1155,6 +1261,13 @@ def create_app(sandbox="docker",submission_root=None,data_root=None,test_mode=Fa
 
     assets=ROOT/"frontend/dist"
     if assets.exists():
+        # Invitations use /online#room=… on the desktop server as well.
+        # The frontend chooses the lobby from the path and reads the fragment.
+        @app.get("/online")
+        @app.get("/online/")
+        def online_page():
+            return FileResponse(assets / "index.html", headers={"Cache-Control":"no-cache","Referrer-Policy":"no-referrer"})
+
         app.mount("/",StaticFiles(directory=assets,html=True),name="frontend")
     return app
 

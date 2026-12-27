@@ -5,9 +5,15 @@ edition = "2021"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["arbitrary_precision", "float_roundtrip"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
 sha2 = "0.10"
 rapier3d = { package = "rapier3d-f64", version = "=0.26.1", features = ["enhanced-determinism", "serde-serialize"] }
+
+# Native replay files round-trip the original textual numbers. The web
+# engine handles already parsed values and must avoid decimal-string storage
+# for the many numeric lookups in each rigid-body substep.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+serde_json = { version = "1", features = ["arbitrary_precision"] }
 
 [profile.release]
 lto = true

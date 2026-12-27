@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {ArrowLeft,Ban,Battery,Bot,Check,ChevronRight,Copy,Crosshair,Download,Gauge,Hammer,LockKeyhole,Rocket,Shield,ShieldCheck,Timer,Wrench,X,Zap} from 'lucide-react';
 import {ROLE_NAMES,SEASON_LABELS,SEASON_SLOTS,type Role,type RobotHardware,type Season,type TeamLineup} from './types';
 import {RobotPreview} from './RobotPreview';
+import {useRobotEnvelope,millimetres} from './useRobotEnvelope';
 import './teamLineup.css';
 
 export const DEFAULT_LINEUP:TeamLineup={1:1,2:2,3:3,4:4,6:6,7:7};
@@ -39,6 +40,7 @@ interface Briefing {team_lineup:TeamLineup;task:{zh:string;en:string};guides:{zh
 interface Workspace {workspace:string;task_file:string;deadline_utc:string;team_lineup:TeamLineup}
 
 function ModelDetails({model,peers,season}:{model:RobotHardware;peers:RobotHardware[];season:Season}){
+  const report=useRobotEnvelope(model);
   const stats=model.initial_stats_by_season?.[season]??model.initial_stats;
   const meters=[{name:'参考速度',value:model.speed_reference_mps,max:Math.max(...peers.map(m=>m.speed_reference_mps)),unit:'m/s'},
     {name:'电池容量',value:model.battery_wh,max:Math.max(...peers.map(m=>m.battery_wh)),unit:'Wh'}];
@@ -53,7 +55,7 @@ function ModelDetails({model,peers,season}:{model:RobotHardware;peers:RobotHardw
     </div>
     <div className="hangar-meters">{meters.map(m=><div key={m.name}><div><span>{m.name}</span><b>{m.value.toFixed(m.unit==='m/s'?1:0)} <small>{m.unit}</small></b></div><span className="hangar-meter"><i style={{width:`${m.value/m.max*100}%`}}/></span></div>)}</div>
     <div className="hangar-feature-list">{features(model).map(f=><div key={f.name}><Check size={13}/><div><strong>{f.name}</strong><p>{f.detail}</p></div></div>)}</div>
-    <div className="hangar-footprint"><span>收纳尺寸</span><b>{model.stowed_m.map(v=>Math.round(v*1000)).join(' × ')} <small>mm</small></b></div>
+    <div className="hangar-footprint"><span>{report?'模型收纳':'设计收纳'}</span><b>{millimetres(report?.stowed_mesh_m??model.stowed_m)} <small>mm</small></b></div>
     <p className="hangar-stats-note">条形按同兵种型号比较。速度为控制参考值；初始性能可在规则允许的准备阶段改选。</p>
   </aside>;
 }

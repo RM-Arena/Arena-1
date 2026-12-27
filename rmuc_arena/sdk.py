@@ -256,10 +256,13 @@ def _aim_target(robot,target):
         size=target['chassis_size_m'];q=target['quaternion'];best=None
         for face in range(4):
             angle=face*math.pi/2;nx,ny=math.cos(angle),math.sin(angle)
-            distance_=(size[0] if face%2==0 else size[1])/2-.032
+            mount=target.get('armor_mount_offset_m',0)
+            if face%2:mount=target.get('armor_side_mount_offset_m',mount)
+            skin=target.get('armor_hit_face_offset_m',0)
+            distance_=size[face%2]/2-target.get('armor_inset_m',.032)+mount+math.cos(math.pi/12)*skin
             height=target.get('armor_center_z_m',.265)
             if face%2:height=target.get('armor_side_center_z_m',height)
-            offset=_rotate(q,(nx*distance_,ny*distance_,height))
+            offset=_rotate(q,(nx*distance_,ny*distance_,height+math.sin(math.pi/12)*skin))
             point=(target['x']+offset[0],target['y']+offset[1],target.get('z',0)+offset[2])
             normal=_rotate(q,(nx*math.cos(math.pi/12),ny*math.cos(math.pi/12),math.sin(math.pi/12)))
             difference=(robot['x']-point[0],robot['y']-point[1],robot.get('z',0)+robot.get('muzzle_height_m',.45)-point[2])

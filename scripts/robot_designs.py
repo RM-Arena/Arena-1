@@ -50,6 +50,57 @@ LEG_SAG = .07
 LEG_DAMPING = (220, 300)
 
 
+def fit_competition_modules(designs):
+    """Installed robot geometry. Distances are measured along the chassis axes.
+    Legged flank carriers slide out once during setup and latch before play.
+    Cards retain the same drive, track, ballistic velocity and hit-face sizes.
+    """
+    for m in designs.values():
+        role=m['role']
+        if role=='aerial':
+            if not m.get('drone'):
+                m.update(guard_center_z_m=.432, landing_skid_half_track_m=.294)
+            if m.get('drone'):
+                m['dock_pad_m']=.141
+                m['drone'].update(height_m=round(.012+.28*m['drone']['size_m'],6),
+                                  auto_stop_on_signal_loss=True, nav_light='7 x XL-3528SURUBC, centre + 6, 22 mm envelope',
+                                  nav_led_count=7, nav_circle_diameter_m=.022,
+                                  nav_center_led=True, nav_continuous_dc=True, guard_hole_m=.010)
+            continue
+        if m['slot']==103:
+            # The legacy hero uses a wider tyre and the large plates.
+            m.update(armor_side_mount_offset_m=.235, inspection_side_travel_m=.085,
+                     stowed_m=[.74,.78,.78])
+        if role not in ('infantry','heavy','sentry'):continue
+        legged=m['chassis_type']=='wheel_legged'
+        short=m['slot'] in (7,301,2732)
+        # Figure 3-24. A stationary plate outside the complete lateral sweep
+        # makes the side light strips readable even with the legs fully tucked.
+        front=.248 if legged else .261
+        side=.365 if legged else .261
+        m['armor_mount_offset_m']=round(front-m['chassis_size_m'][0]/2+m['armor_inset_m'],6)
+        m['armor_side_mount_offset_m']=round(side-m['chassis_size_m'][1]/2+m['armor_inset_m'],6)
+        m['stowed_m']=[.60,.60,.60]
+        if legged:
+            m['armor_center_z_m']=.252
+            m['armor_side_center_z_m']=.215 if m.get('leg_type')=='serial' else .252
+            m['inspection_side_travel_m']=.102
+            m['extended_m']=[.76,.80,.80]
+        if short:
+            # S141: the feeder, discharge tube and sensor remain on one rigid
+            # cradle and descend together through the chassis aperture.
+            m['muzzle_reach_m']=.144
+            m['armor_center_z_m']=.126
+            if m.get('transform_allowed'): m['folded_muzzle_z_m']=.184
+        m['speed_module_fixed']=True
+        if role=='heavy':
+            m['extended_m']=[1.2,1.2,1.10]
+        else:
+            m['referee_modules']=['main_controller','power_management','light_bar','small_armor_x4',
+                'speed_17mm','video_transmitter','field_interaction','positioning','uv_charger','supercap_manager']
+    return designs
+
+
 def make_designs():
     rows=[
       (1,'hero','H42 重型英雄','远程支援',29.8,4.21,[.74,.70,.76],[1.08,1.08,1.12],[.64,.60,.21],.235,.53,.53,.09,3.6,1.10,240,24,'ranged','hp','cooling',.60,.38,.32),
@@ -118,8 +169,8 @@ def make_designs():
           joints=['slew','lift','reach','wrist_yaw','wrist_pitch','wrist_roll','grip'],
           base_m=[0,0,.245],shoulder_rest_z_m=.30,tool_length_m=.15,jaw_travel_m=.032,
           limits=[[-2.97,2.97],[0,.50],[.22,.70],[-1.75,1.75],[-1.66,1.75],[-3.14159,3.14159],[0,1]],
-          rates=[2.4,.6,.7,3.0,3.0,4.0,4.0],stowed=[0,0,.22,0,-1.5708,0,0],
-          boom_tail_m=.12,mast_half_size_m=[.05,.05,.16],
+          rates=[2.4,.6,.7,3.0,3.0,4.0,4.0],stowed=[0,.10,.22,0,-1.5708,0,0],
+          boom_tail_m=.06,mast_half_size_m=[.05,.05,.16],
           grip_force_max_n=320,grasp_tolerance_m=.05,rescue_upright_cos=.93,
           source_status='chosen lift/boom/wrist hardware inside the 600 mm stowed and 1200x1200x1100 mm extended envelopes')
     add_variants(result)
@@ -134,7 +185,7 @@ def make_designs():
         design['capabilities']={'deployment':design['deploy_allowed'],'transformation':design['transform_allowed'],
             'jump':design['chassis_type']=='wheel_legged','self_righting':design.get('leg_type')=='serial','tunnel':design.get('folded_height_m',1)>0 and design.get('folded_height_m',1)<=.25,
             'arms':design['arm_count'],'drive':design['chassis_type']}
-    return result
+    return fit_competition_modules(result)
 
 
 def add_variants(designs):

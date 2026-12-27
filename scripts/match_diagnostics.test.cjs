@@ -1,6 +1,19 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript');
 const scope={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync('frontend/src/matchDiagnostics.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,scope);
-const {isCleanFinish,matchStatus,matchEventKey,policyErrorText}=scope.exports;
+const {isCleanFinish,matchStatus,matchEventKey,policyErrorText,runtimeIssues,logLevel,cleanLogEntries}=scope.exports;
+
+test('rolling snapshots keep separate decisions and new traceback lines without changing the source',()=>{
+ const message='decision exceeded deadline';
+ const event={type:'policy_error',team:'red',tick:100,requested_tick:96,message,logs:['trace','trace',message]};
+ const next={...event,requested_tick:98,logs:[...event.logs,'new line',message]};
+ const source=[event,{...event},next,{...event,team:'blue'}];
+ const cleaned=cleanLogEntries(source);
+ assert.deepEqual(Array.from(cleaned,e=>[e.team,e.requested_tick,e.logs]),[
+   ['red',96,['trace','trace']],['red',98,['new line']],['blue',96,['trace','trace']]
+ ]);
+ assert.deepEqual(cleanLogEntries(cleaned),cleaned);
+ assert.deepEqual(event.logs,['trace','trace',message]);
+});
 
 test('finished legacy records with policy errors are abnormal and excluded from normal finishes',()=>{
  const bad={status:'finished',result:{policy_errors:2}},good={status:'finished',result:{policy_errors:0}};
@@ -27,4 +40,44 @@ test('timeout messages distinguish a skipped decision, repeated failure and lega
  assert.match(policyErrorText({...base,disabled:true,consecutive_timeouts:3}),/已停用.*连续 3 次决策超时/);
  assert.match(policyErrorText({...base,team:'blue'}),/蓝方全队策略已停用.*决策超时/);
  assert.match(policyErrorText({...base,slots:[3],message:'broken',disabled:true}),/红方3 号策略已停用：broken/);
+});
+
+test('lag warnings remain a clean finish and are presented separately from errors',()=>{
+ const record={status:'finished',result:{policy_errors:0,policy_lags:2,runtime_warnings:1}};
+ assert.equal(isCleanFinish(record),true);
+ assert.equal(matchStatus(record).label,'完成 · 有提醒');
+ assert.match(matchStatus(record).detail,/3 条/);
+ assert.equal(logLevel({type:'policy_lag'}),'warning');
+ assert.equal(logLevel({type:'policy_error'}),'error');
+});
+
+test('replay notices obey playback time, clear recovered symptoms and retain disabled policies',()=>{
+ const events=[{type:'runtime_warning',tick:200,time:10,robot:'red-3',kind:'tipped'},
+  {type:'runtime_recovered',tick:400,time:20,robot:'red-3',kind:'tipped'},
+  {type:'policy_lag',tick:500,time:25,team:'blue'},
+  {type:'policy_error',tick:600,time:30,team:'red',disabled:true}];
+ assert.equal(runtimeIssues(events,9).count,0);
+ assert.equal(runtimeIssues(events,10).active.length,1);
+ assert.equal(runtimeIssues(events,20).active.length,0);
+ assert.equal(runtimeIssues(events,26).active[0].type,'policy_lag');
+ const later=runtimeIssues(events,60);
+ assert.equal(later.active.length,1);assert.equal(later.active[0].type,'policy_error');
+ assert.equal(later.count,3);
+});
+
+test('quiet guards collapse to a log link while disabled policies stay visible',()=>{
+ const React=require('react'),{renderToStaticMarkup}=require('react-dom/server');
+ const view={exports:{},require:name=>name==='./matchDiagnostics'?scope.exports:name.startsWith('.')?{}:require(name)};
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync('frontend/src/MatchLogs.tsx','utf8'),{
+   compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}
+ }).outputText,view);
+ const warn={type:'runtime_warning',tick:600,time:30,robot:'blue-1',kind:'idle',message:'驻守中'};
+ const render=(time,event=warn)=>renderToStaticMarkup(React.createElement(view.exports.RuntimeNotice,{
+   time,events:[event],onLogs:()=>{}
+ }));
+ assert.equal(render(29),'');
+ assert.match(render(31),/驻守中/);
+ assert.doesNotMatch(render(160),/驻守中/);
+ assert.match(render(160),/查看日志/);
+ assert.match(render(160,{type:'policy_error',tick:600,team:'blue',disabled:true}),/已停用/);
 });

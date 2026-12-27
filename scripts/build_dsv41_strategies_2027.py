@@ -111,7 +111,7 @@ def sidecars(title, model=None):
 
 
 def outputs():
-    policy = (ROOT / 'scripts/dsv41_policy_2027.py').read_text()
+    policy = (ROOT / 'scripts/dsv41_policy_2027.py').read_text() + '\n\n' + (ROOT / 'scripts/ground_recovery_2027.py').read_text()
     with tempfile.TemporaryDirectory(prefix='dsv41-submissions-') as temporary:
         folder = Path(temporary)
 

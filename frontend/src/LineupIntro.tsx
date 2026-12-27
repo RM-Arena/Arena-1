@@ -9,7 +9,7 @@ import {PROVIDERS,agentLabel,providerOf,robotAgent,teamAgents,type RobotAgent} f
 import {introAt,introSchedule,type IntroCut} from './intro';
 import './intro.css';
 
-const CHASSIS:Record<string,string>={mecanum:'麦克纳姆轮',swerve:'舵轮',omni:'全向轮',wheel_legged:'双轮足',quadrotor:'多旋翼',legged:'串联腿'};
+const CHASSIS:Record<string,string>={mecanum:'麦克纳姆轮',swerve:'舵轮',omni:'全向轮',wheel_legged:'双轮足',quadrotor:'多旋翼',hangar:'固定机库',legged:'串联腿'};
 const CHECKS=['选手端连接','裁判系统模块','场地道具','机器人满血重置'];
 const record=(standings:Standing[],m:Metadata|null,team:TeamId)=>{const t=m?.teams[team];return t?standings.find(s=>s.name===t.name&&s.version===t.version):undefined;};
 const shownName=(m:Metadata|null,team:TeamId)=>teamName(m,team);
@@ -44,8 +44,9 @@ function RobotShot({frame,metadata,r,index,count,length,ranges,models}:{frame:Fr
     {label:'生命值',value:air?0:r.max_hp,max:ranges.hp,text:air?'空中支援':undefined},
     {label:'底盘功率',value:r.power_limit||stats?.power_w||0,max:ranges.power,unit:' W'},
     {label:'热量上限',value:r.max_heat||0,max:ranges.heat,text:r.max_heat?undefined:'无发射'},
-    {label:'单发伤害',value:stats?.damage||0,max:ranges.damage,text:stats?.damage?`${stats.damage} · ${stats.damage>=100?'42mm':'17mm'}`:'—'},
-    {label:'机动速度',value:hw?.speed_reference_mps||0,max:ranges.speed,unit:' m/s',digits:1},
+    {label:hw?.drone?'撞击伤害':'单发伤害',value:stats?.damage||0,max:ranges.damage,
+      text:hw?.drone?String(stats?.damage??'—'):stats?.damage?`${stats.damage} · ${r.role==='hero'||r.role==='heavy'?'42mm':'17mm'}`:'—'},
+    {label:hw?.drone?'单机速度':'机动速度',value:hw?.speed_reference_mps||0,max:ranges.speed,unit:' m/s',digits:1},
     {label:'整机质量',value:r.mass_kg||hw?.mass_kg||0,max:ranges.mass,unit:' kg',digits:1},
   ];
   return <div className={`li-shot ${r.team}`} style={{'--len':`${length}s`} as CSSProperties}>

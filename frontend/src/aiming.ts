@@ -30,14 +30,16 @@ export const shortest=(from:number,to:number)=>{const d=(to-from)%(Math.PI*2);re
 // boxes and terrain the renderer draws, so a plate behind a wall or a deck never locks.
 export function sightBlocked(arena:Arena,from:[number,number,number],to:[number,number,number]){
   const dx=to[0]-from[0],dy=to[1]-from[1],dz=to[2]-from[2];
+  const low=Math.min(from[2],to[2]),high=Math.max(from[2],to[2]);
   // Exact segment/box test for every barrier. Walking the ray in fixed steps could step over a
   // 0.15 m wall and report a plate behind it as visible.
   for(const w of arena.obstacles){
+    const bottom=w.bottom??0,top=bottom+(w.height??1);
+    if(bottom>high||top<low)continue;
     const a=w.rotation??0,c=Math.cos(a),s=Math.sin(a);
     const cx=w.x+w.w/2,cy=w.y+w.h/2;
     const ax=from[0]-cx,ay=from[1]-cy,bx=to[0]-cx,by=to[1]-cy;
     const x0=ax*c+ay*s,y0=-ax*s+ay*c,x1=bx*c+by*s,y1=-bx*s+by*c;
-    const bottom=w.bottom??0;
     let t0=0,t1=1;
     const slab=(p0:number,p1:number,lo:number,hi:number)=>{
       const d=p1-p0;
@@ -47,13 +49,18 @@ export function sightBlocked(arena:Arena,from:[number,number,number],to:[number,
       t0=Math.max(t0,near);t1=Math.min(t1,far);
       return t0<=t1;
     };
-    if(slab(x0,x1,-w.w/2,w.w/2)&&slab(y0,y1,-w.h/2,w.h/2)&&slab(from[2],to[2],bottom,bottom+(w.height??1)))return true;
+    if(slab(x0,x1,-w.w/2,w.w/2)&&slab(y0,y1,-w.h/2,w.h/2)&&slab(from[2],to[2],bottom,top))return true;
   }
+  // A plate checks eleven rays, each with up to 120 ground samples. Cull terrain once per
+  // segment, keeping the same edge tolerance and exact sample positions as terrainHeight.
+  const minX=Math.min(from[0],to[0]),maxX=Math.max(from[0],to[0]);
+  const minY=Math.min(from[1],to[1]),maxY=Math.max(from[1],to[1]);
+  const nearby=arena.terrain.filter(t=>maxX>=t.x-1e-8&&minX<=t.x+t.w+1e-8&&maxY>=t.y-1e-8&&minY<=t.y+t.h+1e-8);
   // Terrain has no simple box form, so sample it; the step is small enough for the 0.15 m rims.
   const length=Math.hypot(dx,dy,dz),steps=Math.max(1,Math.ceil(length/.1));
   for(let i=1;i<steps;i++){
     const t=i/steps,x=from[0]+dx*t,y=from[1]+dy*t,z=from[2]+dz*t;
-    if(terrainHeight(arena,x,y)>z+.12)return true;
+    if(terrainHeight(arena,x,y,nearby)>z+.12)return true;
   }
   return false;
 }
@@ -99,9 +106,11 @@ export function robotPlate(robot:Robot,eye:[number,number,number]){
   let best:{point:[number,number,number];normal:[number,number,number];score:number}|null=null;
   for(let face=0;face<4;face++){
     const angle=face*Math.PI/2,nx=Math.cos(angle),ny=Math.sin(angle);
-    const reach=(face%2===0?size[0]:size[1])/2-.032;
+    const mount=face%2?(robot.armor_side_mount_offset_m??robot.armor_mount_offset_m??0):(robot.armor_mount_offset_m??0);
+    const skin=robot.armor_hit_face_offset_m??0;
+    const reach=size[face%2]/2-(robot.armor_inset_m??.032)+mount+Math.cos(Math.PI/12)*skin;
     const height=face%2?(robot.armor_side_center_z_m??robot.armor_center_z_m??.3):(robot.armor_center_z_m??.3);
-    const offset=rotateVector(q,[nx*reach,ny*reach,height]);
+    const offset=rotateVector(q,[nx*reach,ny*reach,height+Math.sin(Math.PI/12)*skin]);
     const point:[number,number,number]=[robot.x+offset[0],robot.y+offset[1],(robot.z||0)+offset[2]];
     const normal=rotateVector(q,[nx*Math.cos(Math.PI/12),ny*Math.cos(Math.PI/12),Math.sin(Math.PI/12)]);
     const dx=eye[0]-point[0],dy=eye[1]-point[1],dz=eye[2]-point[2];
@@ -145,14 +154,13 @@ export function lockTarget(robot:Robot,robots:Robot[],arena:Arena,view:{yaw:numb
     const platePitch=Math.atan2(point[2]-eye[2],distance);
     const pitchOff=Math.abs(platePitch-view.pitch);
     if(yawOff>LOCK_YAW||pitchOff>LOCK_PITCH)return;
-    if(sightBlocked(arena,eye,point))return;
-    if(sightBlocked(arena,muzzle,point))return;
     // The true angular separation from the crosshair, so "nearest the reticle" means the same thing
     // for a plate straight ahead as for one near the edge of the lens.
     const cosine=Math.sin(view.pitch)*Math.sin(platePitch)
       +Math.cos(view.pitch)*Math.cos(platePitch)*Math.cos(shortest(view.yaw,Math.atan2(dy,dx)));
     const angle=Math.acos(Math.max(-1,Math.min(1,cosine)));
     if(angle>LOCK_ANGLE)return;
+    if(sightBlocked(arena,eye,point)||sightBlocked(arena,muzzle,point))return;
     hits.push({id,angle,distance,priority,exposure:normal?plateExposure(arena,eye,point,normal):1,side});
   };
   for(const other of robots){

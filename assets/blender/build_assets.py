@@ -61,6 +61,7 @@ def finish(obj, name, material, parent=None, bevel=0):
 
 
 def box(name, size, pos, material, parent=None, bevel=.025):
+    if BUILDING_ROBOT:return component_geometry(name,size,pos,material,parent,bevel)
     bpy.ops.mesh.primitive_cube_add(size=1, location=pos)
     o = bpy.context.object
     o.dimensions = size
@@ -69,6 +70,7 @@ def box(name, size, pos, material, parent=None, bevel=.025):
 
 
 def cyl(name, radius, depth, pos, material, parent=None, rotation=(0,0,0), vertices=20):
+    if BUILDING_ROBOT:return component_geometry(name,(radius,depth),pos,material,parent,.008,vertices,rotation)
     bpy.ops.mesh.primitive_cylinder_add(vertices=vertices, radius=radius, depth=depth, location=pos, rotation=rotation)
     return finish(bpy.context.object,name,material,parent,.008)
 
@@ -89,6 +91,7 @@ def beam(name,a,b,width,material,parent=None):
 
 # Per-asset steps that need the joined meshes (e.g. the 2027 map's ambient-occlusion bake) and exporter options.
 PRE_EXPORT={};EXPORT_OPTIONS={}
+BUILDING_ROBOT=False
 
 
 def export(name):
@@ -105,7 +108,9 @@ def export(name):
         bpy.ops.object.join()
         bpy.context.object.name=(parent.name if parent else 'Asset')+'_'+material_name
     if name in PRE_EXPORT:PRE_EXPORT[name]()
+    if BUILDING_ROBOT:bake_contact_shading(name)
     # Keep editable native sources as well as the runtime binary glTF assets.
+    bpy.context.preferences.filepaths.save_version=0
     bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE / (name+".blend")))
     bpy.ops.export_scene.gltf(filepath=str(OUT / (name+".glb")), export_format='GLB',
                               export_yup=True, export_apply=True, export_cameras=False,
@@ -274,15 +279,25 @@ def arena(name,arena):
 exec((SOURCE/'chapter4.py').read_text(),globals())
 exec((SOURCE/'robot_specs.py').read_text(),globals())
 exec((SOURCE/'season2027.py').read_text(),globals())
+exec((SOURCE/'referee_hardware.py').read_text(),globals())
+exec((SOURCE/'running_gear.py').read_text(),globals())
+exec((SOURCE/'robot_bodywork.py').read_text(),globals())
+exec((SOURCE/'robot_surfaces.py').read_text(),globals())
 # RMUC_ASSETS=legacy,robots,structures,map limits a development rebuild; default builds all.
 # RMUC_ASSETS=season2027 (or robots2027 / map2027) builds only the RMUC 2027 assets.
 import os
 PARTS=set(filter(None,os.environ.get('RMUC_ASSETS','legacy,robots,structures,map').split(',')))
 chapter4_materials()
+if PARTS & {'season2027', 'structures', 'base2027'}:
+    exec((SOURCE/'base2027.py').read_text(), globals())
+    chapter4_base_2027()
 if PARTS&{'season2027','robots2027','map2027'}:season2027_assets()
 if 'legacy' in PARTS:
     for role in CONFIG['specs']:robot(role)
-if 'robots' in PARTS:spec_robots()
+if 'robots' in PARTS:
+    BUILDING_ROBOT=True
+    spec_robots()
+    BUILDING_ROBOT=False
 if 'structures' in PARTS:
     chapter4_base()
     chapter4_outpost()

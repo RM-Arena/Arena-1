@@ -32,6 +32,40 @@ class ConstructionAuditTests(unittest.TestCase):
             with self.subTest(model=key):
                 self.assertEqual(COMPLIANCE.check_2027(self.model(key), self.limits), [])
 
+    def test_all_2027_categories_need_their_declared_judge_modules(self):
+        for model in [2712, 2732, 2772, 2761]:
+            for key in self.model(model)['referee_modules']:
+                design = self.model(model)
+                design['referee_modules'].remove(key)
+                with self.subTest(model=model, removed=key):
+                    self.assertIn('missing_modules', self.codes(design))
+
+    def test_removable_and_fixed_speed_sensors_are_rigid(self):
+        for model in [4, 301, 2713, 2771]:
+            design = self.model(model)
+            design['speed_module_fixed'] = False
+            self.assertIn('speed_module', self.codes(design))
+        design = self.model(2712)
+        design['launcher_capacitance_mf'] = 80.01
+        self.assertIn('launcher_capacitance', self.codes(design))
+        design = self.model(2732)
+        design['trigger_interval_s'] = .1001
+        self.assertIn('hardware_rate', self.codes(design))
+
+    def test_drone_guard_top_navigation_and_stop_receiver(self):
+        for key, value, code in [('guard_hole_m', .017, 'guard'), ('height_m', .151, 'envelope'),
+                                 ('nav_led_count', 6, 'navigation_lights'), ('nav_center_led', False, 'navigation_lights'),
+                                 ('nav_circle_diameter_m', .0241, 'navigation_lights'),
+                                 ('nav_continuous_dc', False, 'navigation_lights'),
+                                 ('emergency_stop_rc', False, 'rotor_stop'), ('auto_stop_on_signal_loss', False, 'rotor_stop')]:
+            design = self.model(2761)
+            design['drone'][key] = value
+            with self.subTest(field=key):
+                self.assertIn(code, self.codes(design))
+        design = self.model(2761)
+        design['dock_pad_m'] = .16
+        self.assertIn('hangar_seat', self.codes(design))
+
     def test_hangar_voltage_limit_and_missing_voltage(self):
         for value in (30.001, 99, float('nan'), None):
             design = self.model(2761)

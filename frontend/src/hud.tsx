@@ -7,6 +7,7 @@ import {baseProtected,outpostHolder} from './types';
 import {feedAlpha,robotWorld,screenFit,toWorld} from './world';
 import {mechanismProgress,type MechanismKind} from './mechanismProgress';
 import {LED_COLORS} from './teamMaterials';
+import {buybacks,BUYBACK_SECONDS} from './buyback';
 
 const quad=new THREE.PlaneGeometry(1,1),anchor=new THREE.Vector3();
 const PLATE_W=1.12,PLATE_H=.16,ASPECT=(PLATE_W/PLATE_H).toFixed(3),LABEL_H=.13;
@@ -95,7 +96,30 @@ function drawBuffs(ctx:CanvasRenderingContext2D,buffs:Buff[]){
 }
 function damp(s:BarState,hp:number,dt:number){if(s.hp<0)s.hp=s.trail=hp;if(hp<s.hp-.001){s.hold=.45;s.flash=1;}s.hp=hp;if(s.trail<=hp)s.trail=hp;else if((s.hold-=dt)<=0)s.trail=THREE.MathUtils.damp(s.trail,hp,7,dt);s.flash=Math.max(0,s.flash-dt*6);}
 
+function buybackBadge(team:TeamId,cost?:number){
+  const canvas=document.createElement('canvas');
+  canvas.width=432;canvas.height=108;
+  const ctx=canvas.getContext('2d')!;
+  ctx.fillStyle='#0a121cf5';ctx.fillRect(0,0,432,108);
+  ctx.strokeStyle='#ffcc63';ctx.lineWidth=6;ctx.strokeRect(3,3,426,102);
+  ctx.fillStyle=LED_COLORS[team];ctx.fillRect(6,6,14,96);
+  ctx.fillStyle='#ffe09c';ctx.font='900 69px '+FONT;ctx.textBaseline='middle';
+  const paid=cost!==undefined&&cost>0;
+  ctx.fillText('买活',paid?35:146,55);
+  if(paid){
+    ctx.fillStyle='#ffca53';ctx.beginPath();ctx.arc(216,54,25,0,2*Math.PI);ctx.fill();
+    ctx.fillStyle='#8e5414';ctx.fillRect(209,47,14,14);
+    ctx.fillStyle='#ffffff';ctx.font='800 62px '+FONT;
+    ctx.fillText('−'+cost,252,55,159);
+  }
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;
+  return texture;
+}
+
 export function RobotHud({id,team,feed,focus,onSelect}:{id:string;team:TeamId;feed:MutableRefObject<RenderFeed>;focus:boolean;onSelect:(id:string)=>void}){
+  const marker=useRef<THREE.Mesh>(null),badge=useMemo(()=>overlayMaterial(),[team]);
+  useEffect(()=>()=>{badge.map?.dispose();badge.dispose();},[badge]);
   const root=useRef<THREE.Group>(null),state=useRef<BarState>({hp:-1,trail:1,hold:0,flash:0}),ammoRef=useRef<THREE.Mesh>(null),buffRef=useRef<THREE.Mesh>(null),shown=useRef({text:'',at:0,buffs:''});
   useBillboard(root,fitPlate);
   const buffs=useMemo(()=>{const canvas=document.createElement('canvas');canvas.width=320;canvas.height=64;const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return {canvas,texture,material:overlayMaterial(texture)};},[]);
@@ -108,6 +132,20 @@ export function RobotHud({id,team,feed,focus,onSelect}:{id:string;team:TeamId;fe
   useFrame(({clock},dt)=>{
     const f=feed.current.frame,r=f?.robots.find(r=>r.id===id),g=root.current;if(!g)return;g.visible=!!r;if(!r)return;
     robotWorld(feed.current,r,feedAlpha(feed.current),g.position).y+=r.role==='aerial'?.62:1.0;
+    if(marker.current){
+      const mark=buybacks(feed).get(id);
+      marker.current.visible=!!mark;
+      if(mark){
+        if(!badge.map||badge.userData.cost!==mark.cost){
+          badge.map?.dispose();badge.map=buybackBadge(team,mark.cost);badge.needsUpdate=true;
+          badge.userData.cost=mark.cost;
+        }
+        const age=Math.max(0,f!.time-mark.start);
+        const h=.37+.09*Math.max(0,1-age/.28);
+        marker.current.scale.set(h*4,h,1);
+        badge.opacity=Math.min(1,(BUYBACK_SECONDS-age)/.4);
+      }
+    }
     const s=state.current,hasHp=r.max_hp>0,hp=hasHp?THREE.MathUtils.clamp(r.hp/r.max_hp,0,1):r.support_active?1:0;damp(s,hp,dt);
     const u=plate.uniforms;u.uHp.value=s.hp;u.uTrail.value=s.trail;u.uFlash.value=s.flash;u.uSegments.value=hasHp?Math.max(1,Math.round(r.max_hp/50)):1;
     u.uDead.value=r.alive||!hasHp?0:1;u.uRespawn.value=r.respawn_required>0?Math.min(1,r.respawn_progress/r.respawn_required):0;u.uFocus.value=focus?1:0;u.uTime.value=clock.elapsedTime;u.uLevel.value=r.level||1;
@@ -127,6 +165,7 @@ export function RobotHud({id,team,feed,focus,onSelect}:{id:string;team:TeamId;fe
     <mesh geometry={quad} material={digitMaterial} position={[-PLATE_W/2+PLATE_H/2,PLATE_H/2,0]} scale={[numberH*digit.aspect,numberH,1]} renderOrder={31}/>
     <mesh ref={ammoRef} geometry={quad} material={ammo.material} position={[-PLATE_W/2+PLATE_H*1.15+.32,-LABEL_H*.62,0]} scale={[LABEL_H*4,LABEL_H,1]} renderOrder={31}/>
     <mesh ref={buffRef} geometry={quad} material={buffs.material} position={[-PLATE_W/2+PLATE_H*1.1+.36,PLATE_H+LABEL_H*.68,0]} scale={[LABEL_H*5,LABEL_H,1]} renderOrder={31} visible={false}/>
+    <mesh name={'buyback:'+id} ref={marker} geometry={quad} material={badge} position={[0,.59,0]} renderOrder={39} visible={false}/>
   </group>;
 }
 

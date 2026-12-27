@@ -1,7 +1,7 @@
 {
   "name": "arena-1",
   "private": true,
-  "version": "0.8.0-beta.2",
+  "version": "0.8.0",
   "scripts": {
     "dev": "vite --config frontend/vite.config.ts",
     "build": "tsc -p frontend/tsconfig.json && vite build --config frontend/vite.config.ts",
@@ -69,6 +69,12 @@
       "desktop/main.cjs",
       "desktop/backend.cjs",
       "desktop/updates.cjs",
+      "desktop/update-download.cjs",
+      "desktop/update-window.cjs",
+      "desktop/update-window.html",
+      "desktop/update-mac.cjs",
+      "desktop/update-mac.py",
+      "desktop/update-platforms.cjs",
       "package.json",
       "LICENSE",
       "THIRD_PARTY_NOTICES.md",

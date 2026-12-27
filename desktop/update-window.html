@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Arena-1 更新</title>
+  <style>
+    :root { color-scheme: dark; --gold: #f2c35b; --muted: #aec1cf }
+    * { box-sizing: border-box }
+    body {
+      margin: 0; padding: 24px 28px; height: 100vh; display: grid; align-content: space-between;
+      font: 14px/1.45 system-ui, sans-serif; font-variant-numeric: tabular-nums;
+      color: #edf4f7; background: radial-gradient(ellipse at 100% 0%, #203148, transparent 70%), #101c27;
+      user-select: none;
+    }
+    header, section, footer { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+    header { justify-content: start }
+    strong { font: 800 15px system-ui; color: var(--gold); letter-spacing: 1.4px }
+    #version { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+    h1 { font-size: 21px; font-weight: 600; margin: 0 }
+    #percent { color: var(--gold); font: 700 25px "DIN Alternate", "Bahnschrift", system-ui }
+    progress {
+      display: block; appearance: none; width: 100%; height: 7px; margin-top: 13px;
+      overflow: hidden; background: #324454; border: 0; border-radius: 4px;
+    }
+    progress::-webkit-progress-bar { background: transparent }
+    progress::-webkit-progress-value { background: var(--gold); border-radius: 4px }
+    progress:indeterminate {
+      background: linear-gradient(100deg, transparent 35%, var(--gold) 50%, transparent 65%) 0 / 300% 100%, #324454;
+      animation: sweep 1.6s ease-in-out infinite;
+    }
+    @keyframes sweep { from { background-position: 100% 0 } to { background-position: 0 0 } }
+    @media (prefers-reduced-motion: reduce) { progress:indeterminate { animation: none; background: var(--gold) } }
+    #size { font-weight: 550 }
+    p { color: var(--muted); margin: 3px 0 0; font-size: 13px }
+    button { font: inherit; padding: 7px 16px; background: #1b2a36; color: #e2ebf1; border: 1px solid #475f70; border-radius: 5px }
+    button:hover { background: #293e50; cursor: pointer }
+    button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px }
+  </style>
+</head>
+<body>
+  <header><strong>ARENA-1</strong><span id="version"></span></header>
+  <main>
+    <section><h1 id="phase" aria-live="polite">正在下载更新</h1><span id="percent" aria-hidden="true"></span></section>
+    <progress id="meter" aria-labelledby="phase" aria-describedby="size"></progress>
+  </main>
+  <footer>
+    <div><div id="size">准备下载…</div><p>更新就绪后，你可以选择何时重启。</p></div>
+    <button type="button" id="cancel">取消下载</button>
+  </footer>
+</body>
+</html>

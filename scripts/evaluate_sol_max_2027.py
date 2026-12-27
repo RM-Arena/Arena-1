@@ -22,6 +22,12 @@ ROOT = Path(os.environ.get('RMUC_EVAL_RUNTIME', PROJECT)).resolve()
 sys.path.insert(0, str(ROOT))
 
 
+def valid_match(diagnostics, action_errors):
+    """A warning about standing guard does not mean that a decision failed."""
+    return not action_errors and all(
+        item.get('type') in ('runtime_warning', 'runtime_recovered') for item in diagnostics)
+
+
 def play(job):
     stop_file=os.environ.get('RMUC_EVAL_STOP_FILE')
     stop_file=Path(stop_file) if stop_file else None
@@ -157,7 +163,8 @@ def play(job):
             'outcome': 'win' if result['winner'] == side else 'draw' if result['winner'] is None else 'loss',
             'time': result['time'], 'reason': result['reason'], 'candidate': result['teams'][side],
             'opponent_final': result['teams'][other], 'policy_errors': result['policy_errors'],
-            'valid': not battle.diagnostics and not action_errors, 'action_errors': action_errors,
+            'valid': valid_match(battle.diagnostics, action_errors), 'action_errors': action_errors,
+            'runtime_warnings': result.get('runtime_warnings', 0),
             'diagnostics': battle.diagnostics, 'timeline': timeline, 'events': events,
             'activity': activity, 'digest': result['digest'], 'lineup': lineup,
             'versions': {t: battle.metadata['teams'][t]['version'] for t in ('red', 'blue')},

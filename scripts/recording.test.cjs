@@ -10,20 +10,29 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,2));
 async function until(check,limit=400){for(let i=0;i<limit&&!check();i++)await tick();assert.ok(check(),'condition never became true');}
 
 // The capture engine: a fake MediaRecorder that emits one chunk on start and one on stop.
-function captureHarness(startFails=false){
-  const stopped=[],track={stop:()=>stopped.push('video')},audioTrack={clone:()=>({stop:()=>stopped.push('cloned-audio')})};
-  const tracks=[track],stream={getTracks:()=>tracks,addTrack:t=>tracks.push(t)};
+function captureHarness(startFails=false,manual=false){
+  const stopped=[],rates=[],draws=[],labels=[],requests=[],time={now:0},audioTrack={clone:()=>({stop:()=>stopped.push('cloned-audio')})};
+  class Track{stop(){stopped.push('video');}requestFrame(){requests.push(time.now);}}
+  const canvas={
+    getContext:()=>({fillRect(){},drawImage(){draws.push(time.now);},fillText(text){labels.push(text);}}),
+    captureStream:fps=>{
+      rates.push(fps);
+      const track=new Track(),tracks=[track];
+      return {getTracks:()=>tracks,getVideoTracks:()=>[track],addTrack:t=>tracks.push(t)};
+    },
+  };
   class Recorder{
-    static isTypeSupported(mime){return mime==='video/webm;codecs=vp8,opus';}
+    static isTypeSupported(mime){return mime==='video/webm;codecs=vp8,opus'||mime==='video/webm;codecs=vp8';}
     constructor(_stream,options){this.mimeType=options.mimeType;this.state='inactive';}
     start(){if(startFails)throw new Error('encoder start failed');this.state='recording';this.ondataavailable({data:new Blob(['first-'])});}
     stop(){this.state='inactive';this.ondataavailable({data:new Blob(['last'])});this.onstop();}
   }
-  const media=compile('media',{'./strategyIdentity':compile('strategyIdentity'),'./audioPlaylist':compile('audioPlaylist'),'./killAnnouncements':compile('killAnnouncements')},{
-    document:{createElement:()=>({getContext:()=>({fillRect(){}}),captureStream:()=>stream})},MediaRecorder:Recorder,window:{MediaRecorder:Recorder},
+  const media=compile('media',{'./arenaFoley':compile('arenaFoley',{'./foleyCues':compile('foleyCues'),'./buyback':compile('buyback')}),'./strategyIdentity':compile('strategyIdentity'),'./audioPlaylist':compile('audioPlaylist'),'./killAnnouncements':compile('killAnnouncements')},{
+    document:{createElement:()=>canvas},MediaRecorder:Recorder,window:{MediaRecorder:Recorder},
+    CanvasCaptureMediaStreamTrack:manual?Track:undefined,performance:{now:()=>time.now},
   });
   const recorder=new media.BroadcastRecorder({enable:async()=>{},destination:{stream:{getAudioTracks:()=>[audioTrack]}}});recorder.source={width:1920,height:1080};
-  return {media,recorder,stopped};
+  return {media,recorder,stopped,rates,draws,labels,requests,time};
 }
 // A session over that capture, with the server replaced by `server(url)` and `transport`.
 function sessionHarness({mp4=true,respond,progress=[.25,.5,.75]}={}){
@@ -50,6 +59,107 @@ test('the capture flushes its last chunk, reports wall-clock duration and releas
   assert.equal(h.recorder.active,false);assert.deepEqual(h.stopped.sort(),['cloned-audio','video']);
   const failed=captureHarness(true);await assert.rejects(failed.recorder.start(),/encoder start failed/);
   assert.deepEqual(failed.stopped.sort(),['cloned-audio','video']);assert.equal(failed.recorder.active,false);
+});
+
+const sampleFrame=()=>({season:'2027',remaining:420,seed:42,status:'running',arena:{name:'rmuc2027'},robots:[],
+  teams:{red:{score:0},blue:{score:0}},bases:{red:{hp:10000,max_hp:10000},blue:{hp:10000,max_hp:10000}}});
+
+test('1080p composition follows the 30 fps recording clock, not the renderer or the match clock',async()=>{
+  for(const hz of [60,120,144]){
+    const {recorder,rates,time,draws,requests,labels}=captureHarness(false,true);
+    const frame=sampleFrame();
+    await recorder.start();
+    assert.equal(recorder.canvas.width,1920);assert.equal(recorder.canvas.height,1080);
+    assert.deepEqual(rates,[0]);
+    for(let i=0;i<hz*2;i++){time.now=i*1000/hz;recorder.draw(frame,null);}
+    assert.equal(draws.length,60);
+    assert.equal(requests.length,61,'one seed plus one request per completed picture');
+    assert.equal(labels.filter(t=>t==='控制度').length,1,'unchanged header reused');
+    time.now=11000;frame.teams.red.control=18;
+    for(let i=0;i<100;i++)recorder.draw(frame,null);
+    assert.equal(draws.length,61,'no burst after a stall');
+    assert.ok(labels.includes('18'));
+    assert.equal((await recorder.stop()).duration,11);
+    assert.equal(recorder.canvas.width,0);
+    assert.equal(recorder.stream,null);
+    await recorder.start();
+    recorder.draw(frame,null);
+    assert.equal(recorder.frames,1,'next recording starts immediately');
+    assert.equal(labels.filter(t=>t==='控制度').length,3,'new capture paints its own scoreboard');
+    await recorder.cancel();
+  }
+});
+
+test('video-only capture respects mute and capped captureStream works without requestFrame',async()=>{
+  const {recorder,rates,time,draws,requests,stopped}=captureHarness();
+  recorder.audio.enable=()=>{throw Error('must not unmute a video-only recording');};
+  await recorder.start(false);
+  const frame=sampleFrame();
+  for(let i=0;i<120;i++){time.now=i*1000/120;recorder.draw(frame,null);}
+  assert.deepEqual(rates,[30]);
+  assert.equal(draws.length,30);
+  assert.equal(requests.length,0);
+  assert.equal((await recorder.stop()).blob.type,'video/webm;codecs=vp8');
+  assert.deepEqual(stopped,['video']);
+});
+
+test('a terminal snapshot gets a last frame even if the recorder is about to stop',async()=>{
+  const {recorder,time,draws,labels}=captureHarness(false,true);
+  await recorder.start();
+  const frame=sampleFrame();
+  recorder.draw(frame,null);
+  time.now=4;
+  frame.status='finished';frame.winner='blue';
+  recorder.draw(frame,null);
+  recorder.draw(frame,null);
+  assert.equal(draws.length,2);
+  assert.ok(labels.some(text=>text.includes('BLUE / MATCH COMPLETE')));
+  await recorder.stop();
+});
+
+test('an early encoder failure retains the last bytes and never pads the rest of the match',async()=>{
+  const {recorder,time,stopped}=captureHarness(false,true);
+  await recorder.start();time.now=2700;
+  recorder.recorder.onerror();
+  recorder.recorder.stop();
+  assert.deepEqual(stopped,['video','cloned-audio']);
+  time.now=60000;
+  const result=await recorder.stop();
+  assert.equal(result.duration,2.7);
+  assert.equal(await result.blob.text(),'first-last');
+  assert.match(result.error,/编码失败/);
+});
+
+test('cancelling pending audio initialization prevents a late capture and permits a new one',async()=>{
+  const {recorder,rates}=captureHarness();
+  let resume;
+  recorder.audio.enable=()=>new Promise(resolve=>{resume=resolve;});
+  const starting=recorder.start();
+  await assert.rejects(recorder.start(),/已经开始/);
+  await recorder.cancel();
+  await recorder.start(false);
+  resume();
+  await assert.rejects(starting,/已取消/);
+  assert.deepEqual(rates,[30]);
+  assert.equal(recorder.active,true);
+  await recorder.cancel();
+  assert.equal(recorder.active,false);
+});
+
+test('an abandoned converter check cannot begin recording over a newer capture',async()=>{
+  const {session,recorder}=sessionHarness();
+  const original=session.options.fetch;
+  let permit;
+  session.options.fetch=()=>new Promise(resolve=>{permit=resolve;});
+  const abandoned=session.start('match');
+  await session.cancel();
+  session.options.fetch=original;
+  await session.start('clip');
+  permit(json({mp4:true}));
+  await assert.rejects(abandoned,/已取消/);
+  assert.equal(session.getSnapshot().capture.kind,'clip');
+  assert.equal(recorder.active,true);
+  await session.cancel();
 });
 
 test('a clip uploads, shows transcode progress, downloads the MP4 and frees the capture at once',async()=>{

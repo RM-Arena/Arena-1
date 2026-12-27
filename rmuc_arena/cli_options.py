@@ -6,10 +6,8 @@ from . import seasons
 from .battle_settings import normalize
 from .catalog import resolve_strategy, strategy_index
 from .models import normalize_team_lineup
+from .strategy_sources import DEFAULT_PAIRS as DEFAULTS
 from .submissions import load_submission, manifest_season
-
-DEFAULTS = {'2027':('gpt61_sol_max_2027','gpt61_sol_max_2027'),
-            '2026':('claude_opus55_xhigh_team','claude_opus55_xhigh_hold')}
 
 
 def json_value(value, base=None):

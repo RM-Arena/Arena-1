@@ -1,4 +1,21 @@
 use super::*;
+
+#[test]
+fn registered_2027_spawns_are_independent_of_opposing_cards() {
+    for (fixed, free) in [("red", "blue"), ("blue", "red")] {
+        let roster = [(1,2712),(3,305),(4,305),(6,2763),(7,2772)];
+        let cards = [(1,2711),(2,2731),(3,2732),(4,2761),(5,2771)];
+        let deploy = |rows: [(u32, u32); 5]| rows.map(|(slot, model)| Deployment { slot, model }).to_vec();
+        let lineups = [(fixed.into(), deploy(roster)), (free.into(), deploy(cards))].into();
+        let game = Engine::new_with_lineups(42, 30.0, "rmuc2027", Some(lineups)).unwrap();
+        for robot in game.robots.iter().filter(|r| r.team == fixed && r.role != "aerial") {
+            assert_eq!([robot.x, robot.y], game.arena.spawn_points[fixed][&robot.slot.to_string()]);
+        }
+        let bot = game.robots.iter().find(|r| r.team == free && r.slot == 2).unwrap();
+        assert_eq!([bot.x, bot.y], if free == "red" { [1.9, 5.3] }
+            else { [game.arena.width - 1.9, game.arena.height - 5.3] });
+    }
+}
 fn selected(slot:u32,model:u32)->Engine{
     let lineups=Some([("red".into(),SLOT_IDS.iter().map(|s|Deployment{slot:*s,model:if *s==slot{model}else{*s}}).collect()),
         ("blue".into(),SLOT_IDS.iter().map(|s|Deployment{slot:*s,model:if *s==slot{model}else{*s}}).collect())].into());

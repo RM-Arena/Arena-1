@@ -10,6 +10,7 @@ the licenses of third-party components. Commercial use of Arena-1 is prohibited.
 | --- | --- | --- |
 | Electron / Chromium | https://github.com/electron/electron | MIT and bundled third-party notices |
 | Python | https://www.python.org/ | PSF License and bundled notices |
+| Pyodide (online WebAssembly runtime) | https://github.com/pyodide/pyodide/tree/0.29.3 | [MPL-2.0](https://www.mozilla.org/MPL/2.0/) |
 | Standalone Python builds | https://github.com/astral-sh/python-build-standalone | Component licenses in the runtime |
 | Rapier | https://github.com/dimforge/rapier | Apache-2.0 |
 | React | https://github.com/facebook/react | MIT |

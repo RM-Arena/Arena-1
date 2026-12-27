@@ -20,6 +20,17 @@ class FastApiTests(unittest.TestCase):
         self.client=TestClient(self.app)
         self.addCleanup(self.app.state.arena.shutdown)
 
+    @unittest.skipUnless((Path(__file__).resolve().parents[1]/"frontend/dist/index.html").is_file(),
+                         "Build the desktop frontend to test invitation links")
+    def test_online_invitation_opens_on_desktop_server(self):
+        home=self.client.get("/")
+        self.assertEqual(home.status_code,200)
+        for url in ("/online#room=ABC234","/online/"):
+            page=self.client.get(url,follow_redirects=False)
+            self.assertEqual(page.status_code,200)
+            self.assertEqual(page.content,home.content)
+            self.assertEqual(page.headers["Referrer-Policy"],"no-referrer")
+
     def test_health_catalog_and_request_boundaries(self):
         health=self.client.get('/api/health').json()
         self.assertEqual(health['engine'],'rust')
@@ -43,6 +54,22 @@ class FastApiTests(unittest.TestCase):
             self.assertTrue(all(r['hp']==r['max_hp'] for r in frame['robots'] if r['role']!='aerial'))
         self.assertIs(self.app.state.arena.preview('rmuc2026'),self.app.state.arena.preview('rmuc2026'))
         self.assertEqual(self.client.get('/api/arena-preview',params={'map':'foundry'}).status_code,422)
+
+    def test_idle_preview_shows_the_registered_models_on_each_side(self):
+        astra = {"1": 2712, "3": 305, "4": 305, "6": 2763, "7": 2772}
+        standard = {"1": 2711, "3": 2731, "4": 2732, "6": 2761, "7": 2771}
+        for red, blue in ((astra, standard), (standard, astra), (astra, astra)):
+            body = {"map":"rmuc2027", "red_lineup":red, "blue_lineup":blue}
+            response = self.client.post("/api/arena-preview", json=body)
+            self.assertEqual(response.status_code, 200)
+            frame = response.json()["frame"]
+            self.assertEqual(frame["tick"], 0)
+            for side, lineup in (("red", red), ("blue", blue)):
+                units = [r for r in frame["robots"] if r["team"] == side]
+                self.assertEqual({str(r["slot"]):r["model_slot"] for r in units}, lineup)
+        body["red_lineup"] = {**astra, "3":2712}
+        self.assertEqual(self.client.post("/api/arena-preview",json=body).status_code,422)
+        self.assertFalse(self.app.state.arena.busy)
 
     def test_websocket_pushes_real_rust_snapshots(self):
         with self.client.websocket_connect('/api/ws') as socket:
@@ -102,9 +129,11 @@ class FastApiTests(unittest.TestCase):
         response=self.client.post('/api/start',json={'duration':1})
         self.assertEqual(response.status_code,200,response.text)
         match_id=response.json()['match_id']
-        deadline=time.monotonic()+15
-        while self.app.state.arena.state()['busy'] and time.monotonic()<deadline:
-            time.sleep(.02)
+        # Highlight windows become available when the match is filed. Join
+        # the worker instead of repeatedly serializing frames while it runs.
+        worker=self.app.state.arena.thread
+        worker.join(timeout=60)
+        self.assertFalse(worker.is_alive(),'the match did not finish before the highlight request')
         response=self.client.post('/api/highlights',json={'match_id':match_id,'at':[.2,.6],'before':.1,'seconds':.3})
         self.assertEqual(response.status_code,200,response.text)
         payload=response.json()
@@ -188,6 +217,18 @@ class FastApiTests(unittest.TestCase):
         self.assertAlmostEqual(extended['duration'],settled['duration']+4,delta=.2)
         self.assertAlmostEqual(extended['duration']-extended['remaining'],spent,delta=.05)
         self.assertGreater(extended['remaining'],settled['remaining'])
+        # A late audio decode may send the same end time twice. Retries
+        # cannot inflate the duration, or extend an unrelated match.
+        request={'command':'extend_prematch','intro_duration':8,'match_id':arena.match_id}
+        self.assertEqual(self.client.post('/api/control',json={**request,'match_id':'stale'}).status_code,400)
+        for _ in range(2):
+            self.assertEqual(self.client.post('/api/control',json=request).status_code,200)
+        wait(lambda: (arena.state()['prematch'] or {}).get('duration',0)>=8)
+        self.assertEqual(self.client.post('/api/control',json=request).status_code,200)
+        with arena.lock:
+            self.assertEqual(arena.prematch['duration'],8)
+            self.assertEqual(arena.prematch_extra,0)
+            self.assertAlmostEqual(8-arena.prematch['remaining'],spent,delta=.05)
         self.assertEqual(self.client.post('/api/control',json={'command':'pause'}).status_code,200)
         # The countdown cannot be stretched, and a request after the walk-on is refused.
         wait(lambda: (arena.state()['prematch'] or {}).get('stage')!='self_check')
@@ -197,10 +238,13 @@ class FastApiTests(unittest.TestCase):
         wait(lambda: not arena.state()['busy'],timeout=120.0)
         self.assertIsNone(arena.state()['prematch'])
 
-    def test_the_intro_floor_keeps_every_segment_on_screen_for_two_seconds(self):
+    def test_intro_tracks_fit_and_large_lineups_stay_readable(self):
         from rmuc_arena.server import INTRO,intro_minimum_seconds,intro_seconds
-        self.assertEqual(INTRO['min_shot'],2.0)
-        self.assertEqual(intro_minimum_seconds(10),28)
+        self.assertEqual(INTRO['min_shot'],5)
+        self.assertEqual(intro_seconds(10),157)
+        self.assertEqual(intro_seconds(2,free=True),255)
+        self.assertEqual(intro_seconds(64,free=True),356)
+        self.assertEqual(intro_minimum_seconds(10),86)
         for robots in (2,10,12,40):
             self.assertGreaterEqual(intro_seconds(robots),intro_minimum_seconds(robots))
 

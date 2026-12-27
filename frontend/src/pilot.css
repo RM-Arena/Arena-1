@@ -310,25 +310,17 @@ body.pilot-cursor-hidden,body.pilot-cursor-hidden *{cursor:none !important}
 .pilot-pick-head>span{font-size:8px;letter-spacing:1.6px;color:var(--hud-accent,#8fd3e8)}
 .pilot-pick-head>b{letter-spacing:2px;color:var(--hud-ink,#cfe6ff);font-size:12px}
 .pilot-pick-head>small{font-size:8px;letter-spacing:1.4px;color:#7f96a5}
-/* Side brief: a floating label anchored over the half it describes. Deliberately frameless — no
-   card, no border, no blur — so the three answers read as marks on the field instead of three boxes
-   competing for the same strip of the frame. Each one is placed in world space by the picker, which
-   is what keeps them apart at every window shape. */
+/* Team brief anchored over each half of the field. */
 .half-brief{display:flex;flex-direction:column;align-items:center;gap:2px;width:min(206px,36vw);color:#eaf4fa;font-size:11px;text-align:center;white-space:nowrap;pointer-events:none;opacity:.78;transform:translateY(-3px) scale(.98);transition:opacity .22s ease,transform .22s cubic-bezier(.2,.9,.22,1);text-shadow:0 1px 2px #000f,0 1px 6px #000e,0 0 20px #000c}
 .half-brief.red{--team:#ff5b52}
 .half-brief.blue{--team:#4f96ff}
-/* The audience brief is neutral instrument cyan, never a team colour. */
-.half-brief.seat{--team:var(--hud-accent,#8fd3e8)}
 /* Whichever region the pointer is over brightens its own label — the answer is already in the field. */
 .viewport.pick-half-red .half-brief.red,
-.viewport.pick-half-blue .half-brief.blue,
-.viewport.pick-half-seat .half-brief.seat{opacity:1;transform:none}
+.viewport.pick-half-blue .half-brief.blue{opacity:1;transform:none}
 .viewport.pick-half-red .half-brief.red>b,
-.viewport.pick-half-blue .half-brief.blue>b,
-.viewport.pick-half-seat .half-brief.seat>b{color:#fff;text-shadow:0 1px 3px #000e,0 0 20px var(--team)}
+.viewport.pick-half-blue .half-brief.blue>b{color:#fff;text-shadow:0 1px 3px #000e,0 0 20px var(--team)}
 .viewport.pick-half-red .half-brief.red .hb-side i,
-.viewport.pick-half-blue .half-brief.blue .hb-side i,
-.viewport.pick-half-seat .half-brief.seat .hb-side i{transform:scale(1.45);box-shadow:0 0 16px var(--team)}
+.viewport.pick-half-blue .half-brief.blue .hb-side i{transform:scale(1.45);box-shadow:0 0 16px var(--team)}
 .half-brief .hb-side{display:inline-flex;align-items:center;gap:6px;font-size:9px;letter-spacing:1.9px;color:#a6bac7}
 .half-brief .hb-side i{width:6px;height:6px;border-radius:50%;background:var(--team);box-shadow:0 0 10px var(--team);transition:transform .18s ease,box-shadow .18s ease}
 .half-brief>b{font-size:15px;letter-spacing:.6px;color:var(--hud-ink-2,#f5fcff);max-width:100%;overflow:hidden;text-overflow:ellipsis;transition:color .18s ease,text-shadow .18s ease}
@@ -342,9 +334,6 @@ body.pilot-cursor-hidden,body.pilot-cursor-hidden *{cursor:none !important}
 .half-seat-hint{letter-spacing:.3px}
 .half-seat button{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border:1px solid var(--hud-ink,#cfe6ff);border-radius:99px;background:#0d1a24b8;color:#dbe7ee;font-size:10px;letter-spacing:.6px;transition:border-color .16s ease,color .16s ease,background-color .16s ease}
 .half-seat button:hover{border-color:var(--hud-accent,#8fd3e8);color:#eaf6ff;background:#12222fb8}
-/* Pointing at the audience seats in the field lights the same answer here. */
-.half-seat.active{border-color:var(--hud-accent,#8fd3e8);background:#0b1e2ac2;color:#eaf6ff;box-shadow:0 12px 34px #00000080,0 0 22px -8px var(--hud-accent,#8fd3e8)}
-.half-seat.active button{border-color:var(--hud-tint,#bdeaff);background:#12303fb8;color:var(--hud-ink-2,#f2fbff)}
 @media(max-width:760px){.half-brief>b{font-size:13px}.half-brief .hb-rows{gap:0 10px}.half-seat{bottom:50px;font-size:9px}}
 .pilot-pick>button,.pilot-pick-actions button{padding:4px 9px;border:1px solid #405463;border-radius:99px;background:#13202a;color:#a9bfcd;font-size:10px;white-space:nowrap;transition:border-color .16s ease,color .16s ease}
 .pilot-pick>button:hover,.pilot-pick-actions button:hover{border-color:var(--hud-accent,#8fd3e8);color:var(--hud-tint,#cfeaff)}
@@ -393,10 +382,12 @@ body.pilot-cursor-hidden,body.pilot-cursor-hidden *{cursor:none !important}
    chassis itself is the button. Its own skip control stays clickable. */
 .viewport.pilot-pick-active .bc-stage{pointer-events:none}
 .viewport.pilot-pick-active .bc-stage .cer-skip{pointer-events:auto}
-/* Until the match starts the field and the pre-match show own the screen: the broadcast chrome stays
-   out of the way and only appears once the whistle goes. */
-.viewport.prematch .viewport-bottom,
-.viewport.prematch .fullscreen-toggle{display:none}
+/* Keep a clickable fullscreen hint on the letterbox during the walk-on. */
+.viewport.prematch .viewport-bottom{display:none}
+.viewport .fullscreen-toggle kbd{font:700 11px/1.1 system-ui;color:#ffda91;border:1px solid #d6bd86aa;background:#28251f;border-radius:3px;padding:1px 4px}
+.viewport.prematch .fullscreen-toggle{z-index:27;top:6px;right:9px;padding:4px 8px}
+.viewport.prematch:fullscreen .fullscreen-toggle,.viewport.prematch.page-fullscreen .fullscreen-toggle{opacity:0;pointer-events:none}
+.viewport.prematch:fullscreen .fullscreen-toggle:focus-visible,.viewport.prematch.page-fullscreen .fullscreen-toggle:focus-visible{opacity:1;pointer-events:auto}
 /* While piloting, the field belongs to the pilot: the bottom bar and the fullscreen transport only
    exist inside the P panel, exactly like the rest of the cockpit UI. */
 .viewport.pilot-active:not(.pilot-panel-open) .viewport-bottom,

@@ -4,6 +4,68 @@ from pathlib import Path
 from .engine import Match
 
 
+def replay_items(path):
+    """Yield top-level fields and individual array items with bounded decode memory."""
+    decoder = json.JSONDecoder()
+    with Path(path).open(encoding="utf-8") as stream:
+        buffer, offset, eof = "", 0, False
+
+        def fill():
+            nonlocal buffer, offset, eof
+            chunk = stream.read(256 * 1024)
+            buffer, offset, eof = buffer[offset:] + chunk, 0, not chunk
+            if len(buffer) > 16 * 1024 * 1024:
+                raise ValueError("Replay item exceeds the log reader limit")
+
+        def char():
+            nonlocal offset
+            while True:
+                while offset < len(buffer) and buffer[offset].isspace():
+                    offset += 1
+                if offset < len(buffer):
+                    return buffer[offset]
+                if eof:
+                    raise ValueError("Incomplete replay")
+                fill()
+
+        def take(expected):
+            nonlocal offset
+            if char() != expected:
+                raise ValueError("Malformed replay")
+            offset += 1
+
+        def value():
+            nonlocal offset
+            char()
+            while True:
+                try:
+                    item, offset = decoder.raw_decode(buffer, offset)
+                    return item
+                except json.JSONDecodeError:
+                    if eof:
+                        raise ValueError("Incomplete replay") from None
+                    fill()
+
+        take("{")
+        while char() != "}":
+            key = value()
+            take(":")
+            if key in ("frames", "actions", "diagnostics"):
+                take("[")
+                while char() != "]":
+                    yield key, value()
+                    if char() != ",":
+                        break
+                    take(",")
+                take("]")
+            else:
+                yield key, value()
+            if char() != ",":
+                break
+            take(",")
+        take("}")
+
+
 def write_replay(path, metadata, frames, actions, diagnostics, result):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -48,7 +110,7 @@ def verify_replay(path):
         # Full state verification compares every recorded frame, excluding runtime errors.
         def canonical(frame):
             frame = dict(frame)
-            frame["events"] = [e for e in frame["events"] if e["type"] != "policy_error"]
+            frame["events"] = [e for e in frame["events"] if e["type"] not in ("policy_error", "policy_lag", "runtime_warning", "runtime_recovered")]
             # JSON consumers may serialize 0.0 as 0; compare numeric values.
             return frame
         if not replay["actions"] and replay["result"]["reason"] == "stopped":

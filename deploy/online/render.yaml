@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: arena-1-online
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    numInstances: 1
+    autoDeployTrigger: off
+    healthCheckPath: /api/health
+    envVars:
+      - key: ARENA_MAX_GAMES
+        value: "1"

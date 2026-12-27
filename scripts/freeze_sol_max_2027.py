@@ -13,6 +13,7 @@ import subprocess
 import sys
 
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
 FILES=('strategy.py','manifest.json','profile.json','showcase.json')
 
 
@@ -29,7 +30,7 @@ def summary(rows):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--candidate',type=Path,default=ROOT/'examples/gpt61_sol_max_2027')
+    parser.add_argument('--candidate',type=Path,default=ROOT/'examples/2027/gpt63_astra_persistent')
     parser.add_argument('--runtime-plan',type=Path,required=True)
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--stress-seeds',type=int,nargs=2,required=True)
@@ -98,7 +99,7 @@ def main():
     baseline=opponents/'published';shutil.copytree(ROOT/'build/sol-max-v2/published',baseline)
     league=opponents/'league'
     subprocess.run([sys.executable,str(ROOT/'scripts/build_sol_max_opponents_2027.py'),
-        '--base',str(candidate),'--output',str(league)],check=True)
+        '--output',str(league)],check=True)
     counters=[str(league/('sol_max_'+name)) for name in ('wave','double_raid','split_guard','rotation','encirclement')]
     elites=[];reused={};qualification_seeds=a.stress_seeds
     if a.elite_plan:

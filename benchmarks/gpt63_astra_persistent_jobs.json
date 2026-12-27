@@ -1,0 +1,6 @@
+[
+  {"red": "bundled:gpt63_astra_persistent", "blue": "remote:dsv41_1017_pair", "seed": 42, "swap_sides": true},
+  {"red": "bundled:gpt63_astra_persistent", "blue": "remote:gpt61_2027_trident", "seed": 42, "swap_sides": true},
+  {"red": "bundled:gpt63_astra_persistent", "blue": "remote:gemini38_2027_blitz", "seed": 42, "swap_sides": true},
+  {"red": "bundled:gpt63_astra_persistent", "blue": "remote:deepseek_flash_2027_anchor", "seed": 42, "swap_sides": true}
+]

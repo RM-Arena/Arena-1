@@ -101,10 +101,10 @@ Hardware of each robot (full data in `sdk.DESIGNS`):
 | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
 | 1 | H42 Heavy Hero | 34.01 | 0.64 × 0.6 | 3.6 | 18 | 5 | 0.32 | 0.6 |
 | 2 | E35 Carrier Engineer | 34.64 | 0.55 × 0.55 | 3.1 | 15 | — | 0.275 | — |
-| 3 | W3 Wheel-Legged Infantry | 21.65 | 0.42 × 0.36 | 4.6 | 18 | 6.5 | 0.28 | 0.47 |
+| 3 | W3 Wheel-Legged Infantry | 21.65 | 0.42 × 0.36 | 4.6 | 18 | 6.5 | 0.252 | 0.47 |
 | 4 | I4 Assault Infantry | 26.65 | 0.54 × 0.54 | 4.2 | 18 | 5.5 | 0.285 | 0.48 |
 | 6 | A13 Guarded Quadrotor | 11.46 | 0.38 × 0.3 | 3 | 24 | 5.5 | — | 0.14 |
-| 7 | I7 Steady Infantry | 27.35 | 0.55 × 0.55 | 3.8 | 18 | 5.5 | 0.175 | 0.45 |
+| 7 | I7 Steady Infantry | 27.35 | 0.55 × 0.55 | 3.8 | 18 | 5.5 | 0.126 | 0.45 |
 
 The reference speed is the drive controller's target; the speed you actually reach depends on power, slope, load and grip. Armor center height and muzzle height are measured from the ground.
 

@@ -4,7 +4,10 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=r
 const THREE=require(path.join(path.dirname(require.resolve('three')),'three.module.js'));
 const {GLTFLoader}=require('three/examples/jsm/loaders/GLTFLoader.js');
 const source=fs.readFileSync(path.join(__dirname,'../frontend/src/rigidMeshes.ts'),'utf8');
-const context={exports:{},require:name=>name==='three'?THREE:require(name)};
+const teamContext={exports:{},require:name=>name==='three'?THREE:require(name)};
+const teamSource=fs.readFileSync(path.join(__dirname,'../frontend/src/teamMaterials.ts'),'utf8');
+vm.runInNewContext(ts.transpileModule(teamSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,teamContext);
+const context={exports:{},require:name=>name==='./teamMaterials'?teamContext.exports:teamContext.require(name)};
 vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,context);
 const {batchRigidMeshes}=context.exports;
 const group=(name,parent)=>{const g=new THREE.Group();g.name=name;parent?.add(g);return g;};
@@ -21,6 +24,23 @@ test('rigid decorations merge without changing geometry, source assets or cache 
  assert.equal(counts(result).meshes,1);assert.equal(counts(result).triangles,24);
  assert.deepEqual(vertices(result),before);assert.equal(counts(scene).meshes,2);
  assert.equal(batchRigidMeshes(scene),result);assert.notEqual(result,scene);
+});
+
+test('baked contact shading multiplies the surface colour exactly once',()=>{
+ const scene=group('Robot'),chassis=group('Chassis',scene);
+ for(const [x,factor] of [[-1,.25],[1,.75]]){
+  const m=new THREE.MeshStandardMaterial({vertexColors:true});
+  m.color.setRGB(.2,.4,.6);
+  const mesh=box(chassis,x,m),g=mesh.geometry;
+  g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*3).fill(factor),3));
+ }
+ const merged=batchRigidMeshes(scene).getObjectByName('Chassis').children.find(o=>o.isMesh);
+ const a=merged.geometry.getAttribute('color'),p=merged.geometry.getAttribute('position');
+ for(let i=0;i<a.count;i++){
+  const factor=p.getX(i)<0?.25:.75;
+  assert.ok(Math.abs(a.getX(i)-.2*factor)<1e-6);
+  assert.ok(Math.abs(a.getZ(i)-.6*factor)<1e-6);
+ }
 });
 
 test('posed joints, armour numbers and visibility switches survive the merge',()=>{
@@ -77,5 +97,68 @@ test('shipped robots keep all triangles, bounds and articulated groups while red
   assert.ok(original.min.distanceTo(batched.min)<1e-5&&original.max.distanceTo(batched.max)<1e-5,name);
   scene.traverse(node=>{if(!node.isMesh)assert.ok(result.getObjectByName(node.name),'Missing joint: '+node.name);});
   console.log(`${name}: ${before.meshes} -> ${after.meshes} meshes; ${after.triangles} triangles retained`);
+ }
+});
+
+test('competition finishes survive batching and cloning without recolouring other assets',async()=>{
+ const {cloneForTeam,finishRobot}=teamContext.exports;
+ const bytes=fs.readFileSync(path.join(__dirname,'../frontend/public/assets/robot-2732-spec2027.glb'));
+ const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
+ const original=scene.getObjectByName('MecanumRoller').material;
+ const originalColour=original.color.getHex();
+ const prepared=scene.clone(true);
+ finishRobot(prepared);
+ assert.equal(prepared.getObjectByName('ArmorHitFace').material.color.getHex(),0x13141c);
+ assert.equal(prepared.getObjectByName('MecanumRoller').material.color.getHex(),0xbababb);
+ assert.equal(prepared.getObjectByName('GunPitch_PolyurethaneRoller').material.color.getHex(),0x26262c);
+ const template=batchRigidMeshes(scene),red=cloneForTeam(template,'red'),blue=cloneForTeam(template,'blue');
+ assert.equal(original.color.getHex(),originalColour);
+ assert.deepEqual(counts(red),counts(template));
+ assert.ok(counts(template).meshes<=30,'the folding rig must fit in 30 draws including its moving locator');
+ function inspect(model){
+  const lights=new Set();let details=0;
+  model.traverse(mesh=>{
+   if(!mesh.isMesh)return;
+   const m=mesh.material;
+   if(m.userData.robotLed)lights.add(m);
+   const attr=mesh.geometry.getAttribute('aSurface');
+   if(!attr)return;
+   if(attr.itemSize===3){
+    assert.equal(m.customProgramCacheKey(),'robot-batch-surface');
+    details++;
+   }else assert.equal(m.customProgramCacheKey(),'colour-batch-surface');
+   const shader={vertexShader:'#include <begin_vertex>',fragmentShader:'#include <roughnessmap_fragment>\n#include <metalnessmap_fragment>'};
+   m.onBeforeCompile(shader);
+   assert.match(shader.fragmentShader,/metalnessFactor = vSurface.y/);
+   assert.match(shader.fragmentShader,/roughnessFactor = vSurface.x/);
+  });
+  assert.ok(details>=4);
+  assert.equal(lights.size,1);
+  return [...lights][0];
+ }
+ const a=inspect(red),b=inspect(blue);
+ assert.ok(a.emissive.r>a.emissive.b&&b.emissive.b>b.emissive.r);
+ assert.equal(a.toneMapped,false);
+ a.emissiveIntensity=0;
+ assert.ok(b.emissiveIntensity>0);
+ const base=group('Base');
+ box(base,0,new THREE.MeshStandardMaterial({name:'RobotMatteAluminum',color:'#ff8000'}));
+ assert.equal(cloneForTeam(base,'red').children[0].material.color.getHex(),0xff8000);
+});
+
+test('base finishes merge inside the leaf without baking its hinge or LED strip',async()=>{
+ const raw=fs.readFileSync(path.resolve(__dirname,'../frontend/public/assets/base-2027.glb'));
+ const {scene}=await new GLTFLoader().parseAsync(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),'');
+ const batched=context.exports.batchStaticStructure(scene.clone(true),{trimShadows:false});
+ const leaf=batched.getObjectByName('ShieldLeaf_0_0');
+ assert.equal(leaf.parent.name,'BaseShell_0_0');
+ // LED, two-UV machined edges and one combined panel.
+ assert.equal(counts(leaf).meshes,3);
+ assert.ok(leaf.children.some(m=>m.material?.name.startsWith('TeamGlow')));
+ const original=scene.getObjectByName('ShieldLeaf_0_0');
+ for(const angle of [0,.6,1.15]){
+   original.parent.rotation.y=leaf.parent.rotation.y=angle;
+   scene.updateMatrixWorld(true);batched.updateMatrixWorld(true);
+   assert.deepEqual(vertices(leaf),vertices(original));
  }
 });

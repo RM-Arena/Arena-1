@@ -14,7 +14,7 @@ import json
 BUILTIN_2027_GROUND_MODELS = {3, 4, 7, 301, 302, 303, 304, 305, 2711, 2712, 2713, 2731, 2732, 2771, 2772}
 ARMOR_GEOMETRY_FIELDS = ('chassis_size_m', 'ground_clearance_m', 'armor_count', 'armor_height_m',
     'armor_width_m', 'armor_center_z_m', 'armor_side_center_z_m', 'armor_inset_m',
-    'armor_mount_offset_m', 'armor_hit_face_offset_m', 'armor_normal_to_up_deg',
+    'armor_mount_offset_m', 'armor_side_mount_offset_m', 'inspection_side_travel_m', 'armor_hit_face_offset_m', 'armor_normal_to_up_deg',
     'chassis_type', 'hip_height_m', 'suspension_static_compression_m')
 
 ROLE_LABELS = {'hero': ('英雄', 'hero'), 'engineer': ('工程', 'engineer'), 'infantry': ('步兵', 'infantry'),
@@ -90,7 +90,10 @@ def armor_mount_geometry(design):
     for face in range(4):
         yaw = face*math.pi/2
         normal = [math.cos(yaw)*math.sin(angle), math.sin(yaw)*math.sin(angle), math.cos(angle)]
-        distance = design['chassis_size_m'][face % 2]/2-design['armor_inset_m']+design.get('armor_mount_offset_m', 0)
+        offset = design.get('armor_mount_offset_m', 0)
+        if face % 2:
+            offset = design.get('armor_side_mount_offset_m', offset)
+        distance = design['chassis_size_m'][face % 2]/2-design['armor_inset_m']+offset
         center = [distance*math.cos(yaw), distance*math.sin(yaw),
                   design.get('armor_side_center_z_m', design['armor_center_z_m']) if face % 2 else design['armor_center_z_m']]
         center = [v+n*design.get('armor_hit_face_offset_m', 0) for v, n in zip(center, normal)]
@@ -114,9 +117,6 @@ def add_builtin_construction_inspections(designs):
             source='built-in cardinal armor mounts; analytic chassis geometry; declared clearance cones',
             armor_geometry_sha256=_armor_fingerprint(design), armor_mounts=armor_mount_geometry(design),
             obstruction_boxes_m=[])
-    for key in ('2711', '2712', '2713'):
-        if key in designs:
-            designs[key]['launcher_module_battery_wh'] = 0
     return designs
 
 
@@ -307,6 +307,39 @@ def check_2026(design, limits):
     return issues
 
 
+def required_hardware_2027(design, limit):
+    required = set(limit['referee'])
+    if design['role'] == 'heavy':
+        required.add('speed_42mm_on_module')
+    if design.get('supercap_nominal_j', 0):
+        required.add('supercap_manager')
+    else:
+        required.discard('supercap_manager')
+    modules = design.get('referee_modules')
+    inventory = {v for v in modules if isinstance(v, str)} if isinstance(modules, list) else set()
+    missing = ', '.join(sorted(required-inventory))
+    if missing:
+        return [_issue('missing_modules', f'缺少裁判系统模块 {missing}', f'Missing referee hardware {missing}')]
+    return []
+
+
+def drone_equipment_2027(drone, limit):
+    issues = []
+    guard = drone.get('guard_hole_m')
+    if not _number(guard) or not 0 <= guard < limit['guard_hole_max_m']:
+        issues.append(_issue('guard', '桨保孔径须小于17mm', 'Rotor guard openings must be under 17 mm'))
+    diameter = drone.get('nav_circle_diameter_m')
+    if (drone.get('nav_led_count') != limit['nav_light_leds']
+            or drone.get('nav_center_led') is not True
+            or drone.get('nav_continuous_dc') is not True
+            or not _number(diameter) or not 0 < diameter <= limit['nav_light_circle_max_m']):
+        issues.append(_issue('navigation_lights', '航行灯需7颗直流常亮灯珠，含中心一颗，包络直径不超过24mm',
+                             'Seven steady DC lamps including the centre must fit a 24 mm circle'))
+    if drone.get('emergency_stop_rc') is not True or drone.get('auto_stop_on_signal_loss') is not True:
+        issues.append(_issue('rotor_stop', '缺少紧急停桨或安全信号丢失停桨', 'Missing emergency or safety-link-loss motor stop'))
+    return issues
+
+
 def check_2027(design, limits):
     role = design['role']
     env = limits['envelope']
@@ -323,17 +356,25 @@ def check_2027(design, limits):
                            f"A 2027 aerial system is a hangar plus ≤0.249 kg autonomous drones; this model weighs {design['mass_kg']} kg and carries a launcher")]
         if design.get('drone_count', 0) > a['drone_count_max'] or design.get('drone_count', 0) < 1:
             issues.append(_issue('drones', '机库至多装载4架空中机器人', 'A hangar carries at most four aerial robots'))
-        mass = drone['mass_kg']; limit = .141 if mass < .15 else (.3225-mass)/.001225/1000
+        mass = drone.get('mass_kg')
+        if not _number(mass) or mass <= 0:
+            return issues+[_issue('mass', '空中机器人质量记录无效', 'Invalid airframe mass')]
+        limit = .141 if mass < .15 else (.3225-mass)/.001225/1000
         if mass > a['drone_mass_max_kg']+1e-9:
             issues.append(_issue('mass', f'空中机器人{mass}kg超过0.249kg', f'Aerial robot {mass} kg exceeds 0.249 kg'))
-        elif drone['size_m'] > round(limit*1000)/1000+1e-9:
-            issues.append(_issue('envelope', f"{mass}kg空中机器人最大尺寸{round(limit*1000)}mm，设计为{round(drone['size_m']*1000)}mm",
-                                 f"A {mass} kg aerial robot may span {round(limit*1000)} mm; this one spans {round(drone['size_m']*1000)} mm"))
-        if drone['battery_wh'] > a['drone_battery_wh']+1e-9 or drone['voltage_v'] > a['drone_voltage_v']:
+        elif any(not _number(drone.get(k)) or not 0 < drone[k] <= round(limit*1000)/1000+1e-9
+                 for k in ('size_m', 'height_m')):
+            issues.append(_issue('envelope', f'{mass}kg空中机器人长宽高均须有记录且不超过{round(limit*1000)}mm',
+                                 f'All three dimensions of a {mass} kg airframe must be recorded and within {round(limit*1000)} mm'))
+        if any(not _number(drone.get(k)) or not 0 < drone[k] <= a['drone_'+k]+1e-9 for k in ('battery_wh','voltage_v')):
             issues.append(_issue('power', '空中机器人电池超过4Wh或30V', 'Aerial robot battery exceeds 4 Wh or 30 V'))
-        if drone.get('guard_hole_m', 1) >= a['guard_hole_max_m']:
-            issues.append(_issue('guard', '桨保孔径须小于17mm', 'Rotor guard openings must be under 17 mm'))
+        issues += drone_equipment_2027(drone, a)
         h = a['hangar']
+        issues += required_hardware_2027(design, h)
+        seat = design.get('dock_pad_m')
+        if (not _number(seat) or seat <= 0 or not _number(drone.get('height_m'))
+                or seat+drone['height_m'] > h['stowed_m'][2]+1e-9):
+            issues.append(_issue('hangar_seat','停机状态超出机库收纳高度','Docked aircraft exceed the hangar envelope'))
         if not _fits(design['stowed_m'], h['stowed_m']) or not _fits(design['extended_m'], h['extended_m']) or design['battery_wh'] > h['battery_wh']:
             issues.append(_issue('hangar', '机库尺寸或电池超出限制', 'Hangar size or battery exceeds the limit'))
         if not _number(design.get('voltage_v')) or not 0 < design['voltage_v'] <= h['voltage_v']:
@@ -342,6 +383,13 @@ def check_2027(design, limits):
             issues.append(_issue('launcher', '空中系统不能安装发射机构', 'An aerial system cannot carry a launcher'))
         return issues
     limit = env[role]
+    issues += required_hardware_2027(design, limit)
+    if design.get('speed_module_fixed') is not True:
+        issues.append(_issue('speed_module', '测速模块必须与预置弹保持相对固定', 'Speed sensor must stay rigid with the preloaded round'))
+    if role != 'heavy':
+        period = design.get('trigger_interval_s')
+        if not _number(period) or not 0 < period <= 1/limits['weapon']['min_17mm_hardware_rate_hz']+1e-9:
+            issues.append(_issue('hardware_rate', '17mm发射机构硬件射频不足10Hz', '17 mm hardware rate must reach 10 Hz'))
     mass = design['mass_kg']
     if mass > limit['mass_including_battery_and_referee_kg']+1e-9:
         issues.append(_issue('mass', f"整机{mass}kg超过2027限重{limit['mass_including_battery_and_referee_kg']}kg（含电池与裁判系统）",
@@ -366,6 +414,9 @@ def check_2027(design, limits):
             issues.append(_issue('launcher_power', '42mm模块工作电压须有记录且不超过140V', 'The 42 mm module voltage must be specified and at most 140 V'))
         if not _number(design.get('launcher_module_battery_wh')) or design['launcher_module_battery_wh'] != 0:
             issues.append(_issue('launcher_battery', '42mm模块不得安装独立电池，需明确记录为0Wh', 'The 42 mm module must explicitly have no independent battery (0 Wh)'))
+        capacitance = design.get('launcher_capacitance_mf')
+        if not _number(capacitance) or not 0 <= capacitance <= module['capacitance_max_mf']:
+            issues.append(_issue('launcher_capacitance', '42mm模块电容须有记录且不超过80mF', '42 mm module capacitance must be recorded and at most 80 mF'))
         if design.get('arm_count', 0) < 1:
             issues.append(_issue('arm', '重装机器人须能在资源站抓取能量单元', 'The heavy robot must grip energy units at the resource station'))
     elif launcher != 'one_17mm':

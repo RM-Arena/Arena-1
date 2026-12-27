@@ -7,3 +7,5 @@
 *.blend binary
 *.m4a binary
 *.mp3 binary
+
+*.wav binary

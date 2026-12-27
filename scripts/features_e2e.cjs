@@ -13,6 +13,10 @@ const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('no
   browser=await chromium.launch({headless:true,...(process.env.CHROME_EXECUTABLE?{executablePath:process.env.CHROME_EXECUTABLE}:{}),args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
   const page=await browser.newPage({viewport:{width:1700,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   console.log('Browser ready: '+url);await page.goto(url);await page.waitForFunction(()=>window.arenaDiagnostics?.().connected);
+  await page.getByRole('button',{name:'使用说明',exact:true}).click();
+  await page.getByRole('button',{name:'复活与补给',exact:true}).click();
+  await page.locator('#ug-content').filter({hasText:'金币买活'}).waitFor();
+  await page.getByRole('button',{name:'返回主页',exact:true}).click();
   console.log('Settings');await page.getByRole('button',{name:'战场设置',exact:true}).click();
   const spread=page.getByRole('spinbutton',{name:'17 mm 弹丸散布半角',exact:true});await spread.waitFor();assert.equal(await spread.inputValue(),'1.8');
   await spread.fill('0');await page.getByRole('button',{name:'保存设置',exact:true}).click();await page.getByRole('status').filter({hasText:'已保存'}).waitFor();
@@ -33,17 +37,29 @@ const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('no
   await cards.locator('input[type="checkbox"]:not(:checked):not(:disabled)').first().check();assert.equal(await cards.locator('input[type="checkbox"]:checked').count(),3);assert.equal(await cards.locator('input[type="checkbox"]:not(:checked)').first().isDisabled(),true);
 
   await page.screenshot({path:path.join(output,'strategy-comparison.png'),fullPage:true});await pick('claude_opus55_xhigh_2027_hold','蓝方');await page.getByRole('button',{name:'应用对战组合'}).click();assert.equal(await page.locator('#red-select').inputValue(),a);assert.equal(await page.locator('#blue-select').inputValue(),'claude_opus55_xhigh_2027_hold');
-  await page.locator('#save-match-mp4').check();
   // Only shorten the match duration. Intro/countdown/post-match recording use production code.
   await page.route('**/api/start',route=>{const body=route.request().postDataJSON();return route.continue({postData:JSON.stringify({...body,duration:2})});});
-  console.log('Automatic recording');await page.click('#start');await page.waitForFunction(()=>window.arenaDiagnostics().recording);
+  console.log('Automatic recording');await page.click('#start');await page.click('#record-yes');await page.waitForFunction(()=>window.arenaDiagnostics().recording);
   await page.waitForFunction(()=>window.arenaDiagnostics().prematch==='self_check');
-  assert.equal(await page.getByRole('button',{name:'跳过',exact:true}).isDisabled(),true);
+  await page.getByRole('button',{name:'仅观战',exact:true}).click();
+  await page.getByRole('button',{name:'跳过',exact:true}).waitFor();
+  const toggle=page.locator('#viewport .fullscreen-toggle');
+  assert.match(await toggle.innerText(),/按\s*F\s*全屏/);
+  await toggle.click();
+  await page.waitForFunction(()=>window.arenaDiagnostics().fullscreen);
+  await page.keyboard.press('f');
+  await page.waitForFunction(()=>!window.arenaDiagnostics().fullscreen);
   const stages=new Set(),sample=async()=>{const d=await page.evaluate(()=>window.arenaDiagnostics());stages.add(d.post||d.prematch||'match');return d;};
-  let record;const until=Date.now()+180000;
+  let record;const until=Date.now()+360000;
   while(Date.now()<until){await sample();const matches=await (await fetch(url+'/api/matches')).json();record=matches[0];if(record?.has_video)break;await page.waitForTimeout(1000);}
   console.log('Finished recording stages: '+[...stages]);assert.ok(record?.has_video,JSON.stringify({record,errors,logs,diagnostics:await sample()}));
   assert.ok(stages.has('self_check'));assert.ok(stages.has('results'));assert.ok(stages.has('mvp'));assert.equal(record.video_status,'ready');
+  await page.getByRole('button',{name:'回到战场',exact:true}).click();
+  await page.waitForFunction(()=>{
+    const d=window.arenaDiagnostics();
+    return d.tick===0&&!d.post&&d.camera==='orbit'&&document.querySelector('#match-state')?.textContent==='等待开赛';
+  });
+  assert.ok(await page.locator('#start').isEnabled());
   const video=await fetch(url+`/api/matches/${record.id}/video`),bytes=Buffer.from(await video.arrayBuffer());assert.equal(bytes.subarray(4,8).toString(),'ftyp');fs.writeFileSync(path.join(output,'full-match.mp4'),bytes);
   await page.waitForFunction(()=>!window.arenaDiagnostics().exportingVideo);await page.getByRole('button',{name:'比赛与回放',exact:true}).click();await page.getByRole('button',{name:'MP4',exact:true}).click();await page.locator('.mp4-player video').waitFor();await page.waitForFunction(()=>{const v=document.querySelector('.mp4-player video');return v&&v.readyState>=2&&v.videoWidth===1920;});
   await page.screenshot({path:path.join(output,'mp4-playback.png'),fullPage:true});assert.deepEqual(errors,[]);

@@ -1,0 +1,104 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {existsSync,readFileSync} from 'node:fs';
+import {loadPyodide} from 'pyodide';
+import {openMatch,seedMatch} from '../match.mjs';
+
+const root=new URL('../dist/client/game/',import.meta.url);
+const metadata=new URL('models.json',root);
+const skip=existsSync(metadata)?false:'Build the web edition to run its Astra tests';
+function fixture(){
+  const {astra,build,initial}=JSON.parse(readFileSync(metadata,'utf8'));
+  const runtime=new URL(build+'/',root);
+  const cards=JSON.parse(readFileSync(new URL('cards.json',runtime),'utf8'));
+  const bytes=readFileSync(new URL('arena.wasm',runtime));
+  const key=astra.key;
+  function seats(strategies){
+    return ['red','blue'].flatMap(team=>strategies[team]===key?
+      Object.entries(astra.lineup).map(([slot,model])=>({team,slot:Number(slot),model})):
+      initial.filter(s=>s.team===team));
+  }
+  return {astra,bytes,cards,key,seats};
+}
+
+test('the edge bundle uses the verified built-in Astra source and its real positions',{skip},()=>{
+  const {astra,bytes,cards,key,seats}=fixture();
+  assert.equal(key,'gpt63_astra_persistent');
+  const team=new URL('../../../examples/2027/gpt63_astra_persistent/',import.meta.url);
+  const manifest=JSON.parse(readFileSync(new URL('manifest.json',team),'utf8'));
+  assert.equal(astra.version,manifest.version);
+  assert.deepEqual(astra.lineup,manifest.team_lineup);
+  assert.deepEqual(JSON.parse(cards['astra.json']),astra);
+  assert.equal(cards['astra_2027.py'],readFileSync(new URL('strategy.py',team),'utf8'));
+  const spawn=strategies=>JSON.parse(openMatch(bytes)(0,seedMatch(seats(strategies),3761))).robots;
+  const both=spawn({red:key,blue:key});
+  for(const team of ['red','blue']){
+    const ours=robots=>robots.filter(r=>r.team===team).map(r=>[r.slot,r.model_slot,r.x,r.y]);
+    assert.deepEqual(ours(spawn({[team]:key})),ours(both));
+  }
+});
+
+test('Astra shares one decision per side, releases pilot slots and restarts with fresh memory',{skip},async t=>{
+  const {bytes,cards,key,seats}=fixture();
+  const py=await loadPyodide({env:{PYTHONHASHSEED:'0'}});
+  for(const [name,source] of Object.entries(cards))py.FS.writeFile(name,source);
+  py.runPython('import controllers');
+  const begin=py.runPython('controllers.begin_match'),act=py.runPython('controllers.decisions');
+  t.after(()=>{begin.destroy();act.destroy();});
+  const both={red:key,blue:key};
+  const layout=JSON.stringify(seats(both));
+  assert.throws(()=>begin(layout,JSON.stringify({red:'external'})),/Unknown team/);
+  assert.throws(()=>begin(JSON.stringify(seats({})),JSON.stringify(both)),/Unexpected Astra lineup/);
+
+  // Exercise the production worker's command queue and its real WASM module,
+  // using a local Pyodide bridge in place of a browser's nested Worker.
+  const plans=[],frames=[];
+  const replaced={Worker:globalThis.Worker,self:globalThis.self,postMessage:globalThis.postMessage};
+  t.after(()=>{for(const [k,v] of Object.entries(replaced))if(v===undefined)delete globalThis[k];else globalThis[k]=v;});
+  globalThis.self={};
+  let range;
+  globalThis.postMessage=m=>{
+    if(m.type==='failure')range.reject(new Error(m.message));
+    if(m.type==='frame'){
+      frames.push(m);
+      if(m.frame.tick===range.end)range.resolve(m);
+    }
+  };
+  t.mock.method(globalThis,'fetch',async()=>new Response(bytes));
+  globalThis.Worker=class {
+    postMessage(m){
+      if(m.type==='start')return begin(JSON.stringify(m.seats),JSON.stringify(m.teamStrategies));
+      const solved=act(m.red,m.blue,m.manual,m.tick,m.frame);
+      plans.push({tick:m.tick,...JSON.parse(solved)});
+      this.onmessage({data:{job:m.job,solved}});
+    }
+  };
+  await import('../simulation.mjs?astra-test');
+  async function play(game,teamStrategies){
+    range={end:56,...Promise.withResolvers()};
+    plans.length=frames.length=0;
+    await self.onmessage({data:{type:'start',game,seed:3761,seats:seats(teamStrategies),teamStrategies}});
+    const action={move:[0,0],brake:true};
+    const entries=[[0,'red-3',action],[2,'red-4',action],[4,'red-4',null]].map(([tick,seat,action],n)=>
+      ({id:n+1,tick,seat,payload:JSON.stringify({action})}));
+    await self.onmessage({data:{game,target:range.end,entries}});
+    return (await range.promise).frame;
+  }
+  const first=await play('a',both);
+  assert.equal(py.runPython('controllers.team_states["red"] is not controllers.team_states["blue"]'),true);
+  assert.equal(plans.length,28);
+  for(const {tick,auto} of plans){
+    assert.deepEqual(Object.keys(auto.blue),['1','3','4','6','7']);
+    assert.equal('3' in auto.red,tick>=50,'silent pilot expires at tick 50');
+    assert.equal('4' in auto.red,tick!==2,'explicit handback takes effect immediately');
+    assert.ok(auto.red[6].drones);
+  }
+  assert.ok(frames.some(m=>m.manual==='red-3'));
+  assert.equal(frames.at(-1).manual,'');
+  assert.ok(first.robots.find(r=>r.id==='blue-3').x<19);
+  assert.deepEqual(await play('b',both),first);
+  await play('c',{red:key,blue:'cards'});
+  assert.deepEqual(Object.keys(plans[0].auto.blue),['1','2','3','4','5']);
+  assert.deepEqual(Object.keys(plans[0].auto.red),['1','4','6','7']);
+  assert.equal(py.runPython('len(controllers.team_states)'),1);
+});

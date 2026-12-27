@@ -1,7 +1,9 @@
 """Policy isolation, deadlines, action ownership, and replay recording."""
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
+from concurrent.futures import ThreadPoolExecutor, wait
 from collections import deque
 from collections.abc import Sequence
+from functools import partial
+import codecs
 import hashlib
 import json
 import math
@@ -245,10 +247,13 @@ class FrameLog(Sequence):
             self.offsets[index] = self._write(frame)
             self.events[index] = list(frame["events"])
 
-    def events_since(self, tick):
+    def events_since(self, tick, through=None):
         with self.lock:
-            start = max(1, tick + 1, len(self) - 1000)
-            return [event for events in self.events[start:] for event in events]
+            # A simulation worker may already have appended the next tick
+            # before publishing it. Never send those events twice.
+            end = len(self) if through is None else min(len(self), through + 1)
+            start = max(1, tick + 1, end - 1000)
+            return [event for events in self.events[start:end] for event in events]
 
     def encoded(self):
         for index in range(len(self)):
@@ -312,6 +317,7 @@ class Policy:
         self.deadline, self.stop_event = deadline, stop_event
         self.dynamic_messages = dynamic_messages
         self.logs, self.lines, self.calls, self.errors = deque(maxlen=32), queue.Queue(maxsize=2), 0, 0
+        self._log_lock, self._unreported = threading.Lock(), 0
         self.pending_response, self.consecutive_timeouts = None, 0
         self.name, self.temp = "rmuc-" + uuid.uuid4().hex[:16], tempfile.TemporaryDirectory(prefix="rmuc-policy-")
         stage = Path(self.temp.name)
@@ -335,7 +341,9 @@ class Policy:
             shutil.copyfile(worker, stage / "worker.py")
             shutil.copyfile(worker.with_name("sdk.py"), stage / "sdk.py")
             shutil.copyfile(worker.parent.parent / "config/rules.json", stage / "rules.json")
-            command = [sys.executable, "-I", str(stage / "worker.py"), str(stage / "strategy.py"), str(seed)]
+            # Isolated mode ignores PYTHONDONTWRITEBYTECODE. Keep imports
+            # from writing .pyc files into the signed desktop runtime.
+            command = [sys.executable, "-I", "-B", str(stage / "worker.py"), str(stage / "strategy.py"), str(seed)]
         else:
             self.temp.cleanup()
             raise ValueError("Unsupported sandbox")
@@ -351,8 +359,10 @@ class Policy:
         except BaseException:
             self.temp.cleanup()
             raise
-        threading.Thread(target=self._read_output, daemon=True).start()
-        threading.Thread(target=self._read_errors, daemon=True).start()
+        self.output_reader = threading.Thread(target=self._read_output, daemon=True)
+        self.error_reader = threading.Thread(target=self._read_errors, daemon=True)
+        self.output_reader.start()
+        self.error_reader.start()
         try:
             ready_until = min(time.monotonic() + STARTUP_LIMIT[sandbox], deadline or float("inf"))
             while True:
@@ -367,8 +377,8 @@ class Policy:
             if json.loads(ready) != {"ready": True}:
                 raise ValueError("Invalid ready response")
         except BaseException as exc:
-            details = " ".join(self.logs)[-1500:]
             self.close()
+            details = " ".join(self.logs)[-1500:]
             raise RuntimeError(f"Policy did not initialize: {details or str(exc)}") from exc
 
     def _read_output(self):
@@ -389,12 +399,34 @@ class Policy:
             except queue.Full:
                 pass
 
+    def _output(self, text):
+        with self._log_lock:
+            self.logs.append(text)
+            self._unreported = min(self._unreported + 1, self.logs.maxlen)
+
+    def recent_output(self, *, consume=False):
+        """Snapshot new stderr without draining the public policy log tail."""
+        with self._log_lock:
+            entries = list(self.logs)[-self._unreported:] if self._unreported else []
+            if consume:
+                self._unreported = 0
+            return entries
+
     def _read_errors(self):
+        decoder = codecs.getincrementaldecoder("utf-8")("replace")
         while True:
-            chunk = self.process.stderr.read(512)
-            if not chunk:
+            try:
+                chunk = self.process.stderr.read1(512)
+            except (OSError, ValueError):
                 return
-            self.logs.append(chunk.decode("utf-8", errors="replace"))
+            if not chunk:
+                tail = decoder.decode(b"", final=True)
+                if tail:
+                    self._output(tail)
+                return
+            text = decoder.decode(chunk)
+            if text:
+                self._output(text)
 
     def decide(self, observation, message_limit=MAX_MESSAGE_BYTES):
         if self.disabled:
@@ -427,14 +459,12 @@ class Policy:
             self.errors += 1
             self.consecutive_timeouts += 1
             message = "decision exceeded deadline"
-            self.logs.append(message)
             if self.consecutive_timeouts >= POLICY_TIMEOUT_LIMIT:
                 self.close()
             return {}, message
         except Exception as exc:
             self.errors += 1
             message = str(exc)
-            self.logs.append(message)
             self.close()
             return {}, message
 
@@ -457,7 +487,7 @@ class Policy:
                 # disabling the policy: the team chose to spend the base HP that carried that data.
                 kept = limit_messages(action["messages"], message_limit)
                 if len(kept) != len(action["messages"]):
-                    self.logs.append(f"bandwidth: dropped {len(action['messages']) - len(kept)} message(s) over {message_limit} bytes")
+                    self._output(f"bandwidth: dropped {len(action['messages']) - len(kept)} message(s) over {message_limit} bytes")
                     action = {**action, "messages": kept}
                     actions[slot] = action
         # Queue.get can return an item after its timeout if the host thread was descheduled.
@@ -503,11 +533,26 @@ class Policy:
                     stream.close()
                 except (OSError, ValueError):
                     pass
+            for reader in (self.output_reader, self.error_reader):
+                reader.join(timeout=.2)
         self.temp.cleanup()
 
 
+# On an extra held decision, repeat only continuous movement and aim.
+# Never copy old shots, jumps, purchases or other one-shot orders into
+# another decision window, and never mutate a replay's previous action.
+_COAST_FIELDS = frozenset(("move", "power", "brake", "heading", "leg_height", "lean", "crouch",
+                           "altitude", "aim", "pitch"))
+
+
+def _coast(action, elapsed):
+    if elapsed >= 2 * POLICY_INTERVAL:
+        return {**{k: action[k] for k in ("aim", "pitch") if k in action}, "move": [0, 0], "brake": True}
+    return {k: v for k, v in action.items() if k in _COAST_FIELDS}
+
+
 class Battle:
-    def __init__(self, red, blue, seed=42, duration=420, map_name=None, sandbox="docker", timeout=0.2, deadline=None, stop_event=None, decks=None, team_lineup=None, team_lineups=None, practice_lineup=False, free_team_strategies=None, battle_settings=None, record=True):
+    def __init__(self, red, blue, seed=42, duration=420, map_name=None, sandbox="docker", timeout=0.2, deadline=None, stop_event=None, decks=None, team_lineup=None, team_lineups=None, practice_lineup=False, free_team_strategies=None, battle_settings=None, record=True, parallel_deck_start=False, registered_controller_slots=False):
         # The field follows the strategies' rules season unless the caller names it.
         if map_name is None:
             from .submissions import manifest_season
@@ -516,7 +561,9 @@ class Battle:
             map_name = season_rules.map_of(found.pop() if len(found) == 1 else season_rules.LEGACY_SEASON)
         season = season_rules.season_of_map(map_name)
         self.season, rules_profile, slot_ids = season, season_rules.rules_profile(season), season_rules.slots(season)
-        lineups, deck_policies, deck_metadata = prepare_decks(decks, seed, free_team_strategies, season) if decks is not None else (None, None, None)
+        lineups, deck_policies, deck_metadata = prepare_decks(
+            decks, seed, free_team_strategies, season, registered_controller_slots=registered_controller_slots
+        ) if decks is not None else (None, None, None)
         if decks is None:
             if free_team_strategies:raise ValueError("Free controllers require free battle")
             from .models import normalize_team_lineup,lineup_deployments
@@ -547,6 +594,9 @@ class Battle:
         # One decision in flight per policy, keyed by the worker: a slow agent is skipped on the next
         # policy tick instead of being asked twice, which keeps its single-request protocol intact.
         self.inflight = {}
+        self.inflight_context = {}
+        self.coasting_since = {}
+        self.raw_frame = None
         # Policies that already received the match-constant part of an observation (the arena).
         self.static_sent = set()
         self.metadata = {"api_version": 3, "engine": "rust", "rules": rules_profile, "season": season, "decision_timeout_s":timeout, "policy_timeout_limit":POLICY_TIMEOUT_LIMIT, "roster":list(slot_ids), "test_match":duration!=420, "dt": DT, "policy_interval": POLICY_INTERVAL, "seed": seed, "duration": duration,
@@ -556,12 +606,14 @@ class Battle:
         self.record = record
         self.frames = (FrameLog if record else LatestFrameLog)(self.match.snapshot())
         self.actions, self.diagnostics = [], []
+        from .diagnostics import RuntimeMonitor
+        self.runtime_monitor = RuntimeMonitor()
         self.metadata["rules_hash"] = self.frames[0]["rules_hash"]
         self.metadata["engine_hash"] = self.frames[0]["engine_hash"]
         self.held_commands = {"red": {}, "blue": {}}
         # A human pilot's live commands, keyed (team, slot) and re-applied until they go stale.
         self.manual, self.manual_lock = {}, threading.Lock()
-        # Ammunition orders wait here until a tick the rulebook actually reads (every second tick).
+        # Single-use orders wait here until a tick the rulebook reads (every second tick).
         self.pending_orders = {}
         # Last published gun elevation per piloted robot: a lobbed round is only released once the
         # launcher has stopped climbing, otherwise the frame's one-tick lag is a few degrees of arc.
@@ -582,6 +634,7 @@ class Battle:
             self.metadata['test_match']=duration!=420 or practice_lineup or bool(battle_settings) or "lineups" in self.metadata
         self.pending_referee = []
         self.metadata["agents"] = {}
+        starting = []
         try:
             for team, source in (("red", red), ("blue", blue)):
                 if self.deck_mode:
@@ -593,9 +646,14 @@ class Battle:
                     for slot, path, digest in deck_policies[team]:
                         if self.cancelled():
                             raise TimeoutError("Practice development window ended")
-                        policy = Policy(path, seed*100+(0 if team == "red" else 10000)+(slot or 0), sandbox, timeout, expected_digest=digest,
-                                        deadline=deadline,stop_event=stop_event,dynamic_messages=True)
-                        self.policies.append((team,None if slot is None else [slot],policy))
+                        slots = None if slot is None else [slot]
+                        start = partial(Policy, path, seed*100+(0 if team == "red" else 10000)+(slot or 0),
+                                        sandbox, timeout, expected_digest=digest, deadline=deadline,
+                                        stop_event=stop_event, dynamic_messages=True)
+                        if parallel_deck_start:
+                            starting.append((team, slots, self.pool.submit(start)))
+                        else:
+                            self.policies.append((team, slots, start()))
                     continue
                 manifest, entries = load_submission(source)
                 if manifest.get("api_version") != 3 or manifest.get("rules_profile") != rules_profile:
@@ -614,7 +672,16 @@ class Battle:
                     policy = Policy(path, seed * 100 + (0 if team == "red" else 10) + (int(key) if slots else 0), sandbox, timeout,
                                     expected_digest=manifest["hashes"][manifest["entries"][key]],deadline=deadline,stop_event=stop_event)
                     self.policies.append((team, slots, policy))
+            if starting:
+                # Keep the original deck order regardless of which worker was ready first.
+                self.policies = [(team, slots, job.result()) for team, slots, job in starting]
         except BaseException:
+            if starting:
+                # Drain all starts so even workers finishing after a sibling failed are closed.
+                for _, _, job in starting:
+                    job.cancel()
+                self.policies = [(team, slots, job.result()) for team, slots, job in starting
+                                 if not job.cancelled() and job.exception() is None]
             self.close()
             raise
 
@@ -630,6 +697,7 @@ class Battle:
         if action is None:
             with self.manual_lock:
                 self.manual.pop((team, str(slot)), None)
+                self.pending_orders.pop((team, str(slot)), None)
             return
         robot = next((item for item in self.match.robots
                       if item["team"] == team and str(item["slot"]) == str(slot)), None)
@@ -637,17 +705,19 @@ class Battle:
             raise ValueError("Robot is not on the field")
         if robot.get("role") == "aerial":
             raise ValueError("空中机器人由自动飞行系统控制，不能手动驾驶")
-        validated = validate_action(action)
+        validated = dict(validate_action(action))
         # The rulebook reads orders every second tick, so an order that only rides on one 50 ms
         # command would be dropped half the time. Queue it and let `_manual_commands` deliver it on
         # a tick the engine reads, exactly once.
         key = (team, str(slot))
-        order = validated.pop("buy_ammo", None)
-        if order is not None:
-            with self.manual_lock:
-                self.pending_orders[key] = (order, time.monotonic())
+        orders = {field: validated.pop(field) for field in ("buy_ammo", "revive", "remote_heal")
+                  if field in validated}
         with self.manual_lock:
-            self.manual[key] = (validated, time.monotonic(), assist)
+            now = time.monotonic()
+            if orders:
+                pending = self.pending_orders.setdefault(key, {})
+                pending.update({field: (value, now) for field, value in orders.items()})
+            self.manual[key] = (validated, now, assist)
 
     def _manual_commands(self):
         """Live pilot actions by team. A piloted robot never falls back to its strategy while the
@@ -658,7 +728,13 @@ class Battle:
             for key, (_, sent, _assist) in list(self.manual.items()):
                 if now - sent > PLAYER_TIMEOUT:
                     del self.manual[key]
+                    self.pending_orders.pop(key, None)
             held = dict(self.manual)
+            # Take orders and their corresponding controls atomically. A command arriving
+            # during the physics step belongs to the next opportunity to consume it.
+            orders = {}
+            if self.match.tick % 2 == 0:
+                orders, self.pending_orders = self.pending_orders, {}
         if not held:
             return {}
         robots = {(item["team"], str(item["slot"])): item for item in self.match.robots}
@@ -711,15 +787,9 @@ class Battle:
                     # No elevation puts the shell on that point any more: the flat arc is out of
                     # reach there, so the trigger waits instead of lobbing a round into the ground.
                     action["fire"] = False
-            # An ammunition order waits for a tick the rulebook reads (`tick % 2 == 0`), so a single
-            # 50 ms command can never be skipped, and it is delivered only once.
-            order = self.pending_orders.get((team, slot))
-            if order is not None:
-                if now - order[1] > 2.0:
-                    del self.pending_orders[(team, slot)]
-                elif self.match.tick % 2 == 0:
-                    action["buy_ammo"] = order[0]
-                    del self.pending_orders[(team, slot)]
+            for field, (value, queued) in orders.get((team, slot), {}).items():
+                if now - queued <= 2.0:
+                    action[field] = value
             commands.setdefault(team, {})[slot] = action
         return commands
 
@@ -787,7 +857,17 @@ class Battle:
         # deciding is skipped as well: `PolicyWorker` owns one subprocess and one in-flight request,
         # so a second concurrent `decide` would corrupt its protocol. Skipping keeps that invariant
         # while the clock keeps running.
-        deciding = []
+        deciding, failures = [], []
+        # Late actions are discarded, but late errors must still reach the journal and UI.
+        # A crashed worker may already be disabled when its future completes.
+        for team, slots, p in self.policies:
+            pending = self.inflight.get(p)
+            if pending is not None and pending.done():
+                self.inflight.pop(p)
+                requested = self.inflight_context.pop(p, (self.match.tick, self.match.time))
+                _, error = pending.result()
+                if error:
+                    failures.append(self._policy_failure(team, slots, p, error, requested))
         if policy_tick:
             for item in self.policies:
                 p = item[2]
@@ -795,38 +875,38 @@ class Battle:
                     continue
                 pending = self.inflight.get(p)
                 if pending is not None:
-                    if not pending.done():
-                        continue
-                    # Its answer missed the tick it was asked for, so it is not applied at all.
-                    self.inflight.pop(p, None)
+                    continue
                 deciding.append(item)
         futures = []
+        # A single soft deadline for the whole batch. Include observation and
+        # dispatch time. Each worker still enforces its own hard deadline.
+        until = None if budget is None else time.monotonic() + budget
         if deciding:
             for (team, slots, p), observation in zip(deciding, self.encoded_observations(deciding)):
                 future = self.pool.submit(p.decide, observation, self.message_byte_limit(team))
                 self.inflight[p] = future
-                futures.append((team, slots, p, future, time.monotonic()))
-        commands, failures = ({"red": {}, "blue": {}} if policy_tick else self.held_commands), []
+                self.inflight_context[p] = (self.match.tick, self.match.time)
+                futures.append((team, p, slots, future))
+        late = set()
+        if futures and until is not None:
+            _, late = wait([item[3] for item in futures], timeout=max(0., until - time.monotonic()))
+        commands = {"red": {}, "blue": {}} if policy_tick else {team: dict(actions) for team, actions in self.held_commands.items()}
         outgoing = []
-        for team, slots, p, future, submitted in futures:
-            wait = None if budget is None else max(0.0, submitted + budget - time.monotonic())
-            try:
-                actions, error = future.result(timeout=wait)
-                self.inflight.pop(p, None)
-            except FutureTimeout:
-                # The team keeps the command it had — for this policy's own robots only, so a
-                # per-robot policy that did answer this tick keeps its fresh action. The worker
-                # discards its late answer before the next request, so nothing stale is applied.
-                held = self.held_commands.get(team, {})
-                for key, action in held.items():
-                    if slots is None or str(key) in {str(slot) for slot in slots}:
-                        commands[team].setdefault(key, action)
+        for team, p, slots, future in futures:
+            if future in late:
+                self.coasting_since.setdefault(p, self.match.tick)
                 if not getattr(p, "lag_reported", False):
                     p.lag_reported = True
-                    self.diagnostics.append({"type": "policy_lag", "id": f"policy-lag:{team}:{slots}:{self.match.tick}",
+                    detail = {"type": "policy_lag", "id": f"policy-lag:{team}:{slots}:{self.match.tick}",
                         "tick": self.match.tick, "time": self.match.time, "team": team, "slots": slots,
-                        "budget_s": budget})
+                        "budget_s": budget}
+                    self.diagnostics.append(detail)
+                    failures.append(detail)
                 continue
+            actions, error = future.result()
+            self.inflight.pop(p, None)
+            self.inflight_context.pop(p, None)
+            self.coasting_since.pop(p, None)
             for slot, action in actions.items():
                 action = dict(action)
                 messages = action.pop("messages", [])
@@ -834,13 +914,19 @@ class Battle:
                     outgoing.append((team, slot, messages))
                 commands[team][slot] = action
             if error:
-                scope = "team" if slots is None else "-".join(map(str, slots))
-                detail = {"type": "policy_error", "id": f"policy:{team}:{scope}:{self.match.tick}",
-                          "tick": self.match.tick, "time": self.match.time, "team": team, "slots": slots,
-                          "disabled": p.disabled, "consecutive_timeouts": p.consecutive_timeouts,
-                          "message": error, "logs": list(p.logs)[-8:]}
-                self.diagnostics.append(detail)
-                failures.append(detail)
+                failures.append(self._policy_failure(team, slots, p, error))
+        # The normal second physics tick keeps the complete command. Only
+        # robots belonging to an overdue policy fall back to coasting.
+        for team, slots, p in self.policies:
+            if not p.disabled and p not in self.inflight:
+                continue
+            held = self.held_commands.get(team, {})
+            for key in held.keys() if slots is None else map(str, slots):
+                if p.disabled:
+                    commands[team].pop(key, None)
+                elif key in held:
+                    age = self.match.tick - self.coasting_since[p]
+                    commands[team][key] = _coast(held[key], age)
         self.held_commands = commands
         # A pilot overrides the strategy for their own robot only, every tick, so the
         # policy's held actions keep driving the rest of the team.
@@ -857,19 +943,57 @@ class Battle:
         if self.record:
             self.actions.append({**commands, "communication": communications} if communications else commands)
         frame = self.match.step(commands)
+        warnings = self.runtime_monitor.update(frame, commands)
+        self.diagnostics.extend(warnings)
+        failures.extend(warnings)
         frame["events"].extend(failures)
         # Reuse the engine's encoding unless policy errors were added to the events.
-        self.frames.append(frame, None if failures else self.match.raw_frame)
+        self.raw_frame = None if failures else self.match.raw_frame
+        self.frames.append(frame, self.raw_frame)
         return frame
+
+    def _policy_failure(self, team, slots, policy, error, requested=None):
+        scope = "team" if slots is None else "-".join(map(str, slots))
+        detail = {"type": "policy_error", "id": f"policy:{team}:{scope}:{self.match.tick}",
+                  "tick": self.match.tick, "time": self.match.time, "team": team, "slots": slots,
+                  "disabled": policy.disabled, "consecutive_timeouts": policy.consecutive_timeouts,
+                  "message": error}
+        output = policy.recent_output(consume=True)
+        if output:
+            detail["logs"] = output
+        if requested:
+            detail["id"] += f":request:{requested[0]}"
+            detail.update(requested_tick=requested[0], requested_time=requested[1])
+        self.diagnostics.append(detail)
+        return detail
 
     def run(self):
         while self.match.status != "finished":
             self.step()
+        self.finish_diagnostics()
         return self.result()
 
+    def finish_diagnostics(self):
+        """Drain the last in-flight errors before saving, without applying late actions."""
+        failures = []
+        for team, slots, policy in self.policies:
+            future = self.inflight.pop(policy, None)
+            if future is None:
+                continue
+            requested = self.inflight_context.pop(policy, None)
+            _, error = future.result()
+            if error:
+                failures.append(self._policy_failure(team, slots, policy, error, requested))
+        if failures:
+            frame = self.frames[-1]
+            frame["events"].extend(failures)
+            self.frames[-1] = frame
+
     def result(self):
+        from .diagnostics import diagnostic_summary
         return {"winner": self.match.winner, "reason": self.match.reason, "time": self.match.time,
-                "teams": self.match.snapshot()["teams"], "digest": getattr(self, "_digest_cache", None) or self.match.digest(), "policy_errors": len(self.diagnostics)}
+                "teams": self.match.snapshot()["teams"], "digest": getattr(self, "_digest_cache", None) or self.match.digest(),
+                **diagnostic_summary(self.diagnostics)}
 
     def replay(self):
         if not self.record:
@@ -886,16 +1010,21 @@ class Battle:
     def close(self):
         if self.closed:
             return
-        self._digest_cache = self.match.digest()
-        self.closed = True
-        with self.manual_lock:
-            self.manual.clear()
-            self.pending_orders.clear()
-        self.pool.shutdown(wait=True, cancel_futures=True)
-        if self.policies:
-            with ThreadPoolExecutor(max_workers=12) as pool:
-                list(pool.map(lambda item: item[2].close(), self.policies))
-        self.match.close()
+        try:
+            self._digest_cache = self.match.digest()
+        finally:
+            # An exited engine cannot report its digest, but its policy workers are still live.
+            self.closed = True
+            with self.manual_lock:
+                self.manual.clear()
+                self.pending_orders.clear()
+            try:
+                self.pool.shutdown(wait=True, cancel_futures=True)
+                if self.policies:
+                    with ThreadPoolExecutor(max_workers=12) as pool:
+                        list(pool.map(lambda item: item[2].close(), self.policies))
+            finally:
+                self.match.close()
 
     def __enter__(self):
         return self

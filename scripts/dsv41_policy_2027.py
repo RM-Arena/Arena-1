@@ -138,27 +138,20 @@ def heading_move(robot, point, pace=1.0):
 
 
 def drive(robot, goal, obs, memory, tolerance=.30, pace=1.0):
-    """Steer to `goal`: ask the public router for a heading, fall back to the direct
-    course when it reports nothing, and after three seconds without closing the distance
-    push straight at the goal, because a kerb or a hump band needs a full command."""
+    """Follow the public physical route, including braking and bump alignment.
+
+    An unchanged Euclidean distance is normal on a detour. It must never switch
+    navigation off and force a straight line through a kerb or tunnel wall.
+    """
     if goal is None or distance(robot, goal) <= tolerance:
         return {'move': (0, 0), 'brake': True}
-    gap = distance(robot, goal)
-    trace = memory.setdefault('gap', {}).setdefault(str(robot['slot']), {})
-    if gap < trace.get('best', 1e9) - .35:
-        trace.update(best=gap, since=obs['time'], force=0)
-    patience = obs['time'] - trace.get('since', obs['time']) > 3.0
-    move = straight(robot, goal, pace)
-    if not patience:
-        heading = first_step(robot, goal, obs)
-        if math.hypot(*heading) > .3:
-            move = heading
-    elif trace.get('force', 0) < 8:
-        trace['force'] = trace.get('force', 0) + 1
-        move = straight(robot, goal, 1.0)
-    fields = unstick(robot, move, memory, obs['time'])
-    if math.hypot(robot['vx'], robot['vy']) < .35 and math.hypot(*fields['move']) > .2:
-        fields['power'] = 200
+    move = navigate(robot, goal, obs['arena'])
+    fields = {'move': move, 'brake': True}
+    if getattr(move, 'heading', None) is not None:
+        fields['heading'] = move.heading
+    if pace < 1. and math.hypot(*move) > pace:
+        length = math.hypot(*move)
+        fields['move'] = (move[0] / length * pace, move[1] / length * pace)
     return fields
 
 
@@ -231,15 +224,12 @@ def _route_step(graph, start, goal, ignore, strict):
         if len(_ROUTE_CACHE) >= 96:
             _ROUTE_CACHE.pop(next(iter(_ROUTE_CACHE)))
         _ROUTE_CACHE[key] = costs
-    visible = [(math.dist(start, node), index) for index, node in enumerate(nodes) if clear(start, node, ignore, strict)]
+    visible = [(math.dist(start, node) + costs[index], index) for index, node in enumerate(nodes)
+               if index in costs and math.dist(start, node) > .3 and clear(start, node, ignore, strict)]
     visible.sort()
     for _, index in visible:
         if index in costs:
             return nodes[index]
-    # No waypoint with a route is visible: head for the nearest one anyway, which is how
-    # a robot boxed in behind a plinth or a tunnel mouth gets out.
-    for _, index in visible:
-        return nodes[index]
     return None
 
 
@@ -338,26 +328,8 @@ def climb(robot, ctx, fields):
 
 
 def route(robot, ctx, job, goal, tolerance=.45, pace=1.0):
-    """Close on the goal. A kerb climb is attempted only after five seconds without
-    closing the distance, because a card that can be reached by driving would otherwise
-    be traded for a detour to the nearest kerb access point."""
-    memory = ctx.state.setdefault('lane', {}).setdefault(str(robot['slot']), {})
-    gap = distance(robot, goal)
-    if gap < memory.get('best_goal', 1e9) - .3:
-        memory.update(best_goal=gap, since_goal=ctx.time)
-    if ctx.time - memory.get('since_goal', ctx.time) > 5.0 and can_jump(robot, ctx.obs):
-        step = climb(robot, ctx, {})
-        if step is not None:
-            return step
-    fields = drive(robot, goal, ctx.obs, ctx.memory, tolerance, pace)
-    rise = rise_ahead(robot, ctx.obs)
-    if .13 <= rise <= .5 and memory.get('rise_since') is None:
-        memory['rise_since'] = ctx.time
-    elif not .13 <= rise <= .5:
-        memory.pop('rise_since', None)
-    if memory.get('rise_since') is not None and ctx.time - memory['rise_since'] > 1.2:
-        hop(robot, ctx, fields)
-    return fields
+    """Use the ramp route; an unsuccessful detour is not permission to jump a cliff."""
+    return drive(robot, goal, ctx.obs, ctx.memory, tolerance, pace)
 
 
 def face(robot, point, memory=None):

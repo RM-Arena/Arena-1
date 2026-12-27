@@ -8,9 +8,11 @@ from rmuc_arena import sdk
 from rmuc_arena.engine import Match
 from rmuc_arena.models import mirrored_lineups
 p=types.ModuleType('rune_probe')
-with patch.dict(sys.modules,{'sdk':sdk}):exec((PROJECT/'examples/gpt61_sol_max_2027/strategy.py').read_text(),p.__dict__)
+sys.path.insert(0,str(PROJECT/'scripts'))
+from build_gpt61_max_2027 import LINEUP,source
+with patch.dict(sys.modules,{'sdk':sdk}):exec(source(reference=True),p.__dict__)
 exec((Path(__file__).with_name('rune_control.py')).read_text(),p.__dict__)
-lineup=json.loads((PROJECT/'examples/gpt61_sol_max_2027/manifest.json').read_text())['team_lineup']
+lineup=LINEUP
 states={t:{} for t in ('red','blue')};records=[];commands={};events=[]
 with Match(211,205,'rmuc2027',lineups=mirrored_lineups(lineup,'2027')) as m:
  while m.status!='finished':

@@ -26,7 +26,7 @@ const path = require('node:path');
     await page.getByRole('button',{name:'RM 对战',exact:true}).first().click();
     await page.waitForSelector('#start');
     await page.selectOption('#red-select','claude_opus55_xhigh_team');await page.selectOption('#blue-select','claude_opus55_xhigh_hold');
-    await page.click('#start');
+    await page.click('#start');await page.click('#record-no');
     await page.waitForFunction(()=>window.arenaDiagnostics().prematch);
     await api('/api/control',{command:'skip_prematch'});
     await page.waitForFunction(()=>window.arenaDiagnostics().tick>10,{},{timeout:30000});

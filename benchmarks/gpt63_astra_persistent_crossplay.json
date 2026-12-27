@@ -1,0 +1,227 @@
+{
+  "format": "arena-astra-cross-play-2027-v1",
+  "submission": "gpt63_astra_persistent",
+  "version": "e05776e3cde871a0",
+  "season": "2027",
+  "lineup": {
+    "1": 2712,
+    "3": 305,
+    "4": 305,
+    "6": 2763,
+    "7": 2772
+  },
+  "protocol": {
+    "seed": 42,
+    "duration_s": 420,
+    "decision_timeout_ms": 200,
+    "sandbox": "docker",
+    "hardware": "Each policy uses its own registered lineup."
+  },
+  "engine_hash": "fbe217a5a64180456d624c2510aa68bfba5a28775522dff2f69922026ceed1c7",
+  "rules_hash": "7bd6ac21c0dcb448c3f2b296bb42bb24d558ee15ed7a6c88dac210db156cab96",
+  "sdk_hash": "65c2e523f74e1700b6dcc18fb2bfe0b8b23d06d85a102a5d2d795a18480ac8f9",
+  "opponents": {
+    "dsv41_1017_pair": {
+      "display_name": "DeepSeek · 双锚断粮 2027",
+      "version": "1b15a949943f6a10",
+      "lineup": {
+        "1": 2711,
+        "3": 2731,
+        "4": 2732,
+        "6": 2761,
+        "7": 2771
+      }
+    },
+    "gpt61_2027_trident": {
+      "display_name": "GPT · 三叉戟突击 2027",
+      "version": "6ff3dd843d31ab06",
+      "lineup": {
+        "1": 2712,
+        "3": 305,
+        "4": 305,
+        "6": 2763,
+        "7": 2772
+      }
+    },
+    "gemini38_2027_blitz": {
+      "display_name": "Gemini · 极速锁点 2027",
+      "version": "2df2cae513752ff6",
+      "lineup": {
+        "1": 2711,
+        "3": 2731,
+        "4": 2732,
+        "6": 2761,
+        "7": 2771
+      }
+    },
+    "deepseek_flash_2027_anchor": {
+      "display_name": "DeepSeek · 守家夺锚 2027",
+      "version": "89761e0cca9802d3",
+      "lineup": {
+        "1": 2711,
+        "3": 2731,
+        "4": 2732,
+        "6": 2761,
+        "7": 2771
+      }
+    }
+  },
+  "games": [
+    {
+      "opponent": "dsv41_1017_pair",
+      "side": "red",
+      "outcome": "win",
+      "reason": "timeout",
+      "elapsed_s": 420.0,
+      "control": 1012.2,
+      "opponent_control": 9.25,
+      "damage": 11464.0,
+      "opponent_damage": 6166.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "policy_errors": 0,
+      "policy_lags": 0,
+      "digest": "3a63e65fa554d69ca7173c9a68815fa77aa0615c38ff2e34556c707a6a9b8d0b"
+    },
+    {
+      "opponent": "dsv41_1017_pair",
+      "side": "blue",
+      "outcome": "win",
+      "reason": "timeout",
+      "elapsed_s": 420.0,
+      "control": 1149.8,
+      "opponent_control": 0.0,
+      "damage": 9137.0,
+      "opponent_damage": 5730.0,
+      "completed_levels": [
+        1,
+        2
+      ],
+      "policy_errors": 0,
+      "policy_lags": 0,
+      "digest": "d8dea4b47cb96b963bbb72967c39e891de93606fc8eddd6512285074f6613cf0"
+    },
+    {
+      "opponent": "gpt61_2027_trident",
+      "side": "red",
+      "outcome": "win",
+      "reason": "timeout",
+      "elapsed_s": 420.0,
+      "control": 450.0,
+      "opponent_control": 0.0,
+      "damage": 10145.0,
+      "opponent_damage": 7198.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "policy_errors": 0,
+      "policy_lags": 0,
+      "digest": "28a07aedb543b5018fa582306c7d8563e4828c452985320cfbf4f38d62560f0f"
+    },
+    {
+      "opponent": "gpt61_2027_trident",
+      "side": "blue",
+      "outcome": "win",
+      "reason": "timeout",
+      "elapsed_s": 420.0,
+      "control": 492.4,
+      "opponent_control": 0.0,
+      "damage": 11821.0,
+      "opponent_damage": 6514.0,
+      "completed_levels": [
+        1,
+        2
+      ],
+      "policy_errors": 0,
+      "policy_lags": 0,
+      "digest": "4bb17ef7b0bb58276bd46e05723dab873f7786210b2b890765543b5e0811d21b"
+    },
+    {
+      "opponent": "gemini38_2027_blitz",
+      "side": "red",
+      "outcome": "win",
+      "reason": "timeout",
+      "elapsed_s": 420.0,
+      "control": 910.95,
+      "opponent_control": 257.5,
+      "damage": 11153.0,
+      "opponent_damage": 7567.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "policy_errors": 0,
+      "policy_lags": 0,
+      "digest": "dcd8c5b2fc0ca617d47f7e88437352f8c82a04ad8746a767be8086995c91cbc4"
+    },
+    {
+      "opponent": "gemini38_2027_blitz",
+      "side": "blue",
+      "outcome": "win",
+      "reason": "timeout",
+      "elapsed_s": 420.0,
+      "control": 991.2,
+      "opponent_control": 94.9,
+      "damage": 10579.0,
+      "opponent_damage": 5595.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "policy_errors": 0,
+      "policy_lags": 0,
+      "digest": "ec2fa091df3c1f109e193a45377a8f87458615602229881d65ced78efb860965"
+    },
+    {
+      "opponent": "deepseek_flash_2027_anchor",
+      "side": "red",
+      "outcome": "win",
+      "reason": "timeout",
+      "elapsed_s": 420.0,
+      "control": 330.55,
+      "opponent_control": 0.0,
+      "damage": 7272.0,
+      "opponent_damage": 5105.0,
+      "completed_levels": [
+        1,
+        2
+      ],
+      "policy_errors": 0,
+      "policy_lags": 0,
+      "digest": "2f90f0d34f7784c192da725b156cb0bff652c588e4fecc316cb08bd9fbc03c3c"
+    },
+    {
+      "opponent": "deepseek_flash_2027_anchor",
+      "side": "blue",
+      "outcome": "win",
+      "reason": "timeout",
+      "elapsed_s": 420.0,
+      "control": 362.4,
+      "opponent_control": 0.0,
+      "damage": 9735.0,
+      "opponent_damage": 6130.0,
+      "completed_levels": [
+        1,
+        2
+      ],
+      "policy_errors": 0,
+      "policy_lags": 0,
+      "digest": "76d408e2e9d490294401c0282fdc91e8c27748671a7fb28cf264ebe788d1899a"
+    }
+  ],
+  "excluded_attempts": [],
+  "summary": {
+    "win": 8,
+    "draw": 0,
+    "loss": 0,
+    "valid_games": 8,
+    "excluded_attempts": 0
+  }
+}

@@ -1,0 +1,308 @@
+{
+  "format": "astra-rematch-v1",
+  "scope": "Separate single-seed Docker control. Each Astra played red against the same blue opponent without video. Not included in the 32 head-to-head matches.",
+  "matches": [
+    {
+      "candidate_version": "9ea181d27c1104ae",
+      "opponent": "dsv41_1017_pair_omni",
+      "opponent_version": "686ba92d1226e7bf",
+      "seed": 42,
+      "side": "red",
+      "sandbox": "docker",
+      "timeout": 0.2,
+      "lineups": {
+        "red": [
+          {
+            "slot": 1,
+            "model": 2712
+          },
+          {
+            "slot": 3,
+            "model": 305
+          },
+          {
+            "slot": 4,
+            "model": 305
+          },
+          {
+            "slot": 6,
+            "model": 2763
+          },
+          {
+            "slot": 7,
+            "model": 2772
+          }
+        ],
+        "blue": [
+          {
+            "slot": 1,
+            "model": 2713
+          },
+          {
+            "slot": 3,
+            "model": 303
+          },
+          {
+            "slot": 4,
+            "model": 301
+          },
+          {
+            "slot": 6,
+            "model": 2762
+          },
+          {
+            "slot": 7,
+            "model": 2771
+          }
+        ]
+      },
+      "engine_hash": "79f74bcb19da43dac1f190fc4c8abc621f7060cc78831681f6e0a8be60b2b89b",
+      "rules_hash": "7bd6ac21c0dcb448c3f2b296bb42bb24d558ee15ed7a6c88dac210db156cab96",
+      "time": 302.65,
+      "digest": "bd9d5478271b045a74be1f4dd4313570941cc789ac590331583687b0e3b01c69",
+      "reason": "base_destroyed",
+      "winner": "red",
+      "red": {
+        "control": 378.8,
+        "damage": 16769.0,
+        "completed_levels": [
+          1,
+          2,
+          3
+        ],
+        "runes": {
+          "small": 1,
+          "large": 1
+        },
+        "overheat": 0,
+        "slots": {
+          "1": {
+            "damage": 2900.0,
+            "distance_m": 124.409,
+            "alive_s": 287.45,
+            "enemy_half_s": 0.0,
+            "near_base_s": 0.0,
+            "enemy_base_zone_s": 0.0,
+            "own_central_s": 0.0,
+            "enemy_objective_s": 0.0,
+            "max_idle_s": 53.4,
+            "long_idle_s": 96.8,
+            "idle_warnings": 2,
+            "deaths": 1,
+            "fitted_at_s": 233.25,
+            "armed_s": 69.45,
+            "armed_outside_base_s": 28.2,
+            "armed_distance_m": 43.542,
+            "armed_forward_s": 11.3,
+            "armed_max_x_m": 8.798,
+            "armed_max_idle_s": 24.2,
+            "shots": 15,
+            "shots_near_base": 0,
+            "base_hits": 7,
+            "base_damage": 2800.0,
+            "first_base_hit_s": 294.808,
+            "no_progress_warnings": 0
+          },
+          "3": {
+            "damage": 7404.0,
+            "distance_m": 155.225,
+            "alive_s": 263.6,
+            "enemy_half_s": 190.0,
+            "near_base_s": 135.9,
+            "enemy_base_zone_s": 113.2,
+            "own_central_s": 1.15,
+            "enemy_objective_s": 120.45,
+            "max_idle_s": 21.0,
+            "shots": 385,
+            "shots_near_base": 225,
+            "deaths": 2,
+            "base_hits": 178,
+            "base_damage": 6000.0,
+            "first_base_hit_s": 199.167,
+            "idle_warnings": 0,
+            "long_idle_s": 0,
+            "no_progress_warnings": 0
+          },
+          "4": {
+            "damage": 1360.0,
+            "distance_m": 254.776,
+            "alive_s": 302.6,
+            "enemy_half_s": 35.8,
+            "near_base_s": 0.0,
+            "enemy_base_zone_s": 0.0,
+            "own_central_s": 103.5,
+            "enemy_objective_s": 3.75,
+            "max_idle_s": 12.3,
+            "shots": 312,
+            "shots_near_base": 0,
+            "deaths": 1,
+            "no_progress_warnings": 1,
+            "base_hits": 0,
+            "base_damage": 0,
+            "idle_warnings": 0,
+            "long_idle_s": 0
+          }
+        }
+      },
+      "blue_control": 95.54999999999671,
+      "policy_errors": 0,
+      "policy_lags": 0,
+      "invalid_actions": 0
+    },
+    {
+      "candidate_version": "e05776e3cde871a0",
+      "opponent": "dsv41_1017_pair_omni",
+      "opponent_version": "686ba92d1226e7bf",
+      "seed": 42,
+      "side": "red",
+      "sandbox": "docker",
+      "timeout": 0.2,
+      "lineups": {
+        "red": [
+          {
+            "slot": 1,
+            "model": 2712
+          },
+          {
+            "slot": 3,
+            "model": 305
+          },
+          {
+            "slot": 4,
+            "model": 305
+          },
+          {
+            "slot": 6,
+            "model": 2763
+          },
+          {
+            "slot": 7,
+            "model": 2772
+          }
+        ],
+        "blue": [
+          {
+            "slot": 1,
+            "model": 2713
+          },
+          {
+            "slot": 3,
+            "model": 303
+          },
+          {
+            "slot": 4,
+            "model": 301
+          },
+          {
+            "slot": 6,
+            "model": 2762
+          },
+          {
+            "slot": 7,
+            "model": 2771
+          }
+        ]
+      },
+      "engine_hash": "79f74bcb19da43dac1f190fc4c8abc621f7060cc78831681f6e0a8be60b2b89b",
+      "rules_hash": "7bd6ac21c0dcb448c3f2b296bb42bb24d558ee15ed7a6c88dac210db156cab96",
+      "time": 420.0,
+      "digest": "69642d31c7b280cf7ce5ad73caa40e748a96d4a8415aabafef46f4de5b34e352",
+      "reason": "timeout",
+      "winner": "red",
+      "red": {
+        "control": 461.8,
+        "damage": 11014.0,
+        "completed_levels": [
+          1,
+          2
+        ],
+        "runes": {
+          "large": 3
+        },
+        "overheat": 0,
+        "slots": {
+          "1": {
+            "damage": 0.0,
+            "distance_m": 77.699,
+            "alive_s": 420.0,
+            "enemy_half_s": 0.0,
+            "near_base_s": 0.0,
+            "enemy_base_zone_s": 0.0,
+            "own_central_s": 0.0,
+            "enemy_objective_s": 0.0,
+            "max_idle_s": 120.3,
+            "long_idle_s": 280.7,
+            "idle_warnings": 4,
+            "no_progress_warnings": 2,
+            "armed_s": 0,
+            "armed_distance_m": 0,
+            "armed_forward_s": 0,
+            "armed_outside_base_s": 0,
+            "shots": 0,
+            "base_hits": 0,
+            "base_damage": 0,
+            "shots_near_base": 0
+          },
+          "3": {
+            "damage": 1399.0,
+            "distance_m": 178.928,
+            "alive_s": 287.95,
+            "enemy_half_s": 229.65,
+            "near_base_s": 128.15,
+            "enemy_base_zone_s": 112.55,
+            "own_central_s": 1.1,
+            "enemy_objective_s": 119.6,
+            "max_idle_s": 108.8,
+            "shots": 212,
+            "shots_near_base": 31,
+            "deaths": 4,
+            "long_idle_s": 108.8,
+            "idle_warnings": 1,
+            "base_hits": 0,
+            "base_damage": 0,
+            "no_progress_warnings": 0
+          },
+          "4": {
+            "damage": 3204.0,
+            "distance_m": 84.665,
+            "alive_s": 386.95,
+            "enemy_half_s": 0.0,
+            "near_base_s": 0.0,
+            "enemy_base_zone_s": 0.0,
+            "own_central_s": 324.75,
+            "enemy_objective_s": 0.0,
+            "max_idle_s": 38.5,
+            "shots": 406,
+            "shots_near_base": 0,
+            "deaths": 2,
+            "long_idle_s": 38.5,
+            "idle_warnings": 1,
+            "base_hits": 0,
+            "base_damage": 0,
+            "no_progress_warnings": 0
+          }
+        }
+      },
+      "blue_control": 163.55000000000877,
+      "policy_errors": 0,
+      "policy_lags": 0,
+      "invalid_actions": 0
+    }
+  ],
+  "excluded_attempts": [
+    {
+      "candidate_version": "9ea181d27c1104ae",
+      "policy_errors": 4,
+      "policy_lags": 0,
+      "invalid_actions": 0,
+      "digest": "251503fbfc1690efd6946e60cd0a3e0c1ddbe99152cb7ba2ba0c518741319bb7"
+    },
+    {
+      "candidate_version": "e05776e3cde871a0",
+      "policy_errors": 29,
+      "policy_lags": 0,
+      "invalid_actions": 0,
+      "digest": "33818d0396a04a0bb73b327e82db92e0468da78126d6627b1e0fd8261b1f033e"
+    }
+  ]
+}

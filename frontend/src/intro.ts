@@ -1,19 +1,18 @@
-import type {TeamId} from './types';
-// Pre-match lineup intro during the referee self-check: an opening, then each team's title card and one camera
-// shot per robot, then a face-off. Same constants as INTRO in rmuc_arena/server.py; the server announces the
-// self-check length and this schedule spreads it, so replays and live matches share one layout.
-export const INTRO={open:5,team:2.4,faceoff:4.5,shot:2.4,shots:28.8,minShot:2};
-// No card, chassis or face-off may flash past: each one holds the screen for at least this long. A window
-// that is too short is lengthened on the server (`extend_prematch`) instead of being compressed here.
-export const MIN_CUT=2;
-export const shotSeconds=(robots:number)=>Math.min(INTRO.shot,Math.max(INTRO.minShot,INTRO.shots/Math.max(1,robots)));
-export const introSeconds=(robots:number)=>Math.round((INTRO.open+2*INTRO.team+robots*shotSeconds(robots)+INTRO.faceoff)*100)/100;
-/** Shortest walk-on that still shows both cards, every chassis and the face-off for `MIN_CUT` seconds. */
-export const introMinimumSeconds=(robots:number)=>Math.round((robots+4)*MIN_CUT*100)/100;
+import type {ArmHardware,Frame,Robot,TeamId} from './types';
+
+// The built-in RM and free-battle themes last 156.36 s and 253.91 s. Leave
+// a short tail for decode/clock jitter. See intro_seconds in server.py.
+export const INTRO={open:10,team:8,faceoff:10,shot:5,standard:157,free:255};
+export const MIN_CUT=5;
+export const introMinimumSeconds=(robots:number)=>INTRO.open+2*INTRO.team+INTRO.faceoff+robots*MIN_CUT;
+export const introSeconds=(robots:number,free=false,decoded=0)=>Math.max(
+  introMinimumSeconds(robots),free?INTRO.free:INTRO.standard,
+  Number.isFinite(decoded)?Math.ceil(decoded+.45):0
+);
 export type IntroSegment={kind:'open'}|{kind:'team';team:TeamId}|{kind:'robot';team:TeamId;id:string;index:number;count:number}|{kind:'faceoff'};
 export interface IntroCut{segment:IntroSegment;start:number;end:number;key:string}
 export function introSchedule(robots:{id:string;team:TeamId;slot:number}[],duration:number):IntroCut[]{
-  const shot=shotSeconds(robots.length);
+  const shot=INTRO.shot;
   const layout:{segment:IntroSegment;seconds:number;key:string}[]=[{segment:{kind:'open'},seconds:INTRO.open,key:'open'}];
   for(const team of ['red','blue'] as const){
     const list=robots.filter(r=>r.team===team).sort((a,b)=>a.slot-b.slot);
@@ -21,14 +20,15 @@ export function introSchedule(robots:{id:string;team:TeamId;slot:number}[],durat
     list.forEach((r,index)=>layout.push({segment:{kind:'robot',team,id:r.id,index,count:list.length},seconds:shot,key:'robot-'+r.id}));
   }
   layout.push({segment:{kind:'faceoff'},seconds:INTRO.faceoff,key:'faceoff'});
-  // The natural layout is 43 s for a full lineup; a shorter window (a picker that ate the clock, a long
-  // lineup, a replay cut short) is spread over the same segments, but never below `MIN_CUT` each. The
-  // floor wins when the caller did not extend the clock, so the reel still ends on the face-off.
-  const floor=layout.length*MIN_CUT,natural=layout.reduce((sum,item)=>sum+item.seconds,0);
-  const span=Math.max(floor,duration),spare=span-floor,slack=Math.max(1e-6,natural-floor);
+  // Keep the cards legible and give most of the extra time to the
+  // machines. The first and last shots stay short even in a 1v1.
+  const span=Math.max(introMinimumSeconds(robots.length),duration);
+  const extra=span-introMinimumSeconds(robots.length);
+  const cardExtra=robots.length?Math.min(4,extra*.025):extra/4;
+  const robotExtra=(extra-4*cardExtra)/Math.max(1,robots.length);
   const cuts:IntroCut[]=[];let at=0;
   for(const item of layout){
-    const seconds=MIN_CUT+spare*Math.max(0,item.seconds-MIN_CUT)/slack;
+    const seconds=item.seconds+(item.segment.kind==='robot'?robotExtra:cardExtra);
     cuts.push({segment:item.segment,start:at,end:at+seconds,key:item.key});
     at+=seconds;
   }
@@ -39,4 +39,69 @@ export function introAt(cuts:IntroCut[],elapsed:number){
   if(!cuts.length)return null;
   const found=cuts.findIndex(c=>elapsed<c.end),i=found<0?cuts.length-1:found,cut=cuts[i];
   return {cut,index:i,progress:Math.max(0,Math.min(1,(elapsed-cut.start)/Math.max(.001,cut.end-cut.start))),length:cut.end-cut.start};
+}
+
+const ramp=(p:number,a:number,b:number)=>{
+  const t=Math.max(0,Math.min(1,(p-a)/(b-a)));
+  return t*t*(3-2*t);
+};
+// All presentation joints use absolute cut time. Pausing, seeking, skipping or
+// rendering the same instant at a different FPS cannot advance the simulation.
+export function introMotion(segment:IntroSegment,progress:number,length:number,r:Robot){
+  const solo=segment.kind==='robot';
+  if(solo?segment.id!==r.id:segment.kind==='team'&&segment.team!==r.team)return null;
+  const cycles=Math.max(1,Math.round(length/10));
+  const phase=Math.min(1,Math.max(0,progress))*cycles;
+  const cycle=Math.floor(phase),p=phase-cycle;
+  const delay=solo?0:((r.slot*3+(r.team==='blue'?2:0))%7)*.037;
+  const t=Math.max(0,(p-delay)/(1-delay));
+  const sign=(r.slot+cycle)%2?1:-1;
+  const amplitude=solo?1:.44;
+  const flying=r.role==='aerial',service=r.role==='heavy'||r.role==='engineer';
+  const lift=ramp(t,.08,.33)-ramp(t,.65,.91);
+  const track=ramp(t,0,.25)-2*ramp(t,.29,.69)+ramp(t,.74,1);
+  const approach=ramp(t,.01,.3)-ramp(t,.66,.99);
+  const sweep=r.role==='sentry'?1.08:service ? .22:r.role==='hero' ? .46:.69;
+  return {
+    advance:solo&&!flying?approach*(service ? .09:r.role==='sentry' ? .08:.17):0,
+    yaw:amplitude*sign*track*sweep,
+    elevation:amplitude*(r.role==='hero' ? .34:.19)*(ramp(t,.14,.43)-ramp(t,.5,.82)),
+    lift:amplitude*lift,
+    wrist:solo?ramp(t,.34,.48)-ramp(t,.51,.64):0,
+    hover:flying&&!r.drones?.length&&!r.grounded ? .11*lift*amplitude:0,
+  };
+}
+
+// A roll is optional, particularly on tightly packed custom lineups. Keep a
+// conservative margin at both the perimeter and the next robot.
+export function introRollLimit(f:Frame,r:Robot){
+  const radius=Math.max(.38,r.radius);
+  let room=Math.min(r.x,r.y,f.arena.width-r.x,f.arena.height-r.y)-radius;
+  for(const other of f.robots)if(other!==r)
+    room=Math.min(room,Math.hypot(r.x-other.x,r.y-other.y)-radius-Math.max(.38,other.radius));
+  for(const b of f.arena.obstacles){
+    const x=r.x-b.x-b.w/2,y=r.y-b.y-b.h/2,c=Math.cos(b.rotation||0),s=Math.sin(b.rotation||0);
+    const dx=Math.max(0,Math.abs(x*c+y*s)-b.w/2),dy=Math.max(0,Math.abs(y*c-x*s)-b.h/2);
+    room=Math.min(room,Math.hypot(dx,dy)-radius);
+  }
+  return Math.max(0,room-.04);
+}
+
+export function introArm(q:number[],spec:ArmHardware,lift:number,wrist:number){
+  // Lift the stowed boom vertically, then exercise the wrist and gripper.
+  // No lateral swing through the gimbal or the neighbouring machine.
+  for(const [i,delta] of [[1,.145*lift],[5,.65*wrist],[6,.78*wrist]]){
+    const [low,high]=spec.limits[i];
+    q[i]=Math.min(high,Math.max(low,q[i]+delta));
+  }
+}
+
+export function introDrone(progress:number,length:number,index:number){
+  const cycles=Math.max(1,Math.round(length/10));
+  const t=progress*cycles,beat=t-Math.floor(t),delay=((index-1)%5)*.073;
+  const p=Math.max(0,(beat-delay)/(1-delay));
+  const height=.105*(ramp(p,.13,.4)-ramp(p,.58,.86));
+  // Integral turns at either end, so the blades stop at their parked pose.
+  const angle=2*Math.PI*Math.max(1,Math.round(length/cycles*3.5))*ramp(p,0,1);
+  return {height,angle};
 }

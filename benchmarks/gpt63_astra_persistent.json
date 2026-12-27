@@ -1,0 +1,970 @@
+{
+  "format": "arena-astra-2027-v1",
+  "created_at_utc": "2026-12-26T14:23:24.972855+00:00",
+  "submission": "gpt63_astra_persistent",
+  "version": "e05776e3cde871a0",
+  "source_hashes": {
+    "strategy.py": "e84ab603fd44228f56eb3ad2f7be3c2d44e7e7fa69ee12ddadf07250eadef4ad"
+  },
+  "agent": {
+    "provider": "openai",
+    "model": "Codex"
+  },
+  "reference": {
+    "submission": "gpt61_sol_max_2027",
+    "version": "a1f0e6d112019715",
+    "source_hashes": {
+      "strategy.py": "1c7d84b2dc32cdf1e6c112cb8c3f2078f0789b6c7df44b12b8ccf4411cabf2ab"
+    }
+  },
+  "lineup": {
+    "1": 2712,
+    "3": 305,
+    "4": 305,
+    "6": 2763,
+    "7": 2772
+  },
+  "protocol": {
+    "season": "2027",
+    "seeds": [
+      2089,
+      3761,
+      5843,
+      9421,
+      17471,
+      31849,
+      50627,
+      88763,
+      920894560,
+      956910017,
+      770971413,
+      762376136,
+      703681762,
+      1369175648,
+      873201102,
+      1650244184
+    ],
+    "duration_s": 420,
+    "sides": [
+      "red",
+      "blue"
+    ],
+    "sandbox": "trusted-local",
+    "decision_timeout_ms": 200,
+    "scope": "One historical opponent. Identical registered hardware. Control degree is the first timeout tiebreaker."
+  },
+  "engine_hash": "fbe217a5a64180456d624c2510aa68bfba5a28775522dff2f69922026ceed1c7",
+  "rules_hash": "7bd6ac21c0dcb448c3f2b296bb42bb24d558ee15ed7a6c88dac210db156cab96",
+  "sdk_hash": "65c2e523f74e1700b6dcc18fb2bfe0b8b23d06d85a102a5d2d795a18480ac8f9",
+  "evaluation_host_sha256": "cc90d9e4754121860f960e4e1cd83445c3a3638eb82f4711a96e26604ef26888",
+  "summary": {
+    "win": 31,
+    "draw": 0,
+    "loss": 1,
+    "valid_games": 32,
+    "invalid_attempts": 0,
+    "completed_level_3": 28,
+    "activated_large_rune": 30,
+    "red": {
+      "win": 15,
+      "draw": 0,
+      "loss": 1
+    },
+    "blue": {
+      "win": 16,
+      "draw": 0,
+      "loss": 0
+    },
+    "mean_control_margin": 278.49
+  },
+  "excluded_attempts": [],
+  "matches": [
+    {
+      "seed": 2089,
+      "side": "blue",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 185.85,
+      "reference_control": 0.0,
+      "damage": 6518.0,
+      "reference_damage": 5598.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 37.92,
+        "p99": 7.17
+      },
+      "runtime_warnings": {
+        "idle": 8
+      },
+      "runes": {
+        "small": 1
+      },
+      "digest": "753eb65f9e8d8646f10bb59629a742028dbb7adba5b1ba9b17e017d486e55faa"
+    },
+    {
+      "seed": 2089,
+      "side": "red",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 336.75,
+      "reference_control": 5.45,
+      "damage": 7890.0,
+      "reference_damage": 5185.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 15.52,
+        "p99": 5.49
+      },
+      "runtime_warnings": {
+        "idle": 12
+      },
+      "runes": {
+        "small": 2,
+        "large": 3
+      },
+      "digest": "8b5240466e3ac31147abfa85427a2273b2241f0c3ab37e38be82345ea6b2e4ef"
+    },
+    {
+      "seed": 3761,
+      "side": "blue",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 373.55,
+      "reference_control": 0.0,
+      "damage": 8616.0,
+      "reference_damage": 5855.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 40.42,
+        "p99": 7.54
+      },
+      "runtime_warnings": {
+        "idle": 9
+      },
+      "runes": {
+        "small": 2,
+        "large": 3
+      },
+      "digest": "08357d3c3547698fd70533f2943b8b151ed11014239beceaa118c7b64b977ca3"
+    },
+    {
+      "seed": 3761,
+      "side": "red",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 260.3,
+      "reference_control": 215.05,
+      "damage": 7703.0,
+      "reference_damage": 6780.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 24.81,
+        "p99": 7.69
+      },
+      "runtime_warnings": {
+        "idle": 14,
+        "no_progress": 1
+      },
+      "runes": {
+        "small": 1,
+        "large": 3
+      },
+      "digest": "44dbe2f2204d42b14df6f409e2053ac06add61f04725de766890ea47c2350cab"
+    },
+    {
+      "seed": 5843,
+      "side": "blue",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 393.4,
+      "reference_control": 0.0,
+      "damage": 9043.0,
+      "reference_damage": 5491.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 77.88,
+        "p99": 6.38
+      },
+      "runtime_warnings": {
+        "idle": 10
+      },
+      "runes": {
+        "small": 2,
+        "large": 3
+      },
+      "digest": "c0b87b889626fad70c72881fe20c3361573a1fd6834be156fb4f461eba8ee228"
+    },
+    {
+      "seed": 5843,
+      "side": "red",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 399.15,
+      "reference_control": 0.0,
+      "damage": 8118.0,
+      "reference_damage": 5719.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 12.92,
+        "p99": 6.72
+      },
+      "runtime_warnings": {
+        "idle": 12
+      },
+      "runes": {
+        "small": 2,
+        "large": 3
+      },
+      "digest": "65eabee977ce83d4210767b04e67cd7f9faa09bbc7fa0d236faf64ca518a448e"
+    },
+    {
+      "seed": 9421,
+      "side": "blue",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 275.3,
+      "reference_control": 46.05,
+      "damage": 8743.0,
+      "reference_damage": 7049.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 37.66,
+        "p99": 8.04
+      },
+      "runtime_warnings": {
+        "idle": 9
+      },
+      "runes": {
+        "small": 1,
+        "large": 3
+      },
+      "digest": "d0e223f4763db12ac49632bb165db4d9e4b672c32cdbbfe56f8b42f1a8385c46"
+    },
+    {
+      "seed": 9421,
+      "side": "red",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 340.6,
+      "reference_control": 0.0,
+      "damage": 8405.0,
+      "reference_damage": 6789.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 20.61,
+        "p99": 7.4
+      },
+      "runtime_warnings": {
+        "idle": 5
+      },
+      "runes": {
+        "small": 1,
+        "large": 3
+      },
+      "digest": "e42f4e6ac3370e3ea5fad325235d3771f2826781c968be1d3e3c70bf24ad388a"
+    },
+    {
+      "seed": 17471,
+      "side": "blue",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 326.35,
+      "reference_control": 0.0,
+      "damage": 7436.0,
+      "reference_damage": 6125.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 14.84,
+        "p99": 7.66
+      },
+      "runtime_warnings": {
+        "idle": 9
+      },
+      "runes": {
+        "small": 1,
+        "large": 3
+      },
+      "digest": "73c164830e5da3108ab8def26d919dd8e03a473a8a3203a4eb30435987b81006"
+    },
+    {
+      "seed": 17471,
+      "side": "red",
+      "outcome": "loss",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 72.1,
+      "reference_control": 270.4,
+      "damage": 7050.0,
+      "reference_damage": 6667.0,
+      "completed_levels": [],
+      "decision_ms": {
+        "max": 14.88,
+        "p99": 8.23
+      },
+      "runtime_warnings": {
+        "idle": 1,
+        "no_progress": 4
+      },
+      "runes": {
+        "large": 1
+      },
+      "digest": "baf607f809b91220070c8529e7f07b7e2251277b706f4ddf8de4a82ee61ad2db"
+    },
+    {
+      "seed": 31849,
+      "side": "blue",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 362.3,
+      "reference_control": 0.0,
+      "damage": 7889.0,
+      "reference_damage": 6948.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 13.34,
+        "p99": 5.51
+      },
+      "runtime_warnings": {
+        "idle": 11,
+        "no_progress": 2
+      },
+      "runes": {
+        "large": 3
+      },
+      "digest": "3705f92850837836f41401f3659edfd4600795bf5018e6bd1146df76719b95cb"
+    },
+    {
+      "seed": 31849,
+      "side": "red",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 372.45,
+      "reference_control": 0.0,
+      "damage": 9090.0,
+      "reference_damage": 5660.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 14.11,
+        "p99": 6.99
+      },
+      "runtime_warnings": {
+        "idle": 8,
+        "no_progress": 1
+      },
+      "runes": {
+        "small": 2,
+        "large": 3
+      },
+      "digest": "93cadf7595b668e84b219ecf0afbfb0496ad1c1f6bb512975614c0215a69847a"
+    },
+    {
+      "seed": 50627,
+      "side": "blue",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 301.3,
+      "reference_control": 0.0,
+      "damage": 9035.0,
+      "reference_damage": 7210.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 13.79,
+        "p99": 7.43
+      },
+      "runtime_warnings": {
+        "idle": 9
+      },
+      "runes": {
+        "small": 2,
+        "large": 3
+      },
+      "digest": "f13470c90168cc4c3c6e7150aacc5e835c21fce533bc93e3c438ebc0cac343a4"
+    },
+    {
+      "seed": 50627,
+      "side": "red",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 309.7,
+      "reference_control": 78.6,
+      "damage": 8013.0,
+      "reference_damage": 4735.0,
+      "completed_levels": [
+        1,
+        2
+      ],
+      "decision_ms": {
+        "max": 26.6,
+        "p99": 7.58
+      },
+      "runtime_warnings": {
+        "idle": 10,
+        "no_progress": 1
+      },
+      "runes": {
+        "small": 1,
+        "large": 3
+      },
+      "digest": "62552f64d6b9c547f2fc9ff1948abb52d1ed6b024684522349a6ed3f2c8d47c1"
+    },
+    {
+      "seed": 88763,
+      "side": "blue",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 225.85,
+      "reference_control": 119.4,
+      "damage": 8099.0,
+      "reference_damage": 7606.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 37.91,
+        "p99": 8.02
+      },
+      "runtime_warnings": {
+        "idle": 7
+      },
+      "runes": {
+        "large": 3
+      },
+      "digest": "d5d99720741a4a0e09b36fb3e864b97bb16dfcad4bca5a68881787da5a6f6608"
+    },
+    {
+      "seed": 88763,
+      "side": "red",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 311.55,
+      "reference_control": 0.0,
+      "damage": 8864.0,
+      "reference_damage": 7387.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 15.4,
+        "p99": 6.35
+      },
+      "runtime_warnings": {
+        "idle": 8
+      },
+      "runes": {
+        "small": 1,
+        "large": 3
+      },
+      "digest": "b941859d0d6c5dcafbf8125d0f88aab2d2d6750a598c6195429253c468814f01"
+    },
+    {
+      "seed": 703681762,
+      "side": "blue",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 406.25,
+      "reference_control": 0.0,
+      "damage": 9375.0,
+      "reference_damage": 8614.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 16.31,
+        "p99": 7.25
+      },
+      "runtime_warnings": {
+        "idle": 13
+      },
+      "runes": {
+        "small": 2,
+        "large": 3
+      },
+      "digest": "09ab21f2accfa4c59aa78fd03b459fbcce8b8f82fa46a3f2c518124ba2d27fb9"
+    },
+    {
+      "seed": 703681762,
+      "side": "red",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 355.9,
+      "reference_control": 0.0,
+      "damage": 7917.0,
+      "reference_damage": 7559.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 13.84,
+        "p99": 6.87
+      },
+      "runtime_warnings": {
+        "idle": 10
+      },
+      "runes": {
+        "small": 2,
+        "large": 3
+      },
+      "digest": "5014a9781643907ce449637aceec836be8f75e68386fa34c4c103760ccb8370a"
+    },
+    {
+      "seed": 762376136,
+      "side": "blue",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 406.25,
+      "reference_control": 0.0,
+      "damage": 9341.0,
+      "reference_damage": 9926.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 23.64,
+        "p99": 7.52
+      },
+      "runtime_warnings": {
+        "idle": 14
+      },
+      "runes": {
+        "small": 2,
+        "large": 3
+      },
+      "digest": "5473d2bcf52ae58d28889603669be5aa57781c6eb4b998119ba078f8227f4c78"
+    },
+    {
+      "seed": 762376136,
+      "side": "red",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 327.65,
+      "reference_control": 0.0,
+      "damage": 8554.0,
+      "reference_damage": 6870.0,
+      "completed_levels": [
+        1,
+        2
+      ],
+      "decision_ms": {
+        "max": 15.1,
+        "p99": 6.61
+      },
+      "runtime_warnings": {
+        "idle": 14
+      },
+      "runes": {
+        "small": 2,
+        "large": 3
+      },
+      "digest": "40c4acccafb08edd885d6c31c463676c17e74d4802631374d8978f70a8ad55cb"
+    },
+    {
+      "seed": 770971413,
+      "side": "blue",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 310.85,
+      "reference_control": 23.1,
+      "damage": 8429.0,
+      "reference_damage": 7600.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 23.43,
+        "p99": 8.02
+      },
+      "runtime_warnings": {
+        "idle": 9
+      },
+      "runes": {
+        "small": 2,
+        "large": 3
+      },
+      "digest": "9092f05694cef6d053c56a34da03dea98a2ddd69676f5cf64c34aa9e8def013d"
+    },
+    {
+      "seed": 770971413,
+      "side": "red",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 282.65,
+      "reference_control": 40.55,
+      "damage": 8248.0,
+      "reference_damage": 6150.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 14.32,
+        "p99": 6.91
+      },
+      "runtime_warnings": {
+        "idle": 8
+      },
+      "runes": {
+        "large": 3
+      },
+      "digest": "068dbca6d4ca9cb79c9e6746760d623dc5ab8399b76fb922fd8a89586043a3c8"
+    },
+    {
+      "seed": 873201102,
+      "side": "blue",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 406.25,
+      "reference_control": 0.0,
+      "damage": 9098.0,
+      "reference_damage": 8157.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 63.27,
+        "p99": 6.58
+      },
+      "runtime_warnings": {
+        "idle": 16
+      },
+      "runes": {
+        "small": 2,
+        "large": 3
+      },
+      "digest": "8b0c34824b32577f5430dfe791e26984d4a897b3bb4c891ffa39ac25424da4d9"
+    },
+    {
+      "seed": 873201102,
+      "side": "red",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 205.9,
+      "reference_control": 116.45,
+      "damage": 7324.0,
+      "reference_damage": 6402.0,
+      "completed_levels": [],
+      "decision_ms": {
+        "max": 26.06,
+        "p99": 8.46
+      },
+      "runtime_warnings": {
+        "no_progress": 1,
+        "idle": 6
+      },
+      "runes": {
+        "small": 2
+      },
+      "digest": "d496df3467043b4123048dfa29c4f2fc92fa865f6135017c35c76e9b0a696f28"
+    },
+    {
+      "seed": 920894560,
+      "side": "blue",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 406.25,
+      "reference_control": 0.0,
+      "damage": 8092.0,
+      "reference_damage": 5300.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 33.34,
+        "p99": 7.05
+      },
+      "runtime_warnings": {
+        "idle": 11
+      },
+      "runes": {
+        "small": 2,
+        "large": 3
+      },
+      "digest": "86de903b08e00d22fe1dc6ad0c9cc7954bd5aa0de8bec56fc8e27e41e22720b1"
+    },
+    {
+      "seed": 920894560,
+      "side": "red",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 240.35,
+      "reference_control": 45.45,
+      "damage": 7690.0,
+      "reference_damage": 6230.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 19.72,
+        "p99": 7.97
+      },
+      "runtime_warnings": {
+        "idle": 9
+      },
+      "runes": {
+        "small": 2,
+        "large": 3
+      },
+      "digest": "61c7f19c51eec5a425aafe2c87e424335f13b41ab6fa6abcb5471281c49f1c0e"
+    },
+    {
+      "seed": 956910017,
+      "side": "blue",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 204.75,
+      "reference_control": 114.8,
+      "damage": 7124.0,
+      "reference_damage": 7200.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 14.19,
+        "p99": 8.45
+      },
+      "runtime_warnings": {
+        "idle": 6,
+        "no_progress": 2
+      },
+      "runes": {
+        "small": 1,
+        "large": 1
+      },
+      "digest": "e99052f285deff6883c1a2fec9eb1f2903a812cfd53ac9c384c91faf584bf74c"
+    },
+    {
+      "seed": 956910017,
+      "side": "red",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 336.4,
+      "reference_control": 0.0,
+      "damage": 8192.0,
+      "reference_damage": 5170.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 15.08,
+        "p99": 5.69
+      },
+      "runtime_warnings": {
+        "idle": 11
+      },
+      "runes": {
+        "small": 2,
+        "large": 3
+      },
+      "digest": "c8747a8f69c0a2e929ed18facc14d453733e04ae578669740435dcdb20683562"
+    },
+    {
+      "seed": 1369175648,
+      "side": "blue",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 406.25,
+      "reference_control": 0.0,
+      "damage": 9005.0,
+      "reference_damage": 8877.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 31.81,
+        "p99": 4.47
+      },
+      "runtime_warnings": {
+        "idle": 12
+      },
+      "runes": {
+        "small": 2,
+        "large": 3
+      },
+      "digest": "29a4da5bf9ac8ad025aabb6a4818dc91c5847ef7630363388e07d056b6dbde6c"
+    },
+    {
+      "seed": 1369175648,
+      "side": "red",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 257.55,
+      "reference_control": 106.5,
+      "damage": 7212.0,
+      "reference_damage": 6710.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 27.87,
+        "p99": 7.94
+      },
+      "runtime_warnings": {
+        "idle": 13,
+        "no_progress": 1
+      },
+      "runes": {
+        "large": 3
+      },
+      "digest": "b4743221716f290c14a465cd87ad6fac14dcf17b0f7a6cc4c18dd0c605865080"
+    },
+    {
+      "seed": 1650244184,
+      "side": "blue",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 406.25,
+      "reference_control": 0.0,
+      "damage": 8595.0,
+      "reference_damage": 7861.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 40.51,
+        "p99": 7.62
+      },
+      "runtime_warnings": {
+        "idle": 14
+      },
+      "runes": {
+        "small": 2,
+        "large": 3
+      },
+      "digest": "a1112edf9d8a1f8c67a92a6ef5e00308b38c77cf719550a2ec58b862d46a76bd"
+    },
+    {
+      "seed": 1650244184,
+      "side": "red",
+      "outcome": "win",
+      "elapsed_s": 420.0,
+      "reason": "timeout",
+      "control": 287.5,
+      "reference_control": 0.0,
+      "damage": 7806.0,
+      "reference_damage": 6972.0,
+      "completed_levels": [
+        1,
+        2,
+        3
+      ],
+      "decision_ms": {
+        "max": 31.92,
+        "p99": 7.91
+      },
+      "runtime_warnings": {
+        "idle": 10
+      },
+      "runes": {
+        "small": 1,
+        "large": 2
+      },
+      "digest": "3874988fae48eca6c8dd46d85869a244d71a3ec63f02aafde465ff8388f59e1d"
+    }
+  ]
+}

@@ -29,12 +29,12 @@ class Context{
  advance(seconds){if(this.state==='running')this.currentTime+=seconds;}
 }
 function harness(fetcher=async url=>({ok:true,arrayBuffer:async()=>({url})})){
- const {ArenaAudio}=compile('media',{'./audioPlaylist':playlist,'./killAnnouncements':killAnnouncements,'./strategyIdentity':identity},{AudioContext:Context,fetch:fetcher});return new ArenaAudio();
+ const {ArenaAudio}=compile('media',{'./arenaFoley':compile('arenaFoley',{'./foleyCues':compile('foleyCues'),'./buyback':compile('buyback')},{fetch:fetcher}),'./audioPlaylist':playlist,'./killAnnouncements':killAnnouncements,'./strategyIdentity':identity},{AudioContext:Context,fetch:fetcher});return new ArenaAudio();
 }
 async function flush(){for(let i=0;i<12;i++)await Promise.resolve();}
 test('recorded video headings use display names and the actual season and roster',()=>{
  const labels=[],ctx={fillRect(){},drawImage(){},fillText(text){labels.push(text);}};
- const {BroadcastRecorder}=compile('media',{'./audioPlaylist':playlist,'./killAnnouncements':killAnnouncements,'./strategyIdentity':identity},{document:{createElement:()=>({getContext:()=>ctx})}});
+ const {BroadcastRecorder}=compile('media',{'./arenaFoley':compile('arenaFoley',{'./foleyCues':compile('foleyCues'),'./buyback':compile('buyback')}),'./audioPlaylist':playlist,'./killAnnouncements':killAnnouncements,'./strategyIdentity':identity},{document:{createElement:()=>({getContext:()=>ctx})}});
  const recorder=new BroadcastRecorder({});recorder.source={width:1920,height:1080};recorder.recorder={state:'recording'};
  const robots=['red','blue'].flatMap(team=>[1,3,4,6,7].map(slot=>({team,slot,role:'infantry',alive:true,hp:100,max_hp:100,heat:0,max_heat:40})));
  const frame={season:'2027',remaining:420,seed:42,status:'running',arena:{name:'rmuc2027'},robots,teams:{red:{score:0},blue:{score:0}},bases:{red:{hp:10000,max_hp:10000},blue:{hp:10000,max_hp:10000}}};
@@ -45,7 +45,7 @@ test('recorded video headings use display names and the actual season and roster
 });
 test('2027 recordings carry both control degrees, which decide timeouts, and 2026 ones do not',()=>{
  const labels=[],ctx={fillRect(){},drawImage(){},fillText(text,x){labels.push([String(text),x]);}};
- const {BroadcastRecorder}=compile('media',{'./audioPlaylist':playlist,'./killAnnouncements':killAnnouncements,'./strategyIdentity':identity},{document:{createElement:()=>({getContext:()=>ctx})}});
+ const {BroadcastRecorder}=compile('media',{'./arenaFoley':compile('arenaFoley',{'./foleyCues':compile('foleyCues'),'./buyback':compile('buyback')}),'./audioPlaylist':playlist,'./killAnnouncements':killAnnouncements,'./strategyIdentity':identity},{document:{createElement:()=>({getContext:()=>ctx})}});
  const recorder=new BroadcastRecorder({});recorder.source={width:1920,height:1080};recorder.recorder={state:'recording'};
  const bases={red:{hp:10000,max_hp:10000},blue:{hp:10000,max_hp:10000}};
  recorder.draw({season:'2027',remaining:200,seed:42,status:'running',arena:{name:'rmuc2027'},robots:[],teams:{red:{score:0,control:37.8},blue:{score:0,control:12.2}},bases},null);
@@ -78,8 +78,8 @@ test('every cue ships a real theme file, with the MP3 twin as its fallback',()=>
  assert.ok(MUSIC.match_alt.url.includes('summoning-glory'),'the looping hand-off is the repository sting');
 });
 test('menus, hangar, self-check, pick, countdown and each result screen select their own cue',()=>{
- for(const [stage,cue] of [[{page:'home'},'home'],[{page:'history'},'lobby'],[{hangar:true},'hangar'],[{modal:true},'setup'],[{prematch:'self_check'},'pick'],[{prematch:'self_check',free:true},'self_check_free'],[{prematch:'self_check',picking:true},'pick'],[{prematch:'self_check',free:true,picking:true},'pick'],[{prematch:'countdown'},'match'],[{post:'victory'},'victory'],[{post:'results'},'results'],[{post:'mvp'},'mvp'],[{status:'running'},'match']])assert.equal(broadcastMusicCue({...state,...stage}),cue);
- // The pick screen runs on top of the walk-on, but the countdown still owns the match theme.
+ for(const [stage,cue] of [[{page:'home'},'home'],[{page:'history'},'lobby'],[{hangar:true},'hangar'],[{modal:true},'setup'],[{prematch:'self_check'},'pick'],[{prematch:'self_check',free:true},'self_check_free'],[{prematch:'self_check',picking:true},'setup'],[{prematch:'self_check',free:true,picking:true},'setup'],[{prematch:'countdown'},'match'],[{post:'victory'},'victory'],[{post:'results'},'results'],[{post:'mvp'},'mvp'],[{status:'running'},'match']])assert.equal(broadcastMusicCue({...state,...stage}),cue);
+ // The lineup theme starts only after the picker. Countdown starts the match theme.
  assert.equal(broadcastMusicCue({...state,prematch:'countdown',picking:true}),'match');
  // The installed recording scores the opening once; every loop after it is the repository's sting.
  assert.equal(MUSIC.match.then,'match_alt');
@@ -227,17 +227,17 @@ test('BGM volume adjusts live without restarting music or changing the effects b
 test('rotor voices persist during flight, move in space, and stop on landing or leaving the arena',async()=>{
  const a=harness();await a.enable();const drone={id:'red-6',role:'aerial',x:3,y:4,z:1.6,vx:1,vy:0,vz:0,support_active:true,grounded:false,motor_power_w:600};
  const frame={status:'running',arena:{width:28,height:15},robots:[drone]};
- a.drones(frame);assert.equal(a.diagnostics.drones,1);const voice=a.rotorVoices.get('red-6'),count=a.context.sources.length;
- for(let i=0;i<20;i++)a.drones({...frame,robots:[{...drone,x:6}]});assert.equal(a.context.sources.length,count);assert.equal(voice.panner.positionX.value,-8);
- a.setPaused(true);a.drones(frame);assert.equal(a.diagnostics.drones,1);a.setPaused(false);await flush();
- a.drones({...frame,robots:[{...drone,alive:false,support_active:false}]});assert.equal(a.diagnostics.drones,1);
- a.drones({...frame,robots:[{...drone,z:0,support_active:false,grounded:true}]});assert.equal(a.diagnostics.drones,0);assert.ok(voice.noise.stopped>0);
- a.drones(frame);a.drones(null);assert.equal(a.diagnostics.drones,0);a.drones(frame);a.disable();assert.equal(a.diagnostics.drones,0);
+ a.field(frame);assert.equal(a.diagnostics.drones,1);const voice=a.foley.loops.get('rotor:red-6'),count=a.context.sources.length;
+ for(let i=0;i<20;i++)a.field({...frame,robots:[{...drone,x:6}]});assert.equal(a.context.sources.length,count);assert.equal(voice.panner.positionX.value,-8);
+ a.setPaused(true);a.field(frame);assert.equal(a.diagnostics.drones,1);a.setPaused(false);await flush();
+ a.field({...frame,robots:[{...drone,alive:false,support_active:false}]});assert.equal(a.diagnostics.drones,1);
+ a.field({...frame,robots:[{...drone,z:0,support_active:false,grounded:true}]});assert.equal(a.diagnostics.drones,0);assert.ok(voice.source.stopped>0);
+ a.field(frame);a.field(null);assert.equal(a.diagnostics.drones,0);a.field(frame);a.disable();assert.equal(a.diagnostics.drones,0);
 });
 test('multiple aerial models have separate voices and finished matches stop all rotors',async()=>{
  const a=harness();await a.enable();const drone={role:'aerial',x:3,y:4,z:2,vx:0,vy:0,vz:0,support_active:true};
  const frame={status:'running',arena:{width:28,height:15},robots:[{...drone,id:'red-1'},{...drone,id:'blue-3'}]};
- a.drones(frame);assert.equal(a.diagnostics.drones,2);a.drones({...frame,status:'finished'});assert.equal(a.diagnostics.drones,0);
+ a.field(frame);assert.equal(a.diagnostics.drones,2);a.field({...frame,status:'finished'});assert.equal(a.diagnostics.drones,0);
 });
 
 
@@ -320,7 +320,7 @@ test('seeking while paused stops the active source before the suspended clock ca
 
 test('recording renders lineup credits, the actual data panel and MVP stats into the video canvas',()=>{
  const labels=[],ctx={fillRect(){},drawImage(){},fillText(text){labels.push(text);},save(){},restore(){}};
- const {BroadcastRecorder}=compile('media',{'./audioPlaylist':playlist,'./killAnnouncements':killAnnouncements,'./strategyIdentity':identity},{document:{createElement:()=>({getContext:()=>ctx})}});
+ const {BroadcastRecorder}=compile('media',{'./arenaFoley':compile('arenaFoley',{'./foleyCues':compile('foleyCues'),'./buyback':compile('buyback')}),'./audioPlaylist':playlist,'./killAnnouncements':killAnnouncements,'./strategyIdentity':identity},{document:{createElement:()=>({getContext:()=>ctx})}});
  const r=new BroadcastRecorder({});r.source={width:1920,height:1080};r.recorder={state:'recording'};
  const f={remaining:0,seed:42,status:'finished',season:'2027',arena:{name:'rmuc2027'},robots:[],teams:{red:{score:50},blue:{score:20}},bases:{red:{hp:10000,max_hp:10000},blue:{hp:10000,max_hp:10000}}};
  r.overlay={kind:'intro',title:'红方阵容介绍',sub:'测试策略',lines:['3号 串联腿 · Model A']};r.draw(f,null);
@@ -340,4 +340,136 @@ test('the MVP card theme plays once for the match and never restarts itself',asy
  assert.equal(a.musicPlaying,false,'after its one play the card stays silent');
  a.bgm('mvp','live:m1');await flush();assert.equal(a.diagnostics.starts,1,'returning to the card does not replay it');
  a.bgm('mvp','live:m2');await flush();assert.equal(a.diagnostics.starts,2,'the next match is a new scope and may play it again');
+});
+
+test('packed field sounds are decodable mono PCM and every cue falls inside the bank',()=>{
+ const {sampleRate,cues,bankId}=compile('foleyCues');
+ const bytes=fs.readFileSync(path.resolve(__dirname,'../frontend/public/assets/audio/match-foley.wav'));
+ assert.equal(bankId,require('node:crypto').createHash('sha256').update(bytes).digest('hex').slice(0,16));
+ assert.equal(Object.keys(cues).length,35);
+ assert.ok(!('cheer' in cues)&&!('hall' in cues));
+ assert.equal(bytes.toString('ascii',0,4),'RIFF');
+ assert.equal(bytes.readUInt16LE(20),1);assert.equal(bytes.readUInt16LE(22),1);
+ assert.equal(bytes.readUInt32LE(24),sampleRate);assert.equal(bytes.readUInt16LE(34),16);
+ const at=bytes.indexOf(Buffer.from('data'))+8;
+ let end=0;
+ for(const [id,[start,n]] of Object.entries(cues)){
+  assert.equal(start,end?end+640:0,'no unindexed samples between mechanical cues');
+  assert.ok(start>=end&&n>0&&at+2*(start+n)<=bytes.length,id);
+  let energy=0,peak=0;
+  for(let i=0;i<n;i++){
+   const v=bytes.readInt16LE(at+(start+i)*2)/32768;energy+=v*v;peak=Math.max(peak,Math.abs(v));
+  }
+  assert.ok(energy/n>.00005&&peak<.97,id);
+  end=start+n;
+ }
+ assert.equal(at+2*(end+640),bytes.length,'no additional track remains at the end of the file');
+});
+
+test('an empty arena is silent and scoring events trigger only their mechanical sound',async()=>{
+ const a=harness();await a.enable();await flush();
+ const {cues,sampleRate}=compile('foleyCues');
+ a.field({status:'running',tick:1,time:.05,arena:{width:28,height:15},robots:[]});
+ assert.equal(a.diagnostics.foley.loops,0);
+ for(const type of ['destroy','explosion','outpost_destroyed','assembly_success','rune_activated']){
+  a.context.advance(5);
+  const before=a.context.sources.length;
+  a.foley.play({type,tick:100,x:3,y:4,z:.45});
+  const sounds=a.context.sources.slice(before);
+  assert.equal(sounds.length,1,type);
+  const expected=type==='assembly_success'||type==='rune_activated'?'release':'break';
+  assert.equal(sounds[0].started.offset,cues[expected][0]/sampleRate);
+ }
+ a.disable();
+});
+
+test('different robots can fire on the same tick, with distinct non-repeating mechanical layers',async()=>{
+ const a=harness();await a.enable();
+ assert.ok(a.diagnostics.foley.ready);
+ const shot={type:'shot',robot:'red-1',role:'heavy',x:1,y:2,tick:6};
+ a.play(shot);a.play(shot);
+ a.play({...shot,robot:'red-2',role:'infantry'});
+ assert.equal(a.diagnostics.foley.played,2);
+ assert.equal(new Set(a.context.sources.map(s=>s.started?.offset)).size,2);
+ a.context.advance(.2);a.play({...shot,tick:10});
+ assert.notEqual(a.context.sources[0].started.offset,a.context.sources.at(-1).started.offset);
+ const count=a.diagnostics.foley.played;
+ a.play({type:'income',tick:4});a.play({type:'collision',impulse_n_s:3,tick:4});
+ assert.equal(a.diagnostics.foley.played,count);
+ a.disable();assert.equal(a.diagnostics.foley.active,0);
+});
+
+test('drivetrain loads follow motion and hidden drones never emit from hangar coordinates',async()=>{
+ const a=harness();await a.enable();
+ const bot={id:'blue-2',role:'infantry',x:7,y:2,z:.1,vx:1.3,vy:0,vz:0,aim:0,pitch:0,grounded:true,alive:true};
+ const hangar={id:'red-6',role:'aerial',x:0,y:0,z:1.7,drones:[]};
+ const f={status:'running',tick:1,time:.05,arena:{width:28,height:15},robots:[bot,hangar]};
+ a.field(f);const motor=a.foley.loops.get('drive:blue-2'),speed=motor.source.playbackRate.value;
+ assert.ok(speed>0);assert.equal(a.diagnostics.drones,0);
+ const drone={id:'red-6-d1',state:'flying',x:18,y:4,z:2.1,vx:3,vy:1,vz:1};
+ a.field({...f,time:.1,tick:2,robots:[{...bot,vx:3},{...hangar,drones:[drone]}]});
+ assert.ok(motor.source.playbackRate.value>speed);
+ assert.equal(a.foley.loops.get('rotor:red-6-d1').panner.positionX.value,4);
+ assert.equal(a.diagnostics.drones,1);
+ a.context.advance(.4);a.field({...f,time:.5,tick:10,robots:[{...bot,vx:0},hangar]});
+ assert.equal(a.diagnostics.drones,0);
+ assert.equal(a.foley.loops.has('drive:blue-2'),false);
+ assert.equal(a.diagnostics.foley.loops,0);
+ a.field(null);assert.equal(a.diagnostics.foley.loops,0);
+});
+
+test('muting a walk-on preserves its clock through pause and never leaks it into the countdown',async()=>{
+ for(const cue of ['pick','self_check_free']){
+  const a=harness();a.bgm(cue,'intro-A');await a.enable();await flush();
+  const starts=a.diagnostics.starts;
+  a.context.advance(.5);a.disable();
+  assert.ok(a.master.gain.value<=.001);
+  a.context.advance(.5);a.setPaused(true);a.context.advance(3);
+  a.setPaused(false);await flush();a.context.advance(.25);
+  await a.enable();await flush();
+  assert.equal(a.diagnostics.starts,starts);
+  assert.equal(a.diagnostics.position,1.25);
+  a.disable();a.bgm('match','intro-A');
+  assert.equal(a.musicPlaying,false);
+  await a.enable();await flush();assert.equal(a.diagnostics.cue,'match');
+ }
+});
+
+test('neither lineup track restarts at the end, and speed never changes its playback rate',async()=>{
+ for(const cue of ['pick','self_check_free']){
+  const a=harness();a.bgm(cue,'intro-A',157,8);await a.enable();await flush();
+  assert.equal(a.source.node.loop,false);assert.equal(a.source.node.playbackRate.value,1);
+  const span=a.introRemaining('intro-A');
+  assert.ok(span>0);assert.equal(a.introRemaining('intro-B'),0);
+  const starts=a.diagnostics.starts;
+  a.context.advance(span+1);a.bgm(cue,'intro-A',.2,1);await flush();
+  assert.equal(a.diagnostics.starts,starts);
+  a.bgm(cue,'intro-B',157,1);await flush();assert.equal(a.diagnostics.starts,starts+1);
+ }
+});
+
+test('buybacks sound once per robot, adding an audible servo and metallic click across the arena',async()=>{
+ const a=harness();await a.enable();await flush();
+ const {cues,sampleRate}=compile('foleyCues');
+ const bots=['red-3','blue-7'].map(id=>({id,role:'infantry',x:24,y:10,z:.1,alive:false}));
+ const f={status:'running',tick:15,time:.75,arena:{width:28,height:15},robots:bots};
+ a.field(f,'live:one');
+ const paid={type:'respawn',robot:'red-3',tick:16,instant:true,cost:140};
+ const count=a.context.sources.length;
+ a.play(paid);a.play({...paid});a.context.advance(.65);a.play({...paid});
+ const sounds=a.context.sources.slice(count);
+ assert.deepEqual(sounds.map(s=>s.started.offset),['release','slide','tower1','lock'].map(c=>cues[c][0]/sampleRate));
+ assert.ok(sounds[1].playbackRate.value>1.5);
+ assert.equal(a.diagnostics.foley.buybacks,1);
+ a.play({...paid,robot:'blue-7',instant:false,cost:0});
+ assert.equal(a.diagnostics.foley.buybacks,1);
+ assert.equal(a.context.sources.at(-1).started.offset,cues.lock[0]/sampleRate);
+ a.play({...paid,robot:'blue-7',instant:undefined});
+ assert.equal(a.diagnostics.foley.buybacks,2);
+ a.field({...f,tick:20,time:1.0},'live:two');
+ a.play(paid);
+ assert.equal(a.diagnostics.foley.buybacks,3);
+ a.disable();
+ a.play({...paid,tick:25});
+ assert.equal(a.diagnostics.foley.buybacks,3);
 });

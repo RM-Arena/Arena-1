@@ -7,7 +7,7 @@ from .submissions import load_submission, RULES_PROFILE
 from .showcase import load_profile
 from . import seasons as season_rules
 
-def prepare_decks(decks, seed, team_strategies=None, season=season_rules.LEGACY_SEASON):
+def prepare_decks(decks, seed, team_strategies=None, season=season_rules.LEGACY_SEASON, *, registered_controller_slots=False):
     profile_required = season_rules.rules_profile(season)
     if set(decks) != {"red", "blue"}:
         raise ValueError("Deck matches require red and blue decks")
@@ -41,6 +41,16 @@ def prepare_decks(decks, seed, team_strategies=None, season=season_rules.LEGACY_
             manifest, entries = load_submission(controller)
             if manifest["mode"] != "team" or manifest["api_version"] != 3 or manifest["rules_profile"] != profile_required:
                 raise ValueError(f"Whole-team free battle on the {season} field requires a saved {season} team strategy")
+            if registered_controller_slots:
+                # In online mixed matches a fixed-roster team keeps its canonical
+                # slot IDs, while the opposite free deck can still use 1..N.
+                slots = season_rules.slots(season)
+                if len(slots) != len(cards) or manifest.get("team_lineup") != {
+                    str(slot): card["model"] for slot, card in zip(slots, cards)
+                }:
+                    raise ValueError("Deck models must match the registered controller lineup")
+                for unit, slot in zip(lineups[team], slots):
+                    unit["slot"] = slot
             path = entries["team"]
             policies[team] = [(None, path, manifest["hashes"][path.name])]
             profile = load_profile(controller)

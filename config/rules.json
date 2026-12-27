@@ -1932,14 +1932,14 @@
         ],
         "stowed": [
           0,
-          0,
+          0.1,
           0.22,
           0,
           -1.5708,
           0,
           0
         ],
-        "boom_tail_m": 0.12,
+        "boom_tail_m": 0.06,
         "mast_half_size_m": [
           0.05,
           0.05,
@@ -1995,14 +1995,14 @@
       "battery_wh": 200,
       "voltage_v": 24,
       "stowed_m": [
-        0.5,
-        0.52,
-        0.58
+        0.6,
+        0.6,
+        0.6
       ],
       "extended_m": [
-        0.56,
-        0.56,
-        0.76
+        0.76,
+        0.8,
+        0.8
       ],
       "chassis_size_m": [
         0.42,
@@ -2059,10 +2059,10 @@
       "armor_count": 4,
       "armor_width_m": 0.135,
       "armor_height_m": 0.125,
-      "armor_center_z_m": 0.28,
+      "armor_center_z_m": 0.252,
       "armor_inset_m": 0.032,
       "armor_normal_to_up_deg": 75,
-      "armor_mount_offset_m": 0.03,
+      "armor_mount_offset_m": 0.07,
       "armor_hit_face_offset_m": 0.011,
       "turret_yaw_rate_rad_s": 6.5,
       "turret_pitch_rate_rad_s": 2.5,
@@ -2125,13 +2125,13 @@
       },
       "construction_inspection": {
         "source": "built-in cardinal armor mounts; analytic chassis geometry; declared clearance cones",
-        "armor_geometry_sha256": "ab3a450fce0af76c26d62129acfd7c8311db0799906334030b3388a22a491f88",
+        "armor_geometry_sha256": "70bde3fe8940e3aae41aa08e6ce43357c3c7fce54b27aa7340dad2ff07eafbcd",
         "armor_mounts": [
           {
             "center_m": [
-              0.21862518408917975,
+              0.2586251840891797,
               0.0,
-              0.28284700949612773
+              0.2548470094961277
             ],
             "normal": [
               0.9659258262890683,
@@ -2148,9 +2148,9 @@
           },
           {
             "center_m": [
-              1.1549961396669711e-17,
-              0.18862518408917975,
-              0.28284700949612773
+              2.3000408968697463e-17,
+              0.3756251840891797,
+              0.2548470094961277
             ],
             "normal": [
               5.914589856893349e-17,
@@ -2167,9 +2167,9 @@
           },
           {
             "center_m": [
-              -0.21862518408917975,
-              2.6773863190781483e-17,
-              0.28284700949612773
+              -0.2586251840891797,
+              3.1672450387370895e-17,
+              0.2548470094961277
             ],
             "normal": [
               -0.9659258262890683,
@@ -2186,9 +2186,9 @@
           },
           {
             "center_m": [
-              -3.464988419000913e-17,
-              -0.18862518408917975,
-              0.28284700949612773
+              -6.900122690609239e-17,
+              -0.3756251840891797,
+              0.2548470094961277
             ],
             "normal": [
               -1.7743769570680046e-16,
@@ -2205,7 +2205,23 @@
           }
         ],
         "obstruction_boxes_m": []
-      }
+      },
+      "armor_side_mount_offset_m": 0.217,
+      "armor_side_center_z_m": 0.252,
+      "inspection_side_travel_m": 0.102,
+      "referee_modules": [
+        "main_controller",
+        "power_management",
+        "light_bar",
+        "small_armor_x4",
+        "speed_17mm",
+        "video_transmitter",
+        "field_interaction",
+        "positioning",
+        "uv_charger",
+        "supercap_manager"
+      ],
+      "speed_module_fixed": true
     },
     "4": {
       "slot": 4,
@@ -2220,9 +2236,9 @@
       "battery_wh": 240,
       "voltage_v": 24,
       "stowed_m": [
-        0.59,
-        0.59,
-        0.59
+        0.6,
+        0.6,
+        0.6
       ],
       "extended_m": [
         0.75,
@@ -2289,7 +2305,7 @@
       "armor_center_z_m": 0.285,
       "armor_inset_m": 0.032,
       "armor_normal_to_up_deg": 75,
-      "armor_mount_offset_m": 0.0,
+      "armor_mount_offset_m": 0.023,
       "armor_hit_face_offset_m": 0.011,
       "turret_yaw_rate_rad_s": 5.5,
       "turret_pitch_rate_rad_s": 2.5,
@@ -2331,11 +2347,11 @@
       },
       "construction_inspection": {
         "source": "built-in cardinal armor mounts; analytic chassis geometry; declared clearance cones",
-        "armor_geometry_sha256": "bc1995b9520cc11a37285fc38d0b06c9874dafb25b31372003ab88b9e602c06d",
+        "armor_geometry_sha256": "9a7cad2ffdfd4478406cd7d627aeec7b0d3ba7ae9b7cf5fc319a317bd2a67fa9",
         "armor_mounts": [
           {
             "center_m": [
-              0.24862518408917977,
+              0.27162518408917974,
               0.0,
               0.2878470094961277
             ],
@@ -2354,8 +2370,8 @@
           },
           {
             "center_m": [
-              1.5223901794111772e-17,
-              0.24862518408917977,
+              1.6632245613131228e-17,
+              0.27162518408917974,
               0.2878470094961277
             ],
             "normal": [
@@ -2373,8 +2389,8 @@
           },
           {
             "center_m": [
-              -0.24862518408917977,
-              3.0447803588223544e-17,
+              -0.27162518408917974,
+              3.3264491226262456e-17,
               0.2878470094961277
             ],
             "normal": [
@@ -2392,8 +2408,8 @@
           },
           {
             "center_m": [
-              -4.5671705382335316e-17,
-              -0.24862518408917977,
+              -4.989673683939368e-17,
+              -0.27162518408917974,
               0.2878470094961277
             ],
             "normal": [
@@ -2411,7 +2427,21 @@
           }
         ],
         "obstruction_boxes_m": []
-      }
+      },
+      "armor_side_mount_offset_m": 0.023,
+      "referee_modules": [
+        "main_controller",
+        "power_management",
+        "light_bar",
+        "small_armor_x4",
+        "speed_17mm",
+        "video_transmitter",
+        "field_interaction",
+        "positioning",
+        "uv_charger",
+        "supercap_manager"
+      ],
+      "speed_module_fixed": true
     },
     "7": {
       "slot": 7,
@@ -2426,9 +2456,9 @@
       "battery_wh": 260,
       "voltage_v": 24,
       "stowed_m": [
-        0.59,
-        0.59,
-        0.57
+        0.6,
+        0.6,
+        0.6
       ],
       "extended_m": [
         0.74,
@@ -2492,10 +2522,10 @@
       "armor_count": 4,
       "armor_width_m": 0.135,
       "armor_height_m": 0.125,
-      "armor_center_z_m": 0.175,
+      "armor_center_z_m": 0.126,
       "armor_inset_m": 0.032,
       "armor_normal_to_up_deg": 75,
-      "armor_mount_offset_m": 0.0,
+      "armor_mount_offset_m": 0.018,
       "armor_hit_face_offset_m": 0.011,
       "turret_yaw_rate_rad_s": 5.5,
       "turret_pitch_rate_rad_s": 2.5,
@@ -2504,7 +2534,7 @@
         0.7853981634
       ],
       "muzzle_z_m": 0.45,
-      "muzzle_reach_m": 0.28,
+      "muzzle_reach_m": 0.144,
       "trigger_interval_s": 0.05,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
@@ -2537,13 +2567,13 @@
       },
       "construction_inspection": {
         "source": "built-in cardinal armor mounts; analytic chassis geometry; declared clearance cones",
-        "armor_geometry_sha256": "7f3173ca42314637efc402baaf8b4abcad2f5b47d54598b5026d9914900ab782",
+        "armor_geometry_sha256": "af2543cc7c567bf6d5114cdbde9faf41bab4663424e89ca746036a83ebabf70d",
         "armor_mounts": [
           {
             "center_m": [
-              0.2536251840891798,
+              0.27162518408917974,
               0.0,
-              0.17784700949612772
+              0.12884700949612773
             ],
             "normal": [
               0.9659258262890683,
@@ -2560,9 +2590,9 @@
           },
           {
             "center_m": [
-              1.553006349389861e-17,
-              0.2536251840891798,
-              0.17784700949612772
+              1.6632245613131228e-17,
+              0.27162518408917974,
+              0.12884700949612773
             ],
             "normal": [
               5.914589856893349e-17,
@@ -2579,9 +2609,9 @@
           },
           {
             "center_m": [
-              -0.2536251840891798,
-              3.106012698779722e-17,
-              0.17784700949612772
+              -0.27162518408917974,
+              3.3264491226262456e-17,
+              0.12884700949612773
             ],
             "normal": [
               -0.9659258262890683,
@@ -2598,9 +2628,9 @@
           },
           {
             "center_m": [
-              -4.659019048169583e-17,
-              -0.2536251840891798,
-              0.17784700949612772
+              -4.989673683939368e-17,
+              -0.27162518408917974,
+              0.12884700949612773
             ],
             "normal": [
               -1.7743769570680046e-16,
@@ -2617,7 +2647,21 @@
           }
         ],
         "obstruction_boxes_m": []
-      }
+      },
+      "armor_side_mount_offset_m": 0.018,
+      "referee_modules": [
+        "main_controller",
+        "power_management",
+        "light_bar",
+        "small_armor_x4",
+        "speed_17mm",
+        "video_transmitter",
+        "field_interaction",
+        "positioning",
+        "uv_charger",
+        "supercap_manager"
+      ],
+      "speed_module_fixed": true
     },
     "6": {
       "slot": 6,
@@ -2756,7 +2800,9 @@
             }
           ]
         }
-      }
+      },
+      "guard_center_z_m": 0.432,
+      "landing_skid_half_track_m": 0.294
     },
     "101": {
       "slot": 101,
@@ -3037,7 +3083,7 @@
       "voltage_v": 24,
       "stowed_m": [
         0.74,
-        0.74,
+        0.78,
         0.78
       ],
       "extended_m": [
@@ -3172,7 +3218,9 @@
             }
           ]
         }
-      }
+      },
+      "armor_side_mount_offset_m": 0.235,
+      "inspection_side_travel_m": 0.085
     },
     "201": {
       "slot": 201,
@@ -3330,14 +3378,14 @@
         ],
         "stowed": [
           0,
-          0,
+          0.1,
           0.22,
           0,
           -1.5708,
           0,
           0
         ],
-        "boom_tail_m": 0.12,
+        "boom_tail_m": 0.06,
         "mast_half_size_m": [
           0.05,
           0.05,
@@ -3411,14 +3459,14 @@
         ],
         "stowed": [
           0,
-          0,
+          0.1,
           0.22,
           0,
           -1.5708,
           0,
           0
         ],
-        "boom_tail_m": 0.12,
+        "boom_tail_m": 0.06,
         "mast_half_size_m": [
           0.05,
           0.05,
@@ -3620,14 +3668,14 @@
         ],
         "stowed": [
           0,
-          0,
+          0.1,
           0.22,
           0,
           -1.5708,
           0,
           0
         ],
-        "boom_tail_m": 0.12,
+        "boom_tail_m": 0.06,
         "mast_half_size_m": [
           0.05,
           0.05,
@@ -3830,14 +3878,14 @@
         ],
         "stowed": [
           0,
-          0,
+          0.1,
           0.22,
           0,
           -1.5708,
           0,
           0
         ],
-        "boom_tail_m": 0.12,
+        "boom_tail_m": 0.06,
         "mast_half_size_m": [
           0.05,
           0.05,
@@ -3896,9 +3944,9 @@
       "battery_wh": 260,
       "voltage_v": 24,
       "stowed_m": [
-        0.56,
-        0.55,
-        0.56
+        0.6,
+        0.6,
+        0.6
       ],
       "extended_m": [
         0.7,
@@ -3962,10 +4010,10 @@
       "armor_count": 4,
       "armor_width_m": 0.135,
       "armor_height_m": 0.125,
-      "armor_center_z_m": 0.15,
+      "armor_center_z_m": 0.126,
       "armor_inset_m": 0.032,
       "armor_normal_to_up_deg": 75,
-      "armor_mount_offset_m": 0.0,
+      "armor_mount_offset_m": 0.063,
       "armor_hit_face_offset_m": 0.011,
       "turret_yaw_rate_rad_s": 5.5,
       "turret_pitch_rate_rad_s": 2.5,
@@ -3974,14 +4022,14 @@
         0.7853981634
       ],
       "muzzle_z_m": 0.4,
-      "muzzle_reach_m": 0.23,
+      "muzzle_reach_m": 0.144,
       "trigger_interval_s": 0.05,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
       "source_status": "chosen engineering parameters within construction limits; not rulebook speed or tire specification",
       "coast_friction": 0.22,
       "transform_allowed": true,
-      "folded_muzzle_z_m": 0.145,
+      "folded_muzzle_z_m": 0.184,
       "folded_height_m": 0.235,
       "transform_time_s": 0.8,
       "base_model": 7,
@@ -4013,13 +4061,13 @@
       },
       "construction_inspection": {
         "source": "built-in cardinal armor mounts; analytic chassis geometry; declared clearance cones",
-        "armor_geometry_sha256": "17e7b96876b77eb71d4db841733a9cd16eefba18bcc14cc1b012962f09da708e",
+        "armor_geometry_sha256": "36867a90bb9fa181b8d29782a17a5ba389a5ac2e893f3b6e498cca33af1dbd22",
         "armor_mounts": [
           {
             "center_m": [
-              0.20862518408917977,
+              0.27162518408917974,
               0.0,
-              0.15284700949612773
+              0.12884700949612773
             ],
             "normal": [
               0.9659258262890683,
@@ -4036,9 +4084,9 @@
           },
           {
             "center_m": [
-              1.216228479624339e-17,
-              0.19862518408917976,
-              0.15284700949612773
+              1.6632245613131228e-17,
+              0.27162518408917974,
+              0.12884700949612773
             ],
             "normal": [
               5.914589856893349e-17,
@@ -4055,9 +4103,9 @@
           },
           {
             "center_m": [
-              -0.20862518408917977,
-              2.5549216391634133e-17,
-              0.15284700949612773
+              -0.27162518408917974,
+              3.3264491226262456e-17,
+              0.12884700949612773
             ],
             "normal": [
               -0.9659258262890683,
@@ -4074,9 +4122,9 @@
           },
           {
             "center_m": [
-              -3.648685438873016e-17,
-              -0.19862518408917976,
-              0.15284700949612773
+              -4.989673683939368e-17,
+              -0.27162518408917974,
+              0.12884700949612773
             ],
             "normal": [
               -1.7743769570680046e-16,
@@ -4093,7 +4141,21 @@
           }
         ],
         "obstruction_boxes_m": []
-      }
+      },
+      "armor_side_mount_offset_m": 0.073,
+      "referee_modules": [
+        "main_controller",
+        "power_management",
+        "light_bar",
+        "small_armor_x4",
+        "speed_17mm",
+        "video_transmitter",
+        "field_interaction",
+        "positioning",
+        "uv_charger",
+        "supercap_manager"
+      ],
+      "speed_module_fixed": true
     },
     "302": {
       "slot": 302,
@@ -4108,9 +4170,9 @@
       "battery_wh": 240,
       "voltage_v": 24,
       "stowed_m": [
-        0.59,
-        0.59,
-        0.59
+        0.6,
+        0.6,
+        0.6
       ],
       "extended_m": [
         0.75,
@@ -4177,7 +4239,7 @@
       "armor_center_z_m": 0.285,
       "armor_inset_m": 0.032,
       "armor_normal_to_up_deg": 75,
-      "armor_mount_offset_m": 0.0,
+      "armor_mount_offset_m": 0.023,
       "armor_hit_face_offset_m": 0.011,
       "turret_yaw_rate_rad_s": 5.5,
       "turret_pitch_rate_rad_s": 2.5,
@@ -4223,11 +4285,11 @@
       },
       "construction_inspection": {
         "source": "built-in cardinal armor mounts; analytic chassis geometry; declared clearance cones",
-        "armor_geometry_sha256": "8a555a387a465e538792ad2e3841d6dcffd5444233cddd54435d076571823940",
+        "armor_geometry_sha256": "5d015fdb027ac3266547b3d82509aeab85d89445ede173b0e55554e81779c4c3",
         "armor_mounts": [
           {
             "center_m": [
-              0.24862518408917977,
+              0.27162518408917974,
               0.0,
               0.2878470094961277
             ],
@@ -4246,8 +4308,8 @@
           },
           {
             "center_m": [
-              1.5223901794111772e-17,
-              0.24862518408917977,
+              1.6632245613131228e-17,
+              0.27162518408917974,
               0.2878470094961277
             ],
             "normal": [
@@ -4265,8 +4327,8 @@
           },
           {
             "center_m": [
-              -0.24862518408917977,
-              3.0447803588223544e-17,
+              -0.27162518408917974,
+              3.3264491226262456e-17,
               0.2878470094961277
             ],
             "normal": [
@@ -4284,8 +4346,8 @@
           },
           {
             "center_m": [
-              -4.5671705382335316e-17,
-              -0.24862518408917977,
+              -4.989673683939368e-17,
+              -0.27162518408917974,
               0.2878470094961277
             ],
             "normal": [
@@ -4303,7 +4365,21 @@
           }
         ],
         "obstruction_boxes_m": []
-      }
+      },
+      "armor_side_mount_offset_m": 0.023,
+      "referee_modules": [
+        "main_controller",
+        "power_management",
+        "light_bar",
+        "small_armor_x4",
+        "speed_17mm",
+        "video_transmitter",
+        "field_interaction",
+        "positioning",
+        "uv_charger",
+        "supercap_manager"
+      ],
+      "speed_module_fixed": true
     },
     "303": {
       "slot": 303,
@@ -4318,9 +4394,9 @@
       "battery_wh": 220,
       "voltage_v": 24,
       "stowed_m": [
-        0.59,
-        0.59,
-        0.57
+        0.6,
+        0.6,
+        0.6
       ],
       "extended_m": [
         0.74,
@@ -4387,7 +4463,7 @@
       "armor_center_z_m": 0.175,
       "armor_inset_m": 0.032,
       "armor_normal_to_up_deg": 75,
-      "armor_mount_offset_m": 0.0,
+      "armor_mount_offset_m": 0.018,
       "armor_hit_face_offset_m": 0.011,
       "turret_yaw_rate_rad_s": 5.5,
       "turret_pitch_rate_rad_s": 2.5,
@@ -4432,11 +4508,11 @@
       },
       "construction_inspection": {
         "source": "built-in cardinal armor mounts; analytic chassis geometry; declared clearance cones",
-        "armor_geometry_sha256": "a639446330c12b7dba227443c9a098252539530956ce22fc912b48550c0abe14",
+        "armor_geometry_sha256": "b36d1e716816114a83b713fc60a20342dcbb9c8e27b4a10ac3bcef2274066968",
         "armor_mounts": [
           {
             "center_m": [
-              0.2536251840891798,
+              0.27162518408917974,
               0.0,
               0.17784700949612772
             ],
@@ -4455,8 +4531,8 @@
           },
           {
             "center_m": [
-              1.553006349389861e-17,
-              0.2536251840891798,
+              1.6632245613131228e-17,
+              0.27162518408917974,
               0.17784700949612772
             ],
             "normal": [
@@ -4474,8 +4550,8 @@
           },
           {
             "center_m": [
-              -0.2536251840891798,
-              3.106012698779722e-17,
+              -0.27162518408917974,
+              3.3264491226262456e-17,
               0.17784700949612772
             ],
             "normal": [
@@ -4493,8 +4569,8 @@
           },
           {
             "center_m": [
-              -4.659019048169583e-17,
-              -0.2536251840891798,
+              -4.989673683939368e-17,
+              -0.27162518408917974,
               0.17784700949612772
             ],
             "normal": [
@@ -4512,7 +4588,21 @@
           }
         ],
         "obstruction_boxes_m": []
-      }
+      },
+      "armor_side_mount_offset_m": 0.018,
+      "referee_modules": [
+        "main_controller",
+        "power_management",
+        "light_bar",
+        "small_armor_x4",
+        "speed_17mm",
+        "video_transmitter",
+        "field_interaction",
+        "positioning",
+        "uv_charger",
+        "supercap_manager"
+      ],
+      "speed_module_fixed": true
     },
     "304": {
       "slot": 304,
@@ -4527,13 +4617,13 @@
       "battery_wh": 180,
       "voltage_v": 24,
       "stowed_m": [
-        0.5,
-        0.52,
-        0.58
+        0.6,
+        0.6,
+        0.6
       ],
       "extended_m": [
-        0.64,
-        0.64,
+        0.76,
+        0.8,
         0.8
       ],
       "chassis_size_m": [
@@ -4591,10 +4681,10 @@
       "armor_count": 4,
       "armor_width_m": 0.135,
       "armor_height_m": 0.125,
-      "armor_center_z_m": 0.28,
+      "armor_center_z_m": 0.252,
       "armor_inset_m": 0.032,
       "armor_normal_to_up_deg": 75,
-      "armor_mount_offset_m": 0.03,
+      "armor_mount_offset_m": 0.07,
       "armor_hit_face_offset_m": 0.011,
       "turret_yaw_rate_rad_s": 6.5,
       "turret_pitch_rate_rad_s": 2.5,
@@ -4662,13 +4752,13 @@
       },
       "construction_inspection": {
         "source": "built-in cardinal armor mounts; analytic chassis geometry; declared clearance cones",
-        "armor_geometry_sha256": "ab3a450fce0af76c26d62129acfd7c8311db0799906334030b3388a22a491f88",
+        "armor_geometry_sha256": "70bde3fe8940e3aae41aa08e6ce43357c3c7fce54b27aa7340dad2ff07eafbcd",
         "armor_mounts": [
           {
             "center_m": [
-              0.21862518408917975,
+              0.2586251840891797,
               0.0,
-              0.28284700949612773
+              0.2548470094961277
             ],
             "normal": [
               0.9659258262890683,
@@ -4685,9 +4775,9 @@
           },
           {
             "center_m": [
-              1.1549961396669711e-17,
-              0.18862518408917975,
-              0.28284700949612773
+              2.3000408968697463e-17,
+              0.3756251840891797,
+              0.2548470094961277
             ],
             "normal": [
               5.914589856893349e-17,
@@ -4704,9 +4794,9 @@
           },
           {
             "center_m": [
-              -0.21862518408917975,
-              2.6773863190781483e-17,
-              0.28284700949612773
+              -0.2586251840891797,
+              3.1672450387370895e-17,
+              0.2548470094961277
             ],
             "normal": [
               -0.9659258262890683,
@@ -4723,9 +4813,9 @@
           },
           {
             "center_m": [
-              -3.464988419000913e-17,
-              -0.18862518408917975,
-              0.28284700949612773
+              -6.900122690609239e-17,
+              -0.3756251840891797,
+              0.2548470094961277
             ],
             "normal": [
               -1.7743769570680046e-16,
@@ -4742,7 +4832,23 @@
           }
         ],
         "obstruction_boxes_m": []
-      }
+      },
+      "armor_side_mount_offset_m": 0.217,
+      "armor_side_center_z_m": 0.252,
+      "inspection_side_travel_m": 0.102,
+      "referee_modules": [
+        "main_controller",
+        "power_management",
+        "light_bar",
+        "small_armor_x4",
+        "speed_17mm",
+        "video_transmitter",
+        "field_interaction",
+        "positioning",
+        "uv_charger",
+        "supercap_manager"
+      ],
+      "speed_module_fixed": true
     },
     "305": {
       "slot": 305,
@@ -4757,13 +4863,13 @@
       "battery_wh": 200,
       "voltage_v": 24,
       "stowed_m": [
-        0.5,
-        0.56,
-        0.58
+        0.6,
+        0.6,
+        0.6
       ],
       "extended_m": [
-        0.74,
-        0.6,
+        0.76,
+        0.8,
         0.8
       ],
       "chassis_size_m": [
@@ -4821,10 +4927,10 @@
       "armor_count": 4,
       "armor_width_m": 0.135,
       "armor_height_m": 0.125,
-      "armor_center_z_m": 0.28,
+      "armor_center_z_m": 0.252,
       "armor_inset_m": 0.032,
       "armor_normal_to_up_deg": 75,
-      "armor_mount_offset_m": 0.03,
+      "armor_mount_offset_m": 0.07,
       "armor_hit_face_offset_m": 0.011,
       "turret_yaw_rate_rad_s": 6.5,
       "turret_pitch_rate_rad_s": 2.5,
@@ -4897,13 +5003,13 @@
       },
       "construction_inspection": {
         "source": "built-in cardinal armor mounts; analytic chassis geometry; declared clearance cones",
-        "armor_geometry_sha256": "ca9615254d336159a5c6f32a0624c44c9ed5a900ca430b2343f1e4b8f44b5277",
+        "armor_geometry_sha256": "8c37dac7e07fe35a0f05af65384bd8f220d1ea60994eb3e8a660c1eab6d8f040",
         "armor_mounts": [
           {
             "center_m": [
-              0.21862518408917975,
+              0.2586251840891797,
               0.0,
-              0.28284700949612773
+              0.2548470094961277
             ],
             "normal": [
               0.9659258262890683,
@@ -4920,8 +5026,8 @@
           },
           {
             "center_m": [
-              1.1549961396669711e-17,
-              0.18862518408917975,
+              2.3000408968697463e-17,
+              0.3756251840891797,
               0.21784700949612773
             ],
             "normal": [
@@ -4939,9 +5045,9 @@
           },
           {
             "center_m": [
-              -0.21862518408917975,
-              2.6773863190781483e-17,
-              0.28284700949612773
+              -0.2586251840891797,
+              3.1672450387370895e-17,
+              0.2548470094961277
             ],
             "normal": [
               -0.9659258262890683,
@@ -4958,8 +5064,8 @@
           },
           {
             "center_m": [
-              -3.464988419000913e-17,
-              -0.18862518408917975,
+              -6.900122690609239e-17,
+              -0.3756251840891797,
               0.21784700949612773
             ],
             "normal": [
@@ -4977,7 +5083,22 @@
           }
         ],
         "obstruction_boxes_m": []
-      }
+      },
+      "armor_side_mount_offset_m": 0.217,
+      "inspection_side_travel_m": 0.102,
+      "referee_modules": [
+        "main_controller",
+        "power_management",
+        "light_bar",
+        "small_armor_x4",
+        "speed_17mm",
+        "video_transmitter",
+        "field_interaction",
+        "positioning",
+        "uv_charger",
+        "supercap_manager"
+      ],
+      "speed_module_fixed": true
     },
     "601": {
       "slot": 601,
@@ -5119,7 +5240,9 @@
             }
           ]
         }
-      }
+      },
+      "guard_center_z_m": 0.432,
+      "landing_skid_half_track_m": 0.294
     },
     "602": {
       "slot": 602,
@@ -5261,7 +5384,9 @@
             }
           ]
         }
-      }
+      },
+      "guard_center_z_m": 0.432,
+      "landing_skid_half_track_m": 0.294
     },
     "2711": {
       "slot": 2711,
@@ -5277,14 +5402,14 @@
       "battery_wh": 280,
       "voltage_v": 24,
       "stowed_m": [
-        0.59,
-        0.59,
-        0.59
+        0.6,
+        0.6,
+        0.6
       ],
       "extended_m": [
-        1.18,
-        1.18,
-        1.08
+        1.2,
+        1.2,
+        1.1
       ],
       "chassis_size_m": [
         0.55,
@@ -5335,7 +5460,7 @@
       "armor_center_z_m": 0.275,
       "armor_inset_m": 0.032,
       "armor_normal_to_up_deg": 75,
-      "armor_mount_offset_m": 0.0,
+      "armor_mount_offset_m": 0.018,
       "armor_hit_face_offset_m": 0.011,
       "turret_yaw_rate_rad_s": 4.5,
       "turret_pitch_rate_rad_s": 2.2,
@@ -5465,7 +5590,7 @@
       "launcher_module_kg": 5.2,
       "launcher_module_stowed_m": [
         0.38,
-        0.3,
+        0.304,
         0.26
       ],
       "launcher_module_voltage_v": 24,
@@ -5494,11 +5619,11 @@
       "hero_profile": "ranged",
       "construction_inspection": {
         "source": "built-in cardinal armor mounts; analytic chassis geometry; declared clearance cones",
-        "armor_geometry_sha256": "5d64a161cc25a2a4034bb21e9a646a03dd9cc22b4cccf62a73a044846fb6592c",
+        "armor_geometry_sha256": "2831258faea2e196316950f8390d877866c454037650b36ebab18dfac09a7977",
         "armor_mounts": [
           {
             "center_m": [
-              0.2536251840891798,
+              0.27162518408917974,
               0.0,
               0.27784700949612773
             ],
@@ -5517,8 +5642,8 @@
           },
           {
             "center_m": [
-              1.553006349389861e-17,
-              0.2536251840891798,
+              1.6632245613131228e-17,
+              0.27162518408917974,
               0.27784700949612773
             ],
             "normal": [
@@ -5536,8 +5661,8 @@
           },
           {
             "center_m": [
-              -0.2536251840891798,
-              3.106012698779722e-17,
+              -0.27162518408917974,
+              3.3264491226262456e-17,
               0.27784700949612773
             ],
             "normal": [
@@ -5555,8 +5680,8 @@
           },
           {
             "center_m": [
-              -4.659019048169583e-17,
-              -0.2536251840891798,
+              -4.989673683939368e-17,
+              -0.27162518408917974,
               0.27784700949612773
             ],
             "normal": [
@@ -5575,7 +5700,9 @@
         ],
         "obstruction_boxes_m": []
       },
-      "launcher_module_battery_wh": 0
+      "launcher_module_battery_wh": 0,
+      "armor_side_mount_offset_m": 0.018,
+      "speed_module_fixed": true
     },
     "2712": {
       "slot": 2712,
@@ -5598,7 +5725,7 @@
       "extended_m": [
         1.2,
         1.2,
-        1.08
+        1.1
       ],
       "chassis_size_m": [
         0.55,
@@ -5649,7 +5776,7 @@
       "armor_center_z_m": 0.275,
       "armor_inset_m": 0.032,
       "armor_normal_to_up_deg": 75,
-      "armor_mount_offset_m": 0.0,
+      "armor_mount_offset_m": 0.018,
       "armor_hit_face_offset_m": 0.011,
       "turret_yaw_rate_rad_s": 4.5,
       "turret_pitch_rate_rad_s": 2.2,
@@ -5862,7 +5989,7 @@
       "launcher_module_kg": 5.6,
       "launcher_module_stowed_m": [
         0.38,
-        0.3,
+        0.304,
         0.26
       ],
       "launcher_module_voltage_v": 24,
@@ -5889,11 +6016,11 @@
       "hero_profile": "ranged",
       "construction_inspection": {
         "source": "built-in cardinal armor mounts; analytic chassis geometry; declared clearance cones",
-        "armor_geometry_sha256": "35e9504f3527e644d75bf3991ffe9a9bdeb93e9fed44adebc3a855a2256fa925",
+        "armor_geometry_sha256": "62479c698345274a3b9e08cc94e48cb3a3f28786136f0c630fe4abd2d41b1feb",
         "armor_mounts": [
           {
             "center_m": [
-              0.2536251840891798,
+              0.27162518408917974,
               0.0,
               0.27784700949612773
             ],
@@ -5912,8 +6039,8 @@
           },
           {
             "center_m": [
-              1.553006349389861e-17,
-              0.2536251840891798,
+              1.6632245613131228e-17,
+              0.27162518408917974,
               0.27784700949612773
             ],
             "normal": [
@@ -5931,8 +6058,8 @@
           },
           {
             "center_m": [
-              -0.2536251840891798,
-              3.106012698779722e-17,
+              -0.27162518408917974,
+              3.3264491226262456e-17,
               0.27784700949612773
             ],
             "normal": [
@@ -5950,8 +6077,8 @@
           },
           {
             "center_m": [
-              -4.659019048169583e-17,
-              -0.2536251840891798,
+              -4.989673683939368e-17,
+              -0.27162518408917974,
               0.27784700949612773
             ],
             "normal": [
@@ -5970,7 +6097,9 @@
         ],
         "obstruction_boxes_m": []
       },
-      "launcher_module_battery_wh": 0
+      "launcher_module_battery_wh": 0,
+      "armor_side_mount_offset_m": 0.018,
+      "speed_module_fixed": true
     },
     "2713": {
       "slot": 2713,
@@ -5986,14 +6115,14 @@
       "battery_wh": 260,
       "voltage_v": 24,
       "stowed_m": [
-        0.59,
-        0.59,
-        0.59
+        0.6,
+        0.6,
+        0.6
       ],
       "extended_m": [
-        1.18,
-        1.18,
-        1.06
+        1.2,
+        1.2,
+        1.1
       ],
       "chassis_size_m": [
         0.55,
@@ -6044,7 +6173,7 @@
       "armor_center_z_m": 0.275,
       "armor_inset_m": 0.032,
       "armor_normal_to_up_deg": 75,
-      "armor_mount_offset_m": 0.0,
+      "armor_mount_offset_m": 0.018,
       "armor_hit_face_offset_m": 0.011,
       "turret_yaw_rate_rad_s": 4.5,
       "turret_pitch_rate_rad_s": 2.2,
@@ -6176,7 +6305,7 @@
       "launcher_module_kg": 4.6,
       "launcher_module_stowed_m": [
         0.38,
-        0.3,
+        0.304,
         0.26
       ],
       "launcher_module_voltage_v": 24,
@@ -6203,11 +6332,11 @@
       "hero_profile": "ranged",
       "construction_inspection": {
         "source": "built-in cardinal armor mounts; analytic chassis geometry; declared clearance cones",
-        "armor_geometry_sha256": "a0c4fb38208276de04a0249822577adb9cf02740267579c5e6a3697a3c036299",
+        "armor_geometry_sha256": "3f981b37687e3ef3dc09fadbf714ae96c73b57d7665c15388e66c440cf7f3ea3",
         "armor_mounts": [
           {
             "center_m": [
-              0.2536251840891798,
+              0.27162518408917974,
               0.0,
               0.27784700949612773
             ],
@@ -6226,8 +6355,8 @@
           },
           {
             "center_m": [
-              1.553006349389861e-17,
-              0.2536251840891798,
+              1.6632245613131228e-17,
+              0.27162518408917974,
               0.27784700949612773
             ],
             "normal": [
@@ -6245,8 +6374,8 @@
           },
           {
             "center_m": [
-              -0.2536251840891798,
-              3.106012698779722e-17,
+              -0.27162518408917974,
+              3.3264491226262456e-17,
               0.27784700949612773
             ],
             "normal": [
@@ -6264,8 +6393,8 @@
           },
           {
             "center_m": [
-              -4.659019048169583e-17,
-              -0.2536251840891798,
+              -4.989673683939368e-17,
+              -0.27162518408917974,
               0.27784700949612773
             ],
             "normal": [
@@ -6284,7 +6413,9 @@
         ],
         "obstruction_boxes_m": []
       },
-      "launcher_module_battery_wh": 0
+      "launcher_module_battery_wh": 0,
+      "armor_side_mount_offset_m": 0.018,
+      "speed_module_fixed": true
     },
     "2731": {
       "slot": 2731,
@@ -6299,13 +6430,13 @@
       "battery_wh": 220,
       "voltage_v": 24,
       "stowed_m": [
-        0.5,
-        0.52,
-        0.58
+        0.6,
+        0.6,
+        0.6
       ],
       "extended_m": [
-        0.66,
-        0.66,
+        0.76,
+        0.8,
         0.8
       ],
       "chassis_size_m": [
@@ -6352,10 +6483,10 @@
       "armor_count": 4,
       "armor_width_m": 0.135,
       "armor_height_m": 0.125,
-      "armor_center_z_m": 0.28,
+      "armor_center_z_m": 0.252,
       "armor_inset_m": 0.032,
       "armor_normal_to_up_deg": 75,
-      "armor_mount_offset_m": 0.03,
+      "armor_mount_offset_m": 0.07,
       "armor_hit_face_offset_m": 0.011,
       "turret_yaw_rate_rad_s": 6.5,
       "turret_pitch_rate_rad_s": 2.5,
@@ -6442,13 +6573,13 @@
       "hero_profile": "ranged",
       "construction_inspection": {
         "source": "built-in cardinal armor mounts; analytic chassis geometry; declared clearance cones",
-        "armor_geometry_sha256": "ab3a450fce0af76c26d62129acfd7c8311db0799906334030b3388a22a491f88",
+        "armor_geometry_sha256": "70bde3fe8940e3aae41aa08e6ce43357c3c7fce54b27aa7340dad2ff07eafbcd",
         "armor_mounts": [
           {
             "center_m": [
-              0.21862518408917975,
+              0.2586251840891797,
               0.0,
-              0.28284700949612773
+              0.2548470094961277
             ],
             "normal": [
               0.9659258262890683,
@@ -6465,9 +6596,9 @@
           },
           {
             "center_m": [
-              1.1549961396669711e-17,
-              0.18862518408917975,
-              0.28284700949612773
+              2.3000408968697463e-17,
+              0.3756251840891797,
+              0.2548470094961277
             ],
             "normal": [
               5.914589856893349e-17,
@@ -6484,9 +6615,9 @@
           },
           {
             "center_m": [
-              -0.21862518408917975,
-              2.6773863190781483e-17,
-              0.28284700949612773
+              -0.2586251840891797,
+              3.1672450387370895e-17,
+              0.2548470094961277
             ],
             "normal": [
               -0.9659258262890683,
@@ -6503,9 +6634,9 @@
           },
           {
             "center_m": [
-              -3.464988419000913e-17,
-              -0.18862518408917975,
-              0.28284700949612773
+              -6.900122690609239e-17,
+              -0.3756251840891797,
+              0.2548470094961277
             ],
             "normal": [
               -1.7743769570680046e-16,
@@ -6522,7 +6653,11 @@
           }
         ],
         "obstruction_boxes_m": []
-      }
+      },
+      "armor_side_mount_offset_m": 0.217,
+      "armor_side_center_z_m": 0.252,
+      "inspection_side_travel_m": 0.102,
+      "speed_module_fixed": true
     },
     "2732": {
       "slot": 2732,
@@ -6537,9 +6672,9 @@
       "battery_wh": 260,
       "voltage_v": 24,
       "stowed_m": [
-        0.56,
-        0.55,
-        0.56
+        0.6,
+        0.6,
+        0.6
       ],
       "extended_m": [
         0.7,
@@ -6592,10 +6727,10 @@
       "armor_count": 4,
       "armor_width_m": 0.135,
       "armor_height_m": 0.125,
-      "armor_center_z_m": 0.15,
+      "armor_center_z_m": 0.126,
       "armor_inset_m": 0.032,
       "armor_normal_to_up_deg": 75,
-      "armor_mount_offset_m": 0.0,
+      "armor_mount_offset_m": 0.063,
       "armor_hit_face_offset_m": 0.011,
       "turret_yaw_rate_rad_s": 5.5,
       "turret_pitch_rate_rad_s": 2.5,
@@ -6604,14 +6739,14 @@
         0.7853981634
       ],
       "muzzle_z_m": 0.4,
-      "muzzle_reach_m": 0.23,
+      "muzzle_reach_m": 0.144,
       "trigger_interval_s": 0.05,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
       "source_status": "chosen engineering parameters within construction limits; not rulebook speed or tire specification",
       "coast_friction": 0.22,
       "transform_allowed": true,
-      "folded_muzzle_z_m": 0.145,
+      "folded_muzzle_z_m": 0.184,
       "folded_height_m": 0.235,
       "transform_time_s": 0.8,
       "name_en": "I27-T Folding Mecanum Infantry",
@@ -6664,13 +6799,13 @@
       "hero_profile": "ranged",
       "construction_inspection": {
         "source": "built-in cardinal armor mounts; analytic chassis geometry; declared clearance cones",
-        "armor_geometry_sha256": "17e7b96876b77eb71d4db841733a9cd16eefba18bcc14cc1b012962f09da708e",
+        "armor_geometry_sha256": "36867a90bb9fa181b8d29782a17a5ba389a5ac2e893f3b6e498cca33af1dbd22",
         "armor_mounts": [
           {
             "center_m": [
-              0.20862518408917977,
+              0.27162518408917974,
               0.0,
-              0.15284700949612773
+              0.12884700949612773
             ],
             "normal": [
               0.9659258262890683,
@@ -6687,9 +6822,9 @@
           },
           {
             "center_m": [
-              1.216228479624339e-17,
-              0.19862518408917976,
-              0.15284700949612773
+              1.6632245613131228e-17,
+              0.27162518408917974,
+              0.12884700949612773
             ],
             "normal": [
               5.914589856893349e-17,
@@ -6706,9 +6841,9 @@
           },
           {
             "center_m": [
-              -0.20862518408917977,
-              2.5549216391634133e-17,
-              0.15284700949612773
+              -0.27162518408917974,
+              3.3264491226262456e-17,
+              0.12884700949612773
             ],
             "normal": [
               -0.9659258262890683,
@@ -6725,9 +6860,9 @@
           },
           {
             "center_m": [
-              -3.648685438873016e-17,
-              -0.19862518408917976,
-              0.15284700949612773
+              -4.989673683939368e-17,
+              -0.27162518408917974,
+              0.12884700949612773
             ],
             "normal": [
               -1.7743769570680046e-16,
@@ -6744,7 +6879,9 @@
           }
         ],
         "obstruction_boxes_m": []
-      }
+      },
+      "armor_side_mount_offset_m": 0.073,
+      "speed_module_fixed": true
     },
     "2771": {
       "slot": 2771,
@@ -6759,9 +6896,9 @@
       "battery_wh": 290,
       "voltage_v": 24,
       "stowed_m": [
-        0.59,
-        0.59,
-        0.59
+        0.6,
+        0.6,
+        0.6
       ],
       "extended_m": [
         0.74,
@@ -6817,7 +6954,7 @@
       "armor_center_z_m": 0.175,
       "armor_inset_m": 0.032,
       "armor_normal_to_up_deg": 75,
-      "armor_mount_offset_m": 0.0,
+      "armor_mount_offset_m": 0.018,
       "armor_hit_face_offset_m": 0.011,
       "turret_yaw_rate_rad_s": 8.0,
       "turret_pitch_rate_rad_s": 3.0,
@@ -6874,11 +7011,11 @@
         "light_bar",
         "small_armor_x4",
         "speed_17mm",
+        "video_transmitter",
         "field_interaction",
         "positioning",
         "uv_charger",
-        "supercap_manager",
-        "video_transmitter"
+        "supercap_manager"
       ],
       "launcher": "one_17mm",
       "muzzle_speed_mps": 24.6,
@@ -6891,11 +7028,11 @@
       "hero_profile": "ranged",
       "construction_inspection": {
         "source": "built-in cardinal armor mounts; analytic chassis geometry; declared clearance cones",
-        "armor_geometry_sha256": "a639446330c12b7dba227443c9a098252539530956ce22fc912b48550c0abe14",
+        "armor_geometry_sha256": "b36d1e716816114a83b713fc60a20342dcbb9c8e27b4a10ac3bcef2274066968",
         "armor_mounts": [
           {
             "center_m": [
-              0.2536251840891798,
+              0.27162518408917974,
               0.0,
               0.17784700949612772
             ],
@@ -6914,8 +7051,8 @@
           },
           {
             "center_m": [
-              1.553006349389861e-17,
-              0.2536251840891798,
+              1.6632245613131228e-17,
+              0.27162518408917974,
               0.17784700949612772
             ],
             "normal": [
@@ -6933,8 +7070,8 @@
           },
           {
             "center_m": [
-              -0.2536251840891798,
-              3.106012698779722e-17,
+              -0.27162518408917974,
+              3.3264491226262456e-17,
               0.17784700949612772
             ],
             "normal": [
@@ -6952,8 +7089,8 @@
           },
           {
             "center_m": [
-              -4.659019048169583e-17,
-              -0.2536251840891798,
+              -4.989673683939368e-17,
+              -0.27162518408917974,
               0.17784700949612772
             ],
             "normal": [
@@ -6971,7 +7108,9 @@
           }
         ],
         "obstruction_boxes_m": []
-      }
+      },
+      "armor_side_mount_offset_m": 0.018,
+      "speed_module_fixed": true
     },
     "2772": {
       "slot": 2772,
@@ -6986,13 +7125,13 @@
       "battery_wh": 240,
       "voltage_v": 24,
       "stowed_m": [
-        0.5,
-        0.56,
-        0.58
+        0.6,
+        0.6,
+        0.6
       ],
       "extended_m": [
-        0.74,
-        0.6,
+        0.76,
+        0.8,
         0.8
       ],
       "chassis_size_m": [
@@ -7039,10 +7178,10 @@
       "armor_count": 4,
       "armor_width_m": 0.135,
       "armor_height_m": 0.125,
-      "armor_center_z_m": 0.28,
+      "armor_center_z_m": 0.252,
       "armor_inset_m": 0.032,
       "armor_normal_to_up_deg": 75,
-      "armor_mount_offset_m": 0.03,
+      "armor_mount_offset_m": 0.07,
       "armor_hit_face_offset_m": 0.011,
       "turret_yaw_rate_rad_s": 7.0,
       "turret_pitch_rate_rad_s": 2.5,
@@ -7125,11 +7264,11 @@
         "light_bar",
         "small_armor_x4",
         "speed_17mm",
+        "video_transmitter",
         "field_interaction",
         "positioning",
         "uv_charger",
-        "supercap_manager",
-        "video_transmitter"
+        "supercap_manager"
       ],
       "launcher": "one_17mm",
       "muzzle_speed_mps": 24.6,
@@ -7142,13 +7281,13 @@
       "hero_profile": "ranged",
       "construction_inspection": {
         "source": "built-in cardinal armor mounts; analytic chassis geometry; declared clearance cones",
-        "armor_geometry_sha256": "ca9615254d336159a5c6f32a0624c44c9ed5a900ca430b2343f1e4b8f44b5277",
+        "armor_geometry_sha256": "8c37dac7e07fe35a0f05af65384bd8f220d1ea60994eb3e8a660c1eab6d8f040",
         "armor_mounts": [
           {
             "center_m": [
-              0.21862518408917975,
+              0.2586251840891797,
               0.0,
-              0.28284700949612773
+              0.2548470094961277
             ],
             "normal": [
               0.9659258262890683,
@@ -7165,8 +7304,8 @@
           },
           {
             "center_m": [
-              1.1549961396669711e-17,
-              0.18862518408917975,
+              2.3000408968697463e-17,
+              0.3756251840891797,
               0.21784700949612773
             ],
             "normal": [
@@ -7184,9 +7323,9 @@
           },
           {
             "center_m": [
-              -0.21862518408917975,
-              2.6773863190781483e-17,
-              0.28284700949612773
+              -0.2586251840891797,
+              3.1672450387370895e-17,
+              0.2548470094961277
             ],
             "normal": [
               -0.9659258262890683,
@@ -7203,8 +7342,8 @@
           },
           {
             "center_m": [
-              -3.464988419000913e-17,
-              -0.18862518408917975,
+              -6.900122690609239e-17,
+              -0.3756251840891797,
               0.21784700949612773
             ],
             "normal": [
@@ -7222,7 +7361,10 @@
           }
         ],
         "obstruction_boxes_m": []
-      }
+      },
+      "armor_side_mount_offset_m": 0.217,
+      "inspection_side_travel_m": 0.102,
+      "speed_module_fixed": true
     },
     "2761": {
       "slot": 2761,
@@ -7330,7 +7472,7 @@
         "voltage_v": 7.4,
         "rotor_count": 4,
         "rotor_radius_m": 0.028,
-        "guard_hole_m": 0.012,
+        "guard_hole_m": 0.01,
         "guard": "enclosed above, below and around every rotor",
         "thrust_max_n": 3.3,
         "speed_reference_mps": 6.0,
@@ -7338,10 +7480,16 @@
         "tilt_limit_rad": 0.6,
         "impact_integrity": 3,
         "radius_m": 0.0705,
-        "nav_light": "7 x XL-3528SURUBC, 22 mm circle, top centre",
+        "nav_light": "7 x XL-3528SURUBC, centre + 6, 22 mm envelope",
         "emergency_stop_rc": true,
         "hover_efficiency": 0.48,
-        "avionics_w": 2.0
+        "avionics_w": 2.0,
+        "nav_led_count": 7,
+        "nav_circle_diameter_m": 0.022,
+        "nav_center_led": true,
+        "nav_continuous_dc": true,
+        "height_m": 0.05148,
+        "auto_stop_on_signal_loss": true
       },
       "source_status": "chosen hangar and micro-drone parameters; impact thresholds are simulation assumptions (manual: TBD)",
       "mass_kg": 3.63,
@@ -7379,7 +7527,8 @@
           "role": "aerial",
           "issues": []
         }
-      }
+      },
+      "dock_pad_m": 0.141
     },
     "2762": {
       "slot": 2762,
@@ -7487,7 +7636,7 @@
         "voltage_v": 11.1,
         "rotor_count": 4,
         "rotor_radius_m": 0.02,
-        "guard_hole_m": 0.012,
+        "guard_hole_m": 0.01,
         "guard": "enclosed above, below and around every rotor",
         "thrust_max_n": 4.6,
         "speed_reference_mps": 4.6,
@@ -7495,10 +7644,16 @@
         "tilt_limit_rad": 0.6,
         "impact_integrity": 6,
         "radius_m": 0.0475,
-        "nav_light": "7 x XL-3528SURUBC, 22 mm circle, top centre",
+        "nav_light": "7 x XL-3528SURUBC, centre + 6, 22 mm envelope",
         "emergency_stop_rc": true,
         "hover_efficiency": 0.48,
-        "avionics_w": 2.0
+        "avionics_w": 2.0,
+        "nav_led_count": 7,
+        "nav_circle_diameter_m": 0.022,
+        "nav_center_led": true,
+        "nav_continuous_dc": true,
+        "height_m": 0.0386,
+        "auto_stop_on_signal_loss": true
       },
       "source_status": "chosen hangar and micro-drone parameters; impact thresholds are simulation assumptions (manual: TBD)",
       "mass_kg": 3.39,
@@ -7536,7 +7691,8 @@
           "role": "aerial",
           "issues": []
         }
-      }
+      },
+      "dock_pad_m": 0.141
     },
     "2763": {
       "slot": 2763,
@@ -7644,7 +7800,7 @@
         "voltage_v": 7.4,
         "rotor_count": 4,
         "rotor_radius_m": 0.024,
-        "guard_hole_m": 0.012,
+        "guard_hole_m": 0.01,
         "guard": "enclosed above, below and around every rotor",
         "thrust_max_n": 3.9,
         "speed_reference_mps": 5.3,
@@ -7652,10 +7808,16 @@
         "tilt_limit_rad": 0.6,
         "impact_integrity": 4,
         "radius_m": 0.06,
-        "nav_light": "7 x XL-3528SURUBC, 22 mm circle, top centre",
+        "nav_light": "7 x XL-3528SURUBC, centre + 6, 22 mm envelope",
         "emergency_stop_rc": true,
         "hover_efficiency": 0.48,
-        "avionics_w": 2.0
+        "avionics_w": 2.0,
+        "nav_led_count": 7,
+        "nav_circle_diameter_m": 0.022,
+        "nav_center_led": true,
+        "nav_continuous_dc": true,
+        "height_m": 0.0456,
+        "auto_stop_on_signal_loss": true
       },
       "source_status": "chosen hangar and micro-drone parameters; impact thresholds are simulation assumptions (manual: TBD)",
       "mass_kg": 3.51,
@@ -7693,7 +7855,8 @@
           "role": "aerial",
           "issues": []
         }
-      }
+      },
+      "dock_pad_m": 0.141
     }
   },
   "roster": [
@@ -11285,7 +11448,7 @@
       "name": "rmuc2027",
       "season": "2027",
       "ruleset": "rmuc2027",
-      "layout_revision": "chapter4-2027-v2",
+      "layout_revision": "chapter4-2027-v3",
       "width": 28,
       "height": 15,
       "floor_slope_deg": 1.5,
@@ -12348,34 +12511,34 @@
         },
         {
           "id": "red_base_pedestal",
-          "x": 1.4745,
-          "y": 6.6955,
-          "w": 1.8730000000000002,
-          "h": 1.6090000000000009,
+          "x": 1.6065,
+          "y": 6.5635,
+          "w": 1.609,
+          "h": 1.8730000000000002,
           "polygon": [
             [
-              1.4745,
-              7.3605
+              2.2715,
+              8.4365
             ],
             [
-              1.8639999999999999,
-              6.6955
+              1.6065,
+              8.047
             ],
             [
-              2.958,
-              6.6955
+              1.6065,
+              6.953
             ],
             [
-              3.3475,
-              7.3605
+              2.2715,
+              6.5635
             ],
             [
-              2.797,
-              8.3045
+              3.2155,
+              7.114
             ],
             [
-              2.025,
-              8.3045
+              3.2155,
+              7.886
             ]
           ],
           "kind": "platform",
@@ -13148,34 +13311,34 @@
         },
         {
           "id": "blue_base_pedestal",
-          "x": 24.6525,
-          "y": 6.6955,
-          "w": 1.873000000000001,
-          "h": 1.6090000000000009,
+          "x": 24.7845,
+          "y": 6.5635,
+          "w": 1.6089999999999982,
+          "h": 1.8730000000000002,
           "polygon": [
             [
-              26.5255,
-              7.6395
+              25.7285,
+              6.5635
             ],
             [
-              26.136,
-              8.3045
+              26.3935,
+              6.953
             ],
             [
-              25.042,
-              8.3045
+              26.3935,
+              8.047
             ],
             [
-              24.6525,
-              7.6395
+              25.7285,
+              8.4365
             ],
             [
-              25.203,
-              6.6955
+              24.7845,
+              7.886
             ],
             [
-              25.975,
-              6.6955
+              24.7845,
+              7.114
             ]
           ],
           "kind": "platform",
@@ -15297,7 +15460,7 @@
       },
       "asset": "/assets/map-rmuc2027.glb",
       "structure_assets": {
-        "base": "/assets/base-ch4.glb",
+        "base": "/assets/base-2027.glb",
         "outpost": "/assets/outpost-ch4.glb",
         "rune": "/assets/rune-ch4v2.glb",
         "core": "/assets/tech-core-ch4v2.glb"

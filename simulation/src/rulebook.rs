@@ -211,6 +211,7 @@ impl Engine {
             h.update(include_bytes!("lib.rs"));
             h.update(include_bytes!("rulebook.rs"));
             h.update(include_bytes!("physics.rs"));
+            h.update(include_bytes!("interlocks.rs"));
             h.update(include_bytes!("penalties.rs"));
             h.update(include_bytes!("structures.rs"));
             h.update(include_bytes!("pickup.rs"));
@@ -1053,6 +1054,7 @@ impl Engine {
             let r = self.robots[i].clone();
             let a = &actions[i];
             if !a.fire
+                || r.launcher_interlock
                 || !r.alive
                 || r.red_card
                 || r.overspeed_permanent_lock
@@ -1369,13 +1371,6 @@ impl Engine {
         }
         self.event(if outpost{"outpost_hit"}else{"base_hit"},json!({"team":p.team,"robot":p.source,"target_team":team,"x":x,"y":y,"z":z,"damage":actual,"weakspot":weak}));
     }
-    fn arm_design(&self) -> Value {
-        self.robots
-            .iter()
-            .position(|r| r.arm_count > 0)
-            .and_then(|i| self.physics.as_ref().map(|w| w.design(i)["arm"].clone()))
-            .unwrap_or(Value::Null)
-    }
     /// World position of the core entry centre E and its unit normal e (5.3.3).
     pub(super) fn core_entry(&self, team: &str) -> Option<([f64; 3], [f64; 3], [f64; 3])> {
         let frame = &self.arena.assembly_frames[team];
@@ -1483,7 +1478,7 @@ impl Engine {
                 };
                 if cmd.get("stow").and_then(Value::as_bool) == Some(true) {
                     goal.mode = "manual".into();
-                    goal.joints = Some(physics::arm_stowed(&self.arm_design()));
+                    goal.joints = Some(physics::arm_stowed(&self.physics.as_ref().unwrap().design(i)["arm"]));
                 } else if let Some(q) = vector("joints", 7) {
                     goal.mode = "manual".into();
                     goal.joints = Some(std::array::from_fn(|k| q[k]));

@@ -9,6 +9,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from rmuc_arena.custom_models import inspect_glb
+from rmuc_arena.models import robot_models
 from rmuc_arena.server import create_app, intro_minimum_seconds, intro_seconds
 from rmuc_arena.showcase import detect_provider, load_profile, parse_showcase, validate_profile, validate_showcase
 from rmuc_arena.submissions import ROOT, load_submission, scaffold, start_training, submit
@@ -167,7 +168,8 @@ class GalleryApiTests(unittest.TestCase):
         created = self.client.post("/api/custom-models", json={"name": "赤焰", "base_model": 301, "forward": "-z", "glb_base64": base64.b64encode(model).decode()})
         self.assertEqual(created.status_code, 200, created.text)
         skin = created.json()
-        self.assertEqual(skin["asset"], f"/api/custom-models/{skin['id']}.glb?fit=0.56,0.55,0.56&fwd=-z")
+        envelope = ",".join(f"{size:g}" for size in robot_models()["301"]["stowed_m"])
+        self.assertEqual(skin["asset"], f"/api/custom-models/{skin['id']}.glb?fit={envelope}&fwd=-z")
         self.assertEqual(self.client.get(f"/api/custom-models/{skin['id']}.glb").content, model)
         args = {"mode": "deck", "red_deck": ["kimi-hero", "claude_opus55_xhigh_adaptive_301"], "blue_deck": ["claude_opus55_xhigh_adaptive_301"], "duration": 1}
         wrong = self.client.post("/api/start", json={**args, "red_skins": {"1": skin["id"]}})

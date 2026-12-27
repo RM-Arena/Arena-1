@@ -48,6 +48,7 @@ export class RecordingSession{
   // The captured WebM of every unfinished save, kept for a retry or an explicit download. Dropped as
   // soon as the save succeeds — a whole match is several hundred megabytes.
   private blobs=new Map<string,Blob>();
+  private startId=0;
   private format:'mp4'|'webm'='mp4';private stopping=false;private running=false;private serial=0;
   constructor(private recorder:BroadcastRecorder,private options:Options={}){}
   subscribe=(listener:()=>void)=>{this.listeners.add(listener);return()=>{this.listeners.delete(listener);};};
@@ -62,6 +63,7 @@ export class RecordingSession{
 
   async start(kind:CaptureKind,matchId:string|null=null){
     if(this.snapshot.capture||this.snapshot.starting)throw new Error('录像已经开始');
+    const id=++this.startId;
     this.set({starting:true});
     try{
       // A match recording is filed as MP4, so it needs the converter up front; a clip without one
@@ -69,16 +71,23 @@ export class RecordingSession{
       const response=await this.request('/api/video-export');
       if(!response.ok)throw new Error(await errorText(await response.json().catch(()=>null),response.status));
       const mp4=!!(await response.json()).mp4;
+      if(id!==this.startId)throw new Error('录像准备已取消');
       if(kind==='match'&&!mp4)throw new Error('MP4 转码组件不可用，无法保存整场录像；请更新应用或重新运行环境安装。');
       await this.recorder.start();
+      if(id!==this.startId)throw new Error('录像准备已取消');
       this.format=mp4?'mp4':'webm';
       this.set({starting:false,capture:{kind,matchId,startedAt:Date.now()}});
-    }catch(error){this.set({starting:false});throw error;}
+    }catch(error){if(id===this.startId)this.set({starting:false});throw error;}
   }
   // The match id is only known once the server accepted the start request.
   attach(matchId:string){const capture=this.snapshot.capture;if(capture)this.set({capture:{...capture,matchId}});}
   // Abandons the capture without saving it (the match it was meant for never started).
-  async cancel(){if(!this.snapshot.capture&&!this.snapshot.starting)return;await this.recorder.cancel();this.set({capture:null,starting:false});}
+  async cancel(){
+    if(!this.snapshot.capture&&!this.snapshot.starting)return;
+    ++this.startId;
+    await this.recorder.cancel();
+    this.set({capture:null,starting:false});
+  }
 
   // Ends the capture and queues its save; resolves as soon as the recorder has flushed.
   async stop(){

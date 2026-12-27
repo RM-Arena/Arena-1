@@ -1,4 +1,9 @@
 import {createRoot} from 'react-dom/client';
-import {App} from './App';
+import {Suspense} from 'react';
+import {App,OnlineArena} from './App';
 import './style.css';
-createRoot(document.getElementById('root')!).render(<App/>);
+createRoot(document.getElementById('root')!).render(
+  ['/online','/online/'].includes(location.pathname)
+    ? <Suspense fallback={<div className="loading-app">加载在线对战…</div>}><OnlineArena/></Suspense>
+    : <App/>
+);

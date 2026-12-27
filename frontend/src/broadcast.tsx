@@ -1,4 +1,5 @@
 import {strategyDisplayName,strategyName} from './strategyIdentity';
+import {isBuyback} from './buyback';
 import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
 import type {Frame,MatchEvent,Metadata,Robot,TeamId} from './types';
 import {MODE_LABELS,baseProtected,frameSeason,outpostHolder} from './types';
@@ -52,7 +53,7 @@ export class BroadcastDirector{
       const key=e.id||`${e.tick}:${e.type}:${e.robot}`;if(this.seen.has(key))continue;this.seen.add(key);
       const team=e.team as TeamId|undefined,payload=e as MatchEvent&Record<string,number|string|boolean|undefined>;
       if(e.type==='destroy'&&e.robot)this.push({kind:'kill',team:(e.killer?.startsWith('red')?'red':'blue'),life:5200,title:'摧毁',killer:e.killer,victim:e.robot});
-      else if(e.type==='respawn'&&e.robot&&e.instant){const side=team||(e.robot.startsWith('red-')?'red':'blue');this.push({kind:'toast',team:side,life:4200,icon:'revive',title:`${TEAM_LABEL[side]} ${e.robot.split('-')[1]}号满血复活`,chips:[`花费 ${e.cost??'—'} 金币`,'3秒无敌']});}
+      else if(e.robot&&isBuyback(e)){const side=team||(e.robot.startsWith('red-')?'red':'blue');this.push({kind:'toast',team:side,life:4200,icon:'revive',title:`买活 · ${TEAM_LABEL[side]} ${e.robot.split('-')[1]}号满血复活`,chips:[`花费 ${e.cost??'—'} 金币`,'3秒无敌']});}
       else if(e.type==='assembly_success'&&team){const d=Number(payload.difficulty)||1,cap=(frame?.teams[team] as {level_cap?:number}|undefined)?.level_cap;
         this.push({kind:'toast',team,life:4200,icon:'assembly',title:`${TEAM_LABEL[team]}工程成功装配 ${d} 级难度`,chips:[`+${Math.round(Number(payload.income_per_10s)||0)}/10s`,...(d>=3?[`防御 +${d===4?50:25}%`]:[]),...(cap?[`Lv.MAX ${cap}`]:[])]});}
       else if(e.type==='rune_activated'&&team){const large=payload.mode==='large',attack=Number(payload.attack)||1,defense=Number(payload.defense)||0,cooling=Number(payload.cooling)||1;
@@ -134,7 +135,7 @@ function Tickers({frame,team}:{frame:Frame;team:TeamId}){
 // One chassis as the pilot's map may draw it: identity, side and a position that can be a little stale.
 type GhostBot=Pick<Robot,'id'|'slot'|'team'|'x'|'y'|'alive'|'role'>;
 
-function MiniMap({frame,selected,team,ghosts}:{frame:Frame;selected:string;team?:TeamId;ghosts?:GhostBot[]}){
+export function MiniMap({frame,selected,team,ghosts}:{frame:Frame;selected:string;team?:TeamId;ghosts?:GhostBot[]}){
   const a=frame.arena,W=420,H=225,x=(v:number)=>v/a.width*W,y=(v:number)=>v/a.height*H;
   // A pilot's map carries their own side from the live snapshot; the other three chassis are the 2 Hz
   // ghost of where they were, because a pilot must not get a live enemy feed a spectator never sees.

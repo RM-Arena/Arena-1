@@ -4,6 +4,7 @@
   "forward": "+X",
   "format": "glTF 2.0 GLB",
   "assets": [
+    "base-2027.glb",
     "base-ch4.glb",
     "base.glb",
     "drone-2761-spec2027.glb",

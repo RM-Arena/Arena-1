@@ -64,6 +64,10 @@ def build_parser():
     p.add_argument('--port',type=int,default=8765)
     p.add_argument('--submissions',default=str(data_path('submissions')))
     p.add_argument('--trusted-local',action='store_true')
+    p=sub.add_parser('online', help='Host online rooms and the browser client only')
+    p.add_argument('--host', default='127.0.0.1')
+    p.add_argument('--port', type=int, default=8766)
+    p.add_argument('--max-games', type=int, default=4, help='Maximum simultaneous matches in this server process')
     for command in ('run','batch','headless','match'):
         _run_options(sub.add_parser(command,help='Parallel match scheduler' if command != 'match' else 'Run and record one match'),command)
     p=sub.add_parser('env',help='Persistent parallel RL environments over stdin/stdout JSONL')
@@ -175,6 +179,9 @@ def _main(argv=None):
         if args.command=='serve':
             from .server import serve
             serve(args.port,'trusted-local' if args.trusted_local else 'docker',args.submissions)
+        elif args.command=='online':
+            from .online_server import serve_online
+            serve_online(args.host, args.port, args.max_games)
         elif args.command=='env':
             from .cli_options import json_value
             from .catalog import resolve_strategy

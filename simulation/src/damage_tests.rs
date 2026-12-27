@@ -40,6 +40,7 @@ fn model_face(
     let extra = d["armor_mount_offset_m"]
         .as_f64()
         .unwrap_or(if r.slot == 3 { 0.03 } else { 0.0 });
+    let extra = if face%2==1 {d["armor_side_mount_offset_m"].as_f64().unwrap_or(extra)} else {extra};
     let skin = d["armor_hit_face_offset_m"].as_f64().unwrap_or(0.011);
     let distance = r.chassis_size_m[face % 2] / 2.0 - d["armor_inset_m"].as_f64().unwrap() + extra;
     let point = Vector3::new(a.cos() * distance, a.sin() * distance, r.armor_center_z_m)

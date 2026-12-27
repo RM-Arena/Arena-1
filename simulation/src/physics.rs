@@ -51,10 +51,19 @@ pub(super) fn arm_direction(r: &Robot) -> [f64; 3] {
 }
 
 pub(super) fn arm_direction_for(r: &Robot, secondary: bool) -> [f64; 3] {
-    let joints = if secondary { &r.arm2_joints } else { &r.arm_joints };
+    let joints = if secondary {
+        &r.arm2_joints
+    } else {
+        &r.arm_joints
+    };
     let yaw = joints[0] + joints[3];
     let pitch = joints[4];
-    let v = q(r) * vector![yaw.cos() * pitch.cos(), yaw.sin() * pitch.cos(), -pitch.sin()];
+    let v = q(r)
+        * vector![
+            yaw.cos() * pitch.cos(),
+            yaw.sin() * pitch.cos(),
+            -pitch.sin()
+        ];
     [v.x, v.y, v.z]
 }
 
@@ -130,15 +139,26 @@ pub struct ArmGoal {
     pub secondary: Option<Box<ArmGoal>>,
 }
 
-pub(crate) fn limit_arm_workspace(arm: &Value, mut joints: [f64;7]) -> [f64;7] {
-    if let Some(half)=arm["workspace_half_m"].as_f64() {
-        let base=p3(&arm["base_m"]);let yaw=joints[0]+joints[3];
-        let tool=vector![yaw.cos()*joints[4].cos(),yaw.sin()*joints[4].cos(),0.0]*n(arm,"tool_length_m");
-        let direction=[joints[0].cos(),joints[0].sin()];let mut maximum=arm_limit(arm,2).1;
-        for k in 0..2 {let component=direction[k];if component.abs()>1e-8 {
-            maximum=maximum.min(((if component>0.0 {half} else {-half})-base[k]-tool[k])/component);
-        }}
-        joints[2]=joints[2].min(maximum.max(arm_limit(arm,2).0));
+pub(crate) fn limit_arm_workspace(arm: &Value, mut joints: [f64; 7]) -> [f64; 7] {
+    if let Some(half) = arm["workspace_half_m"].as_f64() {
+        let base = p3(&arm["base_m"]);
+        let yaw = joints[0] + joints[3];
+        let tool = vector![
+            yaw.cos() * joints[4].cos(),
+            yaw.sin() * joints[4].cos(),
+            0.0
+        ] * n(arm, "tool_length_m");
+        let direction = [joints[0].cos(), joints[0].sin()];
+        let mut maximum = arm_limit(arm, 2).1;
+        for k in 0..2 {
+            let component = direction[k];
+            if component.abs() > 1e-8 {
+                maximum = maximum.min(
+                    ((if component > 0.0 { half } else { -half }) - base[k] - tool[k]) / component,
+                );
+            }
+        }
+        joints[2] = joints[2].min(maximum.max(arm_limit(arm, 2).0));
     }
     joints
 }
@@ -170,16 +190,40 @@ mod arm_rate_tests {
     }
 }
 
-pub(crate) fn manual_arm_goal(cmd:&Value,r:&Robot,arm:&Value)->Option<ArmGoal>{
-    let vector=|key:&str,len:usize|cmd[key].as_array().filter(|v|v.len()==len).and_then(|v|v.iter().map(|x|x.as_f64().filter(|x|x.is_finite())).collect::<Option<Vec<f64>>>());
-    let mut g=ArmGoal::default();g.mode="manual".into();
-    if cmd["stow"]==true {g.joints=Some(arm_stowed(arm));}
-    else if let Some(q)=vector("joints",7) {g.joints=Some(std::array::from_fn(|k|q[k]));}
-    else if let Some(p)=vector("tip",3) {
-        g.local=cmd["frame"]=="robot";g.point=Some([p[0],p[1],p[2]]);
-        let dir=vector("dir",3).unwrap_or_else(||if g.local {vec![1.0,0.0,0.0]} else {vec![r.heading.cos(),r.heading.sin(),0.0]});
-        g.dir=Some([dir[0],dir[1],dir[2]]);g.roll=cmd["roll"].as_f64().unwrap_or(0.0);g.grip=cmd["grip"].as_f64().unwrap_or(0.0).clamp(0.0,1.0);
-    } else {return None;} Some(g)
+pub(crate) fn manual_arm_goal(cmd: &Value, r: &Robot, arm: &Value) -> Option<ArmGoal> {
+    let vector = |key: &str, len: usize| {
+        cmd[key]
+            .as_array()
+            .filter(|v| v.len() == len)
+            .and_then(|v| {
+                v.iter()
+                    .map(|x| x.as_f64().filter(|x| x.is_finite()))
+                    .collect::<Option<Vec<f64>>>()
+            })
+    };
+    let mut g = ArmGoal::default();
+    g.mode = "manual".into();
+    if cmd["stow"] == true {
+        g.joints = Some(arm_stowed(arm));
+    } else if let Some(q) = vector("joints", 7) {
+        g.joints = Some(std::array::from_fn(|k| q[k]));
+    } else if let Some(p) = vector("tip", 3) {
+        g.local = cmd["frame"] == "robot";
+        g.point = Some([p[0], p[1], p[2]]);
+        let dir = vector("dir", 3).unwrap_or_else(|| {
+            if g.local {
+                vec![1.0, 0.0, 0.0]
+            } else {
+                vec![r.heading.cos(), r.heading.sin(), 0.0]
+            }
+        });
+        g.dir = Some([dir[0], dir[1], dir[2]]);
+        g.roll = cmd["roll"].as_f64().unwrap_or(0.0);
+        g.grip = cmd["grip"].as_f64().unwrap_or(0.0).clamp(0.0, 1.0);
+    } else {
+        return None;
+    }
+    Some(g)
 }
 
 fn arm_vec(arm: &Value, key: &str) -> Vec<f64> {
@@ -324,21 +368,7 @@ impl PhysicsWorld {
                 world.humps(t, arena);
                 world.hump_areas.push([t.x, t.y, t.x + t.w, t.y + t.h]);
             } else if t.edge_ramp_m > 0.0 {
-                let cx = points.iter().map(|p| p[0]).sum::<f64>() / points.len() as f64;
-                let cy = points.iter().map(|p| p[1]).sum::<f64>() / points.len() as f64;
-                let apothem = (0..points.len())
-                    .map(|i| {
-                        let a = points[i];
-                        let b = points[(i + 1) % points.len()];
-                        ((cx - a[0]) * (b[1] - a[1]) - (cy - a[1]) * (b[0] - a[0])).abs()
-                            / ((b[0] - a[0]).hypot(b[1] - a[1]))
-                    })
-                    .fold(f64::INFINITY, f64::min);
-                let scale = (1.0 - t.edge_ramp_m / apothem).max(0.02);
-                let inner: Vec<[f64; 2]> = points
-                    .iter()
-                    .map(|p| [cx + (p[0] - cx) * scale, cy + (p[1] - cy) * scale])
-                    .collect();
+                let inner = ramp_inset(&points, t.edge_ramp_m, arena.season == "2027");
                 world.prism(
                     &inner,
                     &vec![t.elevation; inner.len()],
@@ -387,7 +417,10 @@ impl PhysicsWorld {
                     .build(),
             );
         }
-        for (map, height, radius, datum) in [(&arena.bases, 0.913, 0.16, 0.0), (&arena.outposts, 1.23, 0.09, arena.outpost_plinth_m)] {
+        for (map, height, radius, datum) in [
+            (&arena.bases, 0.913, 0.16, 0.0),
+            (&arena.outposts, 1.23, 0.09, arena.outpost_plinth_m),
+        ] {
             for p in map.values() {
                 let z = height_at(arena, p[0], p[1]) - datum;
                 world.colliders.insert(
@@ -400,11 +433,22 @@ impl PhysicsWorld {
         }
         for (team, p) in &arena.bases {
             let z = height_at(arena, p[0], p[1]);
-            for (index, w) in structures::cover_geometry(p[0],p[1],z,0.0,structures::base_yaw(team)).iter().enumerate() {
-                let handle = world.colliders.insert(ColliderBuilder::cuboid(w.w/2.0,w.h/2.0,w.height/2.0)
-                    .translation(vector![w.x+w.w/2.0,w.y+w.h/2.0,w.bottom+w.height/2.0])
-                    .rotation(vector![0.0,0.0,w.rotation]).build());
-                world.base_covers.push((team.clone(),handle,index));
+            for (index, w) in
+                structures::cover_geometry(p[0], p[1], z, 0.0, structures::base_yaw(team))
+                    .iter()
+                    .enumerate()
+            {
+                let handle = world.colliders.insert(
+                    ColliderBuilder::cuboid(w.w / 2.0, w.h / 2.0, w.height / 2.0)
+                        .translation(vector![
+                            w.x + w.w / 2.0,
+                            w.y + w.h / 2.0,
+                            w.bottom + w.height / 2.0
+                        ])
+                        .rotation(vector![0.0, 0.0, w.rotation])
+                        .build(),
+                );
+                world.base_covers.push((team.clone(), handle, index));
             }
         }
         // Robot and joint insertion order is stable and identical on every replay.
@@ -415,20 +459,76 @@ impl PhysicsWorld {
             let inertia = p3(&d["inertia_kgm2"]);
             if d["chassis_type"] == "hangar" {
                 // A 2027 hangar sits fixed on its platform; its aerial robots fly as their own bodies.
-                let handle = world.bodies.insert(RigidBodyBuilder::fixed().translation(vector![r.x, r.y, r.z]).rotation(vector![0.0, 0.0, r.heading]).build());
+                let handle = world.bodies.insert(
+                    RigidBodyBuilder::fixed()
+                        .translation(vector![r.x, r.y, r.z])
+                        .rotation(vector![0.0, 0.0, r.heading])
+                        .build(),
+                );
                 let size = p3(&d["chassis_size_m"]);
+                // The four rooftop cells are open. A solid 200 mm block would
+                // start every docked airframe inside the roof.
+                let pad = n(&d, "dock_pad_m");
+                let rim = (size.z - pad) * 0.5;
+                // The kinematic dock fixes the exact landing height. Keep
+                // the pad's contact surface just below it: coplanar cap/box
+                // contacts can create a spurious sideways impulse at release.
+                let bed = pad - 0.0005;
+                let mut shell = vec![(
+                    Isometry::translation(0., 0., bed / 2.),
+                    SharedShape::cuboid(size.x / 2., size.y / 2., bed / 2.),
+                )];
+                for p in [-0.1485, 0., 0.1485] {
+                    shell.push((
+                        Isometry::translation(p, 0., pad + rim),
+                        SharedShape::cuboid(0.0015, 0.147, rim),
+                    ));
+                    shell.push((
+                        Isometry::translation(0., p, pad + rim),
+                        SharedShape::cuboid(0.15, 0.0015, rim),
+                    ));
+                }
                 let hull = world.colliders.insert_with_parent(
-                    ColliderBuilder::cuboid(size.x / 2.0, size.y / 2.0, size.z / 2.0).translation(vector![0.0, 0.0, size.z / 2.0]).friction(0.6).build(),
-                    handle, &mut world.bodies);
+                    ColliderBuilder::compound(shell).friction(0.6).build(),
+                    handle,
+                    &mut world.bodies,
+                );
                 let drone = &d["drone"];
-                let bodies = r.drones.iter().map(|dr| {
-                    let body = world.bodies.insert(RigidBodyBuilder::kinematic_position_based()
-                        .translation(vector![dr.x, dr.y, dr.z]).lock_rotations().ccd_enabled(true).can_sleep(false).linear_damping(0.05)
-                        .additional_mass_properties(MassProperties::new(point![0.0, 0.0, 0.0], n(drone, "mass_kg"), vector![1e-4, 1e-4, 1e-4]))
-                        .build());
-                    world.colliders.insert_with_parent(ColliderBuilder::ball(n(drone, "radius_m")).density(0.0).friction(0.4).restitution(0.35).build(), body, &mut world.bodies);
-                    body
-                }).collect();
+                let bodies = r
+                    .drones
+                    .iter()
+                    .map(|dr| {
+                        let body = world.bodies.insert(
+                            RigidBodyBuilder::kinematic_position_based()
+                                .translation(vector![dr.x, dr.y, dr.z])
+                                .lock_rotations()
+                                .ccd_enabled(true)
+                                .can_sleep(false)
+                                .linear_damping(0.05)
+                                .additional_mass_properties(MassProperties::new(
+                                    point![0.0, 0.0, 0.0],
+                                    n(drone, "mass_kg"),
+                                    vector![1e-4, 1e-4, 1e-4],
+                                ))
+                                .build(),
+                        );
+                        // Guard footprint and vertical thickness are very different.
+                        world.colliders.insert_with_parent(
+                            ColliderBuilder::cylinder(
+                                n(drone, "height_m") / 2.,
+                                n(drone, "radius_m"),
+                            )
+                            .rotation(vector![std::f64::consts::FRAC_PI_2, 0., 0.])
+                            .density(0.0)
+                            .friction(0.4)
+                            .restitution(0.35)
+                            .build(),
+                            body,
+                            &mut world.bodies,
+                        );
+                        body
+                    })
+                    .collect();
                 world.handles.push(handle);
                 world.hulls.push(hull);
                 world.carriers.push(None);
@@ -532,7 +632,7 @@ impl PhysicsWorld {
         tool: bool,
         legs: Option<[f64; 2]>,
     ) -> ColliderBuilder {
-        Self::hull_with_arms(d,crouched,arm_q,None,tool,legs)
+        Self::hull_with_arms(d, crouched, arm_q, None, tool, legs)
     }
     /// Wheel-legged hull: balancing body at the hip axle, gimbal on top, wheels at the leg
     /// ends, the legs turned `swing` about the hip axle (serial legs only).
@@ -564,7 +664,14 @@ impl PhysicsWorld {
         }
         ColliderBuilder::compound(shapes)
     }
-    fn hull_with_arms(d: &Value,crouched:bool,arm_q:Option<[f64;7]>,arm2_q:Option<[f64;7]>,tool:bool,legs:Option<[f64;2]>) -> ColliderBuilder {
+    fn hull_with_arms(
+        d: &Value,
+        crouched: bool,
+        arm_q: Option<[f64; 7]>,
+        arm2_q: Option<[f64; 7]>,
+        tool: bool,
+        legs: Option<[f64; 2]>,
+    ) -> ColliderBuilder {
         if let Some(legs) = legs {
             return Self::leg_hull(d, legs, 0.0);
         }
@@ -572,99 +679,115 @@ impl PhysicsWorld {
         let mut shapes = Vec::new();
         // The chassis box's underside sits the design's ground clearance above the ground at
         // static ride; the body origin rides the static sag below it.
-        let clearance = n(d, "ground_clearance_m") + n(d, "suspension_static_compression_m") + 0.012;
+        let clearance =
+            n(d, "ground_clearance_m") + n(d, "suspension_static_compression_m") + 0.012;
         shapes.push((
             Isometry::translation(0.0, 0.0, clearance + size.z / 2.0),
             SharedShape::round_cuboid(size.x * 0.42, size.y * 0.42, size.z / 2.0, 0.012),
         ));
         if d["role"] == "aerial" {
-            let count=d["rotor_count"].as_u64().unwrap_or(4);
-            let centers=if count==6 {(0..6).map(|k| {let a=k as f64*std::f64::consts::TAU/6.0;[0.46*a.cos(),0.46*a.sin()]}).collect::<Vec<_>>()} else {vec![[-0.33,-0.33],[-0.33,0.33],[0.33,-0.33],[0.33,0.33]]};
-            for [x,y] in centers {shapes.push((Isometry::translation(x,y,0.30),SharedShape::cylinder(0.08,n(d,"guard_radius_m"))));}
+            let count = d["rotor_count"].as_u64().unwrap_or(4);
+            let centers = if count == 6 {
+                (0..6)
+                    .map(|k| {
+                        let a = k as f64 * std::f64::consts::TAU / 6.0;
+                        [0.46 * a.cos(), 0.46 * a.sin()]
+                    })
+                    .collect::<Vec<_>>()
+            } else {
+                vec![[-0.33, -0.33], [-0.33, 0.33], [0.33, -0.33], [0.33, 0.33]]
+            };
+            shapes[0].0.translation.z = n(d, "guard_center_z_m");
+            for [x, y] in centers {
+                shapes.push((
+                    Isometry::translation(x, y, n(d, "guard_center_z_m")),
+                    SharedShape::cylinder(0.08, n(d, "guard_radius_m")),
+                ));
+            }
             // Cylinders in Rapier are Y-up; rotate the closed guard envelope to Z-up.
             for item in shapes.iter_mut().skip(1) {
                 item.0.rotation =
                     UnitQuaternion::from_axis_angle(&Vector::x_axis(), std::f64::consts::FRAC_PI_2);
             }
-            for y in [-0.11, 0.11] {
+            let half_track = n(d, "landing_skid_half_track_m");
+            for y in [-half_track, half_track] {
                 shapes.push((
                     Isometry::translation(0.0, y, 0.018),
                     SharedShape::cuboid(0.14, 0.012, 0.018),
                 ));
             }
         } else {
-            let h = if d["transform_allowed"]==true {n(d,"muzzle_z_m")} else if crouched {
+            let h = if d["transform_allowed"] == true {
+                n(d, "muzzle_z_m")
+            } else if crouched {
                 0.205
             } else {
                 n(d, "muzzle_z_m").max(0.40)
             };
             if d["role"] != "engineer" {
                 shapes.push((
-                    Isometry::translation(0.0, 0.0, if d["transform_allowed"]==true {h+0.005} else {h-0.07}),
+                    Isometry::translation(
+                        0.0,
+                        0.0,
+                        if d["transform_allowed"] == true {
+                            h + 0.005
+                        } else {
+                            h - 0.07
+                        },
+                    ),
                     SharedShape::cuboid(0.09, 0.10, 0.06),
                 ));
             }
             for x in [-size.x / 2.0, size.x / 2.0] {
                 for y in [-size.y / 2.0, size.y / 2.0] {
-                    shapes.push((Isometry::translation(x, y, clearance + 0.03), SharedShape::ball(0.018)));
+                    shapes.push((
+                        Isometry::translation(x, y, clearance + 0.03),
+                        SharedShape::ball(0.018),
+                    ));
                 }
             }
         }
-        let arms=[("arm",arm_q),("arm2",if d["arm_count"]==2 {Some(arm2_q.unwrap_or_else(||arm_stowed(&d["arm2"])))} else {None})];
-        for (name,state) in arms {if let Some(q) = state {
-            // Lift mast, telescoping boom and wrist/tool follow the joint state, so the
-            // arm collides where it is drawn. The tool is omitted while it grips a robot.
-            let arm = &d[name];
-            let base = p3(&arm["base_m"]);
-            let mast = p3(&arm["mast_half_size_m"]);
-            shapes.push((
-                Isometry::translation(base.x, base.y, base.z + mast.z),
-                SharedShape::cuboid(mast.x, mast.y, mast.z),
-            ));
-            let [tail, shoulder, wrist, tip] = arm_points(arm, &q);
-            let _ = shoulder;
-            shapes.push((
-                Isometry::identity(),
-                SharedShape::capsule(tail, wrist, 0.022),
-            ));
-            if tool {
+        let arms = [
+            ("arm", arm_q),
+            (
+                "arm2",
+                if d["arm_count"] == 2 {
+                    Some(arm2_q.unwrap_or_else(|| arm_stowed(&d["arm2"])))
+                } else {
+                    None
+                },
+            ),
+        ];
+        for (name, state) in arms {
+            if let Some(q) = state {
+                // Lift mast, telescoping boom and wrist/tool follow the joint state, so the
+                // arm collides where it is drawn. The tool is omitted while it grips a robot.
+                let arm = &d[name];
+                let base = p3(&arm["base_m"]);
+                let mast = p3(&arm["mast_half_size_m"]);
+                shapes.push((
+                    Isometry::translation(base.x, base.y, base.z + mast.z),
+                    SharedShape::cuboid(mast.x, mast.y, mast.z),
+                ));
+                let [tail, shoulder, wrist, tip] = arm_points(arm, &q);
+                let _ = shoulder;
                 shapes.push((
                     Isometry::identity(),
-                    SharedShape::capsule(wrist, tip, 0.018),
+                    SharedShape::capsule(tail, wrist, 0.022),
                 ));
+                if tool {
+                    shapes.push((
+                        Isometry::identity(),
+                        SharedShape::capsule(wrist, tip, 0.018),
+                    ));
+                }
             }
-        }
         }
         ColliderBuilder::compound(shapes)
     }
 
     fn prism(&mut self, points: &[[f64; 2]], heights: &[f64], bottom: f64, arena: &Arena) {
-        let count = points.len();
-        let floor = |y: f64| y.min(arena.height - y) * arena.floor_slope_deg.to_radians().tan();
-        let mut vertices: Vec<Point<f64>> = points
-            .iter()
-            .zip(heights)
-            .map(|(p, z)| point![p[0], p[1], floor(p[1]) + z])
-            .collect();
-        vertices.extend(
-            points
-                .iter()
-                .map(|p| point![p[0], p[1], floor(p[1]) + bottom]),
-        );
-        let triangles = triangulate(points);
-        let mut indices = triangles.clone();
-        indices.extend(triangles.iter().map(|t| {
-            [
-                t[2] + count as u32,
-                t[1] + count as u32,
-                t[0] + count as u32,
-            ]
-        }));
-        for i in 0..count {
-            let j = (i + 1) % count;
-            indices.push([i as u32, (i + count) as u32, j as u32]);
-            indices.push([j as u32, (i + count) as u32, (j + count) as u32]);
-        }
+        let (vertices, indices) = terrain_slab(points, heights, bottom, arena);
         self.colliders.insert(
             ColliderBuilder::trimesh(vertices, indices)
                 .expect("valid field mesh")
@@ -702,11 +825,15 @@ impl PhysicsWorld {
             indices.push([a + 1, b + 3, a + 3]);
         }
         self.colliders.insert(
-            ColliderBuilder::trimesh_with_flags(vertices, indices, TriMeshFlags::FIX_INTERNAL_EDGES)
-                .expect("valid hump mesh")
-                .friction(0.8)
-                .restitution(0.02)
-                .build(),
+            ColliderBuilder::trimesh_with_flags(
+                vertices,
+                indices,
+                TriMeshFlags::FIX_INTERNAL_EDGES,
+            )
+            .expect("valid hump mesh")
+            .friction(0.8)
+            .restitution(0.02)
+            .build(),
         );
     }
 
@@ -727,7 +854,10 @@ impl PhysicsWorld {
         let mut best: Option<(f64, Point<f64>, Vector<f64>)> = None;
         let reach = radius + 0.05;
         let humped = self.hump_areas.iter().any(|a| {
-            anchor.x > a[0] - reach && anchor.x < a[2] + reach && anchor.y > a[1] - reach && anchor.y < a[3] + reach
+            anchor.x > a[0] - reach
+                && anchor.x < a[2] + reach
+                && anchor.y > a[1] - reach
+                && anchor.y < a[3] + reach
         });
         let fan = if humped { 4 } else { 0 };
         for k in -fan..=fan {
@@ -798,6 +928,7 @@ impl PhysicsWorld {
             let velocity = *self.bodies[h].linvel();
             let angular = *self.bodies[h].angvel();
             let a = &actions[i];
+            let previous_gun = (r.aim - r.heading, r.pitch);
             let world_yaw = a.aim.unwrap_or(r.aim);
             let desired = vector![
                 world_yaw.cos() * a.pitch.cos(),
@@ -830,6 +961,7 @@ impl PhysicsWorld {
                 local_pitch,
                 n(d, "turret_pitch_rate_rad_s") * PHYSICS_DT,
             );
+            interlocks::guard_aim(d, r, previous_gun);
             r.cooldown = (r.cooldown - PHYSICS_DT).max(0.0);
             if r.arm_count > 0 && d["arm"].is_object() {
                 let arm = &d["arm"];
@@ -902,12 +1034,18 @@ impl PhysicsWorld {
                     self.arm_events.push(json!({"type":"rescue_grip","robot":r.id,"target":ids[goal.target.unwrap()]}));
                 }
                 r.rescue_contact = contact;
-                target=limit_arm_workspace(arm,target);
+                target = limit_arm_workspace(arm, target);
                 let rate_scale = arm_rate_scale(&goal.mode);
                 let rates = arm_vec(arm, "rates");
-                for (k, q) in r.arm_joints.iter_mut().enumerate() {
-                    *q = approach(*q, target[k], rates[k] * rate_scale * PHYSICS_DT);
-                }
+                r.arm_joints = interlocks::advance(
+                    d,
+                    r,
+                    false,
+                    target,
+                    &rates,
+                    rate_scale * PHYSICS_DT,
+                    previous_gun,
+                );
                 if let (true, Some((j, world, tip))) =
                     (contact && r.arm_joints[6] < 0.35, grasp_world)
                 {
@@ -929,13 +1067,21 @@ impl PhysicsWorld {
                 // About 2.4 kg of boom and wrist hang off the mast; carried units sit aft.
                 let held_unit = r.unit_pickup.as_ref().is_some_and(|s| s.held);
                 // A fitted modular 42 mm launcher adds its own mass to the heavy robot.
-                let module = if ["fitted", "installed"].contains(&r.launcher.as_str()) { n(d, "launcher_module_kg") } else { 0.0 };
-                let payload = 0.45 * (r.carried_units as f64 + if held_unit {1.0} else {0.0}) + module;
+                let module = if ["fitted", "installed"].contains(&r.launcher.as_str()) {
+                    n(d, "launcher_module_kg")
+                } else {
+                    0.0
+                };
+                let payload =
+                    0.45 * (r.carried_units as f64 + if held_unit { 1.0 } else { 0.0 }) + module;
                 let mass = n(d, "mass_kg") + payload;
                 let mut com = p3(&d["com_m"]);
                 let lever = (points[1].coords + points[2].coords) * 0.5;
-                com.x = (0.45 * r.carried_units as f64 * -0.17 + if held_unit {0.45 * points[3].x} else {0.0} + 2.4 * lever.x) / mass;
-                com.y = (if held_unit {0.45 * points[3].y} else {0.0} + 2.4 * lever.y) / mass;
+                com.x = (0.45 * r.carried_units as f64 * -0.17
+                    + if held_unit { 0.45 * points[3].x } else { 0.0 }
+                    + 2.4 * lever.x)
+                    / mass;
+                com.y = (if held_unit { 0.45 * points[3].y } else { 0.0 } + 2.4 * lever.y) / mass;
                 self.bodies[h].set_additional_mass_properties(
                     MassProperties::new(point![com.x, com.y, com.z], mass, p3(&d["inertia_kgm2"])),
                     true,
@@ -948,30 +1094,112 @@ impl PhysicsWorld {
                         .clone(),
                 );
             }
-            if r.arm_count==2 && d["arm2"].is_object() {
-                let arm=&d["arm2"];let goal=goals[i].secondary.as_deref();
-                let mut target=arm_stowed(arm);
-                if r.alive {if let Some(goal)=goal {
-                    if let Some(values)=goal.joints {target=std::array::from_fn(|k| {let(lo,hi)=arm_limit(arm,k);values[k].clamp(lo,hi)});}
-                    else if let (Some(p),Some(dir))=(goal.point,goal.dir) {
-                        let p=point![p[0],p[1],p[2]];let dir=vector![dir[0],dir[1],dir[2]];
-                        target=arm_ik(arm,if goal.local {p} else {pose.inverse_transform_point(&p)},if goal.local {dir} else {pose.rotation.inverse()*dir},goal.roll,goal.grip);
+            if r.arm_count == 2 && d["arm2"].is_object() {
+                let arm = &d["arm2"];
+                let goal = goals[i].secondary.as_deref();
+                let mut target = arm_stowed(arm);
+                if r.alive {
+                    if let Some(goal) = goal {
+                        if let Some(values) = goal.joints {
+                            target = std::array::from_fn(|k| {
+                                let (lo, hi) = arm_limit(arm, k);
+                                values[k].clamp(lo, hi)
+                            });
+                        } else if let (Some(p), Some(dir)) = (goal.point, goal.dir) {
+                            let p = point![p[0], p[1], p[2]];
+                            let dir = vector![dir[0], dir[1], dir[2]];
+                            target = arm_ik(
+                                arm,
+                                if goal.local {
+                                    p
+                                } else {
+                                    pose.inverse_transform_point(&p)
+                                },
+                                if goal.local {
+                                    dir
+                                } else {
+                                    pose.rotation.inverse() * dir
+                                },
+                                goal.roll,
+                                goal.grip,
+                            );
+                        }
                     }
-                }}
-                target=limit_arm_workspace(arm,target);
-                let rate_scale=goal.map_or(1.0,|goal|arm_rate_scale(&goal.mode));
-                let rates=arm_vec(arm,"rates");for(k,q)in r.arm2_joints.iter_mut().enumerate(){*q=approach(*q,target[k],rates[k]*rate_scale*PHYSICS_DT);}
-                let second=arm_points(arm,&r.arm2_joints);let first=arm_points(&d["arm"],&r.arm_joints);
-                let tip=pose*second[3];r.arm2_tip=[tip.x,tip.y,tip.z];r.arm2_mode=if r.alive {goal.map(|g|g.mode.clone()).unwrap_or_else(||"stow".into())} else {"stow".into()};
-                let held=r.unit_pickup.as_ref().filter(|s|s.held);
-                let module=if ["fitted","installed"].contains(&r.launcher.as_str()) {n(d,"launcher_module_kg")} else {0.0};
-                let payload=0.45*(r.carried_units as f64+if held.is_some(){1.0}else{0.0})+module;let mass=n(d,"mass_kg")+payload;
-                let held_tip=if held.is_some_and(|s|s.arm==1){second[3]}else{first[3]};
-                let lever=(first[1].coords+first[2].coords+second[1].coords+second[2].coords)*0.5*1.8;
-                let mut com=p3(&d["com_m"]);com.x=(0.45*r.carried_units as f64*-0.17+if held.is_some(){0.45*held_tip.x}else{0.0}+lever.x)/mass;
-                com.y=(if held.is_some(){0.45*held_tip.y}else{0.0}+lever.y)/mass;
-                self.bodies[h].set_additional_mass_properties(MassProperties::new(point![com.x,com.y,com.z],mass,p3(&d["inertia_kgm2"])),true);r.mass_kg=mass;
-                self.colliders[self.hulls[i]].set_shape(Self::hull_with_arms(d,false,Some(r.arm_joints),Some(r.arm2_joints),goals[i].mode!="rescue",None).build().shared_shape().clone());
+                }
+                target = limit_arm_workspace(arm, target);
+                let rate_scale = goal.map_or(1.0, |goal| arm_rate_scale(&goal.mode));
+                let rates = arm_vec(arm, "rates");
+                r.arm2_joints = interlocks::advance(
+                    d,
+                    r,
+                    true,
+                    target,
+                    &rates,
+                    rate_scale * PHYSICS_DT,
+                    previous_gun,
+                );
+                let second = arm_points(arm, &r.arm2_joints);
+                let first = arm_points(&d["arm"], &r.arm_joints);
+                let tip = pose * second[3];
+                r.arm2_tip = [tip.x, tip.y, tip.z];
+                r.arm2_mode = if r.alive {
+                    goal.map(|g| g.mode.clone())
+                        .unwrap_or_else(|| "stow".into())
+                } else {
+                    "stow".into()
+                };
+                let held = r.unit_pickup.as_ref().filter(|s| s.held);
+                let module = if ["fitted", "installed"].contains(&r.launcher.as_str()) {
+                    n(d, "launcher_module_kg")
+                } else {
+                    0.0
+                };
+                let payload = 0.45
+                    * (r.carried_units as f64 + if held.is_some() { 1.0 } else { 0.0 })
+                    + module;
+                let mass = n(d, "mass_kg") + payload;
+                let held_tip = if held.is_some_and(|s| s.arm == 1) {
+                    second[3]
+                } else {
+                    first[3]
+                };
+                let lever =
+                    (first[1].coords + first[2].coords + second[1].coords + second[2].coords)
+                        * 0.5
+                        * 1.8;
+                let mut com = p3(&d["com_m"]);
+                com.x = (0.45 * r.carried_units as f64 * -0.17
+                    + if held.is_some() {
+                        0.45 * held_tip.x
+                    } else {
+                        0.0
+                    }
+                    + lever.x)
+                    / mass;
+                com.y = (if held.is_some() {
+                    0.45 * held_tip.y
+                } else {
+                    0.0
+                } + lever.y)
+                    / mass;
+                self.bodies[h].set_additional_mass_properties(
+                    MassProperties::new(point![com.x, com.y, com.z], mass, p3(&d["inertia_kgm2"])),
+                    true,
+                );
+                r.mass_kg = mass;
+                self.colliders[self.hulls[i]].set_shape(
+                    Self::hull_with_arms(
+                        d,
+                        false,
+                        Some(r.arm_joints),
+                        Some(r.arm2_joints),
+                        goals[i].mode != "rescue",
+                        None,
+                    )
+                    .build()
+                    .shared_shape()
+                    .clone(),
+                );
             }
             if r.role == "aerial" {
                 let a = &actions[i];
@@ -1044,8 +1272,12 @@ impl PhysicsWorld {
                 self.bodies[h].add_force(lift, true);
                 self.bodies[h].add_torque(torque, true);
                 r.motor_power_w = (thrust.powf(1.5)
-                    / (2.0 * 1.225 * d["rotor_count"].as_f64().unwrap_or(4.0) * std::f64::consts::PI * n(d, "rotor_radius_m").powi(2))
-                        .sqrt()
+                    / (2.0
+                        * 1.225
+                        * d["rotor_count"].as_f64().unwrap_or(4.0)
+                        * std::f64::consts::PI
+                        * n(d, "rotor_radius_m").powi(2))
+                    .sqrt()
                     / 0.72
                     + 18.0)
                     .min(n(d, "flight_power_max_w"));
@@ -1074,7 +1306,9 @@ impl PhysicsWorld {
             // Serial legs have full-turn hip joints. A robot that comes to rest on its side,
             // nose or roof swings its legs round to the floor and turns itself back upright.
             let serial = legged && d["leg_type"] == "serial";
-            let wrap_pi = |a: f64| (a + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI;
+            let wrap_pi = |a: f64| {
+                (a + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI
+            };
             let down = pose.rotation.inverse() * vector![0.0, 0.0, -1.0];
             // Hip angle that points the legs at the floor, once the floor lies in their plane.
             let mut floor_angle = None;
@@ -1098,7 +1332,8 @@ impl PhysicsWorld {
                         self.righting[i] = true;
                         self.righting_since[i] = now;
                         self.right_goal[i] = None;
-                        self.arm_events.push(json!({"type":"self_righting","robot":r.id}));
+                        self.arm_events
+                            .push(json!({"type":"self_righting","robot":r.id}));
                     }
                 } else {
                     self.upset_since[i] = -1.0;
@@ -1214,7 +1449,11 @@ impl PhysicsWorld {
                         leg_min
                     } else if righting {
                         // Tucked while swinging, then pushing the body off the floor.
-                        if planted_angle { n(d, "leg_nominal_m") } else { leg_min }
+                        if planted_angle {
+                            n(d, "leg_nominal_m")
+                        } else {
+                            leg_min
+                        }
                     } else if now < self.climb_push_until[i] {
                         // Climb carry: hold the stroke so the chassis clears the tread and the
                         // wheels can reach it, instead of dropping back into the step face.
@@ -1309,13 +1548,15 @@ impl PhysicsWorld {
                     0.0
                 };
                 let axle = if serial {
-                    pose.rotation * UnitQuaternion::from_axis_angle(&Vector::y_axis(), self.hip_angle[i])
+                    pose.rotation
+                        * UnitQuaternion::from_axis_angle(&Vector::y_axis(), self.hip_angle[i])
                 } else {
                     pose.rotation * UnitQuaternion::from_axis_angle(&Vector::z_axis(), yaw)
                 };
                 // While righting, a serial leg pushes only on floor-like surfaces: a hip below the
                 // floor or inside a wall would otherwise find the underside or no normal at all.
-                let hit = self.wheel_contact(anchor, axle, wheel_r, reach - wheel_r)
+                let hit = self
+                    .wheel_contact(anchor, axle, wheel_r, reach - wheel_r)
                     .filter(|(_, _, normal)| !righting || normal.z > 0.3);
                 if let Some((length, point, normal)) = hit {
                     let point_velocity = self.bodies[h].velocity_at_point(&anchor);
@@ -1428,14 +1669,16 @@ impl PhysicsWorld {
             // Without an explicit budget the chassis keeps to its limit, except that the
             // supercap firmware backs the drive while the robot is on road bumps.
             let on_humps = self.hump_areas.iter().any(|h| {
-                pose.translation.x > h[0] && pose.translation.x < h[2] && pose.translation.y > h[1] && pose.translation.y < h[3]
+                pose.translation.x > h[0]
+                    && pose.translation.x < h[2]
+                    && pose.translation.y > h[1]
+                    && pose.translation.y < h[3]
             });
             // The supercapacitor's DC-DC stage does not deliver all of its stored energy to the
             // motors: 40 % is lost as heat, so the usable boost is only 60 % of the capacitor's
             // rated output and the store drains 1/0.6 of the power the chassis actually gains.
-            let supercap_useful = n(d, "voltage_v")
-                * n(d, "supercap_max_current_a")
-                * (1.0 - SUPERCAP_LOSS);
+            let supercap_useful =
+                n(d, "voltage_v") * n(d, "supercap_max_current_a") * (1.0 - SUPERCAP_LOSS);
             let default_budget = if on_humps && r.supercap_energy_j > 100.0 {
                 limit + supercap_useful
             } else {
@@ -1504,20 +1747,47 @@ impl PhysicsWorld {
             if legged {
                 desired = forward * desired.dot(&forward);
             }
-            let mut swerve_yaw_factor=1.0;
-            if d["chassis_type"]=="swerve" {
-                let vx=desired.dot(&forward);let vy=desired.dot(&side);
-                let yaw=a.yaw_rate.unwrap_or_else(||yaw_goal.map(|goal|(wrap(goal-r.heading)*3.0).clamp(-3.0,3.0)).unwrap_or(0.0));
-                let mut projected=Vector::zeros();let mut align=0.0;
-                for (k,(sx,sy)) in [(-1.0,-1.0),(-1.0,1.0),(1.0,-1.0),(1.0,1.0)].iter().enumerate() {
-                    let wheel=vector![vx-yaw*sy*n(d,"track_m")/2.0,vy+yaw*sx*n(d,"wheelbase_m")/2.0,0.0];
-                    if wheel.norm()>0.01 {let mut target=wheel.y.atan2(wheel.x);if wrap(target-r.steering_angles[k]).abs()>std::f64::consts::FRAC_PI_2 {target+=std::f64::consts::PI;}
-                        r.steering_angles[k]+=wrap(target-r.steering_angles[k]).clamp(-n(d,"steer_rate_rad_s")*PHYSICS_DT,n(d,"steer_rate_rad_s")*PHYSICS_DT);
+            let mut swerve_yaw_factor = 1.0;
+            if d["chassis_type"] == "swerve" {
+                let vx = desired.dot(&forward);
+                let vy = desired.dot(&side);
+                let yaw = a.yaw_rate.unwrap_or_else(|| {
+                    yaw_goal
+                        .map(|goal| (wrap(goal - r.heading) * 3.0).clamp(-3.0, 3.0))
+                        .unwrap_or(0.0)
+                });
+                let mut projected = Vector::zeros();
+                let mut align = 0.0;
+                for (k, (sx, sy)) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)]
+                    .iter()
+                    .enumerate()
+                {
+                    let wheel = vector![
+                        vx - yaw * sy * n(d, "track_m") / 2.0,
+                        vy + yaw * sx * n(d, "wheelbase_m") / 2.0,
+                        0.0
+                    ];
+                    if wheel.norm() > 0.01 {
+                        let mut target = wheel.y.atan2(wheel.x);
+                        if wrap(target - r.steering_angles[k]).abs() > std::f64::consts::FRAC_PI_2 {
+                            target += std::f64::consts::PI;
+                        }
+                        r.steering_angles[k] += wrap(target - r.steering_angles[k]).clamp(
+                            -n(d, "steer_rate_rad_s") * PHYSICS_DT,
+                            n(d, "steer_rate_rad_s") * PHYSICS_DT,
+                        );
                     }
-                    let axis=vector![r.steering_angles[k].cos(),r.steering_angles[k].sin(),0.0];projected+=axis*wheel.dot(&axis);
-                    align+=if wheel.norm()>0.01 {wheel.normalize().dot(&axis).abs()} else {1.0};
+                    let axis = vector![r.steering_angles[k].cos(), r.steering_angles[k].sin(), 0.0];
+                    projected += axis * wheel.dot(&axis);
+                    align += if wheel.norm() > 0.01 {
+                        wheel.normalize().dot(&axis).abs()
+                    } else {
+                        1.0
+                    };
                 }
-                projected/=4.0;desired=forward*projected.x+side*projected.y;swerve_yaw_factor=align/4.0;
+                projected /= 4.0;
+                desired = forward * projected.x + side * projected.y;
+                swerve_yaw_factor = align / 4.0;
             }
             let mut drive = if legged {
                 forward
@@ -1643,14 +1913,12 @@ impl PhysicsWorld {
             // without either, the rated yaw torque caps the spin far below what the wheels allow.
             // Only a pilot's burst channel (`yaw_boost`) opens the extra yaw authority, so a
             // strategy that simply asks for a higher power budget keeps the rated yaw torque.
-            let budget_boost = if a.yaw_boost > 0.0
-                && motor_budget > limit + 1e-9
-                && r.supercap_energy_j > 0.0
-            {
-                1.0 + ((motor_budget - limit) / limit.max(1.0)).min(1.0) * 1.4
-            } else {
-                1.0
-            };
+            let budget_boost =
+                if a.yaw_boost > 0.0 && motor_budget > limit + 1e-9 && r.supercap_energy_j > 0.0 {
+                    1.0 + ((motor_budget - limit) / limit.max(1.0)).min(1.0) * 1.4
+                } else {
+                    1.0
+                };
             let max_yaw = if legged {
                 n(d, "yaw_torque_max_nm")
                     .min(n(d, "tire_friction") * normal_total * n(d, "track_m") * 0.5)
@@ -1669,7 +1937,10 @@ impl PhysicsWorld {
             } else {
                 (-angular.z * 6.0).clamp(-max_yaw, max_yaw)
             };
-            self.bodies[h].add_torque(vector![0.0, 0.0, torque*swerve_yaw_factor + yaw_brake], true);
+            self.bodies[h].add_torque(
+                vector![0.0, 0.0, torque * swerve_yaw_factor + yaw_brake],
+                true,
+            );
             let mut balance = 0.0;
             if legged && r.alive {
                 let local_w = pose.rotation.inverse() * angular;
@@ -1683,21 +1954,29 @@ impl PhysicsWorld {
                     // body); with the legs planted the hip motors turn the body over the axle.
                     let cap = n(d, "self_right_roll_torque_max_nm");
                     let error = down.y.clamp(-1.0, 1.0).asin();
-                    let error = if self.roll_sign[i] > 0.0 { error } else { error - std::f64::consts::PI.copysign(error) };
+                    let error = if self.roll_sign[i] > 0.0 {
+                        error
+                    } else {
+                        error - std::f64::consts::PI.copysign(error)
+                    };
                     let rate = (3.0 * error).clamp(-3.0, 3.0);
                     let roll_torque = (25.0 * (rate - local_w.x)).clamp(-cap, cap);
                     let planted = planted_angle && !contacts.is_empty();
-                    if let (Some(goal), Some(angle), true) = (self.right_goal[i], floor_angle, planted) {
+                    if let (Some(goal), Some(angle), true) =
+                        (self.right_goal[i], floor_angle, planted)
+                    {
                         let cap = n(d, "self_right_torque_max_nm");
                         let rate = (3.0 * (angle - goal)).clamp(-3.5, 3.5);
                         balance = (25.0 * (rate - local_w.y)).clamp(-cap, cap);
                     }
-                    self.bodies[h].add_torque(pose.rotation * vector![roll_torque, balance, 0.0], true);
+                    self.bodies[h]
+                        .add_torque(pose.rotation * vector![roll_torque, balance, 0.0], true);
                     leg_power += (roll_torque * local_w.x).abs() / 0.75;
                     // On both wheels and calm: legs off their stops (or the body at rest, say
                     // with one wheel up on a kerb), so balancing takes over without a kick.
                     let settled = contacts.len() == 2
-                        && (angular.norm() < 1.5 && r.legs.iter().all(|l| *l > leg_min) || angular.norm() < 0.3);
+                        && (angular.norm() < 1.5 && r.legs.iter().all(|l| *l > leg_min)
+                            || angular.norm() < 0.3);
                     if let Some(goal) = self.right_goal[i].filter(|g| {
                         -down.z > 0.9 && planted && settled && (self.hip_angle[i] - g).abs() < 0.3
                     }) {
@@ -1706,7 +1985,8 @@ impl PhysicsWorld {
                         self.upset_since[i] = -1.0;
                         self.roll_sign[i] = 1.0;
                         self.hip_angle[i] -= goal;
-                        self.arm_events.push(json!({"type":"self_righted","robot":r.id}));
+                        self.arm_events
+                            .push(json!({"type":"self_righted","robot":r.id}));
                     }
                 } else if powered && r.grounded && !lying {
                     // Balance: wheel torque keeps the inverted pendulum at the lean target,
@@ -1754,8 +2034,7 @@ impl PhysicsWorld {
             // Energy drawn from the store to cover the excess: the chassis only receives
             // (1-LOSS) of it, so the drain is scaled up by the same factor.
             let useful = (r.motor_power_w - limit).max(0.0);
-            let cap_out = (useful / (1.0 - SUPERCAP_LOSS))
-                .min(r.supercap_energy_j / PHYSICS_DT);
+            let cap_out = (useful / (1.0 - SUPERCAP_LOSS)).min(r.supercap_energy_j / PHYSICS_DT);
             r.supercap_energy_j = (r.supercap_energy_j - cap_out * PHYSICS_DT).max(0.0);
             let useful_supercap = cap_out * (1.0 - SUPERCAP_LOSS);
             let recharge = (limit - r.motor_power_w)
@@ -1813,16 +2092,51 @@ impl PhysicsWorld {
                 }
             }
             if r.transform_allowed {
-                let target=if a.transform.unwrap_or(a.crouch) {1.0} else {0.0};
-                let progress=approach(r.transform_progress,target,PHYSICS_DT/n(d,"transform_time_s").max(0.1));
-                let muzzle=n(d,"muzzle_z_m")+(n(d,"folded_muzzle_z_m")-n(d,"muzzle_z_m"))*progress;
-                let mut folded=d.clone();folded["muzzle_z_m"]=json!(muzzle);
-                let proposed=Self::hull(&folded,false,None,true,None).build();
-                let clear=progress>=r.transform_progress || self.queries.intersection_with_shape(&self.bodies,&self.colliders,&pose,proposed.shape(),QueryFilter::default().exclude_rigid_body(h)).is_none();
-                if clear {r.transform_progress=progress;r.muzzle_height_m=muzzle;r.crouched=progress>0.999;self.colliders[self.hulls[i]].set_shape(proposed.shared_shape().clone());}
-                r.pitch=r.pitch.clamp(-0.261799,0.785398+(0.139626-0.785398)*r.transform_progress);
+                let target = if a.transform.unwrap_or(a.crouch) {
+                    1.0
+                } else {
+                    0.0
+                };
+                let progress = approach(
+                    r.transform_progress,
+                    target,
+                    PHYSICS_DT / n(d, "transform_time_s").max(0.1),
+                );
+                let muzzle = n(d, "muzzle_z_m")
+                    + (n(d, "folded_muzzle_z_m") - n(d, "muzzle_z_m")) * progress;
+                let mut folded = d.clone();
+                folded["muzzle_z_m"] = json!(muzzle);
+                let proposed = Self::hull(&folded, false, None, true, None).build();
+                let clear = progress >= r.transform_progress
+                    || self
+                        .queries
+                        .intersection_with_shape(
+                            &self.bodies,
+                            &self.colliders,
+                            &pose,
+                            proposed.shape(),
+                            QueryFilter::default().exclude_rigid_body(h),
+                        )
+                        .is_none();
+                if clear {
+                    r.transform_progress = progress;
+                    r.muzzle_height_m = muzzle;
+                    r.crouched = progress > 0.999;
+                    self.colliders[self.hulls[i]].set_shape(proposed.shared_shape().clone());
+                }
+                r.pitch = r.pitch.clamp(
+                    -0.261799,
+                    0.785398 + (0.139626 - 0.785398) * r.transform_progress,
+                );
             } else {
-                r.muzzle_height_m=if r.crouched {0.185} else {n(d,"muzzle_z_m")};
+                r.muzzle_height_m = if r.crouched {
+                    0.185
+                } else {
+                    n(d, "muzzle_z_m")
+                };
+                if r.crouched && r.design_slot() == 7 {
+                    r.pitch = r.pitch.min(0.139626);
+                }
             }
             let local_velocity = pose.rotation.inverse() * velocity;
             let local_angular = pose.rotation.inverse() * angular;
@@ -1836,11 +2150,15 @@ impl PhysicsWorld {
                     0.0
                 ];
                 let v = local_velocity + local_angular.cross(&point);
-                r.wheel_angular_velocity[wheel] = if d["chassis_type"]=="swerve" {
-                    (v.x*r.steering_angles[wheel].cos()+v.y*r.steering_angles[wheel].sin())/n(d,"wheel_radius_m")
-                } else if d["chassis_type"]=="omni" {
-                    let angle=-sx*sy*std::f64::consts::FRAC_PI_4;(v.x*angle.cos()+v.y*angle.sin())/n(d,"wheel_radius_m")
-                } else {(v.x-sx*sy*v.y)/n(d,"wheel_radius_m")};
+                r.wheel_angular_velocity[wheel] = if d["chassis_type"] == "swerve" {
+                    (v.x * r.steering_angles[wheel].cos() + v.y * r.steering_angles[wheel].sin())
+                        / n(d, "wheel_radius_m")
+                } else if d["chassis_type"] == "omni" {
+                    let angle = -sx * sy * std::f64::consts::FRAC_PI_4;
+                    (v.x * angle.cos() + v.y * angle.sin()) / n(d, "wheel_radius_m")
+                } else {
+                    (v.x - sx * sy * v.y) / n(d, "wheel_radius_m")
+                };
             }
         }
         for (i, j, grasp, tip) in rescue_forces {
@@ -1849,6 +2167,21 @@ impl PhysicsWorld {
             let force = self.righting_force(i, j, grasp, robots[j].mass_kg) * (1.0 - lag).max(0.0);
             self.bodies[self.handles[j]].add_force_at_point(force, grasp, true);
             self.bodies[self.handles[i]].add_force_at_point(-force, tip, true);
+        }
+        // On the web, use Rapier's speculative contacts for normal driving.
+        // A 6 m/s chassis moves 50 mm in a 120 Hz substep. A hard sweep of
+        // every tiny bumper against every floor triangle was costing more
+        // than a frame alone. Keep hard CCD for impacts, falls and fast spins.
+        // Drone bodies, projectile sweeps and the native replay path are unchanged.
+        #[cfg(target_arch = "wasm32")]
+        for &handle in &self.handles {
+            let body = &mut self.bodies[handle];
+            if body.is_dynamic() {
+                let fast =
+                    body.linvel().norm_squared() > 36.0 || body.angvel().norm_squared() > 64.0;
+                body.enable_ccd(fast);
+                body.set_soft_ccd_prediction(if fast { 0.0 } else { 0.055 });
+            }
         }
         self.pipeline.step(
             &vector![0.0, 0.0, -9.81],
@@ -1897,9 +2230,11 @@ impl PhysicsWorld {
                 Some(s) if s > 0.85 && r.fly_pass == 1 => r.fly_pass = 2,
                 Some(_) => {}
                 None => {
-                    if !arena.forbidden.iter().any(|z| {
-                        z["kind"] == "highway" && in_zone_rect(z, p.x, p.y, 0.0)
-                    }) {
+                    if !arena
+                        .forbidden
+                        .iter()
+                        .any(|z| z["kind"] == "highway" && in_zone_rect(z, p.x, p.y, 0.0))
+                    {
                         r.fly_pass = 0;
                     }
                 }
@@ -1924,7 +2259,17 @@ impl PhysicsWorld {
             r.vx = v.x;
             r.vy = v.y;
             r.vz = v.z;
+            // Preserve a safe local angle if hull rotation would sweep a stationary
+            // world-space barrel into the arm between servo updates.
+            if r.role == "heavy"
+                && matches!(r.launcher.as_str(), "fitted" | "installed")
+                && !interlocks::gun_clear(&self.designs[i], r, r.aim - heading, r.pitch)
+            {
+                r.aim += heading - r.heading;
+                r.launcher_interlock = true;
+            }
             r.heading = heading;
+            r.launcher_interlock |= interlocks::obstructed_exit(r);
             r.quaternion = [rot.i, rot.j, rot.k, rot.w];
             r.angular_velocity = [body.angvel().x, body.angvel().y, body.angvel().z];
             r.upright = (body.rotation() * Vector::z()).z;
@@ -1936,7 +2281,11 @@ impl PhysicsWorld {
             if r.arm_count > 0 && self.designs[i]["arm"].is_object() {
                 let tip = body.position() * arm_points(&self.designs[i]["arm"], &r.arm_joints)[3];
                 r.arm_tip = [tip.x, tip.y, tip.z];
-                if r.arm_count==2 {let tip=body.position()*arm_points(&self.designs[i]["arm2"],&r.arm2_joints)[3];r.arm2_tip=[tip.x,tip.y,tip.z];}
+                if r.arm_count == 2 {
+                    let tip =
+                        body.position() * arm_points(&self.designs[i]["arm2"], &r.arm2_joints)[3];
+                    r.arm2_tip = [tip.x, tip.y, tip.z];
+                }
             }
             self.last[i] = [r.x, r.y, r.z];
         }
@@ -2028,9 +2377,23 @@ impl PhysicsWorld {
     /// battery, and a robot without battery or guard integrity falls and stays down.
     fn drive_drones(&mut self, i: usize, arena: &Arena, r: &mut Robot, action: &Action, now: f64) {
         let d = self.designs[i]["drone"].clone();
-        let (mass, radius, speed, climb) = (n(&d, "mass_kg"), n(&d, "radius_m"), n(&d, "speed_reference_mps"), n(&d, "climb_mps"));
+        let (mass, radius, speed, climb) = (
+            n(&d, "mass_kg"),
+            n(&d, "radius_m"),
+            n(&d, "speed_reference_mps"),
+            n(&d, "climb_mps"),
+        );
         let (thrust_max, tilt) = (n(&d, "thrust_max_n"), n(&d, "tilt_limit_rad"));
         let disc = n(&d, "rotor_count") * std::f64::consts::PI * n(&d, "rotor_radius_m").powi(2);
+        // The dedicated safety receiver is independent of the strategy and
+        // room transport. Silence from an autonomous controller is normal.
+        let safety = &action.rpc["drones"]["safety"];
+        if safety["stop"] == true || safety["signal"] == false {
+            r.rotors_stopped = true;
+        } else if safety["signal"] == true && safety["reset"] == true {
+            r.rotors_stopped = false;
+        }
+        let yaw = UnitQuaternion::from_axis_angle(&Vector::z_axis(), r.heading);
         for k in 0..r.drones.len() {
             let handle = self.drone_bodies[i][k];
             let dr = r.drones[k].clone();
@@ -2039,13 +2402,24 @@ impl PhysicsWorld {
             body.reset_forces(true);
             let p = *body.translation();
             let v = *body.linvel();
-            let usable = dr.battery_wh > 0.0 && dr.integrity > 1e-9 && r.alive && !r.red_card;
+            let usable = !r.rotors_stopped
+                && dr.battery_wh > 0.0
+                && dr.integrity > 1e-9
+                && r.alive
+                && !r.red_card;
             match dr.state.as_str() {
                 "docked" => {
+                    r.drones[k].quaternion = [yaw.i, yaw.j, yaw.k, yaw.w];
                     body.set_body_type(RigidBodyType::KinematicPositionBased, true);
-                    body.set_next_kinematic_translation(vector![dr.dock[0], dr.dock[1], dr.dock[2]]);
+                    body.set_next_kinematic_translation(vector![
+                        dr.dock[0], dr.dock[1], dr.dock[2]
+                    ]);
                     body.set_linvel(Vector::zeros(), true);
-                    if usable && (cmd["launch"] == true || cmd.get("move").is_some() || cmd.get("goto").is_some()) {
+                    if usable
+                        && (cmd["launch"] == true
+                            || cmd.get("move").is_some()
+                            || cmd.get("goto").is_some())
+                    {
                         body.set_body_type(RigidBodyType::Dynamic, true);
                         r.drones[k].state = "flying".into();
                         r.drones[k].launch_until = now + 0.6;
@@ -2061,7 +2435,11 @@ impl PhysicsWorld {
                 "down" => {
                     body.set_body_type(RigidBodyType::Dynamic, true);
                     r.drones[k].power_w = 0.0;
-                    if !usable || !(cmd["launch"] == true || cmd.get("move").is_some() || cmd.get("goto").is_some()) {
+                    if !usable
+                        || !(cmd["launch"] == true
+                            || cmd.get("move").is_some()
+                            || cmd.get("goto").is_some())
+                    {
                         continue;
                     }
                     r.drones[k].state = "flying".into();
@@ -2074,7 +2452,11 @@ impl PhysicsWorld {
                 }
             }
             if !usable {
-                r.drones[k].state = if dr.integrity <= 1e-9 { "disabled".into() } else { "down".into() };
+                r.drones[k].state = if dr.integrity <= 1e-9 {
+                    "disabled".into()
+                } else {
+                    "down".into()
+                };
                 r.drones[k].power_w = 0.0;
                 continue;
             }
@@ -2093,11 +2475,14 @@ impl PhysicsWorld {
             } else if cmd["dock"] == true {
                 let above = dock + vector![0.0, 0.0, 0.3];
                 let flat = vector![dock.x - p.x, dock.y - p.y, 0.0];
-                if flat.norm() > 0.08 {
+                // Approach from directly above. At maximum span a 150 mm
+                // cell leaves only 3 mm to each wall of the 141 mm duct cage.
+                if flat.norm() > 0.002 || v.xy().norm() > 0.018 {
                     wanted = (above - p) * 2.0;
                 } else {
                     wanted = (dock - p) * 1.5;
-                    if (dock - p).norm() < 0.05 && v.norm() < 0.4 {
+                    if (dock - p).norm() < 0.008 && v.norm() < 0.08 {
+                        r.drones[k].quaternion = [yaw.i, yaw.j, yaw.k, yaw.w];
                         r.drones[k].state = "docked".into();
                         body.set_body_type(RigidBodyType::KinematicPositionBased, true);
                         body.set_next_kinematic_translation(dock);
@@ -2105,10 +2490,19 @@ impl PhysicsWorld {
                     }
                 }
             } else if let Some(g) = cmd["goto"].as_array().filter(|g| g.len() == 3) {
-                let target = vector![g[0].as_f64().unwrap_or(p.x), g[1].as_f64().unwrap_or(p.y), g[2].as_f64().unwrap_or(p.z)];
+                let target = vector![
+                    g[0].as_f64().unwrap_or(p.x),
+                    g[1].as_f64().unwrap_or(p.y),
+                    g[2].as_f64().unwrap_or(p.z)
+                ];
                 wanted = (target - p) * 2.2;
             } else if let Some(m) = cmd["move"].as_array().filter(|m| m.len() == 3) {
-                let c = |j: usize| m[j].as_f64().filter(|x| x.is_finite()).unwrap_or(0.0).clamp(-1.0, 1.0);
+                let c = |j: usize| {
+                    m[j].as_f64()
+                        .filter(|x| x.is_finite())
+                        .unwrap_or(0.0)
+                        .clamp(-1.0, 1.0)
+                };
                 wanted = vector![c(0) * speed, c(1) * speed, c(2) * climb];
             }
             // Speed limits, the field ceiling (2.4 m fence) and ground clearance.
@@ -2146,18 +2540,29 @@ impl PhysicsWorld {
             body.add_force(force - vector![0.0, 0.0, 0.0], true);
             // Drag acts on the body itself.
             body.add_force(-v * (0.5 * 1.225 * 1.1 * area * v.norm()), true);
-            let power = thrust.powf(1.5) / (2.0 * 1.225 * disc.max(1e-6)).sqrt() / n(&d, "hover_efficiency").max(0.1) + n(&d, "avionics_w");
+            let power = thrust.powf(1.5)
+                / (2.0 * 1.225 * disc.max(1e-6)).sqrt()
+                / n(&d, "hover_efficiency").max(0.1)
+                + n(&d, "avionics_w");
             let drone = &mut r.drones[k];
             drone.power_w = power;
             drone.battery_wh = (drone.battery_wh - power * PHYSICS_DT / 3600.0).max(0.0);
             // Attitude for display: the frame tilts with its thrust vector.
-            let up = if thrust > 1e-6 { force / thrust } else { Vector::z() };
+            let up = if thrust > 1e-6 {
+                force / thrust
+            } else {
+                Vector::z()
+            };
             let axis = Vector::z().cross(&up);
             let q = if axis.norm() > 1e-9 {
-                UnitQuaternion::from_axis_angle(&nalgebra::Unit::new_normalize(axis), Vector::z().dot(&up).clamp(-1.0, 1.0).acos())
+                UnitQuaternion::from_axis_angle(
+                    &nalgebra::Unit::new_normalize(axis),
+                    Vector::z().dot(&up).clamp(-1.0, 1.0).acos(),
+                )
             } else {
                 UnitQuaternion::identity()
             };
+            let q = q * yaw;
             drone.quaternion = [q.i, q.j, q.k, q.w];
         }
         r.motor_power_w = r.drones.iter().map(|d| d.power_w).sum();
@@ -2357,14 +2762,18 @@ impl PhysicsWorld {
         for (team, handle, index) in &self.base_covers {
             let w = structures::covers(&bases[team])[*index].clone();
             self.colliders[*handle].set_position(Isometry::new(
-                vector![w.x+w.w/2.0,w.y+w.h/2.0,w.bottom+w.height/2.0], vector![0.0,0.0,w.rotation]));
+                vector![w.x + w.w / 2.0, w.y + w.h / 2.0, w.bottom + w.height / 2.0],
+                vector![0.0, 0.0, w.rotation],
+            ));
         }
         self.queries.update(&self.colliders);
     }
     pub fn solid_hit(&self, source: usize, origin: [f64; 3], delta: [f64; 3]) -> Option<f64> {
         // Aerial robots are resolved by the engine (they are pushed, not walls).
         let drones: Vec<RigidBodyHandle> = self.drone_bodies.iter().flatten().copied().collect();
-        let predicate = |_: ColliderHandle, c: &Collider| c.parent().map(|p| !drones.contains(&p)).unwrap_or(true);
+        let predicate = |_: ColliderHandle, c: &Collider| {
+            c.parent().map(|p| !drones.contains(&p)).unwrap_or(true)
+        };
         let mut filter = QueryFilter::default().predicate(&predicate);
         if let Some(handle) = self.handles.get(source) {
             filter = filter.exclude_rigid_body(*handle);
@@ -2382,6 +2791,195 @@ impl PhysicsWorld {
                 filter,
             )
             .map(|(_, t)| t)
+    }
+}
+
+/// The construction of the 2027 skirt is a perpendicular offset on every
+/// side (s27_inset). Scaling all points about the centroid only works for a
+/// tangential polygon: the octagonal assembly plinth has three inradii.
+fn ramp_inset(points: &[[f64; 2]], distance: f64, offset_edges: bool) -> Vec<[f64; 2]> {
+    if !offset_edges {
+        // Preserve the 2026 geometry produced by chapter4.py.
+        let cx = points.iter().map(|p| p[0]).sum::<f64>() / points.len() as f64;
+        let cy = points.iter().map(|p| p[1]).sum::<f64>() / points.len() as f64;
+        let apothem = (0..points.len())
+            .map(|i| {
+                let a = points[i];
+                let b = points[(i + 1) % points.len()];
+                ((cx - a[0]) * (b[1] - a[1]) - (cy - a[1]) * (b[0] - a[0])).abs()
+                    / ((b[0] - a[0]).hypot(b[1] - a[1]))
+            })
+            .fold(f64::INFINITY, f64::min);
+        let scale = (1.0 - distance / apothem).max(0.02);
+        return points
+            .iter()
+            .map(|p| [cx + (p[0] - cx) * scale, cy + (p[1] - cy) * scale])
+            .collect();
+    }
+    let n = points.len();
+    let winding = (0..n)
+        .map(|i| {
+            let a = points[i];
+            let b = points[(i + 1) % n];
+            a[0] * b[1] - a[1] * b[0]
+        })
+        .sum::<f64>()
+        .signum();
+    let inward = |i: usize| {
+        let a = points[i];
+        let b = points[(i + 1) % n];
+        let (x, y) = (b[0] - a[0], b[1] - a[1]);
+        let f = winding / x.hypot(y);
+        [-y * f, x * f]
+    };
+    (0..n)
+        .map(|i| {
+            let a = inward((i + n - 1) % n);
+            let b = inward(i);
+            let t = distance / (1. + a[0] * b[0] + a[1] * b[1]);
+            [
+                points[i][0] + t * (a[0] + b[0]),
+                points[i][1] + t * (a[1] + b[1]),
+            ]
+        })
+        .collect()
+}
+
+/// Keep both caps of a terrain slab on the two actual planes of the court.
+/// Clipping each triangle also handles a concave outline whose intersection
+/// with the ridge consists of several disjoint intervals. Only the original
+/// perimeter gets vertical walls, never the newly introduced centreline.
+fn terrain_slab(
+    points: &[[f64; 2]],
+    heights: &[f64],
+    bottom: f64,
+    arena: &Arena,
+) -> (Vec<Point<f64>>, Vec<[u32; 3]>) {
+    let ridge = arena.height * 0.5;
+    let slope = arena.floor_slope_deg.to_radians().tan();
+    let floor = |y: f64| y.min(arena.height - y) * slope;
+    let mut xy = points.to_vec();
+    let mut z = heights.to_vec();
+    let mut cuts = std::collections::BTreeMap::<(usize, usize), u32>::new();
+    let mut cap = Vec::new();
+    for tri in triangulate(points) {
+        let below = tri.iter().any(|&i| points[i as usize][1] < ridge);
+        let above = tri.iter().any(|&i| points[i as usize][1] > ridge);
+        // Match s27_prism. The 2026 chapter-4 GLB uses c4_prism without
+        // the centre cut, including on the two central access steps.
+        if arena.season != "2027" || slope == 0. || !below || !above {
+            cap.push(tri);
+            continue;
+        }
+        for half in [-1., 1.] {
+            let mut face = Vec::with_capacity(4);
+            for edge in 0..3 {
+                let a = tri[edge] as usize;
+                let b = tri[(edge + 1) % 3] as usize;
+                let u = points[a][1] - ridge;
+                let v = points[b][1] - ridge;
+                if u * half >= 0. {
+                    face.push(a as u32);
+                }
+                if u * v < 0. {
+                    let cut = cuts.entry((a.min(b), a.max(b))).or_insert_with(|| {
+                        let t = u / (u - v);
+                        xy.push([points[a][0] + t * (points[b][0] - points[a][0]), ridge]);
+                        z.push(heights[a] + t * (heights[b] - heights[a]));
+                        (xy.len() - 1) as u32
+                    });
+                    face.push(*cut);
+                }
+            }
+            for k in 2..face.len() {
+                cap.push([face[0], face[k - 1], face[k]]);
+            }
+        }
+    }
+    let count = xy.len() as u32;
+    let mut vertices: Vec<_> = xy
+        .iter()
+        .zip(z)
+        .map(|(p, h)| point![p[0], p[1], floor(p[1]) + h])
+        .collect();
+    vertices.extend(xy.iter().map(|p| point![p[0], p[1], floor(p[1]) + bottom]));
+    let mut indices = cap.clone();
+    indices.extend(
+        cap.iter()
+            .map(|t| [t[2] + count, t[1] + count, t[0] + count]),
+    );
+    let mut wall = |a: u32, b: u32| {
+        indices.push([a, a + count, b]);
+        indices.push([b, a + count, b + count]);
+    };
+    for i in 0..points.len() {
+        let j = (i + 1) % points.len();
+        if let Some(&cut) = cuts.get(&(i.min(j), i.max(j))) {
+            wall(i as u32, cut);
+            wall(cut, j as u32);
+        } else {
+            wall(i as u32, j as u32);
+        }
+    }
+    (vertices, indices)
+}
+
+#[cfg(test)]
+mod terrain_contact_tests {
+    use super::*;
+
+    #[test]
+    fn assembly_skirt_suspension_casts_land_on_the_visible_twelve_degree_slope() {
+        let engine = Engine::new(15, 30., "rmuc2027").unwrap();
+        let world = engine.physics.as_ref().unwrap();
+        for (x, y) in [
+            (14.109, 6.229),
+            (14.044, 6.190),
+            (13.981, 6.192),
+            (13.9, 8.762),
+        ] {
+            let level = height_at(&engine.arena, x, y);
+            let drop = world
+                .solid_hit(0, [x, y, level + 0.04], [0., 0., -0.10])
+                .unwrap();
+            assert!(
+                (drop * 0.10 - 0.04).abs() < 1e-6,
+                "ground gap at {x}, {y}: {drop}"
+            );
+        }
+    }
+
+    #[test]
+    fn collision_skin_matches_the_visible_2027_highland_on_both_sides_of_the_ridge() {
+        let arena = &config().maps["rmuc2027"];
+        let slab = arena
+            .terrain
+            .iter()
+            .find(|t| t.id == "central_highland")
+            .unwrap();
+        let (vertices, faces) = terrain_slab(
+            &slab.polygon,
+            &vec![slab.elevation; slab.polygon.len()],
+            -0.02,
+            arena,
+        );
+        let mesh = SharedShape::trimesh(vertices, faces).unwrap();
+        for (x, y) in [
+            (11.0875, 8.0621),
+            (16.78, 8.89),
+            (11., 6.95),
+            (11., 7.5),
+            (16.7, 7.5001),
+        ] {
+            let ray = Ray::new(point![x, y, 2.], -Vector::z());
+            let contact = mesh.cast_local_ray(&ray, 2., true).unwrap();
+            let expected = height_at(arena, x, y);
+            assert!(
+                (2. - contact - expected).abs() < 1e-6,
+                "({x},{y}) {} vs {expected}",
+                2. - contact
+            );
+        }
     }
 }
 
@@ -2448,7 +3046,13 @@ pub fn armor_hit(r: &Robot, origin: [f64; 3], delta: [f64; 3]) -> Option<(f64, u
         let a = face as f64 * std::f64::consts::FRAC_PI_2;
         let (nx, ny) = (a.cos(), a.sin());
         let normal = vector![nx * tilt.cos(), ny * tilt.cos(), tilt.sin()];
-        let distance = r.chassis_size_m[face % 2] / 2.0 - r.armor_inset_m + r.armor_mount_offset_m;
+        let offset = if face % 2 == 1 {
+            r.armor_side_mount_offset_m
+                .unwrap_or(r.armor_mount_offset_m)
+        } else {
+            r.armor_mount_offset_m
+        };
+        let distance = r.chassis_size_m[face % 2] / 2.0 - r.armor_inset_m + offset;
         let z = if face % 2 == 1 {
             r.armor_side_center_z_m.unwrap_or(r.armor_center_z_m)
         } else {

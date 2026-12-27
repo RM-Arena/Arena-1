@@ -5,6 +5,7 @@ import type {Frame,MatchEvent,Projectile,RenderFeed,TeamId} from './types';
 import {baseProtected,outpostHolder} from './types';
 import {terrainHeight} from './terrain';
 import {feedAlpha,robotWorld,toWorld} from './world';
+import {buybacks,BUYBACK_SECONDS,isBuyback} from './buyback';
 
 // Last trigger time per key (robot id, `base-red`, `outpost-blue`, `shot:red-3`) so models can flash armour lights and recoil.
 export const pulses=new Map<string,number>();
@@ -26,6 +27,21 @@ type Spark={p:THREE.Vector3;v:THREE.Vector3;age:number;life:number;w:number;tail
 type Chunk={p:THREE.Vector3;v:THREE.Vector3;r:THREE.Euler;w:THREE.Vector3;age:number;life:number;s:number;c:THREE.Color};
 type Ring={p:THREE.Vector3;age:number;life:number;r0:number;r1:number;c:THREE.Color;a:number;delay:number};
 type Flash={p:THREE.Vector3;c:THREE.Color;i:number;age:number;life:number;range:number};
+
+// Pools rewrite their live prefix each frame. Leave unused capacity on the GPU and skip uploads
+// entirely while idle. A prior range can still be pending if the last render was culled.
+function uploadActive(attribute:THREE.BufferAttribute,count:number){
+  if(!count)return;
+  attribute.clearUpdateRanges();
+  attribute.addUpdateRange(0,count*attribute.itemSize);
+  attribute.needsUpdate=true;
+}
+
+function commitInstances(mesh:THREE.InstancedMesh,count:number){
+  mesh.count=count;
+  uploadActive(mesh.instanceMatrix,count);
+  if(mesh.instanceColor)uploadActive(mesh.instanceColor,count);
+}
 
 class SpritePool{
   items:Sprite[]=[];geometry=new THREE.BufferGeometry();n=0;
@@ -55,7 +71,11 @@ class SpritePool{
     }
     this.items.length=j;
   }
-  commit(){this.geometry.setDrawRange(0,this.n);for(const a of Object.values(this.geometry.attributes))(a as THREE.BufferAttribute).needsUpdate=true;this.n=0;}
+  commit(){
+    this.geometry.setDrawRange(0,this.n);
+    if(this.n)for(const a of Object.values(this.geometry.attributes))uploadActive(a as THREE.BufferAttribute,this.n);
+    this.n=0;
+  }
 }
 
 class SparkPool{
@@ -87,7 +107,11 @@ class SparkPool{
     }
     this.items.length=j;
   }
-  commit(){this.geometry.instanceCount=this.n;for(const name of ['aStart','aEnd','aColor','aWidth'])(this.geometry.attributes[name] as THREE.BufferAttribute).needsUpdate=true;this.n=0;}
+  commit(){
+    this.geometry.instanceCount=this.n;
+    if(this.n)for(const name of ['aStart','aEnd','aColor','aWidth'])uploadActive(this.geometry.attributes[name] as THREE.BufferAttribute,this.n);
+    this.n=0;
+  }
 }
 
 const spriteVertex=`attribute float aSize;attribute float aAlpha;attribute vec3 aColor;attribute float aSeed;uniform float uScale;varying vec3 vColor;varying float vAlpha;varying float vSeed;
@@ -122,8 +146,15 @@ class FxWorld{
   clear(){this.glow.items=[];this.smoke.items=[];this.sparks.items=[];this.debris=[];this.rings=[];this.flashes=[];this.later=[];this.emitters.clear();}
   ground(x:number,z:number){const a=this.arena;return a?terrainHeight(a,x+a.width/2,z+a.height/2):0;}
   light(p:THREE.Vector3,color:RGB|string,i:number,life:number,range=8){
+    // Keep room for impacts and blasts even when the entire field fires at once.
+    if(this.flashes.length>=8){
+      let weakest=0;
+      for(let k=1;k<this.flashes.length;k++)if(this.flashes[k].i<this.flashes[weakest].i)weakest=k;
+      if(this.flashes[weakest].i>i)return;
+      this.flashes.splice(weakest,1);
+    }
     const c=typeof color==='string'?new THREE.Color(color):new THREE.Color().setRGB(...color,THREE.SRGBColorSpace);
-    this.flashes.push({p:p.clone(),c,i,age:0,life,range});if(this.flashes.length>8)this.flashes.shift();
+    this.flashes.push({p:p.clone(),c,i,age:0,life,range});
   }
   ring(p:THREE.Vector3,r0:number,r1:number,life:number,color:RGB,a=1,delay=0){
     if(this.rings.length>=RINGS)this.rings.shift();
@@ -135,6 +166,9 @@ class FxWorld{
   }
 
   muzzle(p:THREE.Vector3,dir:THREE.Vector3,heavy:boolean){
+    // Share the three event lights. A permanent point light per gun added a fragment-shader
+    // loop per robot, even for idle guns or enemies outside the pilot's view.
+    this.light(p,BALL,.15,.08,1);
     // Friction wheels launch plastic balls: a brief green glint and a faint puff,
     // rather than burning propellant or a second stream of orange "projectiles".
     this.glow.add({p:p.clone(),v:dir.clone().multiplyScalar(.5),life:.04,s0:heavy?.10:.045,s1:.025,c0:BALL,c1:BALL,a:.5});
@@ -174,6 +208,38 @@ class FxWorld{
   respawn(p:THREE.Vector3,team:TeamId){
     this.ring(p,1.6,.3,.5,GLOW[team]);this.ring(p,.3,2,.7,GLOW[team],.8,.45);this.light(this.w.copy(p).setY(p.y+.6),GLOW[team],8,.9,4);
     for(let i=0;i<28;i++){const a=rand(0,Math.PI*2),r=rand(.1,.5);this.glow.add({p:p.clone().add(this.w.set(Math.cos(a)*r,rand(0,.3),Math.sin(a)*r)),v:new THREE.Vector3(0,rand(1.4,3.2),0),life:rand(.7,1.2),s0:.1,s1:.02,c0:GLOW[team],c1:HOT,a:.9,drag:.4});}
+  }
+  // A segmented gold crown with rising team-coloured chevrons travels with
+  // the chassis, even when it accelerates away from the purchase location.
+  // Reuse the spark and glow buffers, with no per-frame meshes or extra draws.
+  buyback(feed:RenderFeed,alpha:number,id:string,start:number,eye:THREE.Vector3){
+    const f=feed.frame,r=f?.robots.find(r=>r.id===id);
+    if(!f||!r?.alive)return;
+    const at=robotWorld(feed,r,alpha,this.robot);
+    if(eye.distanceToSquared(at)<.88)return; // keep the pilot's sights clear
+    const seconds=Math.max(0,f.time-start),fade=Math.min(1,(BUYBACK_SECONDS-seconds)/.55);
+    if(fade<=0)return;
+    const radius=Math.max(.54,(r.radius??.3)+.21),colour=GLOW[r.team];
+    const wave=(seconds*1.55)%1;
+    for(let i=0;i<6;i++){
+      const yaw=seconds*.82+i*Math.PI/3,dx=Math.cos(yaw),dz=Math.sin(yaw);
+      const x=at.x+dx*radius,z=at.z+dz*radius;
+      const h=at.y+.21+wave*.69;
+      this.v.set(x,h+.13,z);
+      const strength=fade*Math.sin(wave*Math.PI);
+      for(const side of [-1,1]){
+        this.w.set(x+side*dz*.115,h,z-side*dx*.115);
+        this.sparks.write(this.w,this.v,.06,colour,1.35*strength);
+      }
+      this.glow.write(this.v,.27,colour,HOT,.16,.62*strength);
+      const y=at.y+.115+.035*Math.sin(seconds*8);
+      for(let j=-2;j<2;j++){
+        const a=yaw+j*.205,b=a+.205;
+        this.w.set(at.x+Math.cos(a)*radius,y,at.z+Math.sin(a)*radius);
+        this.v.set(at.x+Math.cos(b)*radius,y,at.z+Math.sin(b)*radius);
+        this.sparks.write(this.w,this.v,.065,GOLD,1.65*fade);
+      }
+    }
   }
   levelUp(p:THREE.Vector3){
     this.ring(p,.3,1.4,.6,GOLD);
@@ -222,7 +288,14 @@ class FxWorld{
       if(k>.6)this.structureHit(p,false);
     }else if(['respawn','level_up','overheat','remote_heal','ammo_purchase'].includes(e.type)){
       const s=this.rendered(feed,e.robot,alpha);if(!s)return;const base=this.robot.clone();
-      if(e.type==='respawn')this.respawn(base,s.r.team);
+      if(e.type==='respawn'){
+        this.respawn(base,s.r.team);
+        if(isBuyback(e)){
+          this.ring(base,.18,2.15,.88,GOLD,1.32);
+          this.ring(base,.25,1.48,.72,GOLD,.92,.24);
+          this.light(this.w.copy(base).setY(base.y+.82),GOLD,16,.58,4);
+        }
+      }
       else if(e.type==='level_up')this.levelUp(base);
       else if(e.type==='remote_heal')this.heal(base);
       else if(e.type==='ammo_purchase')this.supply(base);
@@ -261,8 +334,9 @@ class FxWorld{
   tracers(feed:RenderFeed,alpha:number,balls?:THREE.InstancedMesh){
     const f=feed.frame;if(!f)return;
     if(this.previous!==feed.previous){this.previous=feed.previous;this.projectiles=new Map((feed.previous?.projectiles||[]).map(p=>[p.id,p]));}
-    const head=new THREE.Vector3(),tail=new THREE.Vector3();let count=0;
-    for(const p of f.projectiles.slice(0,320)){
+    const head=this.robot,tail=this.w;let count=0;
+    for(let i=0;i<Math.min(f.projectiles.length,320);i++){
+      const p=f.projectiles[i];
       const old=this.projectiles.get(p.id),heavy=p.role==='hero'||p.role==='heavy',back=old?0:(1-alpha)*f.dt;
       if(old)toWorld(f.arena,old.x+(p.x-old.x)*alpha,old.y+(p.y-old.y)*alpha,old.z+(p.z-old.z)*alpha,head);
       else toWorld(f.arena,p.x-p.vx*back,p.y-p.vy*back,p.z-p.vz*back,head);
@@ -271,7 +345,7 @@ class FxWorld{
       this.sparks.write(tail,head,heavy?.045:.022,BALL,.95);this.glow.write(head,heavy?.14:.07,BALL,BALL,0,.65);
       if(balls){this.dummy.position.copy(head);this.dummy.rotation.set(0,0,0);this.dummy.scale.setScalar(p.radius);this.dummy.updateMatrix();balls.setMatrixAt(count++,this.dummy.matrix);}
     }
-    if(balls){balls.count=count;balls.instanceMatrix.needsUpdate=true;}
+    if(balls)commitInstances(balls,count);
   }
 
   step(dt:number,feed:RenderFeed,alpha:number,balls?:THREE.InstancedMesh){
@@ -291,7 +365,7 @@ class FxWorld{
       this.dummy.position.copy(c.p);this.dummy.rotation.copy(c.r);this.dummy.scale.set(c.s*fade,c.s*.6*fade,c.s*1.4*fade);this.dummy.updateMatrix();
       mesh.setMatrixAt(j,this.dummy.matrix);mesh.setColorAt(j,c.c);this.debris[j++]=c;
     }
-    this.debris.length=j;mesh.count=j;mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+    this.debris.length=j;commitInstances(mesh,j);
   }
   writeRings(mesh:THREE.InstancedMesh,dt:number){
     let j=0;const color=new THREE.Color();
@@ -301,11 +375,14 @@ class FxWorld{
       this.dummy.position.copy(r.p);this.dummy.rotation.set(0,0,0);this.dummy.scale.set(radius,1,radius);this.dummy.updateMatrix();
       mesh.setMatrixAt(j-1,this.dummy.matrix);mesh.setColorAt(j-1,color.copy(r.c).multiplyScalar(fade));
     }
-    this.rings.length=j;mesh.count=j;mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+    this.rings.length=j;commitInstances(mesh,j);
   }
   writeLights(lights:(THREE.PointLight|null)[],dt:number){
-    for(const flash of this.flashes)flash.age+=dt;this.flashes=this.flashes.filter(f=>f.age<f.life);
-    const strongest=[...this.flashes].sort((a,b)=>b.i*(1-b.age/b.life)-a.i*(1-a.age/a.life));
+    let count=0;
+    for(const flash of this.flashes)if((flash.age+=dt)<flash.life)this.flashes[count++]=flash;
+    this.flashes.length=count;
+    const strongest=this.flashes;
+    if(count>1)strongest.sort((a,b)=>b.i*(1-b.age/b.life)-a.i*(1-a.age/a.life));
     lights.forEach((light,i)=>{if(!light)return;const f=strongest[i];if(!f){light.intensity=0;return;}light.position.copy(f.p);light.color.copy(f.c);light.distance=f.range;light.intensity=f.i*Math.pow(1-f.age/f.life,2);});
   }
 }
@@ -371,6 +448,7 @@ export function Effects({feed}:{feed:MutableRefObject<RenderFeed>}){
       else{const t=d.age;u.uCrack.value=Math.max(0,1-t/.8);u.uAlpha.value=t<1.2?1:Math.max(0,1-(t-1.2)/.6);u.uFlash.value=Math.max(0,.6-t);mesh.scale.setScalar(1);if(t>1.8)d.mode='idle';}
     }
     if(seen.current.size>6000)seen.current.clear();
+    for(const [id,mark] of buybacks(feed))fx.buyback(current,alpha,id,mark.start,camera.position);
     fx.step(dt,current,alpha,balls.current||undefined);
     if(debris.current)fx.writeDebris(debris.current,dt);if(rings.current)fx.writeRings(rings.current,dt);fx.writeLights(lights.current,dt);
   });

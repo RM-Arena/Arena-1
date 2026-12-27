@@ -6,6 +6,7 @@ mod rulebook;
 mod penalties;
 mod season2027;
 mod physics;
+mod interlocks;
 mod pickup;
 mod structures;
 mod vision;
@@ -294,6 +295,9 @@ pub struct Robot {
     pub supercap_energy_j: f64,
     pub charging_power_w: f64,
     pub arm_extension: f64,
+    /// An arm is obstructing the requested gimbal motion. Never fire while yielding.
+    #[serde(default)]
+    pub launcher_interlock: bool,
     pub crouched: bool,
     pub muzzle_height_m: f64,
     pub muzzle_reach_m: f64,
@@ -303,6 +307,8 @@ pub struct Robot {
     pub armor_side_center_z_m: Option<f64>,
     pub armor_inset_m: f64,
     pub armor_mount_offset_m: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub armor_side_mount_offset_m: Option<f64>,
     pub armor_hit_face_offset_m: f64,
     pub speed_reference_mps: f64,
     pub crossing_firsts: Vec<String>,
@@ -390,6 +396,9 @@ pub struct Robot {
     /// 2027 terrain-crossing buffs held, by kind, until the given time.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub crossing_buffs: BTreeMap<String, f64>,
+    /// S79 safety receiver. Autonomous flight commands never clear its stop latch.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rotors_stopped: bool,
     /// Aerial robots carried by a 2027 aerial system's hangar.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub drones: Vec<season2027::Drone>,
@@ -933,11 +942,18 @@ impl Engine {
             }
         }
         let mut robots = Vec::new();
-        let fixed_slots = lineups.as_ref().map(|teams| teams.values().all(|items| {
-            items.len()==slot_ids.len() && slot_ids.iter().all(|slot| items.iter().any(|item| item.slot==*slot &&
-                conf.robot_designs[&item.model.to_string()]["role"]==roles[slot_ids.iter().position(|s|s==slot).unwrap()]))
-        })).unwrap_or(true);
+        let registered = |items: &[Deployment]| {
+            items.len() == slot_ids.len() && slot_ids.iter().zip(&roles).all(|(slot, role)| {
+                items.iter().any(|d| d.slot == *slot && conf.robot_designs[&d.model.to_string()]["role"] == *role)
+            })
+        };
         for team in ["red", "blue"] {
+            // A 2027 side with a registered lineup keeps its start lanes even
+            // when its opponent uses consecutive, free-battle card slots.
+            let fixed_slots = lineups.as_ref().map_or(true, |teams| {
+                if season == 2027 { registered(&teams[team]) }
+                else { teams.values().all(|items| registered(items)) }
+            });
             let deployments: Vec<Deployment> = lineups
                 .as_ref()
                 .map(|l| l[team].clone())
@@ -1014,7 +1030,9 @@ impl Engine {
                         std::f64::consts::PI
                     },
                     pitch: 0.04,
-                    heading: if team == "red" {
+                    heading: if season == 2027 && role == "aerial" {
+                        arena.hangars[team]["yaw"].as_f64().unwrap_or(0.0)
+                    } else if team == "red" {
                         0.0
                     } else {
                         std::f64::consts::PI
@@ -1110,7 +1128,10 @@ impl Engine {
                     mass_kg: d["mass_kg"].as_f64().unwrap(),
                     bare_mass_kg: d["bare_mass_kg"].as_f64().unwrap(),
                     chassis_size_m: size,
-                    quaternion: if team == "red" {
+                    quaternion: if season == 2027 && role == "aerial" {
+                        let (s,c) = (arena.hangars[team]["yaw"].as_f64().unwrap_or(0.)*0.5).sin_cos();
+                        [0.,0.,s,c]
+                    } else if team == "red" {
                         [0.0, 0.0, 0.0, 1.0]
                     } else {
                         [0.0, 0.0, 1.0, 0.0]
@@ -1125,6 +1146,7 @@ impl Engine {
                     supercap_energy_j: d["supercap_nominal_j"].as_f64().unwrap(),
                     charging_power_w: 0.0,
                     arm_extension: 0.0,
+                    launcher_interlock: false,
                     crouched: false,
                     muzzle_height_m: d["muzzle_z_m"].as_f64().unwrap(),
                     muzzle_reach_m: d["muzzle_reach_m"].as_f64().unwrap(),
@@ -1132,6 +1154,7 @@ impl Engine {
                     armor_side_center_z_m: d["armor_side_center_z_m"].as_f64(),
                     armor_inset_m: d["armor_inset_m"].as_f64().unwrap(),
                     armor_mount_offset_m: d["armor_mount_offset_m"].as_f64().unwrap_or(0.0),
+                    armor_side_mount_offset_m: d["armor_side_mount_offset_m"].as_f64(),
                     armor_hit_face_offset_m: d["armor_hit_face_offset_m"].as_f64().unwrap_or(0.0),
                     // The 2027 rulebook caps an infantry chassis at 5 m/s: a design that asks for
                     // more is driven at the cap instead of being fielded faster than the rules allow.
@@ -1186,6 +1209,7 @@ impl Engine {
                     supply_grants_taken: 0,
                     respawned_at: 0.0,
                     crossing_buffs: BTreeMap::new(),
+                    rotors_stopped: false,
                     drones: if season == 2027 && role == "aerial" {
                         season2027::make_drones(team, slot, d, &arena)
                     } else {
@@ -1681,6 +1705,12 @@ impl Engine {
                 }
                 if r.legs != [0.0; 2] {
                     v["legs"] = json!(r.legs);
+                }
+                v["armor_inset_m"]=json!(r.armor_inset_m);
+                v["armor_mount_offset_m"]=json!(r.armor_mount_offset_m);
+                v["armor_hit_face_offset_m"]=json!(r.armor_hit_face_offset_m);
+                if let Some(offset)=r.armor_side_mount_offset_m {
+                    v["armor_side_mount_offset_m"]=json!(offset);
                 }
                 if let Some(z) = r.armor_side_center_z_m {
                     v["armor_side_center_z_m"] = json!(z);

@@ -7,49 +7,70 @@ function compile(name,imports={}){
 const intro=compile('intro'),agents=compile('agents');
 const robots=(red,blue)=>[...Array.from({length:red},(_,i)=>({id:'red-'+(i+1),team:'red',slot:i+1})),...Array.from({length:blue},(_,i)=>({id:'blue-'+(i+1),team:'blue',slot:i+1}))];
 
-test('the intro matches the server length and gives every robot one shot',()=>{
- assert.equal(intro.introSeconds(12),43.1);assert.equal(intro.introSeconds(2),19.1);
- const cuts=intro.introSchedule(robots(6,6).reverse(),intro.introSeconds(12));
- assert.deepEqual(Array.from(cuts,c=>c.segment.kind),['open','team',...Array(6).fill('robot'),'team',...Array(6).fill('robot'),'faceoff']);
- assert.deepEqual(Array.from(cuts.filter(c=>c.segment.kind==='robot'&&c.segment.team==='red'),c=>c.segment.id),['red-1','red-2','red-3','red-4','red-5','red-6']);
- assert.ok(Math.abs(cuts.at(-1).end-43.1)<1e-9);
- for(let i=1;i<cuts.length;i++)assert.ok(Math.abs(cuts[i].start-cuts[i-1].end)<1e-9);
+test('walk-on gestures are reversible, role-specific and never change a match snapshot',()=>{
+ const robot=Object.freeze({id:'red-3',team:'red',slot:3,role:'infantry',x:3,y:6,radius:.34});
+ const shot={kind:'robot',id:robot.id,team:'red',index:1,count:5};
+ const pose=(progress,role=robot.role)=>intro.introMotion(shot,progress,11,{...robot,role});
+ for(const role of ['heavy','engineer','infantry','hero','sentry','aerial']){
+  for(const progress of [0,1])assert.ok(Object.values(pose(progress,role)).every(x=>x===0));
+  assert.ok(pose(.22,role).yaw*pose(.72,role).yaw<0);
+ }
+ assert.ok(pose(.4).advance>.12);
+ assert.ok(pose(.4,'hero').elevation>pose(.4).elevation);
+ assert.equal(pose(.4,'aerial').advance,0);
+ assert.ok(pose(.4,'aerial').hover>0);
+ assert.ok(Math.abs(pose(.25,'sentry').yaw)>Math.abs(pose(.25).yaw));
+ assert.equal(intro.introMotion({...shot,id:'red-4'},.4,11,robot),null);
+ assert.equal(intro.introMotion({kind:'team',team:'blue'},.4,11,robot),null);
+ const field={arena:{width:28,height:15,obstacles:[]},robots:[robot]};
+ assert.ok(intro.introRollLimit(field,robot)>.17);
+ field.robots.push({...robot,x:3.78,id:'red-4'});
+ assert.equal(intro.introRollLimit(field,robot),0);
 });
-test('no segment is ever shown for less than two seconds',()=>{
- // The floor is one entry per card: opening, both team cards, every chassis, the face-off.
- assert.equal(intro.introMinimumSeconds(10),28);
- const totals=[[3,3,10,20],[5,5,12,28],[6,6,43.1,43.1]].map(([red,blue,window,span])=>{
-  const cuts=intro.introSchedule(robots(red,blue),window);
-  assert.equal(cuts.length,red+blue+4,'every card is laid out');
-  for(const c of cuts)assert.ok(c.end-c.start>=2-1e-9,`${c.key} got ${(c.end-c.start).toFixed(2)}s`);
-  assert.ok(Math.abs(cuts.at(-1).end-span)<1e-9,`ends at ${cuts.at(-1).end}`);
-  return Math.round(cuts.at(-1).end*100)/100;
- });
- // A window shorter than the floor is stretched to it rather than compressed: the reel still ends on
- // the face-off, which is what the extended self-check buys.
- assert.deepEqual(totals,[20,28,43.1]);
+
+test('arm self-check obeys joint limits, and the drones lift in sequence and return to their docks',()=>{
+ const q=[1.57,.09,.22,0,0,0,0],limits=q.map(()=>[-2,2]);
+ limits[1]=[0,.18];limits[6]=[0,.6];
+ intro.introArm(q,{limits},1,1);
+ assert.deepEqual(q,[1.57,.18,.22,0,0,.65,.6]);
+ assert.ok(intro.introDrone(.21,10,1).height>intro.introDrone(.21,10,3).height);
+ for(const t of [0,.5,1])assert.equal(intro.introDrone(t,20,2).height,0);
 });
-test('uneven free-battle lineups stay inside the announced duration and long lineups stay bounded',()=>{
- const cuts=intro.introSchedule(robots(4,1),30);assert.equal(cuts.length,1+2+5+1);assert.ok(Math.abs(cuts.at(-1).end-30)<1e-9);
- assert.equal(cuts.find(c=>c.segment.kind==='robot'&&c.segment.team==='blue').segment.count,1);
- // Forty chassis cannot each hold two seconds inside a minute, so the floor wins over the window.
- assert.equal(intro.introMinimumSeconds(40),88);assert.ok(intro.introSeconds(40)>=intro.introMinimumSeconds(40));
+
+test('walk-ons last a full performance including for tiny decks and custom tracks',()=>{
+ assert.equal(intro.introSeconds(10),157);
+ assert.equal(intro.introSeconds(12),157);
+ assert.equal(intro.introSeconds(2,true),255);
+ assert.ok(intro.introSeconds(10,false,197.46)>197.46);
+ assert.ok(intro.introSeconds(10,false,12)>156.36);
 });
-test('a late start stretches the reel instead of cutting the second team off',()=>{
- // The picker can eat most of the self-check window; the schedule never drops below two seconds a
- // segment, so the reel is longer than the window when the clock was not extended first.
- const span=12,cuts=intro.introSchedule(robots(5,5),span);
- assert.equal(cuts.length,1+2+10+1);
- assert.deepEqual(Array.from(cuts.filter(c=>c.segment.kind==='robot'),c=>c.segment.team),Array(5).fill('red').concat(Array(5).fill('blue')));
- for(const c of cuts)assert.ok(c.end-c.start>=2-1e-9,c.key);
- assert.ok(Math.abs(cuts.at(-1).end-intro.introMinimumSeconds(10))<1e-9,'the last cut lands on the extended clock');
- assert.equal(intro.introAt(cuts,intro.introMinimumSeconds(10)).cut.segment.kind,'faceoff');
+test('each machine gets a distinct readable cut before the faceoff, even on uneven decks',()=>{
+ for(const [red,blue,free] of [[5,5,false],[6,6,false],[1,1,true],[4,1,true],[5,5,true],[20,20,true],[32,32,true]]){
+  const span=intro.introSeconds(red+blue,free);
+  const cuts=intro.introSchedule(robots(red,blue).reverse(),span);
+  assert.deepEqual(Array.from(cuts,c=>c.segment.kind),['open','team',...Array(red).fill('robot'),'team',...Array(blue).fill('robot'),'faceoff']);
+  const bots=cuts.filter(c=>c.segment.kind==='robot');
+  assert.deepEqual(Array.from(bots,c=>c.segment.id),robots(red,blue).map(r=>r.id));
+  for(const c of cuts)assert.ok(c.end-c.start>=5-1e-9);
+  if(red+blue===10)assert.ok(bots.every(c=>c.end-c.start>=(free?20:10)));
+  assert.ok(Math.abs(cuts.at(-1).end-span)<1e-8);
+  assert.ok(cuts.every((c,i)=>!i||Math.abs(c.start-cuts[i-1].end)<1e-9));
+ }
+});
+test('a short window can never compress a lineup below its readability floor',()=>{
+ for(const n of [2,10,12,40,64]){
+  const floor=intro.introMinimumSeconds(n);
+  const cuts=intro.introSchedule(robots(n/2,n/2),6);
+  assert.equal(floor,36+n*5);assert.equal(cuts.at(-1).end,floor);
+  assert.equal(intro.introAt(cuts,floor).cut.segment.kind,'faceoff');
+ }
 });
 test('the cut at a moment, before the start and after the end',()=>{
- const cuts=intro.introSchedule(robots(6,6),43.1);
+ const cuts=intro.introSchedule(robots(6,6),157);
  assert.equal(intro.introAt(cuts,0).cut.segment.kind,'open');
- const shot=intro.introAt(cuts,5+2.4+2.4+1.2);assert.equal(shot.cut.segment.id,'red-2');assert.ok(Math.abs(shot.progress-.5)<1e-9);
- assert.equal(intro.introAt(cuts,99).cut.segment.kind,'faceoff');assert.equal(intro.introAt(cuts,99).progress,1);
+ const shot=intro.introAt(cuts,(cuts[3].start+cuts[3].end)/2);
+ assert.equal(shot.cut.segment.id,'red-2');assert.ok(Math.abs(shot.progress-.5)<1e-9);
+ assert.equal(intro.introAt(cuts,170).cut.segment.kind,'faceoff');assert.equal(intro.introAt(cuts,170).progress,1);
  assert.equal(intro.introAt([],1),null);
 });
 test('model names map to the twelve LLM makers',()=>{

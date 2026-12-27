@@ -1,6 +1,6 @@
 ﻿import {useEffect,useMemo,useRef,useState,type CSSProperties,type MutableRefObject} from 'react';
 import {Gamepad2,RotateCcw,X,Coins,Layers,PlugZap,Zap,Maximize2,Minimize2,Sword,ShieldCheck,Swords,Shield,Move} from 'lucide-react';
-import {ROLE_NAMES,TEAM_COLORS,type Arena,type CameraMode,type Frame,type MatchEvent,type PilotView,type Robot,type RobotHardware,type Structure,type TeamId} from './types';
+import {ROLE_NAMES,TEAM_COLORS,type Arena,type CameraMode,type Frame,type MatchEvent,type PilotView,type RenderFeed,type Robot,type RobotHardware,type Structure,type TeamId} from './types';
 import {CameraControls} from './CameraControls';
 import {RespawnPanel} from './RespawnPanel';
 import {terrainHeight} from './terrain';
@@ -554,21 +554,12 @@ export function HalfBrief({side,team,strategy,mode,standing,robots}:HalfBriefDat
   </div>;
 }
 
-// The stands are the third answer, so they get a brief of their own, anchored over the audience bowl.
-export function SeatBrief(){
-  return <div className="half-brief seat" data-half="seat">
-    <span className="hb-side"><i/>观众席 · 看台</span>
-    <b>观战席</b>
-    <div className="hb-rows">
-      <span>视角<em>自由</em></span>
-      <span>接管<em>随时</em></span>
-    </div>
-    <small>整局交给策略 · 单击入座</small>
-  </div>;
-}
-
-export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,paused,onError,camera,onCamera,onPause,fullscreen=false,onFullscreen,link=false,onLink,linkPending=null,onLinkPick,linkImage,portrait}:{
+export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,paused,onError,camera,onCamera,onPause,fullscreen=false,onFullscreen,link=false,onLink,linkPending=null,onLinkPick,linkImage,portrait,sendInput,liveFeed}:{
   frame:Frame;
+  /** Room input is already bound to a seat by the server. Never send a client-selected team/slot. */
+  sendInput?:(action:object|null,assist?:string)=>void;
+  /** The scene can receive snapshots more frequently than React paints its HUD. */
+  liveFeed?:{current:RenderFeed};
   active:string|null;
   onEngage:(id:string)=>void;
   onRelease:()=>void;
@@ -594,6 +585,11 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
   /** Studio render of the piloted chassis, the same art the broadcast top bar uses. */
   portrait?:string;
 }){
+  const online=!!sendInput;
+  const inputSender=useRef(sendInput),feedRef=useRef(liveFeed),errorRef=useRef(onError);
+  inputSender.current=sendInput;
+  feedRef.current=liveFeed;
+  errorRef.current=onError;
   const [team,setTeam]=useState<TeamId>('red'),[locked,setLocked]=useState(false);
   const [notice,setNotice]=useState(''),[lockInfo,setLockInfo]=useState<{id:string;distance:number;side?:TeamId}|null>(null);
   // Y opens the sentry's stance switcher; the chosen stance rides the normal action channel.
@@ -679,12 +675,12 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
   // The pointer the field currently holds, so the panel can take it back before it is clickable.
   const captured=useRef<number|null>(null);
   // The aerial system flies itself, so only chassis robots can be piloted.
-  const roster=useMemo(()=>frame.robots.filter(r=>r.team===team&&r.role!=='aerial'),[frame.robots,team]);
+  const roster=useMemo(()=>online?[]:frame.robots.filter(r=>r.team===team&&r.role!=='aerial'),[online,frame.robots,team]);
   // A pilot keeps the robot they engaged even if the lineup changes under them.
   const piloted=active?frame.robots.find(r=>r.id===active&&r.role!=='aerial')??null:null;
   const target=piloted??roster[0]??null;
   // The chassis the field scan (or the docked roster) put forward for confirmation.
-  const linkRobot=linkPending?frame.robots.find(r=>r.id===linkPending)??null:null;
+  const linkRobot=!online&&linkPending?frame.robots.find(r=>r.id===linkPending)??null:null;
   const robotRef=useRef<Robot|null>(piloted);
   robotRef.current=piloted;
   // A destroyed chassis keeps the camera and the keys until the rules bring it back, exactly like
@@ -751,8 +747,6 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
       }
     }
   },[frame.assemblies,piloted?.team,piloted?.role]);
-  const robotsRef=useRef(frame.robots);
-  robotsRef.current=frame.robots;
   // The spin rate depends on the hardware table, which is static for a match.
   const frameRef=useRef(frame);
   frameRef.current=frame;
@@ -819,7 +813,8 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
     }
   },[frame.events,piloted]);
 
-  const post=async(body:{team:TeamId;slot:number;action:unknown;assist?:string})=>{
+  const post=async(body:{team:TeamId;slot:number;action:object|null;assist?:string})=>{
+    if(online)return inputSender.current?.(body.action,body.assist);
     const response=await fetch('/api/player',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const value=await response.json().catch(()=>({}));
     if(!response.ok){
@@ -841,6 +836,17 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
     releasing.current=false;
     dirty.current=false;
     sent.current=null;
+    // Match the renderer's exact snapshot even when the HUD is throttled. If the seat disappears,
+    // stop submitting inputs until it is present again, never switch to a different robot.
+    const syncFrame=()=>{
+      const latest=feedRef.current?.current.frame;
+      if(!latest||frameRef.current===latest)return;
+      frameRef.current=latest;
+      robotRef.current=latest.robots.find(r=>r.id===activeId&&r.role!=='aerial')??null;
+      deadRef.current=!robotRef.current?.alive;
+      runningRef.current=latest.status==='running';
+    };
+    syncFrame();
     const startAim=()=>{const robot=robotRef.current;return {yaw:robot?.aim??robot?.heading??0,pitch:Math.min(PITCH_MAX,Math.max(PITCH_MIN,robot?.pitch??0))};};
     if(!input.current)input.current=startAim();
     if(!view.current)view.current={...input.current};
@@ -849,13 +855,14 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
     // viewport instead of the canvas.
     const surface=document.querySelector('#viewport') as HTMLElement|null;
     const send=async()=>{
+      syncFrame();
       const robot=robotRef.current,current=input.current;
       const now=performance.now();
       // A request already in flight is not a send attempt: leaving `lastSend` where it is keeps the
       // held-key rotation for that window instead of dropping it, and lets the trailing edge fire as
       // soon as the response lands. A missing robot or input still stamps the clock so the first real
       // command does not integrate a long gap.
-      if(!robot||!current){lastSend.current=now;return;}
+      if(!robot||robot.id!==activeId||!current){lastSend.current=now;return;}
       if(inFlight.current||releasing.current)return;
       // A destroyed chassis stays on the pilot's lease but takes no input: the camera keeps its
       // pose and the only thing that moves is the respawn countdown.
@@ -888,7 +895,7 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
       // target: while the turret slews the input can point at a plate that is still off screen.
       const lockView={yaw:robot.aim??robot.heading??current.yaw,pitch:Math.min(PITCH_MAX,Math.max(PITCH_MIN,robot.pitch??current.pitch))};
       const assisted=keys.current.has('MouseRight')
-        ?lockTarget(robot,robotsRef.current,frameRef.current.arena,lockView,frameRef.current,lockId.current)
+        ?lockTarget(robot,frameRef.current.robots,frameRef.current.arena,lockView,frameRef.current,lockId.current)
         :null;
       const next=assisted?{id:assisted.id,distance:assisted.distance,side:assisted.side}:null;
       lockId.current=next?.id??null;
@@ -1050,7 +1057,7 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
         // A refused command (an older server rejecting a new field, a rules refusal) must not wipe
         // what the pilot is holding: clearing the keys made the F badge and the throttle flicker.
         else if(failure.status===409||failure.status===422)setNotice(failure.message);
-        else onError(failure.message);
+        else errorRef.current(failure.message);
       }
       finally{inFlight.current=false;
         // Trailing edge: input that arrived while this request was in flight is already up to a tick
@@ -1066,6 +1073,7 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
     // the frame.
     let lastSteer=0;
     const steerAim=(now:number)=>{
+      syncFrame();
       const dt=Math.min(.05,lastSteer?(now-lastSteer)/1000:SEND_MS/1000);
       lastSteer=now;
       const aim=input.current,looking=view.current;
@@ -1099,6 +1107,8 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
     const nudgeNow=(stamp:number)=>{dirty.current=true;if(releasing.current||inFlight.current||stamp-lastSend.current<NUDGE_MS)return;void send();};
     nudge.current=nudgeNow;
     const onKeyDown=(event:KeyboardEvent)=>{
+      syncFrame();
+      if(online&&openRef.current&&!posturePanelRef.current)return;
       // Dead: the only thing the keyboard does is take the free revive (Y), the same card the
       // respawn panel offers next to the coin purchase.
       if(deadRef.current){
@@ -1263,6 +1273,7 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
       nudgeNow(performance.now());
     };
     const onDown=(event:MouseEvent)=>{
+      if(online&&openRef.current)return;
       // The right button is the aim assist and the middle one would start autoscroll, so neither
       // may reach the browser — even when the pointer happens to sit over a HUD chip.
       if(event.button===1||event.button===2)event.preventDefault();
@@ -1352,17 +1363,25 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
       input.current=null;
       view.current=null;
     };
-  },[activeId,view,onError]);
+  },[activeId,view,online]);
 
   // P opens the cockpit anywhere in the arena, so a pilot can be engaged without hunting for a button.
   // The panel needs a usable cursor, so opening it hands the mouse back to the browser.
   useEffect(()=>{
     const onKey=(event:KeyboardEvent)=>{
+      if(online&&!activeId)return;
       if((event.target as HTMLElement|null)?.closest?.('input,textarea,select,[contenteditable="true"]'))return;
       if(event.code==='KeyP'&&!event.repeat){
         if(storeRef.current)return;
         event.preventDefault();
         const opening=!openRef.current;
+        if(opening&&online){
+          keys.current.clear();
+          setClimbHeld(false);
+          heavyHold.current={pick:false,install:false};
+          lobShot.current=null;
+          nudge.current?.(performance.now());
+        }
         // The panel needs a usable cursor: hand the pointer back to the browser (no-op if free).
         if(opening)document.exitPointerLock?.();
         onOpen(opening);
@@ -1384,7 +1403,7 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
     };
     window.addEventListener('keydown',onKey);
     return()=>window.removeEventListener('keydown',onKey);
-  },[onOpen]);
+  },[onOpen,activeId,online]);
 
   // The cockpit owns the cursor only while it is actually driving: opening a dialog hands the
   // pointer (and any capture) back to the browser so its controls can be clicked, and closing it
@@ -1433,6 +1452,7 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
   },[dead,activeId]);
 
   function engage(id?:string){
+    if(online)return;
     const chosen=id?frame.robots.find(r=>r.id===id)??null:target;
     if(!chosen||piloted||frame.status==='finished')return;
     const aim={yaw:chosen.aim??chosen.heading,pitch:Math.min(PITCH_MAX,Math.max(PITCH_MIN,chosen.pitch??0))};
@@ -1716,6 +1736,7 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
         {climbing&&!jumping&&<div className="pilot-jump"><i/>登阶模式 · 抵住台阶自动抬腿上台阶</div>}
         {lob&&!dead&&<div className="pilot-lob"><i/>吊射 · 瞄具已翻到眼前 · R 翻回</div>}
         {heatLocked&&!dead&&<div className="pilot-heatlock">枪管过热 · 冷却中</div>}
+        {piloted.launcher_interlock&&!dead&&<div className="pilot-heatlock">机体遮挡射线 · 暂停射击</div>}
         {heatBlocked&&!heatLocked&&!dead&&triggerHeld&&<div className="pilot-heatlock">热量保护 · 暂停射击</div>}
       </div>
       {!locked&&!dead&&!open&&<div className="pilot-grab">鼠标未锁定 · 点击画面锁定（或直接移动鼠标转向）</div>}
@@ -1723,10 +1744,10 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
       {!dead&&<WorkProgress robot={piloted}/>}
       {dead&&<RespawnPanel robot={piloted} respawnLeft={respawnLeft} respawnShare={respawnShare} gold={gold} reviveCost={reviveCost} freePicked={freePicked} onBuy={buyRevive} onFree={pickFreeRevive}/>}
     </>}
-    {open&&<>
+    {open&&(!online||piloted)&&<>
       {/* While Link Start scans the field the panel is docked to the right and the field itself is
           the picker, so the backdrop that would swallow every canvas click is left out. */}
-      {!link&&<div className="pilot-backdrop" onClick={()=>onOpen(false)}/>}
+      {(!link||online)&&<div className="pilot-backdrop" onClick={()=>onOpen(false)}/>}
       <div className={`pilot-panel ${!piloted&&link?`pilot-link team-${team}`:''}`} role="dialog" aria-label={!piloted&&link?'选择机体':'第一视角驾驶'}>
         <div className="pilot-heading"><Gamepad2 size={14}/><span>{!piloted&&link?'LINK START':'第一视角驾驶'}</span><em>{piloted?`${paused?'已暂停':'接管中'} · ${piloted.team==='red'?'红':'蓝'}方 ${piloted.slot} 号`:link?'俯视选机 · 点击机体':'P 打开/关闭'}</em><button className="pilot-x" onClick={()=>onOpen(false)} aria-label="关闭面板"><span className="pilot-x-glyph" aria-hidden="true">✕</span></button></div>
         {!piloted?(link?<div className="pilot-roster-wrap">
@@ -1767,8 +1788,8 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
         {piloted&&<div className="pilot-actions">
           <button className="pilot-act-resume" onClick={()=>{onOpen(false);requestLock(setNotice);}}><RotateCcw size={13}/>继续操控</button>
           {onFullscreen&&<button className="pilot-act-fullscreen" onClick={onFullscreen} title={fullscreen?'退出全屏 (F / Esc)':'全屏观战 (F)'}>{fullscreen?<Minimize2 size={13}/>:<Maximize2 size={13}/>}{fullscreen?'退出全屏':'全屏'}</button>}
-          {onPause&&<button className="pilot-act-pause" onClick={onPause}>{paused?'继续比赛':'暂停比赛'}</button>}
-          <button className="pilot-act-exit" onClick={()=>void release()}><X size={13}/>退出驾驶</button>
+          {!online&&onPause&&<button className="pilot-act-pause" onClick={onPause}>{paused?'继续比赛':'暂停比赛'}</button>}
+          <button className="pilot-act-exit" onClick={()=>void release()}><X size={13}/>{online?'交还策略托管':'退出驾驶'}</button>
         </div>}
         {piloted&&<>
           <div className="pilot-hints-title">驾驶小则</div>

@@ -167,11 +167,16 @@ class Gpt61Strategies2027Tests(unittest.TestCase):
         selected = {**{k: v for k, v in teams.items() if k.startswith('gpt61_')},
                     **{k: v for k, v in adaptive.items() if k.startswith('gpt61_')}}
         expected = {p.name for p in self.entries.iterdir() if (p / 'manifest.json').is_file()}
-        self.assertEqual(set(selected), expected | {'gpt61_2027_trident', 'gpt61_sol_max_2027'})
+        from rmuc_arena.strategy_sources import bundled_manifests
+        historical = {p.parent.name for p in bundled_manifests() if p.parent.name.startswith('gpt61_')}
+        self.assertEqual(set(selected), expected | historical)
         self.assertTrue(all(v['agent'] == self.builder.AGENT for name, v in selected.items()
                             if name != 'gpt61_sol_max_2027'))
-        self.assertEqual(selected['gpt61_sol_max_2027']['agent'],
-                         {'provider': 'openai', 'model': 'GPT-6.1-Sol-Max'})
+        if 'gpt61_sol_max_2027' in historical:
+            self.assertEqual(selected['gpt61_sol_max_2027']['agent'],
+                             {'provider': 'openai', 'model': 'GPT-6.1-Sol-Max'})
+        self.assertEqual(teams['gpt63_astra_persistent']['source'], 'bundled')
+        self.assertEqual(teams['gpt63_astra_persistent']['display_name'], 'GPT63 · Astra Persistent')
 
 
 if __name__ == '__main__':

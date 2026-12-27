@@ -61,11 +61,18 @@ ROLES.update(infantry=pool_fighter,sentry=pool_fighter)
 
 def main():
  p=argparse.ArgumentParser(description=__doc__)
- p.add_argument('--base',type=Path,default=ROOT/'examples/gpt61_sol_max_2027')
+ p.add_argument('--base',type=Path,help='Override the frozen historical reference team')
  p.add_argument('--output',type=Path,required=True)
- a=p.parse_args();manifest,entries=load_submission(a.base)
- policy=entries['team'].read_text()
+ a=p.parse_args()
  with tempfile.TemporaryDirectory(prefix='sol-max-league-') as temp:
+  if not a.base:
+   from scripts import build_gpt61_max_2027 as historical
+   a.base=Path(temp)/historical.NAME
+   a.base.mkdir()
+   for filename,data in historical.output(reference=True).items():
+    (a.base/filename).write_bytes(data)
+  manifest,entries=load_submission(a.base)
+  policy=entries['team'].read_text()
   for mode in ('wave','double_raid','split_guard','rotation','encirclement'):
    name='sol_max_'+mode
    path=a.output/name

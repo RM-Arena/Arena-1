@@ -92,8 +92,8 @@ Ground robot hardware (full data in `sdk.DESIGNS`):
 | Slot | Design | Mass kg | Chassis m | Ref. speed m/s | Vision m | Turret yaw rad/s | Armor center height m | Muzzle height m |
 | --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
 | 1 | HV-A Single-arm Heavy | 31.8 | 0.55 × 0.55 | 2.5 | 18 | 4.5 | 0.275 | 0.64 |
-| 3 | I27-W Stair-climbing Wheel-legged Infantry | 23.85 | 0.42 × 0.36 | 4.3 | 18 | 6.5 | 0.28 | 0.435 |
-| 4 | I27-T Folding Mecanum Infantry | 24.35 | 0.46 × 0.44 | 3.9 | 18 | 5.5 | 0.15 | 0.4 |
+| 3 | I27-W Stair-climbing Wheel-legged Infantry | 23.85 | 0.42 × 0.36 | 4.3 | 18 | 6.5 | 0.252 | 0.435 |
+| 4 | I27-T Folding Mecanum Infantry | 24.35 | 0.46 × 0.44 | 3.9 | 18 | 5.5 | 0.126 | 0.4 |
 | 7 | S27-O Omni Automatic Sentry | 27.15 | 0.55 × 0.55 | 3.9 | 20 | 8 | 0.175 | 0.45 |
 
 | Slot | Design | Count | Each kg | Size m | Ref. speed m/s | Battery Wh | Guard strikes |

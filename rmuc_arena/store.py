@@ -9,7 +9,7 @@ from contextlib import contextmanager
 
 
 class Store:
-    def __init__(self, directory):
+    def __init__(self, directory, *, recover=True):
         self.directory = Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
         self.path, self.lock = self.directory / "arena.sqlite3", threading.RLock()
@@ -26,11 +26,12 @@ class Store:
                 losses INTEGER NOT NULL DEFAULT 0, draws INTEGER NOT NULL DEFAULT 0);
             """)
             columns = {row[1] for row in db.execute("PRAGMA table_info(matches)")}
-            for column in ("video_path", "video_status", "video_error"):
+            for column in ("video_path", "video_status", "video_error", "log_summary"):
                 if column not in columns:
                     db.execute(f"ALTER TABLE matches ADD COLUMN {column} TEXT")
-            db.execute("UPDATE matches SET video_status='failed',video_error='录像保存中断，可重新录制回放' WHERE video_status IN ('pending','processing')")
-            db.execute("UPDATE matches SET status='interrupted', error='Backend restarted during the match' WHERE status IN ('initializing','running')")
+            if recover:
+                db.execute("UPDATE matches SET video_status='failed',video_error='录像保存中断，可重新录制回放' WHERE video_status IN ('pending','processing')")
+                db.execute("UPDATE matches SET status='interrupted', error='Backend restarted during the match' WHERE status IN ('initializing','running')")
 
     @contextmanager
     def connect(self):
@@ -88,6 +89,11 @@ class Store:
         value = dict(row)
         value["metadata"] = normalize_metadata(json.loads(value["metadata"]))
         value["result"] = json.loads(value["result"]) if value["result"] else None
+        summary = value.pop("log_summary", None)
+        if summary and value["result"]:
+            # Early versions counted policy_lag as a policy error. A log scan can
+            # correct the display without rewriting the original replay or Elo history.
+            value["result"].update(json.loads(summary))
         # Host paths are never exposed through the public API.
         replay = value.pop("replay_path")
         value["has_replay"] = bool(replay)
@@ -121,6 +127,27 @@ class Store:
             row = db.execute("SELECT replay_path FROM matches WHERE id=?", (match_id,)).fetchone()
             return Path(row[0]) if row and row[0] else None
 
+    def logs(self, match_id):
+        # Resolve from a real journal id, never from an arbitrary request path.
+        with self.lock, self.connect() as db:
+            if not db.execute("SELECT 1 FROM matches WHERE id=?", (match_id,)).fetchone():
+                return None
+            path = self.directory / "logs" / f"{match_id}.json"
+            if not path.is_file():
+                return None
+            return json.loads(path.read_text(encoding="utf-8"))
+
+    def save_logs(self, match_id, payload):
+        with self.lock, self.connect() as db:
+            if not db.execute("SELECT 1 FROM matches WHERE id=?", (match_id,)).fetchone():
+                return
+            path = self.directory / "logs" / f"{match_id}.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            temporary = path.with_suffix(".tmp")
+            temporary.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            temporary.replace(path)
+            db.execute("UPDATE matches SET log_summary=? WHERE id=?", (json.dumps(payload["summary"]), match_id))
+
     def delete(self, match_id):
         """Remove a match record and its replay file; Elo standings keep the games already rated."""
         with self.lock:
@@ -133,6 +160,7 @@ class Store:
                 if row["video_status"] == "processing":
                     raise ValueError("Wait for the MP4 export to finish before deleting it")
                 db.execute("DELETE FROM matches WHERE id=?", (match_id,))
+            (self.directory / "logs" / f"{match_id}.json").unlink(missing_ok=True)
             replay = Path(row["replay_path"]) if row["replay_path"] else None
             # Only files inside this journal's own replay folder are ever removed.
             if replay and replay.resolve().parent == (self.directory / "replays").resolve():

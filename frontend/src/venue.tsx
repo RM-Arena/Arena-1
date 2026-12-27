@@ -1,14 +1,9 @@
-import {useEffect,useMemo,useRef,type JSX,type MutableRefObject} from 'react';
+import {useEffect,useMemo,useRef,type JSX} from 'react';
 import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
 
-// Arena surroundings seen behind the field on the broadcast: dark tiered stands, crowd, LED ribbon boards and end screens.
+// Arena surroundings seen behind the field on the broadcast: tiered stands, LED ribbon boards and end screens.
 const W=28,H=15,GAP=5,TIERS=7,DEPTH=1.25,RISE=.55;
-// The seating is also the spectator answer of the pre-match picker, so the tiers and the crowd glow in
-// instrument cyan while the pointer is on the stands.
-const SEAT_GLOW=new THREE.Color('#8fd3e8');
-const rng=(seed:number)=>()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-
 // One seamless cycle of the scrolling ribbon; RIBBON_M is its length in metres on the boards.
 const RIBBON_FONT='italic 800 50px "SF Pro Display","PingFang SC",system-ui,sans-serif',ribbonParts=(year:string)=>[[`ROBOMASTER ${year}`,'#e9edf7'],['THE FINALS','#ff3b6b'],['RMUC ARENA','#7fb4ff'],['STRATEGY LEAGUE','#e9edf7']] as const;
 let RIBBON_M=16;
@@ -37,47 +32,111 @@ function Ribbon({length,height,repeat,texture,...props}:{length:number;height:nu
   return <mesh geometry={geometry} {...props}><meshBasicMaterial map={texture} toneMapped={false} fog={false} side={THREE.DoubleSide}/></mesh>;
 }
 
-export function Venue({season='2027',seatHot}:{season?:string;seatHot?:MutableRefObject<boolean>}){
-  const crowd=useRef<THREE.InstancedMesh>(null),ribbon=useMemo(()=>ribbonTexture(season),[season]),screens=useMemo(()=>({red:screenTexture('red'),blue:screenTexture('blue')}),[]);
-  // Every surface of the bowl that should answer the pointer: the seven tiers of each side plus the
-  // fascia above them and the crowd. They are kept in one list so a single eased value drives them.
-  const bowl=useRef<{mat:THREE.MeshStandardMaterial;base:number}[]>([]),glow=useRef(0);
-  const bowlMat=(mat:THREE.MeshStandardMaterial|null|undefined,base=0)=>{
-    if(!mat)return;
-    const list=bowl.current;
-    if(!list.some(e=>e.mat===mat))list.push({mat,base});
-    mat.emissive.copy(SEAT_GLOW);
-    mat.emissiveIntensity=0;
-  };
+// Real courts have a dark lighting grid above the end screens. Keep it out of
+// elevated broadcast shots, where the camera is outside the bowl.
+function LightingRig(){
+  const grid=useRef<THREE.InstancedMesh>(null);
+  const parts=useMemo(()=>{
+    const list:{matrix:THREE.Matrix4;color:THREE.Color}[]=[],item=new THREE.Object3D();
+    const bar=(x:number,y:number,z:number,w:number,h:number,d:number,c:string,angle=0)=>{
+      item.position.set(x,y,z);item.rotation.set(0,0,angle);
+      item.scale.set(w,h,d);item.updateMatrix();
+      list.push({matrix:item.matrix.clone(),color:new THREE.Color(c)});
+    };
+    for(const z of [-11.5,11.5]){
+      for(const y of [7.9,8.36])bar(0,y,z,37,.048,.075,'#222536');
+      for(let i=-18;i<18;i++){
+        bar(i+.5,8.13,z,1.09,.036,.04,'#282c3f',i%2?.43:-.43);
+        if(i%3)continue;
+        for(const dx of [-.21,.21]){
+          bar(i+dx,7.68,z,.36,.34,.36,'#191b29');
+          bar(i+dx,7.67,z*.982,.256,.185,.04,'#cfdefc');
+        }
+      }
+    }
+    for(const x of [-18.5,18.5]){
+      for(const y of [7.9,8.36])bar(x,y,0,.07,.05,23,'#232737');
+      for(let z=-11;z<=11;z++){
+        bar(x,8.13,z,.045,.46,.042,'#292c3d');
+        if(!(z%3)){
+          bar(x,7.67,z,.41,.37,.7,'#181b24');
+          bar(x*.987,7.62,z,.045,.17,.54,'#dfe6ff');
+        }
+      }
+    }
+    return list;
+  },[]);
+  useEffect(()=>{
+    const m=grid.current;if(!m)return;
+    parts.forEach(({matrix,color},i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,color);});
+    m.instanceMatrix.needsUpdate=true;m.instanceColor!.needsUpdate=true;
+  },[parts]);
+  useFrame(({camera})=>{if(grid.current)grid.current.visible=camera.position.y<7.3;});
+  return <instancedMesh ref={grid} args={[undefined,undefined,parts.length]} frustumCulled={false}>
+    <boxGeometry/><meshBasicMaterial toneMapped={false}/>
+  </instancedMesh>;
+}
+
+export function Venue({season='2027'}:{season?:string}){
+  const tiers=useRef<THREE.InstancedMesh>(null),ribbon=useMemo(()=>ribbonTexture(season),[season]),screens=useMemo(()=>({red:screenTexture('red'),blue:screenTexture('blue')}),[]);
   const sides=useMemo(()=>[
     {pos:[0,0,H/2+GAP] as const,rot:0,len:W+2*GAP+4},{pos:[0,0,-H/2-GAP] as const,rot:Math.PI,len:W+2*GAP+4},
     {pos:[W/2+GAP,0,0] as const,rot:Math.PI/2,len:H+2*GAP},{pos:[-W/2-GAP,0,0] as const,rot:-Math.PI/2,len:H+2*GAP}],[]);
-  const seats=useMemo(()=>{const list:{m:THREE.Matrix4;c:THREE.Color}[]=[],next=rng(2026),o=new THREE.Object3D();
-    for(const s of sides)for(let t=0;t<TIERS;t++)for(let x=-s.len/2+.5;x<s.len/2-.5;x+=.62){if(next()<.18)continue;
-      o.position.set(x+(next()-.5)*.12,-.85+RISE*(t+1)+.28,DEPTH*(t+.5));o.position.applyAxisAngle(new THREE.Vector3(0,1,0),s.rot).add(new THREE.Vector3(...s.pos));o.rotation.set(0,s.rot,0);o.scale.set(.26,.34+next()*.1,.22);o.updateMatrix();
-      const world=o.position.x,phone=next()<.02,v=.018+next()*.035;
-      const c=phone?new THREE.Color(1.2,1.2,1.3):next()<.3?new THREE.Color(world<0?v*2.4:v*.7,v*.75,world<0?v*.7:v*2.6):new THREE.Color(v,v*1.04,v*1.12);list.push({m:o.matrix.clone(),c});}
-    return list;},[sides]);
-  useEffect(()=>{const m=crowd.current;if(!m)return;seats.forEach((s,i)=>{m.setMatrixAt(i,s.m);m.setColorAt(i,s.c);});m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;},[seats]);
+  // Batch the tier boxes, stair treads and edge markings in one pass. They sit
+  // outside the play area, beneath the fence, just as in the wide broadcast view.
+  const seating=useMemo(()=>{
+    const parts:{matrix:THREE.Matrix4;color:THREE.Color}[]=[];
+    const o=new THREE.Object3D(),up=new THREE.Vector3(0,1,0);
+    for(const side of sides){
+      const origin=new THREE.Vector3(...side.pos);
+      const bar=(x:number,y:number,z:number,w:number,h:number,d:number,color:string)=>{
+        o.position.set(x,y,z).applyAxisAngle(up,side.rot).add(origin);
+        o.rotation.set(0,side.rot,0);o.scale.set(w,h,d);o.updateMatrix();
+        parts.push({matrix:o.matrix.clone(),color:new THREE.Color(color)});
+      };
+      for(let row=0;row<TIERS;row++){
+        const high=RISE*(row+1);
+        bar(0,-.85+high/2,DEPTH*(row+.5),side.len,high,DEPTH,'#080912');
+        for(let aisle=0;aisle<=side.len/2-1;aisle+=7.2){
+          for(const x of aisle===0?[0]:[-aisle,aisle]){
+            bar(x,-.85+high+RISE*.25,DEPTH*(row+.76),1.16,RISE/2,DEPTH*.48,'#181921');
+            bar(x,-.85+high+RISE*.5,DEPTH*(row+.53),1.08,.022,.048,'#635948');
+          }
+        }
+      }
+      // Black stage apron, flush with the field edge. Narrow amber tape on the stairs.
+      const span=side.rot===0||side.rot===Math.PI?W:H;
+      bar(0,-.5,-GAP+.44,span+.16,.86,.88,'#080b13');
+      for(const x of [-span*.36,span*.36]){
+        for(let i=0;i<4;i++){
+          const z=-GAP+1.02+i*.32,h=.64-i*.16;
+          bar(x,-.86+h/2,z,1.64,h,.325,'#0f111b');
+          bar(x,-.86+h,z+.14,1.60,.015,.026,'#947830');
+        }
+      }
+    }
+    return parts;
+  },[sides]);
+  useEffect(()=>{
+    const m=tiers.current;if(!m)return;
+    seating.forEach(({matrix,color},i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,color);});
+    m.instanceMatrix.needsUpdate=true;m.instanceColor!.needsUpdate=true;
+  },[seating]);
   useEffect(()=>()=>{ribbon.dispose();screens.red.dispose();screens.blue.dispose();},[ribbon,screens]);
   useFrame((_,dt)=>{
     ribbon.offset.x=(ribbon.offset.x+dt*.025)%1;
-    // The bowl lights up while the pre-match pointer is on the audience seats, and fades back out on
-    // its own so the stands read as seating again the moment a side or a chassis is chosen.
-    const want=seatHot?.current?1:0;
-    glow.current+=(want-glow.current)*Math.min(1,dt*(want?7:4));
-    const g=glow.current;
-    for(const {mat,base} of bowl.current)mat.emissiveIntensity=base*g;
   });
   return <group>
+    {season==='2027'&&<LightingRig/>}
+    <instancedMesh ref={tiers} args={[undefined,undefined,seating.length]} frustumCulled={false}>
+      <boxGeometry/><meshStandardMaterial roughness={.95} metalness={.65}/>
+    </instancedMesh>
     {sides.map((s,i)=><group key={i} position={s.pos} rotation={[0,s.rot,0]}>
-      {Array.from({length:TIERS},(_,t)=><mesh key={t} position={[0,-.85+RISE*(t+1)/2,DEPTH*(t+.5)]} receiveShadow><boxGeometry args={[s.len,RISE*(t+1),DEPTH]}/><meshStandardMaterial ref={m=>bowlMat(m,.5+t*.06)} color="#0d1016" roughness={.95}/></mesh>)}
       <Ribbon position={[0,.15,-.02]} rotation={[0,Math.PI,0]} length={s.len} height={.5} repeat={s.len/RIBBON_M} texture={ribbon}/>
-      <mesh position={[0,-.85+RISE*TIERS+2.2,DEPTH*TIERS+.4]} rotation={[0,Math.PI,0]}><planeGeometry args={[s.len,4.4]}/><meshStandardMaterial ref={m=>bowlMat(m,.2)} color="#090b10" roughness={1} side={THREE.DoubleSide}/></mesh>
+      <mesh position={[0,-.85+RISE*TIERS+2.2,DEPTH*TIERS+.4]} rotation={[0,Math.PI,0]}><planeGeometry args={[s.len,4.4]}/><meshStandardMaterial color="#090b10" roughness={1} side={THREE.DoubleSide}/></mesh>
       <Ribbon position={[0,-.85+RISE*TIERS+3.4,DEPTH*TIERS+.3]} rotation={[0,Math.PI,0]} length={s.len} height={.7} repeat={s.len/(RIBBON_M*1.4)} texture={ribbon}/>
     </group>)}
     {(['red','blue'] as const).map(team=>{const x=(team==='red'?-1:1)*(W/2+GAP+DEPTH*TIERS+.2);return <mesh key={team} position={[x,7.6,0]} rotation={[0,team==='red'?Math.PI/2:-Math.PI/2,0]}><planeGeometry args={[9,4.5]}/><meshBasicMaterial map={screens[team]} toneMapped={false}/></mesh>;})}
-    <instancedMesh ref={crowd} args={[undefined,undefined,seats.length]} frustumCulled={false}><boxGeometry args={[1,1,1]}/><meshStandardMaterial ref={m=>bowlMat(m,.9)} roughness={.95}/></instancedMesh>
-    <mesh rotation={[-Math.PI/2,0,0]} position={[0,-.86,0]}><planeGeometry args={[240,240]}/><meshStandardMaterial color="#06080c" roughness={1}/></mesh>
+    <mesh rotation={[-Math.PI/2,0,0]} position={[0,-.86,0]}><planeGeometry args={[240,240]}/><meshStandardMaterial color="#06080c" roughness={1} metalness={.83}/></mesh>
   </group>;
 }

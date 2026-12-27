@@ -15,6 +15,9 @@ hero:
       text: 安装并跑第一局
       link: /guide/getting-started
     - theme: alt
+      text: 下载 v0.8.0 正式版
+      link: https://github.com/RM-Arena/Arena-1/releases/tag/v0.8.0
+    - theme: alt
       text: 2027 规则图解
       link: /guide/rules-2027
 features:
@@ -47,7 +50,7 @@ import {withBase} from 'vitepress';
 
 ## 第一次来，先知道这是什么
 
-Arena-1 是一个机器人团队对抗仿真应用。红蓝两队保护自己的基地，争夺场上目标，管理弹药和资源。你可以只当观众，也可以为机器人编写策略；所有上场行动由程序完成，物理与裁判规则由引擎执行。
+Arena-1 是一个机器人团队对抗仿真应用。红蓝两队保护自己的基地，争夺场上目标，管理弹药和资源。你可以观战、编写策略，也可以接管地面机器人，和朋友在[云端大厅](https://arena-1-match.sergiudm.chatgpt.site/)实时对战。
 
 ![RMUC 2027 场地实际全景：两端基地、中央高地、前哨与装配区](/media/rmuc2027-field.jpg)
 

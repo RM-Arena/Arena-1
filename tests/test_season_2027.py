@@ -17,6 +17,7 @@ from rmuc_arena.models import mirrored_lineups, normalize_team_lineup
 from rmuc_arena.runner import Battle
 from rmuc_arena.server import create_app
 from rmuc_arena.showcase import load_profile
+from rmuc_arena.strategy_sources import ASTRA_KEY, ASTRA_PATH
 from rmuc_arena.submissions import ROOT, guide_path, load_submission
 from tests.showcase_fixture import SHOWCASE_TEXT
 
@@ -118,7 +119,8 @@ class SeasonApiTests(unittest.TestCase):
         self.assertNotIn("claude_opus55_xhigh_team", catalog)
         self.assertEqual(catalog["claude_opus55_xhigh_2027_team"]["agent"], {"provider": "anthropic", "model": "Claude Opus 5.5 xhigh"})
         for key, entry in catalog.items():
-            self.assertEqual(entry["agent"], load_profile(STRATEGIES / key)["agent"])
+            source = ASTRA_PATH if key == ASTRA_KEY else STRATEGIES / key
+            self.assertEqual(entry["agent"], load_profile(source)["agent"])
             self.assertNotRegex(entry["display_name"], r"(?i)rulebook|赛事")
 
     def test_a_match_without_a_map_follows_its_strategies_and_defaults_to_2027(self):
@@ -127,10 +129,18 @@ class SeasonApiTests(unittest.TestCase):
         record = self.wait(started.json()["match_id"])
         self.assertEqual((record["status"], record["metadata"]["season"], record["metadata"]["map"]), ("finished", "2027", "rmuc2027"))
         self.assertEqual(record["result"]["policy_errors"], 0)
+        profile = load_profile(ASTRA_PATH)
+        manifest, _ = load_submission(ASTRA_PATH)
         for team in ("red", "blue"):
-            self.assertEqual(record["metadata"]["teams"][team]["agent"], {"provider": "openai", "model": "GPT-6.1-Sol-Max"})
+            selected = record["metadata"]["teams"][team]
+            self.assertEqual(selected["name"], ASTRA_KEY)
+            self.assertEqual(selected["version"], manifest["version"])
+            self.assertEqual(selected["agent"], profile["agent"])
+            self.assertEqual({str(u["slot"]): u["model"] for u in record["metadata"]["lineups"][team]},
+                             manifest["team_lineup"])
             for agent in record["metadata"]["agents"][team].values():
-                self.assertEqual((agent["provider"], agent["model"]), ("openai", "GPT-6.1-Sol-Max"))
+                self.assertEqual((agent["provider"], agent["model"]),
+                                 (profile["agent"]["provider"], profile["agent"]["model"]))
                 self.assertNotRegex(agent["strategy"], r"(?i)rulebook|赛事")
         legacy = self.client.post("/api/start", json={"red": "claude_opus55_xhigh_team", "blue": "claude_opus55_xhigh_hold", "duration": 2})
         self.assertEqual(legacy.status_code, 200, legacy.text)

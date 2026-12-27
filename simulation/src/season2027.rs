@@ -54,11 +54,16 @@ pub fn make_drones(team: &str, slot: u32, design: &Value, arena: &Arena) -> Vec<
     let (hx, hy, hz) = (n(h, "x"), n(h, "y"), n(h, "z"));
     let drone = &design["drone"];
     let count = design["drone_count"].as_u64().unwrap_or(0) as usize;
-    let offsets = [[-0.075, -0.075], [0.075, -0.075], [-0.075, 0.075], [0.075, 0.075]];
+    // DroneBay_0..3 are Blender X,Y; engine y is the reflected coordinate.
+    let offsets = [[0.075, 0.075], [0.075, -0.075], [-0.075, 0.075], [-0.075, -0.075]];
+    let yaw = n(h,"yaw");
+    let (sy,cy) = yaw.sin_cos();
+    let (s,c) = (yaw*0.5).sin_cos();
     (0..count.min(4))
         .map(|k| {
-            // Docking cradles on the hangar roof, above its 200 mm body.
-            let dock = [hx + offsets[k][0], hy + offsets[k][1], hz + 0.21 + n(drone, "radius_m")];
+            let [x,y] = offsets[k];
+            let dock = [hx + x*cy - y*sy, hy + x*sy + y*cy,
+                        hz + n(design,"dock_pad_m") + n(drone,"height_m")/2.0];
             Drone {
                 id: format!("{team}-{slot}-d{}", k + 1),
                 index: k as u32 + 1,
@@ -69,7 +74,7 @@ pub fn make_drones(team: &str, slot: u32, design: &Value, arena: &Arena) -> Vec<
                 vx: 0.0,
                 vy: 0.0,
                 vz: 0.0,
-                quaternion: [0.0, 0.0, 0.0, 1.0],
+                quaternion: [0.0, 0.0, s, c],
                 battery_wh: n(drone, "battery_wh"),
                 integrity: n(drone, "impact_integrity"),
                 strikes: 0,
@@ -897,6 +902,10 @@ impl Engine {
         actor.launcher = "installing".into();
         actor.launcher_progress = (actor.launcher_progress + 0.1 / duration).min(1.0);
         if actor.launcher_progress >= 1.0 - 1e-9 {
+            if !interlocks::gun_clear(&self.robot_models[&r.design_slot().to_string()],&r,r.aim-r.heading,r.pitch){
+                actor.launcher_interlock=true;
+                return;
+            }
             actor.launcher = "fitted".into();
             actor.launcher_progress = 1.0;
             self.event("launcher_fitted", json!({"robot":r.id,"team":r.team}));
@@ -1250,7 +1259,7 @@ impl Engine {
             let launcher_ready = r.role != "heavy"
                 || (["fitted", "installed"].contains(&r.launcher.as_str()) && self.launcher_unlocked(&r.team));
             let in_assembly = r.role == "heavy" && self.assembly_active_for(&r.team) && self.raw_zone(i, "assembly", Some(&r.team));
-            if !a.fire || !r.alive || r.red_card || r.role == "aerial" || r.weak || !launcher_ready || in_assembly
+            if !a.fire || !r.alive || r.red_card || r.role == "aerial" || r.weak || !launcher_ready || r.launcher_interlock || in_assembly
                 || r.overspeed_permanent_lock || active_until(r.overspeed_lock_until, now) || r.overheated || r.heat_permanent_lock
                 || r.cooldown > 1e-8 || (r.transform_allowed && r.transform_progress > 1e-8 && r.transform_progress < 1.0 - 1e-8)
             {

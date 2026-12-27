@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {finishRobot} from './teamMaterials';
 
 // Only these shipped robot groups are rigid decorations. Every other group stays
 // a separate batch boundary, including unknown joints added by future models.
@@ -25,21 +26,57 @@ const MOVING = /^(?:BaseShell_|ArmorRotor|RuneRotor|RuneArm_|CoreCarriage|CoreLi
 // Every node the cockpit poses on a robot, plus the armour-number plates it swaps out at runtime.
 // Colour merging must never cross one of these, or the animation would move a baked-in copy of the
 // part while its joint stayed behind.
-const ROBOT_JOINT = /^(?:Chassis|Turret|GunPitch|GunElevator|LauncherModule|CarriedUnit|ArmorNumber|ArmorDigit|SteerModule|FoldMast|Wheel|Rotor_|Leg(?:R|L|RF|RB|LF|LB)_(?:Thigh|Shank|Upper|Lower)|Arm(?:Slew|Lift|MastStage|Reach|Wrist\w*|Shoulder|Forearm)|Aux_|GripperJaw)/;
+const ROBOT_JOINT = /^(?:Chassis|Turret|GunPitch|GunElevator|LocatorMast|FieldInteractionModule|ReaderLift|PositioningModule|Suspension_|Kingpin_|LauncherModule|CarriedUnit|ArmorNumber|ArmorDigit|SteerModule|FoldMast|Wheel|Rotor_|Leg(?:R|L|RF|RB|LF|LB)_(?:Thigh|Shank|Upper|Lower)|Arm(?:Slew|Lift|MastStage|Slide_|Reach|Wrist\w*|Shoulder|Forearm)|Aux_|GripperJaw)/;
 
 // A merged batch carries the roughness and metalness of every part it swallowed in a per-vertex
 // attribute, because a standard material otherwise has one value for the whole draw. The two chunks
 // are the exact places three reads those uniforms, so the lighting path stays stock.
-function surfaceShader(material: THREE.MeshStandardMaterial) {
+// On the closest machines the pilot can see individual hub screws, the vents in the carbon
+// deck and its woven finish. Mark those surfaces inside their existing joint draw. The local
+// coordinates follow moving parts, and the marks fade before aliasing at broadcast distance.
+const robotDetail=`
+  vec2 p=vDetail.xy;
+  float footprint=max(length(dFdx(p)),length(dFdy(p)));
+  float detail=1.-smoothstep(.001,.005,footprint);
+  if(detail>0. && abs(vDetail.z)>.001){
+    float fastener=1.;
+    if(vDetail.z<0.){
+      vec2 weave=vec2(p.x+p.y,p.x-p.y)*1160.;
+      float twill=sin(weave.x)*sin(weave.y);
+      float closeup=1.-smoothstep(.0005,.002,footprint);
+      diffuseColor.rgb*=1.+.22*twill*closeup;
+      roughnessFactor+=.045*twill*closeup;
+      // Pairs of recessed cooling slots on the rear of the top deck.
+      vec2 vent=abs(vec2(p.x+.106,abs(p.y)-.051));
+      float slits=1.-smoothstep(.0009,.0016,abs(mod(p.x+.003,.006)-.003));
+      float aperture=1.-smoothstep(.012,.014,vent.y);
+      if(vent.x<.025)diffuseColor.rgb*=1.-.8*slits*aperture*detail;
+      fastener=length(vec2(mod(p.x+.032,.064)-.032,abs(p.y)-.078));
+    }else{
+      float radius=vDetail.z;
+      float angle=atan(p.y,p.x);
+      float phase=mod(angle+1.0472*.5,1.0472)-1.0472*.5;
+      vec2 sector=length(p)*vec2(cos(phase),sin(phase));
+      fastener=length(sector-vec2(radius*.81,0.));
+      float ridge=abs(length(p)-radius*.39);
+      diffuseColor.rgb+=vec3(.06,.064,.075)*(1.-smoothstep(.0003,.0017,ridge))*detail;
+    }
+    float screw=(1.-smoothstep(.0028,.004,fastener))*smoothstep(.0009,.00165,fastener);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.25,.27,.31),screw*detail);
+    roughnessFactor=mix(roughnessFactor,.24,screw*detail);
+  }`;
+
+function surfaceShader(material: THREE.MeshStandardMaterial,detail=false) {
   material.onBeforeCompile = shader => {
-    shader.vertexShader = 'attribute vec2 aSurface;\nvarying vec2 vSurface;\n' + shader.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurface = aSurface;');
-    shader.fragmentShader = 'varying vec2 vSurface;\n' + shader.fragmentShader
+    const varying=detail?'varying vec3 vDetail;\n':'';
+    const coordinates=detail?'vDetail=vec3(aSurface.z>0.?position.xy:position.xz,aSurface.z);':'';
+    shader.vertexShader = varying+'attribute '+(detail?'vec3':'vec2')+' aSurface;\nvarying vec2 vSurface;\n' + shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurface = aSurface.xy;'+coordinates);
+    shader.fragmentShader = varying+'varying vec2 vSurface;\n' + shader.fragmentShader
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurface.x;')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vSurface.y;');
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vSurface.y;'+(detail?robotDetail:''));
   };
-  // Every batch shares one program, so the compiler sees a single shader for all of them.
-  material.customProgramCacheKey = () => 'colour-batch-surface';
+  material.customProgramCacheKey = () => detail?'robot-batch-surface':'colour-batch-surface';
 }
 
 // Shipped structures give nearly every part its own material, so material-keyed merging barely helps.
@@ -94,24 +131,41 @@ function mergeByColour(source: THREE.Object3D, keep?: (node: THREE.Object3D) => 
     const inverse = new THREE.Matrix4().copy(scope.matrixWorld).invert();
     for (const meshes of groups.values()) {
       if (meshes.length < 2) continue;
+      const detail=!!joints&&meshes.some(({material})=>!Array.isArray(material)&&(material.userData.hub||material.name==='CarbonPlate'));
+      const width=detail?3:2;
       const parts: THREE.BufferGeometry[] = [];
       for (const mesh of meshes) {
         const material = mesh.material as THREE.MeshStandardMaterial;
         const geometry = mesh.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld));
         const count = geometry.attributes.position.count;
         const shade = new Float32Array(count * 3);
+        // Retain the original vertex colour (including the offline contact
+        // shading on hardware). The merged draw needs only one RGB stream.
+        const source=material.vertexColors?geometry.attributes.color:undefined;
         for (let i = 0; i < count; i++) {
-          shade[i * 3] = material.color.r;
-          shade[i * 3 + 1] = material.color.g;
-          shade[i * 3 + 2] = material.color.b;
+          shade[i * 3] = material.color.r*(source?.getX(i)??1);
+          shade[i * 3 + 1] = material.color.g*(source?.getY(i)??1);
+          shade[i * 3 + 2] = material.color.b*(source?.getZ(i)??1);
         }
         geometry.setAttribute('color', new THREE.BufferAttribute(shade, 3));
-        const surface = new Float32Array(count * 2);
-        for (let i = 0; i < count; i++) {
-          surface[i * 2] = material.roughness;
-          surface[i * 2 + 1] = material.metalness;
+        const surface = new Float32Array(count * width);
+        const hub=detail&&material.userData.hub;
+        let radius=0;
+        if(hub){
+          const pos=geometry.attributes.position;
+          for(let i=0;i<count;i++)radius=Math.max(radius,pos.getX(i)**2+pos.getY(i)**2);
+          radius=Math.sqrt(radius);
         }
-        geometry.setAttribute('aSurface', new THREE.BufferAttribute(surface, 2));
+        const normals=geometry.attributes.normal;
+        for (let i = 0; i < count; i++) {
+          surface[i * width] = material.roughness;
+          surface[i * width + 1] = material.metalness;
+          if(detail&&normals){
+            if(hub&&Math.abs(normals.getZ(i))>.97)surface[i*width+2]=radius;
+            if(material.name==='CarbonPlate'&&normals.getY(i)>.97)surface[i*width+2]=-1;
+          }
+        }
+        geometry.setAttribute('aSurface', new THREE.BufferAttribute(surface, width));
         parts.push(geometry);
       }
       const merged = mergeGeometries(parts);
@@ -123,7 +177,7 @@ function mergeByColour(source: THREE.Object3D, keep?: (node: THREE.Object3D) => 
       const material = (first.material as THREE.MeshStandardMaterial).clone();
       material.vertexColors = true;
       material.color.setRGB(1, 1, 1);
-      surfaceShader(material);
+      surfaceShader(material,detail);
       const batch = new THREE.Mesh(merged, material);
       batch.name = `ColourBatch_${meshes.length}`;
       // A batch speaks for every part it swallowed, so it keeps the shadow behaviour of any of them;
@@ -174,7 +228,14 @@ export function batchStaticStructure(source: THREE.Object3D, options: {byColour?
     source.add(batch);
     meshes.forEach(mesh => mesh.removeFromParent());
   }
-  if (byColour) mergeByColour(source);
+  if (byColour) {
+    mergeByColour(source);
+    // Batch inside each moving leaf, never across hinges. The segmented LED
+    // diffusers keep their team materials and the original local pivot survives.
+    const leaves:THREE.Object3D[]=[];
+    source.traverse(node=>{if(/^ShieldLeaf_\d+_\d+$/.test(node.name))leaves.push(node);});
+    for(const leaf of leaves)mergeByColour(leaf);
+  }
   if (!trimShadows) return source;
   // Shadow casters are a full draw each time the shadow map refreshes. On a structure only the big
   // masses throw a shadow anyone reads from a cockpit camera, so the small parts stop casting.
@@ -190,6 +251,7 @@ export function batchStaticStructure(source: THREE.Object3D, options: {byColour?
 export function batchRigidMeshes(source:THREE.Object3D){
   const cached=templates.get(source);if(cached)return cached;
   const scene=source.clone(true);scene.updateMatrixWorld(true);
+  finishRobot(scene);
   const batches=new Map<THREE.Object3D,Map<string,THREE.Mesh[]>>();
   scene.traverse(node=>{
     if(!(node instanceof THREE.Mesh)||node instanceof THREE.SkinnedMesh||node instanceof THREE.InstancedMesh||node.children.length||!node.visible)return;
@@ -239,6 +301,7 @@ const ROTOR=/^Rotor_/;
 export function batchFlyingBody(source:THREE.Object3D){
   const cached=templates.get(source);if(cached)return cached;
   const scene=source.clone(true);scene.updateMatrixWorld(true);
+  finishRobot(scene);
   const spinning=(node:THREE.Object3D)=>{for(let p:THREE.Object3D|null=node;p;p=p.parent)if(ROTOR.test(p.name))return true;return false;};
   // The drone's shell is painted one material per part, so material-keyed merging alone changes
   // nothing; baking each part's colour into vertex colours is what turns ~55 draws into a handful.

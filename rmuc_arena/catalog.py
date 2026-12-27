@@ -1,11 +1,11 @@
 """Read-only CLI catalogs and immutable strategy snapshots for parallel jobs."""
-from .strategy_sources import bundled_examples, bundled_manifests
+from .strategy_sources import ASTRA_KEY, bundled_manifests
 import hashlib
 import json
 from pathlib import Path
 import shutil
 
-from .paths import ROOT, data_path
+from .paths import data_path
 from . import seasons
 from .showcase import load_profile, load_showcase
 from .strategy_names import canonical_key
@@ -25,6 +25,8 @@ def strategy_index():
                 if manifest.get('api_version') != 3 or manifest.get('rules_profile') not in seasons.profiles():
                     continue
                 key = canonical_key(path.parent.name)
+                if source == 'remote' and key == ASTRA_KEY and key in choices:
+                    key = 'remote-' + key
                 if source == 'local' and key in choices:
                     key = 'submission-' + key
                 choices[key] = {'key': key, 'source': source, 'path': path.parent.resolve(),
@@ -48,7 +50,9 @@ def resolve_strategy(value, index=None):
     if separator and source in ('bundled', 'remote', 'local'):
         key = canonical_key(name)
         if source == 'bundled':
-            path = (ROOT/'examples' if key=='gpt61_sol_max_2027' else bundled_examples())/key
+            path = next((p.parent for p in bundled_manifests() if p.parent.name == key), None)
+            if path is None:
+                raise ValueError(f'Unknown bundled strategy: {value}')
         elif source == 'local':
             path = data_path('submissions')/key
         else:

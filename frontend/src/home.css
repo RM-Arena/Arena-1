@@ -31,3 +31,54 @@
 .deck-builder .deck-workbench{flex:1;overflow:hidden;grid-template-rows:minmax(0,1fr)}.deck-builder .card-library,.deck-builder .deployment-decks{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#425968 transparent}.deck-builder .card-library{padding-right:8px}
 @media(max-width:760px){.deck-builder .deck-workbench{overflow:auto;grid-template-rows:auto auto}.deck-builder .card-library,.deck-builder .deployment-decks{overflow:visible}}
 .training-season{display:inline-flex;gap:6px;margin-top:6px}.training-season>button{font-size:11px;padding:7px 13px;border-radius:999px;background:#15232c}.training-season>button.active{border-color:#c7aa73;color:#e8cf9f;background:#20303a}
+@media(min-width:861px) and (max-height:860px){
+  .home-title{flex-direction:row;align-items:flex-end;gap:10px;margin:6px 0}
+  .home-title em{font-size:clamp(42px,5.6vw,76px);margin-top:0}
+  .home-menu-label{flex-direction:row;align-items:baseline;gap:14px}
+  .home-menu-label small{letter-spacing:1.5px}
+  .home-menu-item{padding-block:8px}
+  .home-menu-item.featured{padding-block:10px}
+  .home-command{gap:12px}
+  .home-brief{padding:10px 14px}
+  .home-brief p{font-size:12px;line-height:1.6}
+  .home-brief-foot{margin-top:5px}
+}
+@media(min-width:861px) and (max-height:760px){
+  .home-stage{padding-top:10px}
+  .home-command:has(>.home-live) .home-tagline{display:none}
+  .home-menu{gap:4px}
+  .home-menu-item{padding-block:6px}
+  .home-menu-item.featured{padding-block:8px}
+}
+
+/* Keep all eight sections reachable next to the audio and connection controls. */
+@media(max-width:1560px){
+  .app-shell>.app-header{gap:18px;padding-inline:20px}
+  .app-shell>.app-header nav{gap:4px}
+  .app-shell>.app-header nav button{padding-inline:8px}
+}
+@media(max-width:1360px){
+  .app-header .brand>small{display:none}
+  .app-shell>.app-header nav button{font-size:11px}
+}
+@media(max-width:1220px){
+  .app-header .connection b{display:none}
+  .app-shell>.app-header{gap:12px;padding-inline:16px}
+}
+@media(max-width:1130px){
+  .app-header .connection{display:none}
+}
+@media(max-width:1020px){
+  .app-shell>.app-header nav button svg{display:none}
+  .app-shell>.app-header nav button{padding-inline:5px}
+}
+@media(max-width:830px){
+  .app-shell>.app-header{height:auto;min-height:96px;flex-wrap:wrap;padding:8px 14px 0;row-gap:4px}
+  .app-shell>.app-header nav{order:3;width:100%;height:38px;gap:0;justify-content:space-around}
+  .app-shell>.app-header nav button{flex:1;padding-inline:3px}
+}
+@media(max-width:500px){
+  .app-shell>.app-header nav{display:grid;grid-template-columns:repeat(4,1fr);height:68px}
+  .app-shell>.app-header nav button{font-size:12px;justify-content:center}
+  .app-header .audio-controls label{width:82px}
+}

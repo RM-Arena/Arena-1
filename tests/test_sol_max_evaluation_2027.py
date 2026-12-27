@@ -17,6 +17,14 @@ ROOT=Path(__file__).resolve().parents[1]
 
 
 class SolMaxEvaluationTests(unittest.TestCase):
+    def test_guard_alerts_are_kept_separate_from_failed_decisions(self):
+        from scripts.evaluate_sol_max_2027 import valid_match
+        notices = [{'type': 'runtime_warning'}, {'type': 'runtime_recovered'}]
+        self.assertTrue(valid_match(notices, []))
+        for failure in ('policy_error', 'policy_lag', 'unexpected'):
+            self.assertFalse(valid_match(notices + [{'type': failure}], []))
+        self.assertFalse(valid_match(notices, [{'type': 'invalid_action'}]))
+
     def test_cancelled_evaluation_closes_its_isolated_policy_sessions(self):
         with tempfile.TemporaryDirectory(prefix='sol-max-cancel-') as folder:
             ready=Path(folder)/'ready.json'
@@ -36,7 +44,7 @@ from scripts.evaluate_sol_max_2027 import play
 root=Path(sys.argv[1])
 from tests.strategy_fixtures import STRATEGIES
 from rmuc_arena.paths import ROOT
-play((str(ROOT / 'examples/gpt61_sol_max_2027'),str(STRATEGIES/'dsv41_1017_pair'),1,'red',420,None,False))
+play((str(ROOT / 'examples/2027/gpt63_astra_persistent'),str(STRATEGIES/'dsv41_1017_pair'),1,'red',420,None,False))
 '''
             env=dict(os.environ,RMUC_EVAL_STOP_FILE=str(stop))
             process=subprocess.Popen([sys.executable,'-c',script,str(ROOT),str(ready)],cwd=ROOT,env=env,
@@ -62,7 +70,7 @@ play((str(ROOT / 'examples/gpt61_sol_max_2027'),str(STRATEGIES/'dsv41_1017_pair'
                     stop.write_text('stop\n');process.kill();process.communicate()
 
     def test_native_hardware_is_not_rebound_to_the_candidate(self):
-        candidate=ROOT / 'examples/gpt61_sol_max_2027'
+        candidate=ROOT / 'examples/2027/gpt63_astra_persistent'
         opponent=STRATEGIES / 'dsv41_1017_pair'
         own=json.loads((candidate/'manifest.json').read_text())
         other=json.loads((opponent/'manifest.json').read_text())

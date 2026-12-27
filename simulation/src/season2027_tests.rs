@@ -1117,3 +1117,96 @@ fn a_finished_assembly_leaves_the_core_re_initialising_for_five_seconds() {
     assert!(m.assemblies["red"].attempt > finished.attempt);
     assert_eq!(m.assembly_snapshots()["red"]["repeat_cooldown_s"].as_f64().unwrap(), 0.0);
 }
+
+#[test]
+fn both_hangars_rotate_with_the_platform_and_seat_their_drones() {
+    for model in [2761, 2762, 2763] {
+        let mut m = Engine::new_with_lineups(42, 60., "rmuc2027", lineup(&[(1,2711),(6,model)])).unwrap();
+        m.step(&json!({}));
+        for owner in ["red","blue"] {
+            let r = &m.robots[robot(&m,&format!("{owner}-6"))];
+            let yaw = m.arena.hangars[owner]["yaw"].as_f64().unwrap();
+            let (s,c) = yaw.sin_cos();
+            assert!((r.heading-yaw).abs()<1e-6);
+            for (i,d) in r.drones.iter().enumerate() {
+                let (x,y) = (d.x-r.x,d.y-r.y);
+                let front = if i<2 { 0.075 } else { -0.075 };
+                let side = if i%2==0 { 0.075 } else { -0.075 };
+                assert!((x*c+y*s-front).abs()<1e-6);
+                assert!((y*c-x*s-side).abs()<1e-6);
+                let h = m.robot_models[&model.to_string()]["drone"]["height_m"].as_f64().unwrap();
+                assert!((d.z-r.z-h/2.-0.141).abs()<1e-6);
+                assert!((d.quaternion[2]-(yaw/2.).sin()).abs()<1e-6);
+            }
+        }
+    }
+}
+
+#[test]
+fn every_hangar_bay_lifts_clear_on_both_sides() {
+    // Testing only the first aircraft can miss a sideways contact impulse
+    // that pins a different duct cage underneath a divider.
+    for model in [2761, 2762, 2763] {
+        let mut m = Engine::new_with_lineups(31, 60., "rmuc2027",
+            lineup(&[(1, 2712), (3, 305), (4, 305), (6, model), (7, 2772)])).unwrap();
+        let mut orders = json!({});
+        for team in ["red", "blue"] {
+            for d in &m.robots[robot(&m, &format!("{team}-6"))].drones {
+                orders[team]["6"]["drones"][d.index.to_string()] = json!({"launch":true});
+            }
+        }
+        for _ in 0..25 { m.step(&orders); }
+        for d in m.robots.iter().flat_map(|r| &r.drones) {
+            assert!(d.z > d.dock[2] + 0.2, "{model} {} stuck at {}, dock {}", d.id, d.z, d.dock[2]);
+            assert!((d.x - d.dock[0]).hypot(d.y - d.dock[1]) < 0.04,
+                "{model} {} sideways drift after vertical takeoff", d.id);
+        }
+    }
+}
+
+#[test]
+fn autonomous_flight_hovers_ten_seconds_and_the_dedicated_stop_latches() {
+    let mut m = match_();
+    let i = robot(&m,"red-6");
+    let launch = json!({"red":{"6":{"drones":{"1":{"launch":true},"2":{"launch":true}}}}});
+    m.step(&launch);
+    for _ in 0..235 { m.step(&json!({})); }
+    for d in &m.robots[i].drones[..2] {
+        assert_eq!(d.state,"flying");
+        assert!(d.z > d.dock[2]+0.14 && d.vz.abs()<0.1 && d.battery_wh>0., "{:.3} {:.3}", d.z,d.vz);
+    }
+    m.step(&json!({"red":{"6":{"drones":{"safety":{"signal":false}}}}}));
+    m.step(&launch);
+    assert!(m.robots[i].rotors_stopped);
+    assert!(m.robots[i].drones.iter().all(|d| d.power_w==0.0 && d.state!="flying"));
+    m.step(&json!({"red":{"6":{"drones":{"safety":{"signal":true,"reset":true}}}}}));
+    assert!(!m.robots[i].rotors_stopped);
+    m.step(&launch);
+    m.step(&json!({"red":{"6":{"drones":{"safety":{"stop":true}}}}}));
+    assert!(m.robots[i].rotors_stopped);
+    assert!(m.robots[i].drones.iter().all(|d| d.power_w==0.0 && d.state!="flying"));
+}
+
+#[test]
+fn aircraft_leave_and_return_to_the_same_open_cell() {
+    for model in [2761, 2762, 2763] {
+        let mut m = Engine::new_with_lineups(42, 60., "rmuc2027", lineup(&[(1,2711),(6,model)])).unwrap();
+        let index = robot(&m,"blue-6");
+        let dock = m.robots[index].drones[0].dock;
+        for _ in 0..35 {
+            m.step(&json!({"blue":{"6":{"drones":{"1":{"launch":true}}}}}));
+        }
+        assert!(m.robots[index].drones[0].z>dock[2]+0.2);
+        // Begin the final approach from a displaced hover.
+        for _ in 0..15 {
+            m.step(&json!({"blue":{"6":{"drones":{"1":{"goto":[dock[0]+0.24,dock[1],dock[2]+0.29]}}}}}));
+        }
+        for _ in 0..270 {
+            m.step(&json!({"blue":{"6":{"drones":{"1":{"dock":true}}}}}));
+            if m.robots[index].drones[0].state=="docked" { break; }
+        }
+        let dr=&m.robots[index].drones[0];
+        assert_eq!(dr.state,"docked","{model} dock {dock:?}, at {:?}",[dr.x,dr.y,dr.z]);
+        assert!((dr.x-dock[0]).abs()+(dr.y-dock[1]).abs()+(dr.z-dock[2]).abs()<0.0001);
+    }
+}

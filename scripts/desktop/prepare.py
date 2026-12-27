@@ -17,6 +17,27 @@ def run(*args, **kwargs):
     subprocess.run([str(arg) for arg in args], cwd=ROOT, check=True, **kwargs)
 
 
+def app_files(directory):
+    """Keep the publication set small, even in a checkout with local teams."""
+    if directory == "examples":
+        yield "examples/README.md"
+        yield "examples/rl_rollout.py"
+        for name in ("manifest.json", "strategy.py", "profile.json", "showcase.json"):
+            yield f"examples/2027/gpt63_astra_persistent/{name}"
+        return
+    files = set(subprocess.check_output(
+        ["git", "ls-files", "-z", directory], cwd=ROOT).decode().split("\0"))
+    if directory == "rmuc_arena":
+        files.update(f"rmuc_arena/{module}.py" for module in
+                     ("diagnostics", "health", "online", "online_battle", "online_server"))
+    elif directory == "docs":
+        files.update(("docs/ONLINE.md", "docs/ASTRA_2027.md"))
+    elif directory == "scripts":
+        files.update(("scripts/benchmark_astra_2027.py", "scripts/benchmark_astra_sortie.py",
+                      "scripts/ground_recovery_2027.py"))
+    yield from sorted(files - {""})
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skip-build", action="store_true")
@@ -43,16 +64,17 @@ def main():
     app = stage / "app"
     app.mkdir()
     for directory in ("rmuc_arena", "config", "examples", "docs", "scripts", "legacy/v2/config"):
-        # Package the publication set, never unrelated local experiments or
-        # generated state that happens to sit beside a versioned example.
-        versioned = subprocess.check_output(["git", "ls-files", "-z", directory], cwd=ROOT).decode().split("\0")
-        for filename in filter(None, versioned):
+        for filename in app_files(directory):
             source = ROOT / filename
             if source.suffix == ".pyc" or "__pycache__" in source.parts or filename.endswith(".test.cjs"):
                 continue
             target = app / filename
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target)
+    # Only the public, paired match summaries referenced by the Astra guide.
+    for name in ("gpt63_astra_persistent_sortie.json", "gpt63_astra_persistent_sortie_holdout.json"):
+        (app / "benchmarks").mkdir(exist_ok=True)
+        shutil.copy2(ROOT / "benchmarks" / name, app / "benchmarks" / name)
     shutil.copytree(ROOT / "frontend/dist", app / "frontend/dist")
     for filename in ("LICENSE", "THIRD_PARTY_NOTICES.md", "README.md"):
         shutil.copyfile(ROOT / filename, app / filename)
@@ -84,6 +106,9 @@ def main():
     run(python, "-B", "-X", "utf8", "-c", "import fastapi, uvicorn, httpx; print('Bundled Python dependencies OK')")
     subprocess.run([str(python), "-B", "-X", "utf8", "-c",
                     "import json\nfrom rmuc_arena.engine import Match\nfrom rmuc_arena.paths import ROOT\n"
+                    "from rmuc_arena.strategy_sources import ASTRA_PATH\n"
+                    "from rmuc_arena.submissions import load_submission\n"
+                    "assert load_submission(ASTRA_PATH)[0]['team_lineup'] == {'1':2712,'3':305,'4':305,'6':2763,'7':2772}\n"
                     "legacy_maps = json.loads((ROOT/'legacy/v2/config/rules.json').read_text(encoding='utf-8'))['maps']\n"
                     "for options in ({}, {'replay_version': 2, 'map_name': next(iter(legacy_maps))}):\n"
                     " with Match(duration=1, **options) as match:\n"

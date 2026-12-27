@@ -1,0 +1,19 @@
+{
+  "format": "rmuc-strategy-profile-v1",
+  "agent": {
+    "provider": "openai",
+    "model": "Codex"
+  },
+  "tactic": "balanced",
+  "tags": [
+    "rune",
+    "assembly",
+    "aerial",
+    "mobility",
+    "focus_fire",
+    "outpost_rush"
+  ],
+  "display_name": "GPT63 · Astra Persistent",
+  "author": "Astra Persistent",
+  "description": "重型先取料装配，回防后抓住空档换炮。敌方防线出现缺口时，从堡垒侧翼出击，打击高地目标或远射基地。3 号攻占前哨后寻找可命中的基地装甲，射线受阻就变换角度。4 号利用中区安全窗口前压，与前锋交叉掩护，后方遇袭或弹药不足就回撤。机库袭击前哨，哨兵跟进增援。"
+}

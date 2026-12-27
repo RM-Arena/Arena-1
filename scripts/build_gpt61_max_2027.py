@@ -10,18 +10,22 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 from build_gpt61_trident_2027 import LINEUP, metadata as base_metadata
 from rmuc_arena.showcase import validate_profile, validate_showcase
 from rmuc_arena.submissions import save_submission
+from rmuc_arena.strategy_sources import authoring_examples
 
 NAME = 'gpt61_sol_max_2027'
 TITLE = 'GPT-6.1-Sol-Max · 三叉戟进化 2027'
 AGENT = {'provider': 'openai', 'model': 'GPT-6.1-Sol-Max'}
 
 
-def source():
+def source(*, reference=False):
     base = '\n\n'.join((ROOT / 'scripts' / name).read_text(encoding='utf-8') for name in
         ('gpt61_policy_2027.py', 'gpt61_trident_2027.py', 'gpt61_max_2027.py',
          'sol_max_navigation_2027.py', 'sol_max_cover_2027.py', 'sol_max_formation_2027.py',
          'sol_max_support_2027.py', 'sol_max_fire_control_2027.py', 'sol_max_sentry_2027.py', 'sol_max_turning_2027.py', 'sol_max_vision_2027.py'))
-    return base + (ROOT / 'scripts/sol_max_coordination_2027.py').read_text(encoding='utf-8')
+    baseline = base + (ROOT / 'scripts/sol_max_coordination_2027.py').read_text(encoding='utf-8')
+    if reference:
+        return baseline
+    return baseline + '\n\n' + (ROOT / 'scripts/ground_recovery_2027.py').read_text(encoding='utf-8')
 
 
 def metadata():
@@ -60,11 +64,11 @@ def metadata():
     return validate_showcase(showcase), validate_profile(profile)
 
 
-def output():
+def output(*, reference=False):
     with tempfile.TemporaryDirectory(prefix='gpt61-sol-max-') as temporary:
         folder = Path(temporary)
         policy = folder / 'policy.py'
-        policy.write_bytes(source().encode('utf-8'))
+        policy.write_bytes(source(reference=reference).encode('utf-8'))
         showcase, profile = metadata()
         target = folder / NAME
         save_submission(target, 'team', {'team': policy}, team_lineup=LINEUP,
@@ -74,11 +78,13 @@ def output():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=ROOT / 'examples')
+    parser.add_argument('--output', type=Path, default=authoring_examples())
+    parser.add_argument('--reference', action='store_true',
+                        help='Recreate the former bundled opponent a1f0e6d112019715 before the recovery experiment')
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
     changes = []
-    for name, data in output().items():
+    for name, data in output(reference=args.reference).items():
         target = args.output / NAME / name
         if target.is_file() and target.read_bytes() == data:
             continue

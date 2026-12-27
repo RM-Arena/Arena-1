@@ -1,6 +1,8 @@
 # 策略示例
 
-这里只保留 `gpt61_sol_max_2027`（GPT-6.1-Sol-Max 三叉戟）。`rl_rollout.py` 是训练接口示例，不是参赛策略。
+内置整队策略为 [GPT63 · Astra Persistent](2027/gpt63_astra_persistent)，注册阵容为 2712、305、305、2763、2772。详见[分工、决策与复测方法](../docs/ASTRA_2027.md)。
+
+`rl_rollout.py` 演示训练接口。
 
 请勿向本目录上传其他策略。所有新增和更新的策略请提交至
 [Arena-Strategies](https://github.com/RM-Arena/Arena-Strategies)，按该仓库的赛季/厂商/策略目录结构提交。

@@ -11,7 +11,7 @@ Darts, the radar base and electronic countermeasures are outside this arena.
 import math
 
 NAME = 'rmuc2027'
-REVISION = 'chapter4-2027-v2'
+REVISION = 'chapter4-2027-v3'
 
 # Shared datum: the field tilts 1.5 degrees toward both long sides (figure 4-6, 1~2 degrees).
 FLOOR_SLOPE_DEG = 1.5
@@ -505,7 +505,9 @@ def make_arena():
         ft['kind'] = 'bevel'; terrain.append(ft)
         base = p(BASE)
         pedestal = [(-.9365, -.1395), (-.547, -.8045), (.547, -.8045), (.9365, -.1395), (.386, .8045), (-.386, .8045)]
-        bp = [[BASE[0]+dx, BASE[1]+dy] for dx, dy in pedestal]
+        # Figure 4-10 is a detail view. In the installed orientation (figures 4-8/4-9)
+        # the 772 mm face points downfield and the 1873 mm span runs across the lane.
+        bp = [[BASE[0]+dy, BASE[1]-dx] for dx, dy in pedestal]
         terrain.append(polygon(team+'_base_pedestal', list(map(p, bp)), .2, 37))
         # Outpost pedestal (figure 4-34): the outpost stands 400 mm above the field.
         op = p(OUTPOST)
@@ -628,7 +630,7 @@ def make_arena():
                 asset='/assets/map-rmuc2027.glb',
                 # The 2027 rune faces and tech core keep the chapter-4 geometry; the hangar
                 # platforms are part of the field mesh.
-                structure_assets=dict(base='/assets/base-ch4.glb', outpost='/assets/outpost-ch4.glb',
+                structure_assets=dict(base='/assets/base-2027.glb', outpost='/assets/outpost-ch4.glb',
                                       rune='/assets/rune-ch4v2.glb', core='/assets/tech-core-ch4v2.glb'),
                 field_geometry=dict(fixtures=fixtures, paint=paint, icons=icon_list, source_pages=[29, 31, 32, 35, 36, 37, 41, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 102, 133],
                                     dimension_note='Labelled 2027 dimensions are normative; unlabelled joints and heights are plan/render reconstructions.'),

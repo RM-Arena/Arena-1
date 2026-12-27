@@ -85,7 +85,7 @@ The arena is 28 by 15 metres. Each side has a base, outpost, tech core and rune.
 | Turret yaw rad/s | 5.5 |
 | Pitch range (relative to chassis) | -15° ~ +45° |
 | Muzzle height m | 0.45 |
-| Armor center height m | 0.175 |
+| Armor center height m | 0.126 |
 
 ## 3. Shooting and Damage
 

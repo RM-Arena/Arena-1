@@ -1,0 +1,41 @@
+.oa-shell{position:fixed;inset:0;display:flex;flex-direction:column;background:#0a1118;isolation:isolate}
+.oa-bar{display:flex;align-items:center;gap:12px;min-height:54px;padding:6px clamp(12px,2.2vw,36px);background:#101921;border-bottom:1px solid #2c3d49;color:#adc2d0;font-size:12px}
+.oa-bar button,.oa-over button{font-size:12px;padding:7px 11px;white-space:nowrap}
+.oa-brand,.oa-status,.oa-identity{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.oa-brand img{height:24px;width:38px;object-fit:contain}
+.oa-brand{font-size:16px;font-weight:800;letter-spacing:1px;color:#f3cf81}
+.oa-brand span{font-size:13px;font-weight:550;color:#d0dce6;letter-spacing:.4px;margin-left:3px;border-left:1px solid #475661;padding-left:14px}
+.oa-status{margin-left:auto;gap:6px;color:#899fac;font-size:11px;letter-spacing:.6px}
+.oa-status.connected{color:#7bddbc}.oa-status.reconnecting{color:#ffd272}
+.oa-identity{overflow:hidden}.oa-identity>span{color:#e4ecf2;font:600 15px monospace;letter-spacing:2px}.oa-identity small{color:#d3a76d}
+.oa-shell .oa-field{min-height:0;border:none;border-radius:0;background:#080f16;--hud-zoom:clamp(.55,calc(100vw / 1200px),1.2)}
+.oa-scores{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;pointer-events:none;z-index:5;font-variant-numeric:tabular-nums}
+.oa-score{position:relative;display:flex;align-items:baseline;gap:16px;background:#08111ced;padding:12px 20px;font-size:12px;white-space:nowrap}
+.oa-score b{font-size:15px}.oa-score span{color:#b5c5d4}.oa-score strong{color:white;font-size:16px;margin-left:3px}
+.oa-score i{position:absolute;bottom:0;left:0;height:3px;background:currentColor}
+.oa-scores time{padding:11px 17px;font:700 22px monospace;background:#162331}
+.oa-score.blue{flex-direction:row-reverse}.oa-score.blue i{left:auto;right:0}
+.oa-identity .blue,.oa-score.blue{color:#74bffc}.oa-identity .red,.oa-score.red{color:#ff8d83}
+.oa-map{position:absolute;pointer-events:none;right:1.8%;bottom:3%;width:clamp(140px,17vw,290px);border:1px solid #7893a8;opacity:.9}
+.oa-over{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;gap:20px;flex-direction:column;background:#060c14a6;letter-spacing:.08em;font-size:15px}
+.oa-over strong{color:#ffda86;font:bold 64px/1.15 system-ui}.oa-over h2,.oa-over p{margin:0}
+.oa-final button,.oa-retake{padding:11px 22px;background:#edc267;font-weight:650;color:#101820}
+.oa-warning,.oa-retake{position:absolute;z-index:31;top:23%;left:50%;transform:translateX(-50%)}
+.oa-warning{top:12%;color:#ffbba9;font-size:13px}
+@media(max-width:920px){.oa-bar{gap:5px;flex-wrap:wrap}.oa-bar button{padding:6px}.oa-brand span,.oa-identity small{display:none}.oa-score{gap:8px;padding:8px}.oa-score span,.oa-score strong,.oa-score b{font-size:11px}.oa-scores time{font-size:16px;padding:8px}}
+@media(max-width:650px){.oa-identity+.oa-status{display:none}.oa-identity{margin-right:auto}.oa-brand:has(+.oa-identity){display:none}.oa-score span:last-of-type{display:none}.oa-over{font-size:12px;letter-spacing:0}.oa-map{bottom:auto;top:60px;width:110px}}
+
+.oa-field .pilot-grab{top:76px}
+.oa-bar{position:relative;z-index:40}
+.oa-recording,.oa-files summary{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px}
+.oa-recording,.ol-actions .oa-record-option[aria-pressed=true]{color:#ff9e93}
+.oa-recording svg{fill:currentColor}
+.oa-files summary{cursor:pointer;color:#f3cf81;padding:6px}
+.oa-files summary::-webkit-details-marker{display:none}
+.oa-files>div{position:absolute;top:100%;left:50%;transform:translateX(-50%);background:#101b25;border:1px solid #455866;padding:14px;width:min(380px,94vw);max-height:60vh;overflow:auto;box-shadow:0 10px 30px #0007}
+.oa-files p{margin:0 0 10px;font-size:13px;line-height:1.5}
+.oa-files>div>div{display:flex;align-items:center;gap:8px;margin-top:8px}
+.oa-files>div>div button:first-child{flex:1}
+.oa-record-error{position:absolute;top:100%;left:50%;transform:translateX(-50%);color:#ffbba9}
+.oa-field .pilot-notice{bottom:12%}
+@media(max-width:650px){.oa-field .pilot-grab{top:55px;left:12px;transform:none;max-width:calc(100% - 133px);white-space:normal}}

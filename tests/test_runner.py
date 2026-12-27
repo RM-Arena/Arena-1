@@ -6,6 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 import queue
+from concurrent.futures import Future
 from unittest.mock import patch
 
 from rmuc_arena.engine import Match
@@ -55,11 +56,30 @@ class LocalRunnerTests(unittest.TestCase):
         self.addCleanup(policy.close)
         return policy
 
+    def test_trusted_worker_keeps_the_bundled_runtime_read_only(self):
+        worker = self.policy('import sys\nassert sys.flags.isolated and sys.dont_write_bytecode\n'
+                             'def act(obs, state): return {}, state\n', sandbox='trusted-local')
+        self.assertFalse((Path(worker.temp.name) / '__pycache__').exists())
+
     def test_private_state_persists(self):
         p = self.policy('def act(obs, state):\n n=(state or 0)+1\n return {"1":{"aim":n}}, n\n')
         obs = Match().observation("red", [1])
         self.assertEqual(p.decide(obs)[0]["1"]["aim"], 1)
         self.assertEqual(p.decide(obs)[0]["1"]["aim"], 2)
+
+    def test_short_stderr_output_is_visible_before_the_policy_exits(self):
+        policy = self.policy('import sys\ndef act(obs,state):\n print("策略短日志",file=sys.stderr,flush=True)\n return {},state\n')
+        with Match() as match:
+            self.assertIsNone(policy.decide(match.observation('red'))[1])
+        deadline = time.monotonic() + 2
+        while '策略短日志' not in ''.join(policy.logs) and time.monotonic() < deadline:
+            time.sleep(.01)
+        self.assertIn('策略短日志', ''.join(policy.logs))
+        self.assertIsNone(policy.process.poll())
+
+    def test_initialization_error_preserves_the_original_traceback(self):
+        with self.assertRaisesRegex(RuntimeError, '初始化错误的具体原因'):
+            self.policy('raise RuntimeError("初始化错误的具体原因")\n')
 
     def test_foreign_robot_control_disables_policy(self):
         p = self.policy('def act(obs, state):\n return {"2":{}}, None\n')
@@ -255,6 +275,37 @@ class LocalRunnerTests(unittest.TestCase):
                 plain.step()
                 self.assertGreater(time.monotonic() - started, .25,
                                    'an unbudgeted step still waits for the decision')
+
+    def test_late_errors_are_reported_and_inflight_commands_survive_policy_ticks(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / 'strategy.py'
+            source.write_text('def act(obs,state):\n return {},state\n')
+            for team in ('red', 'blue'):
+                save_submission(Path(temp) / team, 'team', {'team': source})
+            with Battle(Path(temp) / 'red', Path(temp) / 'blue', duration=1, sandbox='trusted-local') as battle:
+                red = battle.policies[0][2]
+                pending, blue, next_blue = Future(), Future(), Future()
+                blue.set_result(({'1': {'aim': .7}}, None))
+                next_blue.set_result(({'1': {'aim': .8}}, None))
+                battle.held_commands = {'red': {'1': {'move': [.2, 0]}}, 'blue': {}}
+                with patch.object(battle.pool, 'submit', side_effect=[pending, blue, next_blue]):
+                    first = battle.step(budget=0)
+                    self.assertTrue(any(e['type'] == 'policy_lag' for e in first['events']))
+                    self.assertEqual(battle.result()['policy_errors'], 0)
+                    self.assertEqual(battle.result()['policy_lags'], 1)
+                    battle.step(budget=0)
+                    battle.step(budget=0)  # Still pending at the next policy tick.
+                    self.assertEqual(battle.actions[-1]['red']['1']['move'], [.2, 0])
+                    self.assertEqual(battle.actions[-1]['blue']['1']['aim'], .8)
+                    red.disabled = True
+                    pending.set_result(({}, 'late failure'))
+                    frame = battle.step(budget=0)
+                errors = [e for e in frame['events'] if e['type'] == 'policy_error']
+                self.assertEqual(len(errors), 1)
+                self.assertEqual(errors[0]['message'], 'late failure')
+                self.assertEqual(errors[0]['requested_tick'], 0)
+                self.assertEqual(battle.actions[-1]['red'], {})
+                self.assertEqual(battle.result()['policy_errors'], 1)
 
     def policy_sandbox(self):
         return 'trusted-local'

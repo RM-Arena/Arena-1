@@ -21,7 +21,7 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
     await page.getByRole('button',{name:'关闭阵容选择',exact:true}).click();
     await page.selectOption('#red-select','claude_opus55_xhigh_squad');
     await page.selectOption('#blue-select','claude_opus55_xhigh_distributed');
-    await page.click('#start');await page.waitForFunction(()=>window.arenaDiagnostics().prematch);
+    await page.click('#start');await page.click('#record-no');await page.waitForFunction(()=>window.arenaDiagnostics().prematch);
     await api('/api/control',{command:'skip_prematch'});
     await api('/api/control',{command:'speed',speed:4});
     await page.waitForFunction(()=>window.arenaDiagnostics().tick>1000,{},{timeout:60000});

@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 import sys
 import types
+import tempfile
 import unittest
 import os
 from unittest.mock import patch
@@ -36,8 +37,16 @@ class SolMax2027Tests(unittest.TestCase):
         return json.loads(json.dumps(self.observations[side]))
 
     def test_reproducible_submission_and_explicit_author(self):
-        folder = ROOT / "examples" / self.builder.NAME
+        # The historical opponent remains exactly reproducible, outside the
+        # current application's single bundled example.
+        destination = tempfile.TemporaryDirectory()
+        self.addCleanup(destination.cleanup)
+        folder = Path(destination.name) / self.builder.NAME
+        folder.mkdir()
+        for name, data in self.builder.output(reference=True).items():
+            (folder / name).write_bytes(data)
         manifest, _ = load_submission(folder)
+        self.assertEqual(manifest['version'], 'a1f0e6d112019715')
         self.assertEqual(manifest['team_lineup'], self.builder.LINEUP)
         self.assertEqual(load_profile(folder)['agent'], self.builder.AGENT)
         self.assertEqual(load_profile(folder)['author'], 'GPT-6.1-Sol-Max')
@@ -45,7 +54,7 @@ class SolMax2027Tests(unittest.TestCase):
         models = robot_models()
         self.assertEqual([models[str(self.builder.LINEUP[s])]['leg_type'] for s in ('3', '4', '7')],
                          ['serial', 'serial', 'serial'])
-        for name, data in self.builder.output().items():
+        for name, data in self.builder.output(reference=True).items():
             self.assertEqual((folder / name).read_bytes(), data)
 
     def test_finite_owned_actions_on_both_sides_and_late_game(self):

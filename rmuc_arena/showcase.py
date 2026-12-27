@@ -3,7 +3,7 @@
 Both files sit next to a submission's manifest. They are display metadata only, so they are not part of the
 content-addressed version: the code alone decides a strategy's identity and Elo.
 """
-from .strategy_sources import bundled_examples
+from .strategy_sources import ASTRA_PATH, bundled_examples
 import json
 import math
 import re
@@ -243,7 +243,8 @@ def load_showcase(path):
 
 
 def is_bundled(path):
-    return Path(path).resolve().parent in (bundled_examples(), (ROOT / 'examples').resolve())
+    path = Path(path).resolve()
+    return path == ASTRA_PATH.resolve() or path.parent in (bundled_examples(), (ROOT / 'examples').resolve())
 
 
 def load_profile(path, bundled=None):

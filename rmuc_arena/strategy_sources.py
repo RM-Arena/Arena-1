@@ -4,7 +4,12 @@ from pathlib import Path
 from .paths import ROOT
 
 STRATEGY_REPOSITORY = 'https://github.com/RM-Arena/Arena-Strategies'
-SOL_MAX = 'gpt61_sol_max_2027'
+ASTRA_KEY = 'gpt63_astra_persistent'
+ASTRA_PATH = ROOT / 'examples' / '2027' / ASTRA_KEY
+DEFAULT_PAIRS = {
+    '2026': ('claude_opus55_xhigh_team', 'claude_opus55_xhigh_hold'),
+    '2027': (ASTRA_KEY, ASTRA_KEY),
+}
 
 
 def bundled_examples():
@@ -22,7 +27,7 @@ def bundled_manifests():
     """Regression fixtures may supplement the current example, never replace it."""
     examples = ROOT / 'examples'
     fixtures = bundled_examples()
-    paths = list(examples.glob('*/manifest.json'))
+    paths = [ASTRA_PATH / 'manifest.json']
     if fixtures != examples.resolve():
-        paths += [p for p in fixtures.glob('*/manifest.json') if p.parent.name != SOL_MAX]
+        paths += [p for p in fixtures.glob('*/manifest.json') if p.parent.name != ASTRA_KEY]
     return sorted(paths)

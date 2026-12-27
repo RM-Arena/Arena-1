@@ -17,10 +17,9 @@ export const MUSIC:Record<BgmCue,{url:string;loop:boolean;gain:number;override?:
   setup:{url:'/assets/audio/home.mp3',loop:true,gain:LEVEL},
   lobby:{...menu,loop:true,gain:LEVEL},
   hangar:{url:'/assets/audio/hangar.m4a',loop:true,gain:LEVEL},
-  // The pre-match screen is one screen: the walk-on intro with the side/chassis pick drawn over it,
-  // scored by the prep theme from the moment the lineup appears until the countdown.
-  pick:{url:theme('pick'),loop:true,gain:LEVEL,fallback:[themeMp3('pick')],override:custom('pick')},
-  self_check_free:{url:'/assets/audio/intro-free.m4a',loop:true,gain:LEVEL},
+  // Each lineup owns one complete performance, starting after the driver has chosen.
+  pick:{url:theme('pick'),loop:false,once:true,gain:LEVEL,fallback:[themeMp3('pick')],override:custom('pick')},
+  self_check_free:{url:'/assets/audio/intro-free.m4a',loop:false,once:true,gain:LEVEL},
   countdown:{url:'/assets/audio/countdown.m4a',loop:false,gain:LEVEL,fallback:['/assets/audio/countdown.mp3']},
   // From the moment the countdown shows "5" the match theme plays: its own recording once, and from
   // its end onwards the arena's long-standing sting on loop. The hand-off (`then`) is what keeps the
@@ -51,10 +50,7 @@ export function broadcastMusicCue(stage:AudioStage):BgmCue|null{
   if(stage.page!=='arena')return 'lobby';
   if(stage.modal)return 'setup';
   if(stage.prematch==='countdown')return 'match';
-  // The RM pre-match — walk-on intro plus the side/chassis pick drawn on top — is one cue, so the
-  // pick track starts the moment the lineup appears, not when the overlay happens to be up. Free
-  // battles keep their own walk-on track, but the pick overlay still switches to the prep music.
-  if(stage.picking)return 'pick';
+  if(stage.picking)return 'setup';
   if(stage.prematch)return stage.free?'self_check_free':'pick';
   if(stage.post)return stage.post;
   // A finished live match leaves its last frame (and the setup panel) on screen while the next one is
