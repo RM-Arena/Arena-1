@@ -139,8 +139,77 @@ class Context:
             and local_point(self.team, (e["x"], e["y"]))[0] < 9.7
             and distance(e, self.zone(self.team, "base")) < 8.5
         ]
+        self.assess()
+        target = obs["outposts"][self.enemy]
+        self.spin = 0.0
+        if not self.open and target.get("hp", 0) > 0:
+            track_spin(state.setdefault("sight", {}), self.enemy, target, self.time)
+            if not target.get("rotation_stopped"):
+                self.spin = state["sight"].get("spin", {}).get(self.enemy, 0.0)
         self.guard = self.base_relief()
         self.plan()
+
+    def assess(self):
+        """Keep a short memory of incursions. Never count an unseen gun as dead."""
+        book = self.state.setdefault("command", {})
+        now = self.time
+        # Referee HP is public even when the enemy is behind cover. Only the
+        # current visual feed is allowed to supply positions or firing targets.
+        reports = [
+            r
+            for r in self.obs.get("referee", {}).get("robots", ())
+            if r["team"] == self.enemy and r["role"] in ("infantry", "sentry")
+        ]
+        strength = sum(
+            min(1.0, r["hp"] / max(1, r["max_hp"])) for r in reports if r["alive"] and not r.get("red_card")
+        )
+        self.depleted = bool(reports) and strength <= 1.25
+        self.home_breach = self.enemy in self.active[self.base] or not self.controls(self.base)
+        self.retake = self.enemy in self.active[self.home]
+        self.counter = self.home_breach or self.retake
+        if self.counter:
+            book["crossed"] = now
+        for enemy in self.obs["enemies"]:
+            if not enemy["alive"] or enemy["role"] == "aerial":
+                continue
+            x, _ = local_point(self.team, (enemy["x"], enemy["y"]))
+            # A supplier at its own socket is not a raid. A heavy already
+            # through the gate counts as pressure, just like any other gun.
+            if x < 11.8:
+                self.counter = True
+            if x < 11.8 or x < 13.9 and enemy["role"] != "heavy":
+                book["crossed"] = now
+            if now < 6 and 28 - x > max(7, 3.45 * now) and enemy["role"] in ("infantry", "sentry"):
+                book["rush"] = True
+
+        self.contained = now - book.get("crossed", 0) >= 12 and (
+            self.controls(self.home) or self.team in self.active[self.home]
+        )
+        self.open = self.enemy_base_vulnerable()
+        self.finish = self.open and self.obs["bases"][self.enemy]["hp"] <= 1800
+        self.rush = book.get("rush", False) and now < 6
+        self.resist = (
+            book.get("rush", False)
+            and (now < 20 or now - book.get("crossed", 0) < 5)
+            and not self.finish
+            and not self.depleted
+        )
+        heavy = self.allies[1]
+        self.cannon = (
+            heavy.get("launcher") in ("fitted", "installed")
+            and heavy["alive"]
+            and (
+                3 in self.economy.get("completed_difficulties", ())
+                or now >= self.economy.get("launcher_unlock_s", 300) - 5
+            )
+        )
+        self.press = self.contained or self.depleted or self.finish or self.cannon
+        if self.press and not self.home_breach and not self.retake:
+            book["commit_until"] = now + 4.0
+        self.commit = (
+            (self.press or now < book.get("commit_until", 0)) and not self.home_breach and not self.retake
+        )
+        self.covered = any(on_outpost_card(r, self.enemy, self) for r in self.ready.values())
 
     def zone(self, team, kind):
         if kind == "supply":
@@ -208,7 +277,7 @@ class Context:
             or self.enemy in self.active[self.base]
             or not self.controls(self.base)
         )
-        if alarm or not healthy and not contacted:
+        if alarm or not healthy and not contacted and self.counter:
             memo["until"] = self.time + 8.0
         if self.time >= memo.get("until", -1.0) or (
             contacted and healthy and not alarm and not self.divers and not recent
@@ -1373,7 +1442,7 @@ def trajectory_solution(robot, target):
     reach = robot.get("muzzle_reach_m", 0.22)
     flight = math.hypot(point[0] - ox, point[1] - oy) / speed
     yaw, pitch = 0.0, 0.0
-    for iteration in range(2):
+    for iteration in range(1 if not any(target.get(k) for k in ("vx", "vy", "vz")) else 2):
         lead = flight + 0.025
         tx, ty = point[0] + target.get("vx", 0) * lead, point[1] + target.get("vy", 0) * lead
         tz = point[2] + target.get("vz", 0) * lead
@@ -1613,15 +1682,24 @@ def allocate_resources(robot, ctx):
     local = can_buy_here(robot, ctx)
     recovering = ctx.state.get("healing", {}).get(str(robot["slot"]))
     reserve = 0 if ctx.remaining < 50 or heavy and robot["hp"] < robot["max_hp"] * 0.55 else 60
+    if not heavy and ctx.counter and 20 < ctx.time < 65:
+        reserve = 120
     quiet = disengaged(robot, ctx.time)
     if not heavy and not robot.get("weak") and not robot.get("pending_ammo") and ctx.time >= 1.05:
         sentry = robot["role"] == "sentry"
         grants = int(ctx.time // 60) - robot.get("supply_grants_taken", 0) if sentry else 0
         low = 45 if local else 26
-        if stock < low and (not sentry or grants <= 0 or not recovering):
+        if sentry and 2.05 < ctx.time < 2.6 and not ctx.rush and local and stock == 300 and ctx.budget >= 350:
+            # Take the sustained-fire reserve while still inside the base release window.
+            amount = min(270, ctx.ammo_remaining // 10 * 10)
+            if amount:
+                fields["buy_ammo"] = {"amount": amount, "remote": False}
+                ctx.ammo_remaining -= amount
+                ctx.budget -= amount
+        elif stock < low and (not sentry or grants <= 0 or not recovering):
             if local:
                 allowance = ctx.budget - (0 if stock == 0 else reserve)
-                wanted = 100 if ctx.time < 3 else 80 if ctx.remaining > 65 else 50
+                wanted = 70 if ctx.time < 3 else 80 if ctx.remaining > 65 else 50
                 amount = min(wanted, ctx.ammo_remaining // 10 * 10, int(allowance // 10) * 10)
             else:
                 amount = (
@@ -1662,7 +1740,10 @@ def revive_fields(robot, ctx):
     ctx.state.get("raids", {}).pop(key, None)
     ctx.state.get("siege", {}).pop(key, None)
     if slot == 1:
-        ctx.state.pop("heavy_sortie", None)
+        for role in ("heavy_sortie", "battery", "stage", "refit", "service", "road_fire"):
+            ctx.state.pop(role, None)
+        if not ctx.state.get("production", {}).get("back"):
+            ctx.state.setdefault("production", {})["lost"] = True
     ctx.state.get("healing", {}).pop(key, None)
     ctx.memory.get("serial", {}).pop(key, None)
     ctx.memory.get("nav_stall", {}).pop(key, None)
@@ -1677,21 +1758,44 @@ def revive_fields(robot, ctx):
     need_home = ctx.team not in ctx.active[ctx.home]
     urgent = slot == 1 or slot == 7 and need_home or len(ctx.ready) < 2
     left = robot.get("respawn_required", 30) - robot.get("respawn_progress", 0)
-    reserve = 60 if urgent else 190
-    if ctx.remaining < 60:
+    reserve = (
+        (0 if slot == 7 else 125) if ctx.enemy_base_vulnerable() and slot in (3, 7) else 60 if urgent else 190
+    )
+    if (
+        17 < ctx.time < 62
+        and not ctx.contained
+        and not ctx.resist
+        and slot != 1
+        and not (slot == 7 and robot["ammo"] > 75)
+    ):
+        reserve = max(reserve, 120)
+    if 19 < ctx.time < 65 and ctx.counter:
+        reserve = max(reserve, 120)
+    if (
+        slot == 1
+        or ctx.remaining < 60
+        or (slot == 7 and robot["ammo"] > 80 and ctx.open and not ctx.counter and not ctx.resist)
+    ):
         reserve = 0
     buy = (
         ctx.budget >= cost + reserve
         and ctx.remaining > 6
         and left > 4
-        and (ctx.remaining < 60 or urgent or robot.get("instant_revives", 0) < 1)
+        and (
+            ctx.remaining < 60
+            or urgent
+            or slot == 7
+            and robot["ammo"] >= 75
+            and not ctx.resist
+            or robot.get("instant_revives", 0) < 1
+        )
     )
     if buy:
         ctx.budget -= cost
     return {"revive": buy}
 
 
-# Heavy defender and launcher fitting
+# Heavy transport, launcher fitting and siege
 
 
 def chassis_line(robot, ctx, goal, cap=1.85):
@@ -1740,14 +1844,8 @@ def anchor(robot, ctx):
         "completed_difficulties", ()
     )
     if robot.get("launcher") in ("installed", "fitted") and unlocked and not robot.get("weak"):
-        if (
-            robot["ammo"] < 2
-            and can_buy_here(robot, ctx)
-            and ctx.budget >= 50
-            and ctx.economy.get("purchased_42", 0) <= 95
-        ):
-            fields["buy_ammo"] = {"amount": 5, "remote": False}
-            ctx.budget -= 50
+        if robot["ammo"] < 16 and can_buy_here(robot, ctx):
+            fields.update(shells(robot, ctx, 30))
         if not recovering and not ctx.divers:
             # The base itself blocks the backstop's shot. Step onto the forward
             # edge of the same card using a route around the south side.
@@ -1875,6 +1973,23 @@ def tech_route(robot, ctx, memo):
     destination = world_point(ctx, via[i])
     f = chassis_line(robot, ctx, destination, cap=2.4)
     if i == 7 and x < 7.9:
+        # Lost momentum on the ridges. Back up to a flat run-up, then retry.
+        # The sliding window ignores the normal speed dips at each crest.
+        if memo.get("reversing"):
+            if x < 4.65 or ctx.time > memo["reversing"]:
+                memo.pop("reversing")
+                memo["leg_started"] = ctx.time
+                memo.pop("advance", None)
+            else:
+                return chassis_line(robot, ctx, world_point(ctx, (4.36, 13.8)), cap=3.5)
+        high, since = memo.get("advance", (x, ctx.time))
+        if x > high + 0.12:
+            high, since = x, ctx.time
+        memo["advance"] = (high, since)
+        if ctx.time - since > 1.55 and memo.get("retries", 0) < 2:
+            memo["retries"] = memo.get("retries", 0) + 1
+            memo["reversing"] = ctx.time + 3.2
+            return chassis_line(robot, ctx, world_point(ctx, (4.36, 13.8)), cap=3.5)
         f["move"] = (1.0 if ctx.team == "red" else -1.0, 0.0)
     return f
 
@@ -1946,13 +2061,84 @@ def come_home(robot, ctx, memo):
     return fields
 
 
+def service_route(x, y):
+    # Enter the return lane on the broad part of the highland and drop
+    # through the same opening used by the original assembly run.
+    path = []
+    if x > 9.3:
+        if y < 10:
+            if x > 12.6:
+                path.extend([(14.65, 5.32), (12.4, 5.72)] if y < 7.5 else [(14.36, 9.6), (11.95, 9.87)])
+            else:
+                path.append((11.96, 9.87))
+        if y <= 12.8:
+            path.append((12.0, 13.52))
+    if x > 7.6 and (y > 11.2 or x > 9.3):
+        path.extend([(8.18, 13.67), (8.16, 11.58), (8.05, 9.85)])
+    elif 4.1 < x < 7.6 and y >= 11.8:
+        if y > 12.85:
+            path.append((4.48, 13.83))
+        path.extend([(4.5, 12.12), (6.17, 12.15), (7.65, 11.73), (7.65, 10.28)])
+    elif x > 5.55 and y < 8.0:
+        path.extend([(4.18, 5.42), (3.94, 9.5)])
+    if x > 3.45:
+        path.extend([(3.96, 9.67), (2.9, 10.48)])
+    elif y < 9.25:
+        path.append((1.05, 9.85) if x < 2.5 else (3.83, 9.85))
+    path.append((1.45, 12.84))
+    return path
+
+
+def recover_payload(robot, ctx, memo):
+    """Revisit supply after losing the third unit. A knockout drops the gripped
+    unit, not those already stored. Retrace the road via its ramp, not the kerb."""
+    x, y = local_point(ctx.team, (robot["x"], robot["y"]))
+    if "reload" not in memo:
+        if not memo.pop("lost", False) or memo.get("retried") or ctx.time > 145:
+            return None
+        route = service_route(x, y)
+        memo.update(reload=route, deadline=ctx.time + 32, retried=True)
+    if ctx.time > memo["deadline"]:
+        memo.pop("reload", None)
+        return None
+    route = memo["reload"]
+    while len(route) > 1 and math.dist((x, y), route[0]) < 0.3:
+        route.pop(0)
+    if len(route) == 1 and not robot.get("weak") and robot["hp"] >= 0.68 * robot["max_hp"]:
+        memo.clear()
+        memo.update(load_until=ctx.time + 23, retried=True)
+        return None
+    return chassis_line(robot, ctx, world_point(ctx, route[0]), cap=2.4)
+
+
 def production(robot, ctx):
-    """Carry two units in the bays and a third in the gripper. Stop at
-    the last completed level if the base is breached, the next core cannot
-    be reached or the schedule no longer leaves time to return."""
+    """Fit at the adjacent workbench before pickup. Two bays plus the gripper
+    carry enough stock to unlock the 42 mm at level three without another trip."""
     memo = ctx.state.setdefault("production", {})
     if memo.get("back"):
         return None
+    if commissioned(robot, ctx) and ctx.obs["assemblies"][ctx.team]["stage"] not in ("moving", "inserting"):
+        memo["back"] = True
+        return None
+    if robot.get("weak") and robot["hp"] >= 0.9 * robot["max_hp"] and robot.get("shield", 0) <= 3.1:
+        memo["leg_started"] = ctx.time
+        memo["changed"] = ctx.time
+        return {"move": (0, 0), "brake": True}
+    retry = recover_payload(robot, ctx, memo)
+    if retry:
+        return retry
+    if robot.get("weak"):
+        memo["back"] = True
+        return None
+    if ctx.time < 16 and robot.get("launcher") not in ("fitted", "installed"):
+        bench = workbench_point(robot, ctx.arena)
+        if ctx.time < 1.75:
+            return pick(robot, ctx)
+        f = chassis_line(robot, ctx, bench)
+        f.update(heading=math.pi if ctx.team == "red" else 0)
+        if distance(robot, bench) < 0.22:
+            f.update(install_launcher=True, move=(0, 0), brake=True)
+        return f
     done = ctx.economy.get("completed_difficulties", [])
     core = ctx.obs["assemblies"][ctx.team]
     active = core["stage"] in ("moving", "inserting")
@@ -1970,17 +2156,23 @@ def production(robot, ctx):
                 memo.pop("skew", None)
             memo.update(core=core["difficulty"], best=progress, changed=ctx.time)
     stalled = active and ctx.time - memo.get("changed", ctx.time) > 9.0
-    abandon = ctx.time - memo.get("breach_since", ctx.time) > 4.0 or (ctx.divers and ctx.time < 24.0)
+    abandon = not done and not payload and ctx.time - memo.get("breach_since", ctx.time) > 4.0
     if (
-        ctx.time > 151.0
+        ctx.time > (218 if memo.get("retried") else 151)
         or 3 in done
-        or robot.get("weak")
         or stalled
         or abandon
-        or (ctx.time > 32.0 and not payload and not active)
+        or (ctx.time > memo.get("load_until", 45) and not payload and not active)
         or memo.get("returning")
     ):
         memo["returning"] = True
+        if (
+            (3 in done or ctx.time > 151 and done)
+            and robot.get("launcher") in ("fitted", "installed")
+            and not robot.get("weak")
+        ):
+            memo["back"] = True
+            return None
         if at_anchor(robot, ctx):
             memo["back"] = True
             return None
@@ -1988,8 +2180,42 @@ def production(robot, ctx):
         if active:
             fields["assembly_cancel"] = True
         return fields
-    if not done and not memo.get("payload") and payload < 3 and ctx.time < 32:
-        return pick(robot, ctx)
+    needed = 3 - len(done)
+    if (
+        (not done or memo.get("retried"))
+        and not memo.get("payload")
+        and payload < needed
+        and ctx.time < memo.get("load_until", 45)
+    ):
+        p = pick(robot, ctx)
+        if (
+            not ctx.counter
+            and ctx.time >= 30
+            and robot.get("launcher") == "fitted"
+            and ctx.budget >= 230
+            and can_buy_here(robot, ctx)
+        ):
+            p.update(shells(robot, ctx, 20, 210))
+        return p
+    # Loading is done at the protected supply station. Do not expose the
+    # third core to a live firing line. Bound the delay by the remaining
+    # drive and assembly time before level three opens.
+    if not memo.get("payload") and ctx.state["command"].get("rush") and ctx.time < 71:
+        # Remember a live firing lane briefly after losing the visual contact.
+        for foe in ctx.obs["enemies"]:
+            if not foe["alive"] or foe["role"] not in ("sentry", "infantry") or foe.get("tipped"):
+                continue
+            x, y = local_point(ctx.team, (foe["x"], foe["y"]))
+            if x < 15.0 and y > 5.0:
+                memo["danger"] = ctx.time
+                break
+        if (
+            ctx.time - memo.get("danger", -99) < 2
+            or ctx.time < 52
+            and not (ctx.depleted and not ctx.counter)
+            and (not ctx.contained or not ctx.covered or len(ctx.ready) < 2)
+        ):
+            return {"brake": True, "move": (0.0, 0.0)}
     memo["payload"] = True
     level = 1 if not done else 2 if 2 not in done else 3
     goal = assembly_work_point(robot, ctx.arena)
@@ -2028,7 +2254,7 @@ def production(robot, ctx):
         return order
     if not payload:
         memo["returning"] = True
-        return None
+        return come_home(robot, ctx, memo)
     order = tech_route(robot, ctx, memo)
     if order:
         return order
@@ -2054,13 +2280,14 @@ def refit(robot, ctx):
         ctx.controls(ctx.base)
         and not ctx.divers
         and ctx.enemy not in ctx.active[ctx.base]
-        and (ctx.controls(ctx.home) or ctx.time > 188.0)
+        and (ctx.controls(ctx.home) or ctx.depleted or ctx.time > 145.0)
         and ctx.time - robot.get("last_damage_time", -99) > 8.0
     )
-    first_window = 150.0 if 3 in ctx.economy.get("completed_difficulties", ()) else 185.0
+    first_window = 45.0
     if (
         not memo.get("phase")
-        and first_window < ctx.time < 332.0
+        and first_window < ctx.time
+        and ctx.remaining > 14.0
         and ctx.time >= memo.get("retry", 0)
         and healthy
         and safe
@@ -2068,7 +2295,7 @@ def refit(robot, ctx):
         if (
             launcher in ("locked", "unlocked")
             and at_anchor(robot, ctx)
-            and (ctx.controls(ctx.front) or ctx.time > 188.0)
+            and (ctx.open or ctx.contained or ctx.time > 145.0)
         ):
             memo.update(phase="out", since=ctx.time)
     if not memo.get("phase"):
@@ -2148,7 +2375,7 @@ def heavy_sortie(robot, ctx):
         ):
             ctx.budget -= 50
             return {"buy_ammo": {"amount": 5, "remote": False}, "brake": True}
-        lane = 9.25 if central and min(central)[1] > 7.5 else 5.65
+        lane = 9.25 if y > 8.6 or central and min(central)[1] > 7.5 else 5.65
         memo.update(phase="out", lane=lane, departed=now, contact=now)
         ctx.state.pop("guard_cover", None)
     if pressure:
@@ -2160,6 +2387,7 @@ def heavy_sortie(robot, ctx):
         or ctx.remaining < 4
         or now - memo["contact"] > 3.0
         or now - memo["departed"] > 24.0
+        and not ctx.open
     ):
         memo.update(phase="return")
     if memo["phase"] == "return" and at_anchor(robot, ctx):
@@ -2179,44 +2407,368 @@ def heavy_sortie(robot, ctx):
     shot = None
     # The 42 mm round reaches the exposed upper base plate from this line.
     # Settle after braking, then align to the real muzzle rather than the hull.
-    if (
-        not returning
-        and x > 7.6
-        and ctx.enemy_base_vulnerable()
-        and math.hypot(robot["vx"], robot["vy"]) < 0.16
-    ):
-        target = dict(ctx.obs["bases"][ctx.enemy], kind="base")
-        solution = trajectory_solution(robot, target)
-        if solution and clear_shot(robot, target, ctx):
-            aim, pitch = solution
-            a, p = barrel_angles(robot)
-            fire = (
-                can_fire(robot) or (robot["launcher"] == "fitted" and robot["ammo"] > 0)
-            ) and not robot.get("launcher_interlock")
-            yaw_error = abs(wrap(aim - a))
-            # A third carried unit can mask one side of the turret. Turn
-            # the hull to approach the target from the unmasked sector.
-            if robot.get("launcher_interlock") and yaw_error > 0.15 and "bearing" not in memo:
-                relative = wrap(robot["aim"] - robot["heading"])
-                memo["bearing"] = wrap(aim - math.copysign(1.7, relative))
-            shot = {
-                "aim": aim,
-                "pitch": pitch,
-                "fire": fire and yaw_error < 0.006 and abs(pitch - p) < 0.006,
-            }
+    if not returning and x > 7.6 and math.hypot(robot["vx"], robot["vy"]) < 0.16:
+        shot = artillery(robot, ctx, memo)
     if not returning and "bearing" in memo:
         fields["heading"] = memo["bearing"]
     fields.update(shot or weapon(robot, ctx, reach=11.0))
     return fields
 
 
-def defend_base(robot, ctx):
+def commissioned(robot, ctx):
+    """The workbench enables aiming. Shooting also requires the referee's release."""
+    return robot.get("launcher") in ("fitted", "installed") and (
+        3 in ctx.economy.get("completed_difficulties", ())
+        or ctx.time >= ctx.economy.get("launcher_unlock_s", 300.0)
+    )
+
+
+def shells(robot, ctx, count, reserve=0):
+    """Reserve 42 mm purchases in the same purse used for infantry and paid returns."""
+    local = can_buy_here(robot, ctx)
+    if robot.get("pending_ammo") or robot.get("weak") or not local and not disengaged(robot, ctx.time):
+        return {}
+    batch, price = (1, 10) if local else (10, 150)
+    allowance = min(count - robot["ammo"], 100 - ctx.economy.get("purchased_42", 0))
+    packs = min(allowance // batch, int((ctx.budget - reserve) // price))
+    if packs <= 0:
+        return {}
+    ctx.budget -= packs * price
+    return {"buy_ammo": {"amount": batch * packs, "remote": not local}}
+
+
+def breach_shot(robot, ctx):
+    """Break full protection by destroying the enemy outpost. The rotor
+    can still be turning if the aircraft were downed or the pilot took over."""
+    if (
+        ctx.open
+        or not ctx.controls(ctx.front, ctx.enemy, full=True)
+        or not robot["ammo"]
+        or robot.get("weak")
+    ):
+        return None
+    post = ctx.obs["outposts"][ctx.enemy]
+    if (
+        post["hp"] <= 0
+        or post.get("owner", ctx.enemy) != ctx.enemy
+        or (not post.get("rotation_stopped") and (not ctx.spin or ctx.time < 12))
+    ):
+        return None
+    if not robot.get("grounded", True) or math.hypot(robot["vx"], robot["vy"]) > 0.25:
+        return None
+    heavy = robot["role"] == "heavy"
+    if heavy and not commissioned(robot, ctx):
+        return None
+    target = dict(post, kind="outpost")
+    if ctx.spin:
+        # Predict the plate normal at impact. All three modules have different heights.
+        dx, dy = robot["x"] - post["x"], robot["y"] - post["y"]
+        gap = math.hypot(dx, dy)
+        flight = max(0.0, gap - 0.2965 - robot.get("muzzle_reach_m", 0.22)) / muzzle_speed(robot)
+        advance = ctx.spin * (flight * (1 + 0.006 * gap) + 0.025)
+        c, s = math.cos(advance), math.sin(advance)
+        best = 0.69 * gap
+        found = None
+        for plate in post.get("armor_plates", ()):
+            nx, ny, _ = plate["normal"]
+            x, y = c * nx - s * ny, s * nx + c * ny
+            if x * dx + y * dy > best:
+                best = x * dx + y * dy
+                radius = math.dist(plate["center"][:2], (post["x"], post["y"]))
+                found = dict(x=post["x"] + radius * x, y=post["y"] + radius * y, aim_z=plate["center"][2])
+        if not found:
+            return None
+        target = found
+    x, y, _ = _aim_target(robot, target)
+    gap = math.hypot(x - robot["x"], y - robot["y"])
+    if gap < 1.25 or gap > 15.25 or not clear_shot(robot, target, ctx):
+        return None
+    solution = trajectory_solution(robot, target)
+    if solution is None:
+        return None
+    aim, up = solution
+    yaw, pitch = barrel_angles(robot)
+    limit = min(0.016, 0.045 / gap)
+    if ctx.spin:
+        limit += min(0.02, 0.08 * abs(ctx.spin) * 0.2965 / gap)
+    aligned = abs(wrap(aim - yaw)) < limit and abs(up - pitch) < limit
+    ready = can_fire(robot)
+    if not heavy:
+        ready = ready and (
+            robot.get("posture_enhanced")
+            and robot.get("posture") == "attack"
+            or robot["heat"] + 20 <= robot["max_heat"]
+        )
+    return {
+        "aim": wrap(aim),
+        "pitch": up,
+        "fire": aligned
+        and (ready or heavy and robot.get("launcher") == "fitted")
+        and not robot.get("launcher_interlock", False),
+    }
+
+
+def artillery(robot, ctx, memo):
+    """Track the live plate, including the upper target on a closed shell."""
+    if not ctx.open:
+        return breach_shot(robot, ctx)
+    if not commissioned(robot, ctx) or not robot["ammo"]:
+        return None
+    base = dict(ctx.obs["bases"][ctx.enemy], kind="base")
+    if not clear_shot(robot, base, ctx, base_plate=True):
+        return None
+    solution = trajectory_solution(robot, base)
+    if solution is None:
+        return None
+    aim, pitch = solution
+    a, p = barrel_angles(robot)
+    yaw_error = abs(wrap(aim - a))
+    if robot.get("launcher_interlock") and yaw_error > 0.15 and "bearing" not in memo:
+        # Bring the gun past the shoulder of the loaded arm, without overriding the interlock.
+        memo["bearing"] = wrap(aim - math.copysign(1.7, wrap(robot["aim"] - robot["heading"])))
+    aligned = yaw_error < 0.006 and abs(pitch - p) < 0.006 and math.hypot(robot["vx"], robot["vy"]) < 0.16
+    ready = can_fire(robot) or (robot["launcher"] == "fitted" and not robot.get("overheated"))
+    shot = {
+        "aim": wrap(aim),
+        "pitch": pitch,
+        "fire": aligned and ready and not robot.get("launcher_interlock"),
+    }
+    if "bearing" in memo:
+        shot["heading"] = memo["bearing"]
+    return shot
+
+
+def battery(robot, ctx):
+    """The 2712 can cover the base over the central deck. If the gate closes,
+    help occupy the far card instead of waiting in the spawn area for a target."""
+    memo = ctx.state.setdefault("battery", {})
+    x, y = local_point(ctx.team, (robot["x"], robot["y"]))
+    now = ctx.time
+    if not memo:
+        memo.update(
+            phase="socket" if ctx.team + "_assembly" in robot.get("last_raw_zones", ()) else "clear",
+            since=now,
+        )
+    if memo["phase"] == "socket":
+        # Infantry hits cannot stand in for evidence that this gun has a shot.
+        if robot["damage"] > memo.get("damage", robot["damage"]):
+            memo["since"] = now
+        memo["damage"] = robot["damage"]
+        if ctx.open:
+            memo.pop("closed", None)
+        else:
+            memo.setdefault("closed", now)
+        if now - memo["since"] < 6 and now - memo.get("closed", now) < (
+            5.8 if ctx.obs["outposts"][ctx.enemy]["hp"] > 0 else 2.8
+        ):
+            fields = chassis_line(robot, ctx, world_point(ctx, (13.50, 6.98)))
+            if robot["ammo"] < 11:
+                fields.update(shells(robot, ctx, robot["ammo"] + 20))
+            shot = artillery(robot, ctx, memo)
+            if shot:
+                fields.update(shot)
+            return fields
+        memo.update(phase="clear", since=now)
+        memo.pop("bearing", None)
+    if memo["phase"] == "clear":
+        if x > 12.78 and y > 6.5 and now - memo["since"] < 3.5:
+            return chassis_line(robot, ctx, world_point(ctx, (12.4, 6.1)))
+        memo.update(phase="fire", since=now)
+    if not ctx.open or not commissioned(robot, ctx):
+        memo.setdefault("closed", now)
+    else:
+        memo.pop("closed", None)
+    if robot["damage"] > memo.get("damage", robot["damage"]):
+        memo.pop("obstructed", None)
+    memo["damage"] = robot["damage"]
+    phase = memo["phase"]
+    if phase == "fire" and (
+        now - memo.get("closed", now) > 3.8 or now - memo.get("obstructed", now) > 3.3 or x > 14.6
+    ):
+        memo.update(phase="advance", since=now)
+        memo.pop("bearing", None)
+        memo.pop("obstructed", None)
+    if memo["phase"] == "advance" and x > 15.85:
+        memo.update(phase="hold", since=now)
+    if now - memo["since"] > 7.5 and memo["phase"] == "advance":
+        memo.update(phase="fire", since=now)
+        memo.pop("closed", None)
+    if memo["phase"] == "advance":
+        goal = (14.8, 5.35) if x < 14.35 else (16.4, 5.88)
+    elif memo["phase"] == "hold":
+        goal = (17.12, 6.62)
+        if not ctx.open and ctx.obs["zones"].get(ctx.enemy + "_central", {}).get("owner") == ctx.enemy:
+            goal = (16.79, 4.27)
+        if now - memo.get("obstructed", now) > 2.6:
+            memo["alternate"] = not memo.get("alternate")
+            memo.pop("obstructed", None)
+            memo.pop("bearing", None)
+        if memo.get("alternate") and ctx.open:
+            goal = (17.27, 7.95)
+    else:
+        goal = (11.45, 5.86)
+    fields = chassis_line(robot, ctx, world_point(ctx, goal), cap=2.2)
+    if robot["ammo"] < 11:
+        fields.update(shells(robot, ctx, robot["ammo"] + 20))
+    fields.update(allocate_resources(robot, ctx))
+    if not commissioned(robot, ctx) or not robot["ammo"]:
+        return fields
+    if ctx.open or ctx.obs["outposts"][ctx.enemy]["hp"] > 0:
+        shot = artillery(robot, ctx, memo)
+        if math.dist((x, y), goal) < 0.32 and (
+            shot is None
+            or robot.get("launcher_interlock")
+            or can_fire(robot)
+            or robot["launcher"] == "fitted"
+        ):
+            memo.setdefault("obstructed", now)
+        if shot:
+            fields.update(shot)
+            return fields
+    # Reserve the salvo for the base. A shot at a defender is justified to
+    # remove a card holder or stop immediate damage, not a distant chase.
+    if not ctx.open and ctx.enemy in ctx.active[ctx.front]:
+        fields.update(weapon(robot, ctx, reach=6.0))
+    elif not ctx.open and ctx.time - robot.get("last_damage_time", -99) < 1.3:
+        fields.update(weapon(robot, ctx, reach=3.5))
+    return fields
+
+
+def stage_gun(robot, ctx):
+    """An incomplete assembly need not strand the heavy until the timer expires.
+    Cross the road when the gate is safe, occupy the far card if it is vacant,
+    and arrive with a salvo instead of departing only at the unlock signal."""
+    if robot.get("launcher") not in ("fitted", "installed") or robot.get("weak"):
+        ctx.state.pop("stage", None)
+        return None
+    route = ctx.state.get("stage")
+    x, y = local_point(ctx.team, (robot["x"], robot["y"]))
+    if not route:
+        if commissioned(robot, ctx) or not ctx.state.get("production", {}).get("back"):
+            return None
+        if ctx.home_breach or ctx.counter or not (ctx.contained or ctx.depleted or ctx.open):
+            return None
+        if not at_anchor(robot, ctx) or robot["hp"] < 0.58 * robot["max_hp"]:
+            return None
+        route = ctx.state["stage"] = {"since": ctx.time, "start": x < 2.4}
+    if ctx.time - route["since"] > 44 or route.get("returning"):
+        ctx.state.pop("stage", None)
+        return None
+    if route.get("start") and y < 9.6:
+        order = chassis_line(robot, ctx, world_point(ctx, (1.25, 10.1)))
+    else:
+        route["start"] = False
+        order = tech_route(robot, ctx, route) or chassis_line(robot, ctx, world_point(ctx, (11.45, 5.86)))
+    if can_buy_here(robot, ctx):
+        order.update(shells(robot, ctx, 25, 60))
+    return order
+
+
+def field_service(robot, ctx):
+    """A weak heavy cannot fit, capture or fire. Retrace the ramps into the
+    supply zone; do not wait for an escort on the shielded side of the base."""
+    x, y = local_point(ctx.team, (robot["x"], robot["y"]))
+    weak = robot.get("weak")
+    dock = ctx.team + "_supply" in robot.get("last_raw_zones", ())
+    repairing = ctx.state.get("service")
+    if not repairing:
+        if weak and robot["hp"] >= 0.9 * robot["max_hp"] and robot.get("shield", 0) <= 3.1:
+            return {"brake": True, "move": (0, 0), "fire": False}
+        if not weak and (
+            x > 5.6 or robot["hp"] >= 0.63 * robot["max_hp"] or ctx.home_breach and robot["ammo"]
+        ):
+            return None
+        path = service_route(x, y)
+        repairing = ctx.state["service"] = {"path": path, "last": ctx.time}
+        for key in ("heavy_sortie", "stage", "guard_cover", "guard_recover", "battery"):
+            ctx.state.pop(key, None)
+    if dock and not weak and robot["hp"] >= 0.84 * robot["max_hp"]:
+        ctx.state.pop("service", None)
+        return None
+    path = repairing["path"]
+    while len(path) > 1 and math.dist((x, y), path[0]) < 0.3:
+        path.pop(0)
+        repairing["last"] = ctx.time
+    if ctx.time - repairing["last"] > 6 and not dock:
+        fields = go_to(robot, world_point(ctx, path[0]), ctx, 0.2)
+        if ctx.time - repairing["last"] > 10:
+            ctx.state.pop("service", None)
+    else:
+        fields = chassis_line(robot, ctx, world_point(ctx, path[0]), cap=2.4)
+    if dock and not weak and commissioned(robot, ctx):
+        fields.update(shells(robot, ctx, 32))
+    return fields
+
+
+def fire_from_transit(robot, ctx):
+    """An unlocked 42 mm can already have a clear arc above the road.
+    Do not insist on touching the friendly base before taking that shot."""
+    if (
+        not commissioned(robot, ctx)
+        or robot.get("weak")
+        or robot.get("tipped")
+        or not robot.get("grounded", True)
+    ):
+        return None
+    x, y = local_point(ctx.team, (robot["x"], robot["y"]))
+    if not 7.55 < x < 23 or ctx.home_breach and x < 10:
+        return None
+    # The central battery and the short sortie manage their own firing positions.
+    if 9.6 < x < 19.6 and 3.4 < y < 10.7 or ctx.state.get("heavy_sortie", {}).get("phase") == "return":
+        return None
+    memo = ctx.state.setdefault("road_fire", {})
+    if ctx.time < memo.get("move_until", 0):
+        return None
+    if robot["damage"] > memo.get("last_damage", 0) or ctx.time - memo.get("last", -5) > 1.0:
+        memo.update(last_damage=robot["damage"], since=ctx.time)
+    memo["last"] = ctx.time
+    shot = artillery(robot, ctx, memo)
+    if shot is None:
+        memo.pop("last", None)
+        return None
+    if ctx.time - memo["since"] > 4.0:
+        memo.update(move_until=ctx.time + 3.0)
+        memo.pop("bearing", None)
+        return None
+    return {**shot, "brake": True, "move": (0.0, 0.0), "power": 180}
+
+
+def heavy_orders(robot, ctx):
     do = production(robot, ctx)
     if do is not None:
+        if robot.get("launcher") == "fitted":
+            # Park the muzzle behind the work envelope until the gripper releases the core.
+            do.update(aim=wrap(do.get("heading", robot["heading"]) + math.pi), pitch=0.0)
+            if ctx.time > 80 and robot["ammo"] < 24:
+                do.update(shells(robot, ctx, 30, 70 if ctx.time < 115 else 0))
         return do
+    shot = fire_from_transit(robot, ctx)
+    if shot is not None:
+        return shot
+    maintenance = field_service(robot, ctx)
+    if maintenance is not None:
+        return maintenance
+    x, y = local_point(ctx.team, (robot["x"], robot["y"]))
+    if (
+        robot.get("launcher") in ("fitted", "installed")
+        and 9.6 < x < 19.6
+        and 3.4 < y < 10.7
+        and not robot.get("weak")
+    ):
+        ctx.state.pop("stage", None)
+        return battery(robot, ctx)
+    ctx.state.pop("battery", None)
     task = refit(robot, ctx)
     if task is not None:
         return task
+    if commissioned(robot, ctx) and y > 9.2 and x < 4.35 and not ctx.home_breach:
+        fields = chassis_line(robot, ctx, world_point(ctx, (2.8, 10.67) if y > 11.1 else (4.05, 8.98)))
+        if can_buy_here(robot, ctx):
+            fields.update(shells(robot, ctx, 32))
+        return fields
+    staging = stage_gun(robot, ctx)
+    if staging is not None:
+        return staging
     attack = heavy_sortie(robot, ctx)
     if attack is not None:
         return attack
@@ -2369,11 +2921,11 @@ def aerial_target(ctx, memory):
         if ctx.hold_lead and own["hp"] > 0 and own.get("owner", ctx.team) != ctx.team
         else ctx.hostile_outpost()
     )
+    if ctx.open:
+        return dict(obs["bases"][ctx.enemy], kind="base", spin=0.0)
     if outpost:
         track_spin(memory, outpost["site"], outpost, ctx.time)
         return dict(outpost, spin=memory.get("spin", {}).get(outpost["site"], 0.0))
-    if ctx.enemy_base_vulnerable():
-        return dict(obs["bases"][ctx.enemy], kind="base", spin=0.0)
     return None
 
 
@@ -2573,9 +3125,9 @@ def raid_motion(robot, ctx):
 
 
 def base_fire(robot, ctx):
-    """Use a visible 2027 base plate, behind nearby defenders in priority."""
+    """Prefer the vulnerable plate. Leave bodyguard duty to the two 305s."""
     if (
-        robot["slot"] not in (3, 4)
+        robot["slot"] not in (3, 4, 7)
         or not robot["alive"]
         or robot.get("weak")
         or robot.get("tipped")
@@ -2585,17 +3137,22 @@ def base_fire(robot, ctx):
         return None
     base = ctx.obs["bases"][ctx.enemy]
     radius = distance(robot, (base["x"], base["y"]))
-    if not 1.12 < radius < 10.1 or math.hypot(robot["vx"], robot["vy"]) > 0.40:
+    if not 1.12 < radius < 15.65 or math.hypot(robot["vx"], robot["vy"]) > 0.40:
         return None
-    if robot["ammo"] <= (0 if ctx.remaining < 22 or base["hp"] <= 150 else 10):
+    if robot["ammo"] <= 0:
         return None
-    if radius >= 5.9:
-        # Keep a combat reserve for defending the outpost before taking
-        # ranged shots across the plateau. Spend it only in the closing seconds.
-        if ctx.remaining >= 22 and (robot["ammo"] <= 36 or robot["heat"] + 75 > robot["max_heat"]):
-            return None
-    for _, enemy in priorities(robot, ctx, 10.0):
-        if clear_shot(robot, enemy, ctx) and firing_solution(robot, enemy):
+    covering = ctx.resist and (robot["slot"] != 7 or ctx.time < 12)
+    if covering or (robot["slot"] in (3, 4) and ctx.counter and not ctx.finish):
+        return None
+    if robot["slot"] == 3 and base["hp"] > 900:
+        if any(
+            k["alive"]
+            and k["role"] in ("infantry", "sentry")
+            and not k.get("invulnerable")
+            and distance(robot, (k["x"], k["y"])) < 5.8
+            and clear_shot(robot, k, ctx)
+            for k in ctx.obs["enemies"]
+        ):
             return None
     memo = ctx.state.setdefault("siege", {}).setdefault(str(robot["slot"]), {})
     if ctx.time < memo.get("blocked_until", 0):
@@ -2631,7 +3188,8 @@ def base_fire(robot, ctx):
     aim, up = solution
     limit = min(0.021, 0.036 / max(gap, 0.1))
     aligned = abs(wrap(aim - yaw)) < limit and abs(up - pitch) < limit
-    fire = aligned and can_fire(robot) and robot["heat"] + 20 <= robot["max_heat"]
+    unlimited = robot.get("posture") == "attack" and robot.get("posture_enhanced")
+    fire = aligned and can_fire(robot) and (unlimited or robot["heat"] + 20 <= robot["max_heat"])
     if fire:
         memo["check"] = ctx.time
         last_hit = max(base.get("armor_hit_times") or [-100.0])
@@ -2642,6 +3200,42 @@ def base_fire(robot, ctx):
             memo.update(blocked_until=ctx.time + 1.45, shot=-100.0)
             return None
     return {"aim": wrap(aim), "pitch": up, "fire": fire}
+
+
+def siege_station(robot, ctx):
+    """Keep a rifle on the exclusive card and the sentry on the separate
+    outpost card. Both can see the base, but a defender cannot eject both."""
+    if ctx.resist:
+        return None
+    slot = robot["slot"]
+    x, y = local_point(ctx.team, (robot["x"], robot["y"]))
+    if ctx.time <= 5 or not (9.85 < x < 21 and 3 < y < 10.9):
+        return None
+    central = ctx.obs["zones"].get(ctx.enemy + "_central", {})
+    if slot == 3 and x > 14.4 and central.get("owner") == ctx.enemy:
+        sentry = ctx.ready.get(7)
+        if not sentry or not on_outpost_card(sentry, ctx.enemy, ctx):
+            return go_to(robot, outpost_card_spot(ctx, ctx.enemy), ctx, 0.12)
+    if (
+        slot == 4
+        and not ctx.counter
+        and ctx.time > 15
+        and (ctx.commit or x > 13.1 or not ctx.covered or ctx.cannon)
+    ):
+        if x < 13.3:
+            return go_to(robot, world_point(ctx, (13.85, 9.45)), ctx, 0.18)
+        return go_to(robot, world_point(ctx, (17.22, 8.85)), ctx, 0.12)
+    if slot == 7 and ctx.press and x > 13.9 and not ctx.open and not ctx.covered:
+        return go_to(robot, outpost_card_spot(ctx, ctx.enemy), ctx, 0.15)
+    if not ctx.open or not robot["ammo"]:
+        return None
+    if slot == 4 and ctx.assignments[slot] == "home":
+        return go_to(robot, world_point(ctx, (10.85, 9.28)), ctx, 0.1)
+    if slot == 7:
+        return go_to(robot, world_point(ctx, (16.68, 4.21)), ctx, 0.18)
+    if slot == 3 and x > 14.4:
+        return go_to(robot, world_point(ctx, (17.25, 7.5)), ctx, 0.18)
+    return None
 
 
 def join_formation(robot, ctx):
@@ -2662,6 +3256,10 @@ def join_formation(robot, ctx):
     entry = highland_entry(robot, ctx)
     if entry is not None:
         return entry
+    station = siege_station(robot, ctx)
+    if station is not None:
+        ctx.state.get("raids", {}).pop(key, None)
+        return station
     if slot == 4 and duty == "home":
         forward = wing_goal(robot, ctx)
         if forward is not None:
@@ -2782,7 +3380,16 @@ def posture(robot, ctx, fields):
     attacking, defending, _ = robot.get("posture_enhanced_time", (0.0, 0.0, 0.0))
     health = robot["hp"] / robot["max_hp"]
     busy = math.hypot(*fields.get("move", (0, 0))) > 0.08
-    if threaten and defending < 14.8 and (recently_hit or engaged):
+    if (
+        not ctx.resist
+        and ctx.enemy_base_vulnerable()
+        and distance(robot, ctx.zone(ctx.enemy, "base")) < 15.6
+        and robot["ammo"] > 0
+        and not busy
+        and engaged
+    ):
+        fields.update(posture="attack", posture_enhanced=attacking < 14.6)
+    elif threaten and defending < 14.8 and (recently_hit or engaged):
         fields.update(posture="defense", posture_enhanced=True)
     elif engaged and close and attacking < 14.8 and health > 0.45:
         fields.update(posture="attack", posture_enhanced=True)
@@ -2990,9 +3597,16 @@ def rune_job(robot, ctx):
 
 
 def fighter(robot, ctx):
-    move = resupply(robot, ctx)
+    keep_firing = (
+        not ctx.resist
+        and ctx.open
+        and distance(robot, ctx.zone(ctx.enemy, "base")) < 15.6
+        and robot["ammo"] > 4
+        and not robot.get("weak")
+    )
+    move = None if keep_firing else resupply(robot, ctx)
     if move is None:
-        opportunity = rune_job(robot, ctx)
+        opportunity = None if ctx.open and (ctx.finish or ctx.time < 150) else rune_job(robot, ctx)
         if opportunity is not None:
             return {**allocate_resources(robot, ctx), **opportunity}
         move = join_formation(robot, ctx)
@@ -3000,7 +3614,11 @@ def fighter(robot, ctx):
     if ctx.obs["tick"] == 0 and robot["role"] == "infantry":
         fields["profile"] = {"chassis": "hp", "weapon": "burst"}
     fields.update(move)
-    attack = base_fire(robot, ctx) if robot["slot"] in (3, 4) else None
+    attack = None
+    if ctx.open:
+        attack = base_fire(robot, ctx)
+    elif not ctx.resist and (robot["slot"] != 4 or not ctx.counter):
+        attack = breach_shot(robot, ctx)
     fields.update(attack if attack is not None else weapon(robot, ctx, reach=10.0))
     if robot["role"] == "sentry":
         posture(robot, ctx, fields)
@@ -3028,7 +3646,7 @@ def decide(robot, ctx):
     if robot.get("tipped"):
         return {"brake": True, "move": (0.0, 0.0), "fire": False}
     if robot["role"] == "heavy":
-        fields = defend_base(robot, ctx)
+        fields = heavy_orders(robot, ctx)
         fields.setdefault("aim", search_bearing(robot, ctx))
         return fields
     return fighter(robot, ctx)

@@ -414,8 +414,248 @@ class AstraTests(unittest.TestCase):
             ctx.time += 0.1
             self.assertNotIn("jump", self.team.launch_corridor(r, ctx))
 
+    def test_referee_strength_and_invasion_history_change_the_attack(self):
+        for side in ("red", "blue"):
+            enemy = self.team.other(side)
+            o = self.obs(side, 29)
+            o["positions"][side + "_outpost"]["active"] = [side]
+            o["positions"][enemy + "_outpost"].update(controller=side, control="temporary", active=[side])
+            memory = {}
+            x, y = self.team.local_point(side, (10, 7.5))
+            o["enemies"] = [dict(id=enemy + "-7", role="sentry", x=x, y=y, vx=0, vy=0, hp=400, alive=True)]
+            self.assertFalse(self.team.Context(o, memory).commit)
+            o.update(time=31, enemies=[])
+            fog = self.team.Context(o, memory)
+            self.assertFalse(fog.depleted)
+            self.assertFalse(fog.commit)
+            # No incursion on either card for 12 seconds.
+            o.update(time=42)
+            press = self.team.Context(o, memory)
+            self.assertTrue(press.contained and press.commit)
+            rifle = press.allies[4]
+            x, y = self.team.world_point(press, (10.85, 9.28))
+            rifle.update(x=x, y=y, ammo=60)
+            with patch.object(self.team, "go_to", return_value={}) as goto:
+                self.team.siege_station(rifle, press)
+                self.assertGreater(self.team.local_point(side, goto.call_args.args[1])[0], 13)
+            # An active base incursion overrides the recent commitment immediately.
+            o["positions"][side + "_base"]["active"] = [enemy]
+            self.assertFalse(self.team.Context(o, memory).commit)
+            o["positions"][side + "_base"]["active"] = [side]
+            for report in o["referee"]["robots"]:
+                if report["team"] == enemy and report["role"] == "infantry":
+                    report.update(alive=False, hp=0)
+            early = self.team.Context(o, memory)
+            self.assertTrue(early.depleted and early.commit)
+
+    def test_preloaded_42mm_waits_for_permission_and_respects_the_shield(self):
+        for side in ("red", "blue"):
+            o = self.obs(side, 125)
+            enemy = self.team.other(side)
+            front = o["positions"][enemy + "_outpost"]
+            front.update(controller=side, control="temporary")
+            ctx = self.team.Context(o, {})
+            h = ctx.allies[1]
+            h.update(launcher="fitted", ammo=28, hp=600, max_hp=600)
+            h["x"], h["y"] = self.team.world_point(ctx, (11.45, 5.86))
+            self.assertIsNone(self.team.artillery(h, ctx, {}))
+            o["teams"][side]["completed_difficulties"] = [1, 2, 3]
+            self.assertIsNotNone(self.team.artillery(h, self.team.Context(o, {}), {}))
+            h["launcher_interlock"] = True
+            self.assertFalse(self.team.artillery(h, self.team.Context(o, {}), {})["fire"])
+            front.update(controller=enemy, control="full")
+            self.assertIsNone(self.team.artillery(h, self.team.Context(o, {}), {}))
+
+    def test_heavy_carries_on_work_when_a_teammate_can_answer_a_raid(self):
+        o = self.obs(time=92)
+        o["teams"]["red"]["completed_difficulties"] = [1, 2]
+        h = next(r for r in o["robots"] if r["slot"] == 1)
+        h.update(x=13.55, y=7.04, carried_units=1, launcher="fitted")
+        for r in o["robots"]:
+            if r["slot"] in (3, 4, 7):
+                r["ammo"] = 90
+        o["positions"]["red_base"]["active"] = ["red", "blue"]
+        memory = {"production": {"breach_since": 82.0, "waypoint": 12, "payload": True}}
+        ctx = self.team.Context(o, memory)
+        self.assertIsNotNone(ctx.guard)
+        order = self.team.production(h, ctx)
+        self.assertFalse(order.get("assembly_cancel"))
+        self.assertFalse(memory["production"].get("returning"))
+        self.assertNotIn("assembly", order)
+        o.update(time=120.1, tick=2402)
+        self.assertEqual(self.team.production(h, self.team.Context(o, memory))["assembly"], 3)
+
+    def test_sentry_burst_checks_remaining_quota_and_human_seats(self):
+        o = self.obs(time=2.1)
+        o["teams"]["red"].update(resources=600, purchased_17=990)
+        ctx = self.team.Context(o, {})
+        sentry = ctx.allies[7]
+        sentry.update(ammo=300, last_raw_zones=["red_base"])
+        buy = self.team.allocate_resources(sentry, ctx).get("buy_ammo", {})
+        self.assertLessEqual(buy.get("amount", 0), 10)
+        self.assertGreaterEqual(ctx.ammo_remaining, 0)
+        o["controlled_ids"] = ["3", "7"]
+        commands, state = self.team.act(o, None)
+        self.assertEqual(set(commands), {"3", "7"})
+        self.assertLess(len(json.dumps(state, allow_nan=False)), 256 * 1024)
+
+    def test_road_reverses_after_a_stall_and_resets_on_progress(self):
+        for side in ("red", "blue"):
+            obs = self.obs(side, 50.0)
+            ctx = self.team.Context(obs, {})
+            h = ctx.allies[1]
+            h["x"], h["y"] = self.team.world_point(ctx, (6.4, 14.6))
+            route = {"waypoint": 7, "leg_started": 47.0}
+            direction = 1 if side == "red" else -1
+            forward = self.team.tech_route(h, ctx, route)
+            self.assertGreater(direction * forward["move"][0], 0)
+            ctx.time += 1.7
+            reverse = self.team.tech_route(h, ctx, route)
+            self.assertLess(direction * reverse["move"][0], 0)
+            h["x"], h["y"] = self.team.world_point(ctx, (4.58, 13.8))
+            ctx.time += 2
+            self.assertGreater(direction * self.team.tech_route(h, ctx, route)["move"][0], 0)
+            self.assertNotIn("reversing", route)
+            self.assertNotIn("returning", route)
+
+    def test_front_does_not_spend_shells_on_a_friendly_rebuild(self):
+        o = self.obs(time=220)
+        o["teams"]["red"].update(completed_difficulties=[1, 2, 3])
+        h = next(r for r in o["robots"] if r["slot"] == 1)
+        h.update(x=13.5, y=6.98, launcher="installed", ammo=21)
+        o["outposts"]["blue"].update(rotation_stopped=True, owner="red")
+        self.assertIsNone(self.team.breach_shot(h, self.team.Context(o, {})))
+        o["outposts"]["blue"]["owner"] = "blue"
+        self.assertIsNotNone(self.team.breach_shot(h, self.team.Context(o, {})))
+
+    def test_refill_after_a_dropped_gripper_preserves_the_stored_pair(self):
+        obs = self.obs(time=78)
+        h = next(r for r in obs["robots"] if r["slot"] == 1)
+        h.update(x=4.5, y=12.18, carried_units=2, launcher="fitted", weak=True, hp=40)
+        mem = {"payload": True, "waypoint": 6, "lost": True}
+        ctx = self.team.Context(obs, {"production": mem})
+        self.assertIsNotNone(self.team.production(h, ctx))
+        self.assertIn("reload", mem)
+        self.assertGreater(mem["reload"][0][0], 5.6)
+        h.update(x=1.45, y=12.92, weak=False, hp=400)
+        mem["reload"] = [(1.45, 12.92)]
+        self.team.production(h, ctx)
+        self.assertNotIn("payload", mem)
+        self.assertNotIn("waypoint", mem)
+        self.assertGreater(mem["load_until"], ctx.time)
+
+    def test_heavy_does_not_wait_behind_base_at_sixty_percent_hp(self):
+        for team in ("red", "blue"):
+            o = self.obs(team, 250)
+            h = next(r for r in o["robots"] if r["slot"] == 1)
+            h["x"], h["y"] = self.team.local_point(team, (1.05, 7.5))
+            h.update(launcher="installed", max_hp=400, hp=240, ammo=0)
+            o["teams"][team].update(launcher_unlock_s=220, resources=330)
+            c = {"production": {"back": True}, "guard_recover": True}
+            ctx = self.team.Context(o, c)
+            depart = self.team.heavy_orders(h, ctx)
+            sign = 1 if team == "red" else -1
+            self.assertGreater(depart["move"][1] * sign, 0.1)
+            self.assertIn("service", c)
+            h.update(hp=400, last_raw_zones=[team + "_supply"])
+            h["x"], h["y"] = self.team.local_point(team, (1.45, 12.84))
+            depart = self.team.heavy_orders(h, ctx)
+            self.assertNotIn("service", c)
+            self.assertFalse(depart["buy_ammo"]["remote"])
+            self.assertGreaterEqual(depart["buy_ammo"]["amount"], 10)
+            self.assertLess(depart["move"][1] * sign, -0.1)
+
+    def test_42mm_can_engage_from_a_clear_road_without_touching_home(self):
+        for team in ("red", "blue"):
+            o = self.obs(team, 270)
+            enemy = self.team.other(team)
+            h = next(r for r in o["robots"] if r["slot"] == 1)
+            h["x"], h["y"] = self.team.local_point(team, (8.55, 5.65))
+            h.update(launcher="installed", max_heat=300, heat=0, ammo=10, grounded=True)
+            o["teams"][team].update(launcher_unlock_s=219)
+            o["positions"][enemy + "_outpost"].update(controller=team, control="temporary")
+            ctx = self.team.Context(o, {"production": {"back": True}})
+            shot = self.team.fire_from_transit(h, ctx)
+            self.assertIsNotNone(shot)
+            self.assertTrue(shot["brake"])
+            self.assertFalse(shot["fire"])
+            h.update(aim=shot["aim"], pitch=shot["pitch"])
+            self.assertTrue(self.team.fire_from_transit(h, ctx)["fire"])
+            h["weak"] = True
+            self.assertIsNone(self.team.fire_from_transit(h, ctx))
+            h["weak"] = False
+            # Keep tracking continuously, with no confirmed damage. A gap
+            # of several seconds would be a new sighting, not a failed salvo.
+            for _ in range(46):
+                ctx.time += 0.1
+                order = self.team.fire_from_transit(h, ctx)
+            self.assertIsNone(order)
+
+    def test_real_42mm_unlock_rotating_outpost_and_base_salvo(self):
+        # No drones, escort or artificial unlocking. The heavy must actually
+        # lift protection before it can earn any of the measured base damage.
+        with Match(42, 420, "rmuc2027", lineups=mirrored_lineups(LINEUP, "2027")) as game:
+            state = None
+            fitted = unlock = first = None
+            damage = outpost = 0
+            while game.time < 154 and damage < 600:
+                if game.tick % 2 == 0:
+                    obs = game.observation("red")
+                    obs["controlled_ids"] = ["1"]
+                    actions, state = self.team.act(obs, state)
+                    self.assertEqual(set(actions), {"1"})
+                    if 3 in obs["teams"]["red"]["completed_difficulties"] and unlock is None:
+                        unlock = game.time
+                    if unlock is None:
+                        self.assertFalse(actions["1"].get("fire"))
+                frame = game.step({"red": actions, "blue": {}})
+                for event in frame["events"]:
+                    self.assertNotIn(event["type"], ("invalid_action", "overheat"))
+                    if event.get("robot") != "red-1":
+                        continue
+                    if event["type"] == "launcher_fitted":
+                        fitted = event["time"]
+                    if event["type"] == "outpost_hit" and event["target_team"] == "blue":
+                        outpost += event["damage"]
+                    if event["type"] == "base_hit" and event["target_team"] == "blue" and event["damage"] > 0:
+                        first = first or event["time"]
+                        damage += event["damage"]
+            self.assertIsNotNone(fitted)
+            self.assertLess(fitted, 17)
+            self.assertIsNotNone(unlock)
+            self.assertGreaterEqual(unlock, 120)
+            self.assertGreaterEqual(outpost, 1000)
+            self.assertGreaterEqual(damage, 600)
+            self.assertLess(first - unlock, 10)
+
 
 class AstraBenchmarkTests(unittest.TestCase):
+    def test_siege_results_require_both_sides_and_keep_early_finishes(self):
+        from scripts.benchmark_astra_siege import summarize
+
+        row = dict(
+            seed=15,
+            side="red",
+            outcome="win",
+            reason="base_destroyed",
+            time_s=48,
+            first={"ground_s": 10},
+            kills=2,
+            base_damage={slot: 0 for slot in LINEUP},
+        )
+        other = dict(
+            row, side="blue", time_s=146, first={"ground_s": 12, "permission_s": 130, "heavy_s": 132}
+        )
+        for rows in ([row], [row, row], [row, other, other]):
+            with self.assertRaises(ValueError):
+                summarize(rows, [15])
+        summary = summarize([row, other], [15])
+        self.assertEqual(summary["median_time_s"], 97)
+        self.assertEqual(summary["permission_games"], 1)
+        self.assertEqual(summary["heavy_hit_games"], 1)
+        self.assertEqual(summary["median_first_heavy_s"], 132)
+        self.assertEqual(summary["median_first_ground_s"], 11)
+
     def test_crossplay_cannot_count_an_errored_attempt_as_a_win(self):
         from scripts.benchmark_astra_2027 import CROSSPLAY_JOBS, summarize_crossplay
 

@@ -1,0 +1,863 @@
+{
+  "protocol": {
+    "seeds": [
+      524083212,
+      880110845,
+      846975739,
+      530192435,
+      1131982787
+    ],
+    "teams": {
+      "astra": {
+        "version": "9dd9618bbcacb0c1",
+        "sha256": "9014ec968958c1f80bab62536acf1b0bdf2803404707110d4e2610167d1551e1",
+        "lineup": {
+          "1": 2712,
+          "3": 305,
+          "4": 305,
+          "6": 2763,
+          "7": 2772
+        }
+      },
+      "deepseek": {
+        "version": "06039c6ce5bf0bf6",
+        "sha256": "d4faaf3971b5d673128110e691ac90471cb82a47ce94f360bfa351c5afea406a",
+        "lineup": {
+          "1": 2712,
+          "3": 304,
+          "4": 302,
+          "6": 2763,
+          "7": 2772
+        }
+      },
+      "old": {
+        "version": "9ea181d27c1104ae",
+        "sha256": "e0fc7f286ea6be507beb71a8af618cbd2e3b401a54c198473d1243a898462fde",
+        "lineup": {
+          "1": 2712,
+          "3": 305,
+          "4": 305,
+          "6": 2763,
+          "7": 2772
+        }
+      }
+    },
+    "map": "rmuc2027",
+    "duration_s": 420,
+    "timeout_ms": 200,
+    "sandbox": "trusted-local",
+    "invalid_actions": 0,
+    "policy_errors": 0,
+    "policy_lags": 0,
+    "engine_hash": "79f74bcb19da43dac1f190fc4c8abc621f7060cc78831681f6e0a8be60b2b89b",
+    "rules_hash": "7bd6ac21c0dcb448c3f2b296bb42bb24d558ee15ed7a6c88dac210db156cab96",
+    "excluded_attempts": [
+      {
+        "matchup": "astra-old",
+        "seed": 524083212,
+        "side": "red",
+        "issue": "decision exceeded deadline",
+        "decisions": [
+          {
+            "time_s": 81.4,
+            "team": "red"
+          },
+          {
+            "time_s": 81.4,
+            "team": "blue"
+          },
+          {
+            "time_s": 90.9,
+            "team": "blue"
+          },
+          {
+            "time_s": 95.0,
+            "team": "blue"
+          }
+        ]
+      }
+    ],
+    "retry_policy": "Only invalid trials were discarded. Repeated one at a time with unchanged controllers, lineup, side, engine, timeout and seed."
+  },
+  "summary": {
+    "old-deepseek": {
+      "matches": 10,
+      "wins": 10,
+      "losses": 0,
+      "base_wins": 10,
+      "median_time_s": 311.525,
+      "ground_hit_games": 10,
+      "median_first_ground_s": 181.771,
+      "permission_games": 10,
+      "heavy_hit_games": 10,
+      "median_first_heavy_s": 298.308,
+      "mean_kills": 18,
+      "mean_base_damage": {
+        "1": 2978,
+        "3": 5842,
+        "4": 0,
+        "6": 1180,
+        "7": 0
+      }
+    },
+    "astra-deepseek": {
+      "matches": 10,
+      "wins": 10,
+      "losses": 0,
+      "base_wins": 10,
+      "median_time_s": 138.3,
+      "ground_hit_games": 10,
+      "median_first_ground_s": 8.633,
+      "permission_games": 9,
+      "heavy_hit_games": 9,
+      "median_first_heavy_s": 135.025,
+      "mean_kills": 5.1,
+      "mean_base_damage": {
+        "1": 1228,
+        "3": 156,
+        "4": 372,
+        "6": 960,
+        "7": 7284
+      }
+    },
+    "astra-old": {
+      "matches": 10,
+      "wins": 5,
+      "losses": 5,
+      "base_wins": 5,
+      "median_time_s": 259.6,
+      "ground_hit_games": 10,
+      "median_first_ground_s": 16.367,
+      "permission_games": 10,
+      "heavy_hit_games": 9,
+      "median_first_heavy_s": 163.725,
+      "mean_kills": 10.7,
+      "mean_base_damage": {
+        "1": 2731,
+        "3": 210,
+        "4": 230.5,
+        "6": 1220,
+        "7": 3406.5
+      }
+    }
+  },
+  "matches": [
+    {
+      "matchup": "astra-deepseek",
+      "seed": 524083212,
+      "side": "blue",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 139.05,
+      "first": {
+        "hit_s": 9.35,
+        "ground_s": 9.35,
+        "fit_s": 10.7,
+        "permission_s": 132.55,
+        "heavy_s": 133.925
+      },
+      "base_damage": {
+        "1": 1560,
+        "3": 260,
+        "4": 380,
+        "6": 1000,
+        "7": 6800
+      },
+      "kills": 3,
+      "digest": "06aa69d928beb9f25d1b68d3b589e5d42371eb9a207618482e431b1b9e699ce8"
+    },
+    {
+      "matchup": "astra-deepseek",
+      "seed": 524083212,
+      "side": "red",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 146.1,
+      "first": {
+        "hit_s": 8.008333333,
+        "ground_s": 8.008333333,
+        "fit_s": 10.7,
+        "permission_s": 132.55,
+        "heavy_s": 133.933333333
+      },
+      "base_damage": {
+        "1": 2600,
+        "3": 120,
+        "4": 900,
+        "6": 1200,
+        "7": 5180
+      },
+      "kills": 7,
+      "digest": "8d482626ce1b0523abefd4e925e75da8998d72028194053be925b2324f132566"
+    },
+    {
+      "matchup": "astra-deepseek",
+      "seed": 530192435,
+      "side": "blue",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 147.55,
+      "first": {
+        "hit_s": 9.25,
+        "ground_s": 9.25,
+        "fit_s": 10.7,
+        "permission_s": 134.25,
+        "heavy_s": 135.933333333
+      },
+      "base_damage": {
+        "1": 2420,
+        "3": 0,
+        "4": 100,
+        "6": 1000,
+        "7": 6480
+      },
+      "kills": 5,
+      "digest": "3254d857e4c29ad3b65fab7220277ce93983c63ee7b5a547bb2a167d0d4f8211"
+    },
+    {
+      "matchup": "astra-deepseek",
+      "seed": 530192435,
+      "side": "red",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 133.55,
+      "first": {
+        "hit_s": 8.116666667,
+        "ground_s": 8.116666667,
+        "fit_s": 10.7,
+        "permission_s": 128.95,
+        "heavy_s": 131.533333333
+      },
+      "base_damage": {
+        "1": 500,
+        "3": 20,
+        "4": 300,
+        "6": 1000,
+        "7": 8180
+      },
+      "kills": 2,
+      "digest": "ce811e251cb27682cc09c84a79c4095d851a3afdc2291f4cd78f11f5840bbe9a"
+    },
+    {
+      "matchup": "astra-deepseek",
+      "seed": 846975739,
+      "side": "blue",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 163.95,
+      "first": {
+        "hit_s": 9.15,
+        "ground_s": 9.15,
+        "fit_s": 10.7,
+        "permission_s": 133.65,
+        "heavy_s": 135.933333333
+      },
+      "base_damage": {
+        "1": 3260,
+        "3": 0,
+        "4": 160,
+        "6": 800,
+        "7": 5780
+      },
+      "kills": 7,
+      "digest": "c39a542c6130629ed2ded545925686b554d4326afdd0b7a072f9cdd25b31a3fa"
+    },
+    {
+      "matchup": "astra-deepseek",
+      "seed": 846975739,
+      "side": "red",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 135.25,
+      "first": {
+        "hit_s": 8.116666667,
+        "ground_s": 8.116666667,
+        "fit_s": 10.7,
+        "permission_s": 133.65,
+        "heavy_s": 135.025
+      },
+      "base_damage": {
+        "1": 260,
+        "3": 60,
+        "4": 480,
+        "6": 1000,
+        "7": 8200
+      },
+      "kills": 4,
+      "digest": "fae549aeaec803512cfb8433c0999e698bdeccab903833e26a7e1d8e64fe7343"
+    },
+    {
+      "matchup": "astra-deepseek",
+      "seed": 880110845,
+      "side": "blue",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 199.35,
+      "first": {
+        "hit_s": 9.15,
+        "ground_s": 9.15,
+        "fit_s": 10.7,
+        "permission_s": 193.45,
+        "heavy_s": 199.308333333
+      },
+      "base_damage": {
+        "1": 140,
+        "3": 0,
+        "4": 480,
+        "6": 600,
+        "7": 8780
+      },
+      "kills": 2,
+      "digest": "5e1905e4fc3a48a2fdfae83d7fa7bad28981056d721df492d4d618d285f06f8d"
+    },
+    {
+      "matchup": "astra-deepseek",
+      "seed": 880110845,
+      "side": "red",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 137.55,
+      "first": {
+        "hit_s": 8.116666667,
+        "ground_s": 8.116666667,
+        "fit_s": 10.7,
+        "permission_s": 133.65,
+        "heavy_s": 135.425
+      },
+      "base_damage": {
+        "1": 820,
+        "3": 260,
+        "4": 500,
+        "6": 800,
+        "7": 7620
+      },
+      "kills": 7,
+      "digest": "8d2fc2ee2eff1d3715f8ff16afec15d7782b8688f4b1f3f2f502b590dd032329"
+    },
+    {
+      "matchup": "astra-deepseek",
+      "seed": 1131982787,
+      "side": "blue",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 131.65,
+      "first": {
+        "hit_s": 9.25,
+        "ground_s": 9.25,
+        "fit_s": 10.7,
+        "permission_s": 128.85,
+        "heavy_s": 130.525
+      },
+      "base_damage": {
+        "1": 720,
+        "3": 40,
+        "4": 60,
+        "6": 1000,
+        "7": 8180
+      },
+      "kills": 8,
+      "digest": "972997e57f5dc5078c884ffceab1c06f9eaf5ed0b9bbd77e4bd3a7c1f74d0208"
+    },
+    {
+      "matchup": "astra-deepseek",
+      "seed": 1131982787,
+      "side": "red",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 97.85,
+      "first": {
+        "hit_s": 8.108333333,
+        "ground_s": 8.108333333,
+        "fit_s": 10.7
+      },
+      "base_damage": {
+        "1": 0,
+        "3": 800,
+        "4": 360,
+        "6": 1200,
+        "7": 7640
+      },
+      "kills": 6,
+      "digest": "291dc9b050460c3cbd1ce41c6df01f321db3c90a4e06e780db2264fcfa92b37c"
+    },
+    {
+      "matchup": "astra-old",
+      "seed": 524083212,
+      "side": "blue",
+      "outcome": "loss",
+      "reason": "base_destroyed",
+      "time_s": 260.65,
+      "first": {
+        "fit_s": 10.7,
+        "hit_s": 12.541666667,
+        "ground_s": 14.775,
+        "permission_s": 132.55,
+        "heavy_s": 133.925
+      },
+      "base_damage": {
+        "1": 4350,
+        "3": 0,
+        "4": 0,
+        "6": 1200,
+        "7": 3615
+      },
+      "kills": 7,
+      "digest": "7731f345bfe3c038f14060382f44fa5a1892a8320e09464d836580f225e219b4"
+    },
+    {
+      "matchup": "astra-old",
+      "seed": 524083212,
+      "side": "red",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 377.5,
+      "first": {
+        "fit_s": 10.7,
+        "hit_s": 11.141666667,
+        "ground_s": 17.766666667,
+        "permission_s": 175.5,
+        "heavy_s": 224.233333333
+      },
+      "base_damage": {
+        "1": 3980,
+        "3": 0,
+        "4": 0,
+        "6": 1400,
+        "7": 4620
+      },
+      "kills": 17,
+      "digest": "05a0de716d324cb1d4b085904cb64dc0b805abc69e2e1db0d66dfbe89186633f"
+    },
+    {
+      "matchup": "astra-old",
+      "seed": 530192435,
+      "side": "blue",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 254.15,
+      "first": {
+        "fit_s": 10.7,
+        "hit_s": 12.441666667,
+        "ground_s": 12.841666667,
+        "permission_s": 128.85,
+        "heavy_s": 130.525
+      },
+      "base_damage": {
+        "1": 5010,
+        "3": 600,
+        "4": 585,
+        "6": 1000,
+        "7": 2805
+      },
+      "kills": 13,
+      "digest": "4ec2a7e067982008305b725c5ef7499cdb13c216bb1337afd31ff73ef309146d"
+    },
+    {
+      "matchup": "astra-old",
+      "seed": 530192435,
+      "side": "red",
+      "outcome": "loss",
+      "reason": "base_destroyed",
+      "time_s": 258.55,
+      "first": {
+        "fit_s": 10.7,
+        "hit_s": 12.033333333,
+        "ground_s": 16.966666667,
+        "permission_s": 213.05
+      },
+      "base_damage": {
+        "1": 0,
+        "3": 0,
+        "4": 0,
+        "6": 1400,
+        "7": 4680
+      },
+      "kills": 8,
+      "digest": "2367095103920ad98dd1b4b1b2bb2dd6c74b2826d250ba16c32bc73353b26fd2"
+    },
+    {
+      "matchup": "astra-old",
+      "seed": 846975739,
+      "side": "blue",
+      "outcome": "loss",
+      "reason": "base_destroyed",
+      "time_s": 219.25,
+      "first": {
+        "fit_s": 10.7,
+        "hit_s": 12.441666667,
+        "ground_s": 15.558333333,
+        "permission_s": 133.25,
+        "heavy_s": 144.1
+      },
+      "base_damage": {
+        "1": 150,
+        "3": 0,
+        "4": 0,
+        "6": 1000,
+        "7": 1725
+      },
+      "kills": 6,
+      "digest": "07fe50d0954d77fa6d9b7472517402ad599bc35adc652307ea9745b06c406f12"
+    },
+    {
+      "matchup": "astra-old",
+      "seed": 846975739,
+      "side": "red",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 189.35,
+      "first": {
+        "fit_s": 10.7,
+        "hit_s": 12.033333333,
+        "ground_s": 13.558333333,
+        "permission_s": 162.35,
+        "heavy_s": 163.725
+      },
+      "base_damage": {
+        "1": 1800,
+        "3": 300,
+        "4": 40,
+        "6": 1400,
+        "7": 6460
+      },
+      "kills": 8,
+      "digest": "1115890659102f9c7d5f1771d85bab9d3786b18716e7ffc01d0112b9e249b8e2"
+    },
+    {
+      "matchup": "astra-old",
+      "seed": 880110845,
+      "side": "blue",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 292.75,
+      "first": {
+        "fit_s": 10.7,
+        "hit_s": 12.441666667,
+        "ground_s": 17.558333333,
+        "permission_s": 214.8,
+        "heavy_s": 255.025
+      },
+      "base_damage": {
+        "1": 2420,
+        "3": 560,
+        "4": 860,
+        "6": 1200,
+        "7": 4960
+      },
+      "kills": 14,
+      "digest": "d2355dbe11862cf08faf5599730a593d338064e119ce7c2846ed9110daa77c5c"
+    },
+    {
+      "matchup": "astra-old",
+      "seed": 880110845,
+      "side": "red",
+      "outcome": "loss",
+      "reason": "base_destroyed",
+      "time_s": 343.25,
+      "first": {
+        "fit_s": 10.7,
+        "hit_s": 12.033333333,
+        "ground_s": 21.158333333,
+        "permission_s": 187.35,
+        "heavy_s": 337.041666667
+      },
+      "base_damage": {
+        "1": 900,
+        "3": 640,
+        "4": 40,
+        "6": 1400,
+        "7": 2860
+      },
+      "kills": 12,
+      "digest": "48151e1fc0b2c215171440e1078c11638eb8ec47187763eea93aab145622a476"
+    },
+    {
+      "matchup": "astra-old",
+      "seed": 1131982787,
+      "side": "blue",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 380.2,
+      "first": {
+        "fit_s": 10.7,
+        "hit_s": 12.441666667,
+        "ground_s": 15.766666667,
+        "permission_s": 156.35,
+        "heavy_s": 169.116666667
+      },
+      "base_damage": {
+        "1": 6000,
+        "3": 0,
+        "4": 780,
+        "6": 1000,
+        "7": 2220
+      },
+      "kills": 13,
+      "digest": "7e773fdaf0b2bf884c79ffb9803e8278cd686620683f1be3da2b60f2c474f50f"
+    },
+    {
+      "matchup": "astra-old",
+      "seed": 1131982787,
+      "side": "red",
+      "outcome": "loss",
+      "reason": "base_destroyed",
+      "time_s": 230.85,
+      "first": {
+        "fit_s": 10.7,
+        "hit_s": 12.033333333,
+        "ground_s": 17.541666667,
+        "permission_s": 136.65,
+        "heavy_s": 138.333333333
+      },
+      "base_damage": {
+        "1": 2700,
+        "3": 0,
+        "4": 0,
+        "6": 1200,
+        "7": 120
+      },
+      "kills": 9,
+      "digest": "64668ce90a85196e33264e7ac17cf824dbeda2e82ee842ad90e777631a8d83f1"
+    },
+    {
+      "matchup": "old-deepseek",
+      "seed": 524083212,
+      "side": "blue",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 322.7,
+      "first": {
+        "hit_s": 12.541666667,
+        "ground_s": 179.983333333,
+        "fit_s": 194.5,
+        "permission_s": 288.0,
+        "heavy_s": 297.908333333
+      },
+      "base_damage": {
+        "1": 5200,
+        "3": 3400,
+        "4": 0,
+        "6": 1400,
+        "7": 0
+      },
+      "kills": 19,
+      "digest": "508f5f6466887fb328eda2594344ca541d7998d27ba86a8a4ef66e002bfa5037"
+    },
+    {
+      "matchup": "old-deepseek",
+      "seed": 524083212,
+      "side": "red",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 268.85,
+      "first": {
+        "hit_s": 11.141666667,
+        "permission_s": 132.55,
+        "fit_s": 197.5,
+        "ground_s": 226.366666667,
+        "heavy_s": 235.308333333
+      },
+      "base_damage": {
+        "1": 3200,
+        "3": 5600,
+        "4": 0,
+        "6": 1200,
+        "7": 0
+      },
+      "kills": 20,
+      "digest": "2497505b3350a39dd95b203ce397a0c7bbc7e50012b3bea3aa9deef66a1625af"
+    },
+    {
+      "matchup": "old-deepseek",
+      "seed": 530192435,
+      "side": "blue",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 320.75,
+      "first": {
+        "hit_s": 12.441666667,
+        "fit_s": 197.5,
+        "ground_s": 228.266666667,
+        "permission_s": 288.6,
+        "heavy_s": 298.708333333
+      },
+      "base_damage": {
+        "1": 2560,
+        "3": 6440,
+        "4": 0,
+        "6": 1000,
+        "7": 0
+      },
+      "kills": 21,
+      "digest": "b66d3f0601a2cf27de6203623fcdafb25a19fc6ff0ff2eccb05838309e6fdaa3"
+    },
+    {
+      "matchup": "old-deepseek",
+      "seed": 530192435,
+      "side": "red",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 311.05,
+      "first": {
+        "hit_s": 12.033333333,
+        "ground_s": 182.166666667,
+        "fit_s": 194.5,
+        "permission_s": 300.0,
+        "heavy_s": 310.616666667
+      },
+      "base_damage": {
+        "1": 760,
+        "3": 8240,
+        "4": 0,
+        "6": 1000,
+        "7": 0
+      },
+      "kills": 23,
+      "digest": "c93fe5ae8e68361967e8f21036065ba207bc58158ec8589d7eb91a451f97e509"
+    },
+    {
+      "matchup": "old-deepseek",
+      "seed": 846975739,
+      "side": "blue",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 238.2,
+      "first": {
+        "hit_s": 12.441666667,
+        "permission_s": 133.65,
+        "fit_s": 197.5,
+        "ground_s": 205.666666667,
+        "heavy_s": 222.108333333
+      },
+      "base_damage": {
+        "1": 2000,
+        "3": 6600,
+        "4": 0,
+        "6": 1400,
+        "7": 0
+      },
+      "kills": 15,
+      "digest": "4ae5b537f2397a1b249972367ec630d64cb763ebc03ce037b903d69ff67a456e"
+    },
+    {
+      "matchup": "old-deepseek",
+      "seed": 846975739,
+      "side": "red",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 230.2,
+      "first": {
+        "hit_s": 12.033333333,
+        "permission_s": 134.45,
+        "ground_s": 180.766666667,
+        "fit_s": 189.9,
+        "heavy_s": 214.808333333
+      },
+      "base_damage": {
+        "1": 1600,
+        "3": 7400,
+        "4": 0,
+        "6": 1000,
+        "7": 0
+      },
+      "kills": 12,
+      "digest": "df5ebd00ca3d27d1a5fa30703e5aa5948efc06d9ce7bfdebc15f150d7a4df401"
+    },
+    {
+      "matchup": "old-deepseek",
+      "seed": 880110845,
+      "side": "blue",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 349.95,
+      "first": {
+        "hit_s": 12.441666667,
+        "ground_s": 148.466666667,
+        "fit_s": 194.5,
+        "permission_s": 292.0,
+        "heavy_s": 301.508333333
+      },
+      "base_damage": {
+        "1": 5660,
+        "3": 2940,
+        "4": 0,
+        "6": 1400,
+        "7": 0
+      },
+      "kills": 21,
+      "digest": "49cc7bf513438f6f25cc92c918fea190ffbf062102a555421c102560fe19e8db"
+    },
+    {
+      "matchup": "old-deepseek",
+      "seed": 880110845,
+      "side": "red",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 315.35,
+      "first": {
+        "hit_s": 12.033333333,
+        "ground_s": 169.875,
+        "fit_s": 194.5,
+        "permission_s": 290.2,
+        "heavy_s": 300.208333333
+      },
+      "base_damage": {
+        "1": 4520,
+        "3": 4480,
+        "4": 0,
+        "6": 1000,
+        "7": 0
+      },
+      "kills": 19,
+      "digest": "26399367a6fb08dee58fb0440d93e31aaf38ef54c3a822bfd226c7357ad523bd"
+    },
+    {
+      "matchup": "old-deepseek",
+      "seed": 1131982787,
+      "side": "blue",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 312.0,
+      "first": {
+        "hit_s": 12.441666667,
+        "ground_s": 181.375,
+        "fit_s": 197.5,
+        "permission_s": 292.0,
+        "heavy_s": 301.808333333
+      },
+      "base_damage": {
+        "1": 1800,
+        "3": 6800,
+        "4": 0,
+        "6": 1400,
+        "7": 0
+      },
+      "kills": 19,
+      "digest": "164c19bce933bda489cbf7d986794938ad4051566a85f04d6f9ceb35158ed548"
+    },
+    {
+      "matchup": "old-deepseek",
+      "seed": 1131982787,
+      "side": "red",
+      "outcome": "win",
+      "reason": "base_destroyed",
+      "time_s": 224.65,
+      "first": {
+        "hit_s": 12.033333333,
+        "permission_s": 136.95,
+        "ground_s": 189.766666667,
+        "fit_s": 197.5,
+        "heavy_s": 223.608333333
+      },
+      "base_damage": {
+        "1": 2480,
+        "3": 6520,
+        "4": 0,
+        "6": 1000,
+        "7": 0
+      },
+      "kills": 11,
+      "digest": "c40d613a1a4178989f8e6a8872dd96ea9cd824ebfed5f84f259563622fac33ef"
+    }
+  ]
+}
