@@ -32,7 +32,7 @@ impl Engine {
         let depth=offset.dot(&forward);
         if depth<=1e-9 {return false;}
         let (horizontal,vertical)=self.aperture(r);
-        offset.dot(&right).abs()<=depth*(horizontal.to_radians()/2.0).tan()+1e-9
-            && offset.dot(&up).abs()<=depth*(vertical.to_radians()/2.0).tan()+1e-9
+        offset.dot(&right).abs()<=depth*libm::tan(horizontal.to_radians()/2.0)+1e-9
+            && offset.dot(&up).abs()<=depth*libm::tan(vertical.to_radians()/2.0)+1e-9
     }
 }

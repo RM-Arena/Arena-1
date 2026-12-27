@@ -2,18 +2,16 @@
 //! is sent to the collider, telemetry, gripper and muzzle solution. Rapier
 //! does not collide two parts of a compound collider with one another.
 use super::{approach, physics::arm_points, turn, Robot, Value};
-use rapier3d::na::{Point3, Vector3};
+use rapier3d::math::Vector;
 use rapier3d::parry::{
     query::{details::closest_points_segment_segment, ClosestPoints},
     shape::Segment,
 };
 
-type Point = Point3<f64>;
-type V = Vector3<f64>;
 type Joints = [f64; 7];
 
 #[derive(Clone, Copy)]
-struct Link(Point, Point, f64);
+struct Link(Vector, Vector, f64);
 
 impl Link {
     fn touches(self, other: Self) -> bool {
@@ -36,7 +34,7 @@ impl Link {
     }
 
     /// Slab test in the part's local frame, enlarged by the link radius.
-    fn hits(self, low: V, high: V) -> bool {
+    fn hits(self, low: Vector, high: Vector) -> bool {
         let (mut start, mut end) = (0.0_f64, 1.0_f64);
         for i in 0..3 {
             let a = self.0[i];
@@ -75,10 +73,10 @@ fn links(arm: &Value, joints: &Joints, load: bool) -> [Link; 7] {
     let end = if load { tip + (tip - wrist) } else { tip };
     // Wrist yaw, pitch and roll rotate the separating axis of the jaws.
     // A single wide cylinder would also fill the free space between them.
-    let (sy, cy) = (joints[0] + joints[3]).sin_cos();
-    let (sp, cp) = joints[4].sin_cos();
-    let (sr, cr) = joints[5].sin_cos();
-    let span = V::new(cy * sp * sr - sy * cr, sy * sp * sr + cy * cr, cp * sr);
+    let (sy, cy) = libm::sincos(joints[0] + joints[3]);
+    let (sp, cp) = libm::sincos(joints[4]);
+    let (sr, cr) = libm::sincos(joints[5]);
+    let span = Vector::new(cy * sp * sr - sy * cr, sy * sp * sr + cy * cr, cp * sr);
     let offset = span * (0.028 + 0.032 * joints[6]);
     let palm = wrist + (tip - wrist) * 0.49;
     [
@@ -111,37 +109,52 @@ fn clear_body(segments: &[Link; 7], heavy: bool, bays: usize) -> bool {
             // low rescue reach. The narrower truss only spans the two posts.
             for (near, far, half) in [(0.210, 0.275, 0.085), (0.171, 0.229, 0.054)] {
                 for (a, b) in [(-far, -near), (near, far)] {
-                    if link.hits(V::new(a, -half, 0.19), V::new(b, half, 0.352))
-                        || link.hits(V::new(-half, a, 0.19), V::new(half, b, 0.352))
+                    if link.hits(Vector::new(a, -half, 0.19), Vector::new(b, half, 0.352))
+                        || link.hits(Vector::new(-half, a, 0.19), Vector::new(half, b, 0.352))
                     {
                         return false;
                     }
                 }
             }
         }
-        if link.hits(V::new(-0.26, -0.26, 0.09), V::new(0.26, 0.26, 0.25)) {
+        if link.hits(
+            Vector::new(-0.26, -0.26, 0.09),
+            Vector::new(0.26, 0.26, 0.25),
+        ) {
             return false;
         }
         // Cradles are behind the turntable. The first one is on +Y after GLB conversion.
         for &y in [0.095, -0.095].iter().take(bays) {
             if link.touches(Link(
-                Point::new(-0.143, y, 0.267),
-                Point::new(-0.143, y, 0.397),
+                Vector::new(-0.143, y, 0.267),
+                Vector::new(-0.143, y, 0.397),
                 0.048,
             )) {
                 return false;
             }
         }
         if heavy
-            && (link.hits(V::new(-0.266, -0.274, 0.239), V::new(-0.221, -0.208, 0.976))
-                || link.hits(V::new(-0.218, -0.145, 0.349), V::new(-0.185, 0.145, 0.394)))
+            && (link.hits(
+                Vector::new(-0.266, -0.274, 0.239),
+                Vector::new(-0.221, -0.208, 0.976),
+            ) || link.hits(
+                Vector::new(-0.218, -0.145, 0.349),
+                Vector::new(-0.185, 0.145, 0.394),
+            ))
         {
             return false;
         }
         if heavy
-            && (link.hits(V::new(-0.058, -0.058, 0.245), V::new(0.058, 0.058, 0.526))
-                || link.hits(V::new(-0.105, -0.036, 0.472), V::new(0., 0.036, 0.516))
-                || link.hits(V::new(-0.121, -0.121, 0.516), V::new(0.121, 0.121, 0.581)))
+            && (link.hits(
+                Vector::new(-0.058, -0.058, 0.245),
+                Vector::new(0.058, 0.058, 0.526),
+            ) || link.hits(
+                Vector::new(-0.105, -0.036, 0.472),
+                Vector::new(0., 0.036, 0.516),
+            ) || link.hits(
+                Vector::new(-0.121, -0.121, 0.516),
+                Vector::new(0.121, 0.121, 0.581),
+            ))
         {
             return false;
         }
@@ -157,27 +170,39 @@ fn installed(r: &Robot) -> bool {
 /// its end and the ammunition cassette have different clearances. Testing
 /// just the muzzle point misses the arm passing through the middle of the tube.
 fn hits_gun(parts: &[Link; 7], z: f64, yaw: f64, pitch: f64) -> bool {
-    let (s, c) = yaw.sin_cos();
-    let (sp, cp) = pitch.sin_cos();
-    let local = |p: Point| Point::new(p.x * c + p.y * s, -p.x * s + p.y * c, p.z - z);
-    let tilted = |p: Point| Point::new(p.x * cp + p.z * sp, p.y, -p.x * sp + p.z * cp);
+    let (s, c) = libm::sincos(yaw);
+    let (sp, cp) = libm::sincos(pitch);
+    let local = |p: Vector| Vector::new(p.x * c + p.y * s, -p.x * s + p.y * c, p.z - z);
+    let tilted = |p: Vector| Vector::new(p.x * cp + p.z * sp, p.y, -p.x * sp + p.z * cp);
     for &Link(a, b, radius) in parts {
         if radius == 0.0 || a.z.max(b.z) + radius < z - 0.120 {
             continue;
         }
         let (u, v) = (local(a), local(b));
         let fixed = Link(u, v, radius);
-        if fixed.hits(V::new(-0.085, -0.134, -0.084), V::new(0.075, 0.134, -0.060))
-            || fixed.hits(V::new(-0.057, -0.156, -0.070), V::new(0.057, 0.146, 0.054))
-        {
+        if fixed.hits(
+            Vector::new(-0.085, -0.134, -0.084),
+            Vector::new(0.075, 0.134, -0.060),
+        ) || fixed.hits(
+            Vector::new(-0.057, -0.156, -0.070),
+            Vector::new(0.057, 0.146, 0.054),
+        ) {
             return true;
         }
         let moving = Link(tilted(u), tilted(v), radius);
-        if moving.hits(V::new(-0.084, -0.120, -0.030), V::new(0.132, 0.120, 0.072))
-            || moving.hits(V::new(-0.084, -0.098, 0.070), V::new(0.069, 0.098, 0.179))
-            || moving.hits(V::new(0.123, -0.028, -0.028), V::new(0.182, 0.028, 0.028))
-            || moving.hits(V::new(0.177, -0.040, -0.038), V::new(0.302, 0.040, 0.038))
-        {
+        if moving.hits(
+            Vector::new(-0.084, -0.120, -0.030),
+            Vector::new(0.132, 0.120, 0.072),
+        ) || moving.hits(
+            Vector::new(-0.084, -0.098, 0.070),
+            Vector::new(0.069, 0.098, 0.179),
+        ) || moving.hits(
+            Vector::new(0.123, -0.028, -0.028),
+            Vector::new(0.182, 0.028, 0.028),
+        ) || moving.hits(
+            Vector::new(0.177, -0.040, -0.038),
+            Vector::new(0.302, 0.040, 0.038),
+        ) {
             return true;
         }
     }
@@ -232,12 +257,14 @@ pub(super) fn obstructed_exit(r: &Robot) -> bool {
     if !low && !(r.role == "heavy" && installed(r)) {
         return false;
     }
-    let (s, c) = (r.aim - r.heading).sin_cos();
-    let (sp, cp) = r.pitch.sin_cos();
-    let along = |x: f64| Point::new(x * cp * c, x * cp * s, r.muzzle_height_m + x * sp);
+    let (s, c) = libm::sincos(r.aim - r.heading);
+    let (sp, cp) = libm::sincos(r.pitch);
+    let along = |x: f64| Vector::new(x * cp * c, x * cp * s, r.muzzle_height_m + x * sp);
     if !low {
-        return Link(along(0.300), along(0.42), 0.021)
-            .hits(V::new(-0.254, -0.262, 0.24), V::new(-0.234, -0.218, 0.96));
+        return Link(along(0.300), along(0.42), 0.021).hits(
+            Vector::new(-0.254, -0.262, 0.24),
+            Vector::new(-0.234, -0.218, 0.96),
+        );
     }
     let ray = Link(along(0.144), along(0.4), 0.0085);
     // The front, rear and side panels lean back from their bottom edges.
@@ -248,19 +275,36 @@ pub(super) fn obstructed_exit(r: &Robot) -> bool {
         } else {
             (0.216, 0.289)
         };
-        if ray.hits(V::new(inner, -0.085, 0.058), V::new(outer, 0.085, 0.192))
-            || ray.hits(V::new(-0.085, inner, 0.058), V::new(0.085, outer, 0.192))
-        {
+        if ray.hits(
+            Vector::new(inner, -0.085, 0.058),
+            Vector::new(outer, 0.085, 0.192),
+        ) || ray.hits(
+            Vector::new(-0.085, inner, 0.058),
+            Vector::new(0.085, outer, 0.192),
+        ) {
             return true;
         }
     }
     // Side electronics shelves, the rear light bar, camera and locator.
-    ray.hits(V::new(-0.060, 0.151, 0.13), V::new(0.060, 0.221, 0.231))
-        || ray.hits(V::new(-0.060, -0.223, 0.13), V::new(0.060, -0.155, 0.226))
-        || ray.hits(V::new(-0.249, -0.143, 0.202), V::new(-0.221, 0.143, 0.234))
-        || ray.hits(V::new(-0.214, -0.038, 0.196), V::new(-0.149, 0.038, 0.213))
-        || ray.hits(V::new(0.176, 0.082, 0.174), V::new(0.257, 0.142, 0.228))
-        || ray.hits(V::new(-0.105, -0.206, 0.179), V::new(-0.057, -0.160, 0.233))
+    ray.hits(
+        Vector::new(-0.060, 0.151, 0.13),
+        Vector::new(0.060, 0.221, 0.231),
+    ) || ray.hits(
+        Vector::new(-0.060, -0.223, 0.13),
+        Vector::new(0.060, -0.155, 0.226),
+    ) || ray.hits(
+        Vector::new(-0.249, -0.143, 0.202),
+        Vector::new(-0.221, 0.143, 0.234),
+    ) || ray.hits(
+        Vector::new(-0.214, -0.038, 0.196),
+        Vector::new(-0.149, 0.038, 0.213),
+    ) || ray.hits(
+        Vector::new(0.176, 0.082, 0.174),
+        Vector::new(0.257, 0.142, 0.228),
+    ) || ray.hits(
+        Vector::new(-0.105, -0.206, 0.179),
+        Vector::new(-0.057, -0.160, 0.233),
+    )
 }
 
 /// On a dual heavy the lower boom is parked under its opposite number.

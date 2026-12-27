@@ -192,17 +192,17 @@ fn expired_respawn_protection_does_not_block_another_tick_of_damage() {
 fn hit_speed_uses_the_moving_armor_point_on_a_spinning_robot() {
     for (horizontal, speed, damage) in [(0.06, 12.4, 0.0), (-0.06, 11.6, 20.0)] {
         let (mut m, i) = fixture("blue", 4);
-        let position = Vector3::new(m.robots[i].x, m.robots[i].y, m.robots[i].z);
+        let position = rapier3d::math::Vector::new(m.robots[i].x, m.robots[i].y, m.robots[i].z);
         let body = m
             .physics
             .as_mut()
             .unwrap()
             .bodies
             .iter_mut()
-            .find(|(_, b)| (b.translation() - position).norm() < 1e-6)
+            .find(|(_, b)| (b.translation() - position).length() < 1e-6)
             .unwrap()
             .1;
-        body.set_angvel(Vector3::new(0.0, 0.0, 12.0), true);
+        body.set_angvel(rapier3d::math::Vector::new(0.0, 0.0, 12.0), true);
         m.robots[i].angular_velocity = [0.0, 0.0, 12.0];
         let hp = m.robots[i].hp;
         let (point, normal) = model_face(&m.robots[i], 0, horizontal, 0.0);

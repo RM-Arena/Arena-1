@@ -1,6 +1,6 @@
 # 从源码运行
 
-开发依赖：Python 3.12（最低 3.10）、uv、Node.js 22+、Bun 1.3.14+、stable Rust / Cargo。
+开发依赖：Python 3.12（最低 3.10）、uv、Node.js 22+、Bun 1.3.14+、Rust / Cargo 1.90 或更高版本。
 Windows 使用 PowerShell、原生 Python 和 MSVC Rust 工具链；需要 Visual Studio C++ Build Tools。
 Linux 运行桌面窗口需要图形桌面及 Electron 所需的系统库。
 
@@ -78,12 +78,30 @@ uv run python scripts/check_release.py
 Docker 隔离测试需构建沙箱镜像，并设置 `RMUC_DOCKER_TESTS=1`。
 物理与策略数值测试不依赖浏览器。桌面端到端测试使用真实 Electron 与打包后端，Linux CI 使用 Xvfb。
 
+本地观战性能测试先执行 `bun run build`，再运行 `node scripts/benchmark_spectator.cjs`。
+脚本在独立临时目录中启动隐藏的 Electron 窗口，用种子 42 运行 2027 双 Astra 对局，关闭录像。
+输出包括开局帧间隔、超过 33.3 毫秒的帧数，以及每次切镜头后 250 毫秒内的最长帧统计。
+比较两次修改时请使用同一台设备和相同的电源模式。结果反映渲染提交间隔，实际屏幕显示还会受系统合成影响。
+
 长局策略表现单独运行：`uv run python scripts/benchmark_strategy.py`，也可以手动运行
 Actions 的 `Strategy outcome benchmark`。其中“80 秒内完成指定开局路线”的指标在当前
 macOS 参考环境通过，Linux 尚未达到；这类指标不作为应用功能可移植性的保证。
 常规跨平台测试仍包含导航逻辑和物理飞坡机制检查。
 
 不要提交 `node_modules`、虚拟环境、构建目录、比赛数据、开发令牌或个人策略工作区。
+
+## 复测物理引擎
+
+桌面端和网页端共用 `simulation/` 下的 Rapier 0.36.1 双精度仿真核心。更新依赖后要同时更新两份 Cargo 锁文件，并重新构建两端。保留旧版程序和回放文件，便于用录制时的引擎逐帧复算。旧版 v3/v4 回放仍可在播放器里查看。
+
+在仓库根目录运行以下命令，分别对 2026 和 2027 赛季重放相同操作两次，检查每帧及最终摘要。首次运行会在本地执行内置的 Astra 策略来生成 2027 操作序列。对比新旧引擎时请复用同一份操作序列，并为各版本指定不同的输出目录。
+
+```sh
+cargo build --locked --release --manifest-path simulation/Cargo.toml
+uv run --locked python scripts/benchmark_physics.py --trace-dir build/physics-traces --frames-dir build/physics-frames
+```
+
+网页端支持 2027 赛季。构建后可用[网页物理基准](https://github.com/RM-Arena/Arena-1/blob/main/deploy/edge/README.md)与桌面端逐帧对照。测量范围包含快照与各端的通信开销，策略决策和画面渲染单独计时。
 
 ## 手册来源
 

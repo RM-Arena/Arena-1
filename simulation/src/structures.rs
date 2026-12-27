@@ -65,8 +65,8 @@ pub(crate) fn plates(b: &Base, outpost: bool) -> Vec<Plate> {
                 } else {
                     face
                 },
-                center: [b.x + radius * a.cos(), b.y + radius * a.sin(), b.z + z],
-                normal: [a.cos() * tilt.cos(), a.sin() * tilt.cos(), tilt.sin()],
+                center: [b.x + radius * libm::cos(a), b.y + radius * libm::sin(a), b.z + z],
+                normal: [libm::cos(a) * libm::cos(tilt), libm::sin(a) * libm::cos(tilt), libm::sin(tilt)],
                 width,
                 height: 0.125,
                 heavy_only,
@@ -116,14 +116,14 @@ pub(crate) fn cover_geometry(x: f64, y: f64, z: f64, progress: f64, yaw: f64) ->
     for face in 0..3 {
         // The shells follow the plates: blue's whole structure is turned half a turn.
         let a = yaw + face as f64 * std::f64::consts::TAU / 3.0;
-        let (n, t) = ([a.cos(), a.sin()], [-a.sin(), a.cos()]);
+        let (n, t) = ([libm::cos(a), libm::sin(a)], [-libm::sin(a), libm::cos(a)]);
         for (k, side) in [-1.0_f64, 1.0].into_iter().enumerate() {
             // Hinge at the corner end; closed, the half-shell runs back toward the slit.
             let hinge = [x + radius * n[0] + side * reach * t[0], y + radius * n[1] + side * reach * t[1]];
             let theta = progress.clamp(0.0, 1.0) * BASE_SHELL_OPEN_RAD;
             let dir = [
-                -side * t[0] * theta.cos() + n[0] * theta.sin(),
-                -side * t[1] * theta.cos() + n[1] * theta.sin(),
+                -side * t[0] * libm::cos(theta) + n[0] * libm::sin(theta),
+                -side * t[1] * libm::cos(theta) + n[1] * libm::sin(theta),
             ];
             let center = [hinge[0] + dir[0] * length / 2.0, hinge[1] + dir[1] * length / 2.0];
             walls.push(Wall {
@@ -134,7 +134,7 @@ pub(crate) fn cover_geometry(x: f64, y: f64, z: f64, progress: f64, yaw: f64) ->
                 height: 0.78,
                 bottom: z + 0.08,
                 // Local +y runs along the half-shell; `a` already carries the structure's own turn.
-                rotation: (-dir[0]).atan2(dir[1]),
+                rotation: libm::atan2(-dir[0], dir[1]),
                 kind: "base_cover".into(),
                 id: format!("base_cover_{face}_{k}"),
                 source_page: 39,
@@ -182,7 +182,7 @@ pub(crate) fn outpost_overlap(b: &Base, p: [f64; 3], r: f64, hz: f64) -> Option<
         }
     };
     // Column: widest section within the drone's height band, or the housing's top face.
-    let d = dx.hypot(dy);
+    let d = libm::hypot(dx, dy);
     let band = (0..=4)
         .filter_map(|k| outpost_column_radius(z - hz + hz * 0.5 * k as f64))
         .fold(None, |acc: Option<f64>, v| Some(acc.map_or(v, |a| a.max(v))));
@@ -202,7 +202,7 @@ pub(crate) fn outpost_overlap(b: &Base, p: [f64; 3], r: f64, hz: f64) -> Option<
     let ([inner, outer], half_t, half_z) = OUTPOST_MODULE;
     for face in 0..3 {
         let a = b.rotation + face as f64 * std::f64::consts::TAU / 3.0;
-        let (c, s) = (a.cos(), a.sin());
+        let (c, s) = (libm::cos(a), libm::sin(a));
         let (rho, tau, zeta) = (dx * c + dy * s, -dx * s + dy * c, z - OUTPOST_MIDDLE_Z[face]);
         let pen = [outer + r - rho, rho - (inner - r), half_t + r - tau, tau + half_t + r, half_z + hz - zeta, zeta + half_z + hz];
         if pen.iter().any(|v| *v <= 0.0) {

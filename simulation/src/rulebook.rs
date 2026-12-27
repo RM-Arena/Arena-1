@@ -185,12 +185,6 @@ impl AssemblyState {
 fn n(v: &Value, k: &str) -> f64 {
     v[k].as_f64().unwrap_or(0.0)
 }
-/// `x.sin()` kept out of line: beside `x.cos()` LLVM fuses the pair into Apple's
-/// `__sincos_stret`, which rounds the last bit differently and would move rune targets.
-#[inline(never)]
-fn unfused_sin(x: f64) -> f64 {
-    x.sin()
-}
 fn active_until(value: f64, now: f64) -> bool {
     value > now + 1e-8
 }
@@ -1034,7 +1028,7 @@ impl Engine {
         // Uniform solid-angle cone about the actual (possibly tilted) muzzle axis.
         // Angular spread gives a footprint proportional to range, without changing
         // muzzle speed or adding artificial sideways forces during flight.
-        let cosine = 1.0 - self.random() * (1.0 - half_angle.cos());
+        let cosine = 1.0 - self.random() * (1.0 - libm::cos(half_angle));
         let sine = (1.0 - cosine * cosine).max(0.0).sqrt();
         let azimuth = self.random() * std::f64::consts::TAU;
         let axis = rapier3d::na::Vector3::from(direction).normalize();
@@ -1045,7 +1039,7 @@ impl Engine {
         };
         let u = axis.cross(&reference).normalize();
         let v = axis.cross(&u);
-        let shot = axis * cosine + (u * azimuth.cos() + v * azimuth.sin()) * sine;
+        let shot = axis * cosine + (u * libm::cos(azimuth) + v * libm::sin(azimuth)) * sine;
         [shot.x, shot.y, shot.z]
     }
     pub(super) fn rulebook_fire(&mut self, actions: &[Action]) {
@@ -1138,8 +1132,8 @@ impl Engine {
             self.gain_xp(i, if r.role == "hero" { 10.0 } else { 1.0 });
             let (origin, direction) = physics::muzzle(&r);
             let direction = self.dispersed_shot_direction(direction, &r.role);
-            let angle = direction[1].atan2(direction[0]);
-            let pitch = direction[2].atan2(direction[0].hypot(direction[1]));
+            let angle = libm::atan2(direction[1], direction[0]);
+            let pitch = libm::atan2(direction[2], libm::hypot(direction[0], direction[1]));
             let z = origin[2];
             self.projectiles.push(Projectile {
                 id: self.next_projectile,
@@ -1165,12 +1159,12 @@ impl Engine {
             if let Some(world) = self.physics.as_mut() {
                 world.recoil(
                     i,
-                    rapier3d::na::Vector3::new(
+                    rapier3d::math::Vector::new(
                         -direction[0] * speed * mass,
                         -direction[1] * speed * mass,
                         -direction[2] * speed * mass,
                     ),
-                    rapier3d::na::Point3::new(origin[0], origin[1], origin[2]),
+                    rapier3d::math::Vector::from(origin),
                 );
             }
             self.event("shot",json!({"robot":r.id,"team":r.team,"role":r.role,"x":origin[0],"y":origin[1],"z":z,"muzzle_origin":true,"angle":angle,"pitch":pitch}));
@@ -1384,13 +1378,13 @@ impl Engine {
             v("y_axis", 1)?,
         );
         let [x, y, z, theta, phi, _] = self.assemblies[team].current_pose;
-        let floor = oy.min(self.arena.height - oy) * self.arena.floor_slope_deg.to_radians().tan();
+        let floor = oy.min(self.arena.height - oy) * libm::tan(self.arena.floor_slope_deg.to_radians());
         let (theta, phi) = (theta.to_radians(), phi.to_radians());
-        let (ex, ey, ez) = (phi.sin() * theta.cos(), phi.sin() * theta.sin(), phi.cos());
+        let (ex, ey, ez) = (libm::sin(phi) * libm::cos(theta), libm::sin(phi) * libm::sin(theta), libm::cos(phi));
         let normal = [ex * xx + ey * yx, ex * xy + ey * yy, ez];
         // The unit slides parallel to the entry face, horizontally where possible.
         let mut slide = [-normal[1], normal[0], 0.0];
-        let length = slide[0].hypot(slide[1]);
+        let length = libm::hypot(slide[0], slide[1]);
         if length < 1e-6 {
             slide = [yx, yy, 0.0];
         } else {
@@ -1488,7 +1482,7 @@ impl Engine {
                         if local {
                             vec![1.0, 0.0, 0.0]
                         } else {
-                            vec![r.heading.cos(), r.heading.sin(), 0.0]
+                            vec![libm::cos(r.heading), libm::sin(r.heading), 0.0]
                         }
                     });
                     goal.mode = "manual".into();
@@ -1612,7 +1606,7 @@ impl Engine {
         let cosine = direction.iter().zip(normal).map(|(a,b)| -a*b).sum::<f64>().clamp(-1.0,1.0);
         let roll_error = (r.arm_joints[5] - (s.current_pose[5] + s.rotation).to_radians()
             + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI;
-        Some((error, cosine.acos().to_degrees(), roll_error.abs().to_degrees()))
+        Some((error, libm::acos(cosine).to_degrees(), roll_error.abs().to_degrees()))
     }
     // Progress commands alone cannot exchange a unit: the real tool must reach and face the core.
     fn assembly_alignment_error(&self, i: usize) -> Option<&'static str> {
@@ -1898,7 +1892,7 @@ impl Engine {
         let clearance = n(&self.rules["assembly"], "overload_clearance_m");
         self.robots.iter().any(|r| {
             r.alive && !r.red_card && r.role != "heavy"
-                && (r.x - entry[0]).hypot(r.y - entry[1]) < clearance
+                && libm::hypot(r.x - entry[0], r.y - entry[1]) < clearance
         })
     }
     /// A failed attempt is not the end of the unit: the core holds it until it salvages it back into
@@ -2021,8 +2015,8 @@ impl Engine {
         let secondary = self.rune_omega * n(motor, "secondary_frequency_ratio");
         let a = self.rune_omega * now + self.rune_phase[0];
         let b = secondary * now + self.rune_phase[1];
-        let wave = (1.0 - weight) * a.sin() + weight * b.sin();
-        let derivative = (1.0 - weight) * self.rune_omega * a.cos() + weight * secondary * b.cos();
+        let wave = (1.0 - weight) * libm::sin(a) + weight * libm::sin(b);
+        let derivative = (1.0 - weight) * self.rune_omega * libm::cos(a) + weight * secondary * libm::cos(b);
         let small_mean = n(&self.rules["rune"], "small_speed_rad_s");
         let small_amp = n(motor, "small_amplitude_rad_s");
         let large_mean = 2.090 - self.rune_a;
@@ -2229,7 +2223,7 @@ impl Engine {
         let center_y = n(&self.arena.rune, "y");
         let center_z = n(&self.arena.rune, "z");
         let yaw = n(&self.arena.rune, "axis_yaw");
-        let (nx, ny) = (yaw.cos(), yaw.sin());
+        let (nx, ny) = (libm::cos(yaw), libm::sin(yaw));
         // Coaxial faces (5.5.2): red lamps face -axis, blue +axis, each face_offset from the hub.
         let offset = self.arena.rune["face_offset_m"].as_f64().unwrap_or(0.025);
         let radius = self.arena.rune["arm_radius_m"].as_f64().unwrap_or(0.7);
@@ -2237,9 +2231,9 @@ impl Engine {
         std::array::from_fn(|arm| {
             let angle = self.rune_angle + arm as f64 * std::f64::consts::TAU / 5.0;
             [
-                center_x - sign * offset * nx - ny * radius * angle.cos(),
-                center_y - sign * offset * ny + nx * radius * angle.cos(),
-                center_z + radius * unfused_sin(angle),
+                center_x - sign * offset * nx - ny * radius * libm::cos(angle),
+                center_y - sign * offset * ny + nx * radius * libm::cos(angle),
+                center_z + radius * libm::sin(angle),
             ]
         })
     }
@@ -2291,7 +2285,7 @@ impl Engine {
         dz: f64,
     ) -> Option<(f64, usize)> {
         let yaw = n(&self.arena.rune, "axis_yaw");
-        let (nx, ny) = (yaw.cos(), yaw.sin());
+        let (nx, ny) = (libm::cos(yaw), libm::sin(yaw));
         let normal_speed = dx * nx + dy * ny;
         if normal_speed.abs() < 1e-9 {
             return None;
@@ -2305,7 +2299,7 @@ impl Engine {
             let t = ((x - p.x) * nx + (y - p.y) * ny) / normal_speed;
             if (0.0..=1.0).contains(&t) {
                 let tangent = -(p.x + dx * t - x) * ny + (p.y + dy * t - y) * nx;
-                let distance = tangent.hypot(p.z + dz * t - z);
+                let distance = libm::hypot(tangent, p.z + dz * t - z);
                 if distance <= 0.15 + p.radius {
                     hits.push((t, arm));
                 }
@@ -2316,7 +2310,7 @@ impl Engine {
     pub(super) fn rulebook_rune_hit(&mut self, p: &Projectile, arm: usize, x: f64, y: f64, z: f64) {
         let now = self.time();
         let yaw = n(&self.arena.rune, "axis_yaw");
-        let (nx, ny) = (yaw.cos(), yaw.sin());
+        let (nx, ny) = (libm::cos(yaw), libm::sin(yaw));
         let valid = p.role != "hero"
             && (p.vx * nx + p.vy * ny).abs() > 12.0
             && self.runes[&p.team].status == "activating"
@@ -2349,7 +2343,7 @@ impl Engine {
         }
         let [tx, ty, tz] = self.rune_target_points(&team)[arm];
         let tangent = -(x - tx) * ny + (y - ty) * nx;
-        let offset = tangent.hypot(z - tz);
+        let offset = libm::hypot(tangent, z - tz);
         let ring = (10.0 - (offset / 0.015).floor()).clamp(1.0, 10.0);
         let r = self.runes.get_mut(&team).unwrap();
         r.hit_count += 1;

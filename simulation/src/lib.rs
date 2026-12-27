@@ -601,7 +601,7 @@ pub struct Engine {
     rune_large_count: BTreeMap<String, u32>,
 }
 fn dist(x: f64, y: f64, a: f64, b: f64) -> f64 {
-    (x - a).hypot(y - b)
+    libm::hypot(x - a, y - b)
 }
 fn approach(a: f64, b: f64, delta: f64) -> f64 {
     a + (b - a).clamp(-delta, delta)
@@ -657,14 +657,14 @@ fn terrain_elevation(t: &Terrain, x: f64, y: f64) -> f64 {
     } else if t.kind == "bumps" && t.bump_pitch > 0.0 {
         // Figure 4-34: smooth humps whose valleys are flush with the road.
         let phase = ((x - t.x) / t.bump_pitch).rem_euclid(1.0);
-        t.elevation + t.bump_height * 0.5 * (1.0 - (std::f64::consts::TAU * phase).cos())
+        t.elevation + t.bump_height * 0.5 * (1.0 - libm::cos(std::f64::consts::TAU * phase))
     } else if t.edge_ramp_m > 0.0 && !t.polygon.is_empty() {
         let distance = (0..t.polygon.len())
             .map(|i| {
                 let a = t.polygon[i];
                 let b = t.polygon[(i + 1) % t.polygon.len()];
                 ((x - a[0]) * (b[1] - a[1]) - (y - a[1]) * (b[0] - a[0])).abs()
-                    / ((b[0] - a[0]).hypot(b[1] - a[1]))
+                    / (libm::hypot(b[0] - a[0], b[1] - a[1]))
             })
             .fold(f64::INFINITY, f64::min);
         t.base_elevation
@@ -704,7 +704,7 @@ pub fn height_at(arena: &Arena, x: f64, y: f64) -> f64 {
     field_height(arena, x, y, false)
 }
 fn field_height(arena: &Arena, x: f64, y: f64, airborne: bool) -> f64 {
-    let substrate = y.min(arena.height - y).max(0.0) * arena.floor_slope_deg.to_radians().tan();
+    let substrate = y.min(arena.height - y).max(0.0) * libm::tan(arena.floor_slope_deg.to_radians());
     substrate
         + arena
             .terrain
@@ -733,7 +733,7 @@ pub fn segment_box(x: f64, y: f64, dx: f64, dy: f64, w: &Wall) -> Option<f64> {
     Some(lo)
 }
 fn wall_coordinates(x: f64, y: f64, dx: f64, dy: f64, w: &Wall) -> (f64, f64, f64, f64) {
-    wall_coordinates_rot(x, y, dx, dy, w, w.rotation.cos(), w.rotation.sin())
+    wall_coordinates_rot(x, y, dx, dy, w, libm::cos(w.rotation), libm::sin(w.rotation))
 }
 /// The same transform with the wall's rotation already resolved. A projectile sweep tests every
 /// wall, so `cos`/`sin` are hoisted out of the per-shot path.
@@ -1037,7 +1037,7 @@ impl Engine {
                     } else {
                         std::f64::consts::PI
                     },
-                    radius: size[0].hypot(size[1]) / 2.0,
+                    radius: libm::hypot(size[0], size[1]) / 2.0,
                     cooldown: 0.0,
                     skill_cooldown: 0.0,
                     shield: 0.0,
@@ -1129,7 +1129,7 @@ impl Engine {
                     bare_mass_kg: d["bare_mass_kg"].as_f64().unwrap(),
                     chassis_size_m: size,
                     quaternion: if season == 2027 && role == "aerial" {
-                        let (s,c) = (arena.hangars[team]["yaw"].as_f64().unwrap_or(0.)*0.5).sin_cos();
+                        let (s,c) = libm::sincos(arena.hangars[team]["yaw"].as_f64().unwrap_or(0.)*0.5);
                         [0.,0.,s,c]
                     } else if team == "red" {
                         [0.0, 0.0, 0.0, 1.0]
@@ -1817,7 +1817,7 @@ impl Engine {
                     v[1].as_f64().filter(|v| v.is_finite()),
                 ) {
                     let (x, y) = (x.clamp(-1.0, 1.0), y.clamp(-1.0, 1.0));
-                    let n = x.hypot(y).max(1.0);
+                    let n = libm::hypot(x, y).max(1.0);
                     a.mv = [x / n, y / n];
                     if v.len() == 3 {
                         a.mv_z = v[2].as_f64().unwrap_or(0.0).clamp(-1.0, 1.0);
@@ -2046,12 +2046,12 @@ impl Engine {
             .arena
             .obstacles
             .iter()
-            .map(|w| (w.rotation.cos(), w.rotation.sin()))
+            .map(|w| (libm::cos(w.rotation), libm::sin(w.rotation)))
             .collect();
         let mut covers: Vec<(Wall, f64, f64)> = Vec::new();
         for team in ["red", "blue"] {
             for cover in structures::covers(&self.bases[team]) {
-                let (c, s) = (cover.rotation.cos(), cover.rotation.sin());
+                let (c, s) = (libm::cos(cover.rotation), libm::sin(cover.rotation));
                 covers.push((cover, c, s));
             }
         }
@@ -2081,7 +2081,7 @@ impl Engine {
             if source.is_none() && self.season != 2027 {
                 continue;
             }
-            let speed = p.vx.hypot(p.vy);
+            let speed = libm::hypot(p.vx, p.vy);
             let length = (speed * self.micro_dt).min(p.remaining);
             let ratio = if speed > 0.0 {
                 length / speed
@@ -2090,7 +2090,7 @@ impl Engine {
             };
             let mass = if is_42(&p.role) { 0.0445 } else { 0.0032 };
             let drag = 0.5 * 1.225 * 0.47 * std::f64::consts::PI * p.radius * p.radius / mass;
-            let velocity = p.vx.hypot(p.vy).hypot(p.vz);
+            let velocity = libm::hypot(libm::hypot(p.vx, p.vy), p.vz);
             let (ax, ay, az) = (
                 -drag * velocity * p.vx,
                 -drag * velocity * p.vy,

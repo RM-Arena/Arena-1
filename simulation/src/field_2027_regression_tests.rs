@@ -9,6 +9,48 @@ fn robot(m: &Engine, id: &str) -> usize {
     m.robots.iter().position(|r| r.id == id).unwrap()
 }
 
+#[test]
+fn head_on_contact_is_repeatable_and_reported_in_field_coordinates() {
+    // Two opposing infantry meet away from both the origin and the pitch
+    // centre. Body-relative Rapier contact anchors would put the hit near zero.
+    let setup = json!({"robots":{
+        "red-4":{"x":4.2,"y":5.45,"heading":0.0},
+        "blue-4":{"x":6.1,"y":5.45,"heading":std::f64::consts::PI}
+    }});
+    let mut a = arena();
+    let mut b = arena();
+    for engine in [&mut a, &mut b] {
+        engine.apply_training_scenario(&setup).unwrap();
+    }
+    let red = robot(&a, "red-4");
+    let blue = robot(&a, "blue-4");
+    let rest = json!({});
+    let drive = json!({
+        "red":{"4":{"move":[1,0],"heading":0.0,"brake":true}},
+        "blue":{"4":{"move":[-1,0],"heading":std::f64::consts::PI,"brake":true}}
+    });
+    let mut seen = [false; 2];
+    for tick in 1..=38 {
+        let action = if (11..=31).contains(&tick) { &drive } else { &rest };
+        assert_eq!(a.step(action), b.step(action), "diverged at tick {tick}");
+        assert!(a.robots[red].x < a.robots[blue].x);
+        for hit in a.events.iter().filter(|e| e["type"] == "collision") {
+            let side = match hit["robot"].as_str() {
+                Some("red-4") => 0,
+                Some("blue-4") => 1,
+                _ => continue,
+            };
+            assert!((hit["x"].as_f64().unwrap() - 5.15).abs() < 0.1, "{hit}");
+            assert!((hit["y"].as_f64().unwrap() - 5.45).abs() < 0.5, "{hit}");
+            assert!((0.0..0.8).contains(&hit["z"].as_f64().unwrap()), "{hit}");
+            assert!(hit["impulse_n_s"].as_f64().unwrap() >= 3.0);
+            seen[side] = true;
+        }
+    }
+    assert_eq!(seen, [true, true]);
+    assert_eq!(a.digest(), b.digest());
+}
+
 fn card(m: &Engine, id: &str) -> Zone {
     m.arena.zones.iter().find(|z| z.id == id).unwrap().clone()
 }

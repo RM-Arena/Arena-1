@@ -4,7 +4,7 @@
 
 ## 构建与本地验证
 
-在仓库根目录运行。需要 Python 3.12、支持内置 SQLite 的 Node 22.13 或更高版本、Bun，以及带 WebAssembly 目标的 Rust 工具链。使用 rustup 时，先确认命令行中的 cargo 和 rustc 来自该工具链。
+在仓库根目录运行。需要 Python 3.12、支持内置 SQLite 的 Node 22.13 或更高版本、Bun，以及带 WebAssembly 目标的 Rust 1.90 或更高版本。使用 rustup 时，先确认命令行中的 cargo 和 rustc 来自该工具链。网页端和桌面端分别使用 `deploy/edge/engine/Cargo.lock` 和 `simulation/Cargo.lock`，更新 Rapier 时应同步更新这两份锁文件。
 
 ```sh
 uv sync --locked
@@ -16,7 +16,24 @@ uv run --locked python deploy/edge/build.py
 npm --prefix deploy/edge run check
 ```
 
-如设置了 CARGO_TARGET_DIR，构建引擎和运行 build.py 时须指向相同的绝对路径。首次预览先在 **deploy/edge** 目录执行本地迁移，再启动服务。
+如设置了 CARGO_TARGET_DIR，构建引擎和运行 build.py 时须指向相同的绝对路径。
+
+### 复测网页物理引擎
+
+先在仓库根目录用桌面版生成固定操作序列，再运行已构建的网页引擎。第一次生成时会在本机运行项目自带的 Astra 策略。测试默认读取网页构建产物，也可以用 `--wasm 路径` 指定模块。加上 `--baseline 旧版路径` 可在每个时间步交替运行新旧模块，减少机器负载变化的影响。多次复测时核对输入文件的 `traceSha256`。
+
+```sh
+uv run --locked python scripts/benchmark_physics.py --trace-dir build/physics-traces --frames-dir build/physics-frames
+node deploy/edge/benchmark_physics.mjs --trace build/physics-traces/rmuc2027-600.json --native-frames build/physics-frames/rmuc2027.jsonl
+```
+
+默认先预热一轮，再用 3 个独立实例各运行一轮。同一构建的所有实例都要在开局和每个时间步生成逐字节一致的快照。每步耗时包含命令编码、WASM 仿真、动态快照和 JavaScript 解码，不含策略、网络和渲染。
+
+`--native-frames` 可选，用于核对同一版本、同一输入下桌面与网页的快照。首次运行时用新的 `--frames-dir` 目录以免覆盖现有记录。网页基准逐行比较解析后的数据，遇到差异会输出首个时间步、字段和两端取值，并以非零状态退出。600 步全部通过时，`nativeFramesMatched` 为 601（含开局）。该检查只针对当前模块，旧版对照模块可以有不同的物理轨迹。
+
+### 多人预览
+
+首次预览先在 **deploy/edge** 目录执行本地迁移，再启动服务。
 
 ```sh
 cd deploy/edge

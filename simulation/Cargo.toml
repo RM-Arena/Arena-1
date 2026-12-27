@@ -7,7 +7,12 @@ edition = "2021"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 sha2 = "0.10"
-rapier3d = { package = "rapier3d-f64", version = "=0.26.1", features = ["enhanced-determinism", "serde-serialize"] }
+# Rapier pins its own math with enhanced-determinism. Use the same
+# implementation for the arena's controllers, geometry and projectiles.
+libm = "0.2"
+# Keep the original f64, deterministic 3D solver configuration. Opt out
+# of the 0.36 f64 package's default block solver.
+rapier3d = { package = "rapier3d-f64", version = "=0.36.1", default-features = false, features = ["dim3", "f64", "std", "enhanced-determinism", "serde-serialize"] }
 
 # Native replay files round-trip the original textual numbers. The web
 # engine handles already parsed values and must avoid decimal-string storage

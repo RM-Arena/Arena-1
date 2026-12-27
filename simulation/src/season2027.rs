@@ -57,8 +57,8 @@ pub fn make_drones(team: &str, slot: u32, design: &Value, arena: &Arena) -> Vec<
     // DroneBay_0..3 are Blender X,Y; engine y is the reflected coordinate.
     let offsets = [[0.075, 0.075], [0.075, -0.075], [-0.075, 0.075], [-0.075, -0.075]];
     let yaw = n(h,"yaw");
-    let (sy,cy) = yaw.sin_cos();
-    let (s,c) = (yaw*0.5).sin_cos();
+    let (sy,cy) = libm::sincos(yaw);
+    let (s,c) = libm::sincos(yaw*0.5);
     (0..count.min(4))
         .map(|k| {
             let [x,y] = offsets[k];
@@ -718,7 +718,7 @@ impl Engine {
         }
         let card_z = zone.card_z_m.map(|z| {
             // Cards follow the tilted floor, including across their finite footprint.
-            let slope = self.arena.floor_slope_deg.to_radians().tan();
+            let slope = libm::tan(self.arena.floor_slope_deg.to_radians());
             let substrate = |y: f64| y.min(self.arena.height - y).max(0.0) * slope;
             z + substrate(receiver[1]) - substrate(zone.y)
         }).unwrap_or_else(|| height_at(&self.arena, receiver[0], receiver[1]));
@@ -856,7 +856,7 @@ impl Engine {
         let tol = &self.sim["launcher_install"];
         self.arena.zones.iter().any(|z| {
             z.kind == "workbench" && z.owner.as_deref() == Some(&r.team) && dist(r.x, r.y, z.x, z.y) <= n(tol, "dock_radius_m").max(z.radius)
-        }) && r.vx.hypot(r.vy) <= n(tol, "max_speed_mps").max(0.01) + 1e-9
+        }) && libm::hypot(r.vx, r.vy) <= n(tol, "max_speed_mps").max(0.01) + 1e-9
     }
     /// What an abandoned install falls back to: the team's unlock state, so cancelling early does not
     /// quietly hand out the rules' 42 mm unlock.
@@ -1332,11 +1332,11 @@ impl Engine {
             }
             let mass = if heavy { 0.0445 } else { 0.0032 };
             if let Some(world) = self.physics.as_mut() {
-                world.recoil(i, rapier3d::na::Vector3::new(-direction[0] * speed * mass, -direction[1] * speed * mass, -direction[2] * speed * mass),
-                             rapier3d::na::Point3::new(origin[0], origin[1], origin[2]));
+                world.recoil(i, rapier3d::math::Vector::new(-direction[0] * speed * mass, -direction[1] * speed * mass, -direction[2] * speed * mass),
+                             rapier3d::math::Vector::from(origin));
             }
-            let angle = direction[1].atan2(direction[0]);
-            let pitch = direction[2].atan2(direction[0].hypot(direction[1]));
+            let angle = libm::atan2(direction[1], direction[0]);
+            let pitch = libm::atan2(direction[2], libm::hypot(direction[0], direction[1]));
             self.event("shot", json!({"robot":r.id,"team":r.team,"role":r.role,"x":origin[0],"y":origin[1],"z":origin[2],"muzzle_origin":true,"angle":angle,"pitch":pitch}));
         }
     }
@@ -2046,15 +2046,15 @@ impl Engine {
         let point = [entry[0] - normal[0] * depth, entry[1] - normal[1] * depth, entry[2] - normal[2] * depth + c.lifted];
         // Step 4 turns the unit up about the horizontal P axis: the tool tips from -normal toward +z.
         let a = c.flipped.to_radians();
-        let h = normal[0].hypot(normal[1]);
+        let h = libm::hypot(normal[0], normal[1]);
         let frame = &self.arena.assembly_frames[team];
         let (ux, uy) = if h > 1e-9 { (normal[0]/h, normal[1]/h) } else {
             (frame["x_axis"][0].as_f64()?, frame["x_axis"][1].as_f64()?)
         };
         // Rodrigues rotation preserves the tilted core's vertical component too.
-        let dir = [-normal[0]*a.cos()-ux*normal[2]*a.sin(),
-                   -normal[1]*a.cos()-uy*normal[2]*a.sin(),
-                   -normal[2]*a.cos()+h*a.sin()];
+        let dir = [-normal[0]*libm::cos(a)-ux*normal[2]*libm::sin(a),
+                   -normal[1]*libm::cos(a)-uy*normal[2]*libm::sin(a),
+                   -normal[2]*libm::cos(a)+h*libm::sin(a)];
         Some((point, dir, (s.current_pose[5] + c.rotation).to_radians()))
     }
     fn assembly_alignment_metrics_2027(&self, i: usize, core: usize) -> Option<(f64, f64, f64)> {
@@ -2068,7 +2068,7 @@ impl Engine {
         let cosine = direction.iter().zip(dir).map(|(a, b)| a * b / length).sum::<f64>().clamp(-1.0, 1.0);
         let actual_roll = if secondary { r.arm2_joints[5] } else { r.arm_joints[5] };
         let roll_error = (actual_roll - roll + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI;
-        Some((error, cosine.acos().to_degrees(), roll_error.abs().to_degrees()))
+        Some((error, libm::acos(cosine).to_degrees(), roll_error.abs().to_degrees()))
     }
     /// Core entry for the own core, or the borrowed core set beside it (y' = y - 0.35 m).
     pub(super) fn core_entry_2027(&self, team: &str, core: usize) -> Option<([f64; 3], [f64; 3], [f64; 3])> {
@@ -2192,8 +2192,8 @@ impl Engine {
             return (n(&self.rules["rune"], "small_speed_rad_s"), 0.0);
         }
         let phase = self.rune_omega * (now - self.rune_phase[0]);
-        (self.rune_a * phase.sin() + 2.090 - self.rune_a,
-         self.rune_a * self.rune_omega * phase.cos())
+        (self.rune_a * libm::sin(phase) + 2.090 - self.rune_a,
+         self.rune_a * self.rune_omega * libm::cos(phase))
     }
     fn update_rune_motor_2027(&mut self) {
         self.update_rune_motor();
@@ -2210,9 +2210,9 @@ impl Engine {
             if activations > 0 {
                 let rings = &self.rules["rune"]["large_rings_after_activations"][activations.min(2).to_string()];
                 let yaw = n(&self.arena.rune, "axis_yaw");
-                let (nx, ny) = (yaw.cos(), yaw.sin());
+                let (nx, ny) = (libm::cos(yaw), libm::sin(yaw));
                 let [tx, ty, tz] = self.rune_target_points(&p.team)[arm];
-                let offset = (-(x - tx) * ny + (y - ty) * nx).hypot(z - tz);
+                let offset = libm::hypot(-(x - tx) * ny + (y - ty) * nx, z - tz);
                 let ring = (10.0 - (offset / 0.015).floor()).clamp(1.0, 10.0);
                 if ring < rings[0].as_f64().unwrap_or(1.0) {
                     return;
