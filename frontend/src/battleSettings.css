@@ -1,0 +1,197 @@
+.archive-page.battle-settings-page {
+  max-width: 1350px;
+  margin: 0 auto;
+  padding: 32px clamp(16px, 3vw, 42px) 40px;
+  font-variant-numeric: tabular-nums;
+  --bt-muted: #97adbc;
+  --bt-line: #2b3d49;
+}
+.battle-settings-page .archive-heading {gap: 14px; margin-bottom: 24px}
+.battle-settings-page .eyebrow {color: var(--gold); letter-spacing: 2.2px}
+.battle-settings-page .archive-heading h1 {font-weight: 600; margin: 6px 0 7px}
+.battle-settings-page .archive-heading p {color: var(--bt-muted)}
+.battle-settings-page select {padding: 10px 12px; font-size: 13px; max-width: 190px}
+.bt-console {background: var(--panel); border: 1px solid var(--bt-line); border-radius: 10px}
+.bt-topics {display: flex; padding: 0 14px; gap: 6px; border-bottom: 1px solid var(--bt-line)}
+.bt-topics button {
+  position: relative;
+  padding: 18px clamp(10px, 1.5vw, 22px);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #a3b6c3;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.bt-topics button:last-child {margin-left: auto}
+.bt-topics button:hover {color: #eff6fa; background: #ffffff05}
+.bt-topics button[aria-pressed=true] {color: var(--gold); background: linear-gradient(transparent,#e7b9710c); box-shadow: inset 0 -2px var(--gold)}
+.bt-workspace {display: grid; grid-template-columns: minmax(330px, 41%) minmax(0, 1fr)}
+.bt-controls, .bt-preview, .bt-all {padding: 24px clamp(20px, 2.3vw, 34px)}
+.bt-heading {display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-height: 30px}
+.bt-console h2 {display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 550; letter-spacing: .5px}
+.bt-heading h2 svg {color: var(--gold)}
+.bt-toggle {display: flex; background: #0d161d; padding: 3px; border: 1px solid var(--line); border-radius: 6px}
+.bt-toggle button {font-size: 11px; padding: 5px 10px; color: var(--bt-muted); border: 0; background: none; border-radius: 3px; white-space: nowrap}
+.bt-toggle button:hover {color: #fff}
+.bt-toggle button[aria-pressed=true] {color: #f2d09a; background: #37342c}
+.bt-field {padding: 16px 0}
+.bt-field:last-child {padding-bottom: 0}
+.bt-field + .bt-field {border-top: 1px solid #ffffff0e}
+.bt-controls:has(.bt-field:nth-child(3):last-child) .bt-field {padding: 28px 0}
+.bt-controls:has(.bt-field:nth-child(5)) .bt-field {padding: 9px 0}
+.bt-controls:has(.bt-field:nth-child(5)) .bt-track {margin-top: 0}
+.bt-label, .bt-scale {display: flex; justify-content: space-between; align-items: center; gap: 8px}
+.bt-label label {display: inline-flex; gap: 8px; align-items: center; color: #dae6ed; font-size: 13px; line-height: 1.6}
+.bt-topics i, .bt-label i, .bt-toggle i {display: inline-block; width: 5px; height: 5px; flex-shrink: 0; background: var(--gold); border-radius: 50%}
+.bt-topics .bt-error-dot, .bt-toggle .bt-error-dot {background: #ff8272}
+.bt-number {display: flex; align-items: center; border-radius: 5px; border: 1px solid #364b59; background: #0e181f; padding-right: 9px}
+.bt-number:focus-within {border-color: var(--gold)}
+.bt-number input[type=number] {width: 78px; font-size: 14px; font-weight: 550; text-align: right; padding: 7px 0 7px 4px; color: #f1f4f6; border: 0; background: none; box-shadow: none; outline: 0}
+.bt-number input::-webkit-inner-spin-button {margin-left: 5px}
+.bt-number span {font-size: 11px; color: var(--bt-muted)}
+.bt-track {position: relative; display: flex; align-items: center; margin: 7px 0 0}
+.bt-track i {position: absolute; height: 12px; width: 2px; margin-left: -1px; background: #b6c9d5; opacity: .7; pointer-events: none}
+.bt-console input[type=range] {
+  --fill: var(--gold);
+  position: relative;
+  appearance: none;
+  margin: 0;
+  width: 100%;
+  height: 24px;
+  cursor: pointer;
+  border: 0;
+  background: linear-gradient(to right, var(--fill) var(--filled), #384c58 var(--filled)) center / 100% 4px no-repeat;
+}
+.bt-console input[type=range]::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--fill);
+  border-radius: 50%;
+  background: #15202a;
+  box-shadow: 0 0 0 3px #0c151a55;
+}
+.bt-console input[type=range]::-moz-range-thumb {width: 10px; height: 10px; border: 2px solid var(--fill); border-radius: 50%; background: #15202a}
+.bt-console input[type=range]:hover::-webkit-slider-thumb {background: var(--fill)}
+.bt-console input[type=range]:focus-visible {outline: 1px solid var(--gold); outline-offset: 1px}
+.bt-console input[type=range]:disabled {cursor: default}
+.bt-scale {font-size: 11px; color: var(--bt-muted); flex-wrap: wrap; gap: 2px 8px}
+.bt-scale button {padding: 4px 6px; font-size: 11px; background: none; border: 0; color: var(--gold); gap: 4px}
+.bt-scale button:hover:not(:disabled) {background: #e7b97111}
+.bt-scale button:disabled {color: var(--bt-muted); opacity: 1}
+.bt-field.invalid .bt-number {border-color: var(--red)}
+.bt-scale strong {order: 1; flex-basis: 100%; font-weight: 400; color: #ffa092}
+
+/* The preview controls change the example only. */
+.bt-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  border-left: 1px solid var(--bt-line);
+  background-color: #0e181f;
+  background-image: radial-gradient(ellipse at 50% 35%, #29516b29, transparent 80%),
+    linear-gradient(#81c2eb08 1px, transparent 1px), linear-gradient(90deg, #81c2eb08 1px, transparent 1px);
+  background-size: auto, 26px 26px, 26px 26px;
+  background-position: center;
+}
+.bt-preview .bt-heading svg {color: var(--mint)}
+.bt-preview > p {line-height: 1.8; color: var(--bt-muted); font-size: 11.5px}
+.bt-diagrams {display: grid; grid-template-columns: 1fr 1fr; align-items: center; flex: 1}
+.bt-diagrams > div {min-width: 0; text-align: center}
+.bt-diagrams > div + div {border-left: 1px solid #aacfe320}
+.bt-diagrams svg {display: block; width: 100%; max-height: 194px; margin: 8px auto}
+.bt-diagrams strong {font-size: 13px; font-weight: 550; color: #d6e4ef}
+.bt-diagrams small, .bt-reading {font-size: 11px; color: var(--bt-muted)}
+.bt-reading {margin-bottom: 4px}
+.bt-reading b {color: var(--gold); font-weight: 500; font-size: 21px; margin-right: 2px}
+.bt-trial {display: flex; align-items: center; gap: 14px; white-space: nowrap; font-size: 12px; color: #bfd1db}
+.bt-trial b {min-width: 64px; text-align: right; color: var(--mint); font-size: 13px; font-weight: 550}
+.bt-trial input[type=range] {flex: 1; min-width: 0; --fill: var(--mint)}
+.bt-goal {margin-top: 4px; border-top: 1px solid var(--bt-line); padding-top: 16px}
+.bt-goal > div {display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 10px; font-size: 12px; color: var(--bt-muted); flex-wrap: wrap}
+.bt-goal > div b {color: var(--mint); font-weight: 550}
+.bt-goal button {font-size: 11px; color: var(--mint); border-color: #35534e; background: #19312d; padding: 7px 10px}
+.bt-goal button:hover {background: #24443f}
+.bt-stats {display: flex; justify-content: space-around; gap: 10px; border-block: 1px solid var(--bt-line); padding: 15px 0}
+.bt-stats span {font-size: 11px; color: var(--bt-muted)}
+.bt-stats b {display: block; font-size: 18px; font-weight: 500; margin-top: 5px; color: var(--gold)}
+.bt-bars, .bt-tests {display: flex; flex-direction: column; justify-content: space-evenly; flex: 1; gap: 18px; padding: 10px 0}
+.bt-bars > div {display: grid; align-items: center; grid-template-columns: 88px 1fr 60px; gap: 12px; color: #c7d7e3; font-size: 12px}
+.bt-bars b {text-align: right; font-weight: 500; font-size: 14px; color: var(--gold)}
+.bt-gauge {position: relative; height: 8px; background: #253846; border-radius: 2px}
+.bt-gauge i {display: block; height: 100%; border-radius: 2px}
+.bt-gauge em {position: absolute; top: -4px; bottom: -4px; width: 2px; background: #e9f3fa}
+.bt-levels {border-collapse: collapse; flex: 1; font-size: 12px; text-align: left; color: #c0d2de}
+.bt-levels th {font-weight: 500; background: transparent; color: inherit; font-size: inherit}
+.bt-levels td, .bt-levels th {padding: 12px 8px; border-bottom: 1px solid #ffffff10}
+.bt-levels thead {color: var(--bt-muted)}
+.bt-levels .selected {background: #e7b9710f; color: var(--gold)}
+.bt-tests > div {display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 14px 10px; font-size: 13px; color: #c3d5e1}
+.bt-tests .bt-gauge {grid-column: 1 / -1}
+.bt-tests b {font-weight: 500; color: var(--gold)}
+.bt-pass, .bt-fail {display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--mint)}
+.bt-fail {color: #f29183}
+
+.bt-all section + section {margin-top: 30px}
+.bt-all section > div {display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 0 40px}
+.bt-all h2 {margin-bottom: 10px; color: var(--gold)}
+.bt-all .bt-field {border-top: 1px solid #ffffff0e}
+.bt-actions, .bt-actions > div, .bt-actions span {display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12px}
+.bt-actions {border-top: 1px solid var(--bt-line); padding: 16px clamp(16px, 2.3vw, 34px); background: #18232c; border-radius: 0 0 10px 10px}
+.bt-all + .bt-actions {position: sticky; bottom: 0; z-index: 1}
+.bt-all .bt-field {scroll-margin-bottom: 110px}
+.bt-actions > div {margin-right: auto; color: #afc4d0}
+.bt-actions span {gap: 6px}
+.bt-actions span svg {color: var(--mint)}
+.bt-actions .dirty {color: var(--gold)}
+.bt-actions [role=alert] {color: #ffac9f}
+.bt-actions > div button {padding: 6px; color: #c3d2dc; background: none; border: 0; font-size: 11px}
+.bt-actions > div button:hover {color: var(--gold)}
+.bt-actions > button {padding: 10px 15px}
+.bt-actions .primary {padding-inline: 22px}
+.bt-command {margin-top: 20px; font-size: 12px; color: var(--bt-muted); line-height: 1.9}
+.bt-command summary {cursor: pointer; width: fit-content; color: #acbecb}
+.bt-command svg {vertical-align: -3px; margin: 0 6px}
+.bt-command code {display: block; padding: 10px 15px; margin: 10px 0; border-radius: 5px; background: #0b1319; color: #ebc68f; overflow-wrap: anywhere}
+
+@media (min-width: 796px) and (max-height: 830px) {
+  .archive-page.battle-settings-page {padding-top: 18px}
+  .battle-settings-page .archive-heading {margin-bottom: 16px}
+  .battle-settings-page .archive-heading h1 {font-size: 25px; margin: 3px 0}
+  .bt-topics button {padding-block: 13px}
+  .bt-controls, .bt-preview {padding-block: 16px}
+  .bt-field {padding-block: 12px}
+  .bt-preview {gap: 12px}
+  .bt-diagrams svg {max-height: 158px; margin: 4px auto}
+  .bt-actions {padding-block: 12px}
+}
+@media (max-width: 1000px) {
+  .bt-topics {gap: 0; padding: 0 5px; flex-wrap: wrap}
+  .bt-topics button {font-size: 12px; padding: 16px 10px}
+  .bt-toggle button {padding: 5px 7px}
+  .bt-all section > div {grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 28px}
+}
+@media (max-width: 795px) {
+  .bt-workspace {grid-template-columns: 1fr}
+  .bt-preview {border-left: none; border-top: 1px solid var(--bt-line)}
+  .bt-controls:has(.bt-field:nth-child(3):last-child) .bt-field, .bt-field {padding: 12px 0}
+  .bt-topics button {flex: 1}
+  .bt-actions > div {flex-basis: 100%; justify-content: space-between}
+  .bt-actions > button {flex: 1; padding-inline: 7px; white-space: nowrap}
+}
+@media (max-width: 620px) {
+  .archive-page.battle-settings-page {padding: 20px 12px}
+  .battle-settings-page .archive-heading {align-items: flex-start; margin-bottom: 14px}
+  .battle-settings-page select {font-size: 12px; padding: 7px; max-width: 128px}
+  .bt-topics button {flex-basis: 25%; padding: 12px 6px; font-size: 11px; gap: 4px}
+  .bt-all section > div {grid-template-columns: 1fr}
+  .bt-controls, .bt-preview, .bt-all {padding: 16px}
+  .bt-actions {padding: 10px; gap: 6px}
+  .bt-actions > button {padding: 10px 6px; font-size: 11px; gap: 4px}
+  .bt-label label, .bt-tests > div {font-size: 12px}
+  .bt-levels th, .bt-levels td {padding: 10px 4px; font-size: 11px}
+  .bt-number input[type=number] {width: 68px}
+  .bt-preview {gap: 14px}
+  .bt-trial {gap: 8px}
+}
