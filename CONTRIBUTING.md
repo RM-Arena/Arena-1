@@ -35,7 +35,7 @@ strategy regression.
 
 Submit all new and updated strategies to [Arena-Strategies](https://github.com/RM-Arena/Arena-Strategies),
 under `strategies/<season>/<provider>/<name>/`. Do not add strategy submissions to this repository's
-`examples/`; it contains only the GPT-6.1-Sol-Max trident reference.
+`examples/`; it contains only the [GPT63 · Astra Persistent](examples/2027/gpt63_astra_persistent) reference.
 Regression strategy inputs live in the independent repository as well; see [tests/README.md](tests/README.md).
 
 Reference strategy outcomes include full-field return/re-entry routes, economy completion under

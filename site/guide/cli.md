@@ -11,15 +11,25 @@ rmuc-arena doctor
 
 CLI 的比赛和训练不依赖浏览器、Electron 或 HTTP 服务，也不修改本机 Elo。输出使用 JSON；批量比赛逐行输出 JSONL，进度只写 stderr。
 
+## 从命令行开联机大厅
+
+在[已完成构建的项目](./development)中运行 `rmuc-arena online`，再访问 [本机大厅](http://127.0.0.1:8766/)。其他电脑需要使用它们能访问的服务器地址。自建服务和[云端大厅](https://arena-1-match.sergiudm.chatgpt.site/)各自管理房间码，部署说明见[在线对战](https://github.com/RM-Arena/Arena-1/blob/main/docs/ONLINE.md)。
+
 ## 并行跑比赛
 
+2027 默认用内置的 [Astra Persistent](https://github.com/RM-Arena/Arena-1/tree/main/examples/2027/gpt63_astra_persistent) 自博弈，无需联网同步。先用可信的内置策略试一局，再根据 CPU 和内存提高并发数。
+
 ```sh
-# 32 个连续种子，最多 4 局同时运行；默认 Docker 策略隔离。
+# 在本机用内置 Astra 试跑 30 秒
+rmuc-arena match --trusted-local --season 2027 --duration 30
+
+# 默认使用 Docker 隔离，先按安装指南构建镜像
+# 32 个连续种子，最多 4 局同时运行
 rmuc-arena run --games 32 --seed 100 --workers 4 --output replays/eval-001
 
-# 指定策略、种子与红蓝换边；下例信任仓库内的示例代码。
-rmuc-arena batch --red claude_opus55_xhigh_2027_team \
-  --blue claude_opus55_xhigh_2027_hold \
+# 指定策略、种子并换边，蓝方可替换为你的同赛季策略
+rmuc-arena batch --red gpt63_astra_persistent \
+  --blue gpt63_astra_persistent \
   --seeds 11 23 47 --swap-sides --workers 4 --trusted-local \
   --duration 60 --output replays/eval-002 --progress
 
@@ -62,7 +72,7 @@ rmuc-arena replay verify replays/single.json
 ### 阵容、战场参数与自由对战
 
 ```sh
-rmuc-arena settings --season 2027 --output battle-defaults.json
+rmuc-arena settings --season 2027 --output battle-settings-2027.json
 rmuc-arena settings --season 2027 --schema
 rmuc-arena models --season 2027 --role infantry
 rmuc-arena models --season 2027 --model 2731
@@ -71,11 +81,12 @@ rmuc-arena run --season 2027 --games 16 -j 4 \
   --settings battle-settings-2027.json --output replays/custom
 ```
 
-`--settings` 接受设置页导出的平面参数 JSON，或直接传 JSON 对象。标准对局中红蓝各自使用策略锁定的合规阵容，只要求双方赛季一致；`--lineup` 接受 JSON 或文件，供未声明阵容的一方使用。地图省略时由策略赛季推断；只指定 `--season 2026` 时会使用该季的默认策略。
+`--settings` 接受设置页导出的平面参数 JSON，或直接传 JSON 对象。标准对局中红蓝各自使用策略锁定的合规阵容，只要求双方赛季一致；`--lineup` 接受 JSON 或文件，供未声明阵容的一方使用。地图省略时由策略赛季推断；只指定 `--season 2026` 时会查找该季的默认策略。2026 策略和自由对战预置卡需先通过 `rmuc-arena strategies sync` 下载到本机，具体名称以 `rmuc-arena strategies list` 为准。
 
-自由对战绑定已保存的单机策略，型号和阵容约束由现有引擎校验。可重复部署同型号策略：
+自由对战绑定已保存的单机策略。型号可以重复部署，先列出本机已有卡片，再将示例中的策略名换为可用的 `adaptive` 策略。使用 `--trusted-local` 前请确认信任这些策略。
 
 ```sh
+rmuc-arena strategies list --mode adaptive --season 2027
 rmuc-arena run --mode deck --season 2027 --games 8 -j 4 \
   --red-deck '["claude_opus55_xhigh_2027_adaptive_2731","claude_opus55_xhigh_2027_adaptive_2771"]' \
   --blue-deck '["claude_opus55_xhigh_2027_adaptive_2732"]' \
@@ -157,7 +168,7 @@ states = envs.reset(
 ```sh
 uv run --locked python examples/rl_rollout.py --envs 4 --steps 200 --duration 10
 uv run --locked python examples/rl_rollout.py --envs 4 --steps 200 \
-  --opponent claude_opus55_xhigh_2027_hold --trusted-local
+  --opponent gpt63_astra_persistent --trusted-local
 ```
 
 ### JSONL 接口
@@ -166,7 +177,7 @@ uv run --locked python examples/rl_rollout.py --envs 4 --steps 200 \
 
 ```sh
 rmuc-arena env --num-envs 2 --season 2027 --compact
-rmuc-arena env --num-envs 4 --opponent claude_opus55_xhigh_2027_hold --trusted-local
+rmuc-arena env --num-envs 4 --opponent gpt63_astra_persistent --trusted-local
 ```
 
 启动先输出 `{"type":"ready","protocol":"arena-env-v1",...}`。随后一行请求对应一行响应：
@@ -189,9 +200,9 @@ rmuc-arena env --num-envs 4 --opponent claude_opus55_xhigh_2027_hold --trusted-l
 ```sh
 rmuc-arena strategies sync
 rmuc-arena strategies list --season 2027 --mode team
-rmuc-arena strategies list --search Claude
-rmuc-arena strategies show claude_opus55_xhigh_2027_team
-rmuc-arena validate claude_opus55_xhigh_2027_team
+rmuc-arena strategies list --search astra
+rmuc-arena strategies show gpt63_astra_persistent
+rmuc-arena validate gpt63_astra_persistent
 ```
 
 可用目录路径、策略 key，或 `bundled:<key>`、`remote:<key>`、`local:<key>` 明确选择来源。列表查询只读取已有的在线缓存，不会下载或执行策略。`strategies sync` 主动执行一次下载与校验，`--cache` 可指定独立缓存目录。

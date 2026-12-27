@@ -16,6 +16,12 @@ Rust 物理仿真采用 120 Hz 内部步进，对外每 0.05 秒更新一帧，�
 随机种子、规则与引擎指纹随回放保存。跨架构的数值结果仍需通过 CI 与同轨迹对比验证，
 不能仅凭相同种子假定所有构建逐字节一致。
 
+## 在线房间如何同步
+
+[云端大厅](https://arena-1-match.sergiudm.chatgpt.site/)使用 RMUC 2027。开房后，房间服务管理席位、开赛时间与有序输入。各浏览器在工作线程中运行相同版本的 Rust/WebAssembly 仿真与内置 Python 策略。Astra 统一指挥本方未由玩家接管的机器人，单机策略卡则各自决策。重连客户端要补齐缺失的操作后再继续驾驶。
+
+联机录像由各浏览器在本机合成并下载 WebM，房间服务不保存视频。云端不提供策略上传或训练。自建 `rmuc-arena online` 服务使用服务器端仿真和 WebSocket，与云端房间相互独立。参阅[在线对战部署说明](https://github.com/RM-Arena/Arena-1/blob/main/docs/ONLINE.md)。
+
 ## 两个赛季怎样贯穿系统
 
 `rmuc_arena/seasons.py` 读取同一份 `config/rules.json`，2027 是默认赛季；2026 保留原有规则与场地。赛季决定地图、位置与兵种、合法型号、默认阵容和策略的规则标识。
@@ -53,7 +59,9 @@ Electron 启动打包后的 Python，后者原子绑定一个可用的本机端�
 | simulation | Rust 仿真与物理测试 |
 | frontend | React / Three.js 界面与资源 |
 | assets | Blender 与音频生成源 |
-| examples | 可运行的策略与展示文件 |
+| examples | 2027 内置队伍 Astra Persistent、战术卡与训练示例 |
+| deploy/edge | 云端 WebAssembly 仿真与房间服务 |
+| deploy/online | 自建联机服务部署配置 |
 | tests | Python 回归与接口测试 |
 | scripts | 构建、验证和跨平台开发命令 |
 | site | GitHub Pages 文档站 |

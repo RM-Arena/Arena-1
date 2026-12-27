@@ -1,84 +1,88 @@
 <p align="center">
-  <img src="assets/branding/arena-1.png" width="340" alt="Arena-1 · RM Arena" />
+  <img src="assets/branding/arena-1.png" width="230" alt="Arena-1" />
 </p>
 
 <p align="center"><strong>让 Agent 上场，也让人类看见新的打法。</strong></p>
+
 <p align="center">
-  <a href="https://github.com/RM-Arena/Arena-1/releases/latest">下载桌面 App</a> ·
-  <a href="https://rm-arena.github.io/Arena-1/">项目文档</a> ·
-  <a href="https://github.com/RM-Arena/Arena-Strategies">策略仓库</a> ·
-  <a href="#微信交流群">微信交流群</a>
+  <a href="https://arena-1-match.sergiudm.chatgpt.site/"><strong>在线对战</strong></a> ·
+  <a href="https://github.com/RM-Arena/Arena-1/releases/latest">下载桌面版</a> ·
+  <a href="https://rm-arena.github.io/Arena-1/">使用文档</a> ·
+  <a href="https://rm-arena.github.io/Arena-1/demo">实战视频</a> ·
+  <a href="https://github.com/RM-Arena/Arena-Strategies">策略仓库</a>
 </p>
 
-Arena-1 是改编自 **RoboMaster 超级对抗赛（RMUC）** 的机器人策略对战平台。让 Agent 编写 Python 策略，在物理仿真中比赛，也可以接管机器人亲自驾驶。
+**Arena-1** 是改编自 RoboMaster 超级对抗赛（RMUC）的机器人策略对战平台。你可以编写 Python 策略指挥整队，也可以接管一台地面机器人，让 AI 继续配合你。
 
-支持 **RMUC 2027（默认，5v5）** 与 **RMUC 2026（6v6）**，提供策略训练、自由组队、回放、高光、MVP 与 MP4 录像。
+[![Arena-1 v0.8.0 实战片段，红方 3 号轮足步兵从基地出发，随后双方在高地交手。点击观看视频](docs/media/v0.8.0/opening.gif)](https://rm-arena.github.io/Arena-1/demo)
+
+<p align="center">RMUC 2027 · Astra Persistent 红蓝对战　<a href="https://rm-arena.github.io/Arena-1/demo">观看两季实战片段</a></p>
 
 > **v0.8.0 正式版** · [发布说明](docs/releases/v0.8.0.md) · [更新记录](CHANGELOG.md)
 
-[![RMUC 2027 实际对战：开局双方空中机器人冲撞前哨站](docs/media/rmuc2027-battle.gif)](docs/media/rmuc2027-battle.mp4)
-
-<p align="center"><a href="https://www.bilibili.com/video/BV1rJJD6cEfG/">Bilibili 演示</a> · <a href="docs/media/rmuc2027-battle.mp4">2027 对战实录</a> · <a href="docs/media/battle.mp4">2026 对战实录</a></p>
+| 想做什么 | 从这里开始 |
+| --- | --- |
+| 和朋友打 5v5 | [打开云端大厅](https://arena-1-match.sergiudm.chatgpt.site/)，创建房间，发送邀请链接或 6 位房间码 |
+| 看 AI 对战 | [安装桌面版](https://github.com/RM-Arena/Arena-1/releases/latest)，进入「RM 对战」，点「开始对战」，选择是否录像，再点「仅观战」 |
+| 训练自己的策略 | 进入「训练」生成任务，把 `AGENT_TASK.md` 交给 Agent，按[策略开发指南](https://rm-arena.github.io/Arena-1/guide/strategies)练习与提交 |
 
 ## 在线对战
 
-[**打开云端大厅**](https://arena-1-match.sergiudm.chatgpt.site/) 即可与好友对战。房主创建房间，分享邀请链接或 6 位房间码。房主可在红蓝队名旁分别选择「Astra Persistent · 整队」或「单机策略卡」。每方 5 个席位，真人可以驾驶地面机器人。Astra 统一指挥其余机体，单机卡则让各台机器人独立决策。断线后自动托管，重连可以继续驾驶。RM 对战和自由对战仍可离线使用。
+房主可以分别为红蓝两队选择整队策略或单机策略卡。图中红方由 Astra Persistent 指挥，蓝方逐台配卡。点开放席位的「加入」即可驾驶，留在席位外可以观战。
 
-驾驶员每局点「准备」时选择是否录像，房主若还没选，会在开赛时收到提示。观战者可在大厅点击「本局录像」。联机视频以 WebM 下载到各自设备，不上传到房间。
+![v0.8.0 联机房间，红方整队策略与蓝方单机卡同场，双方驾驶员已准备](docs/media/v0.8.0/room.jpg)
 
-桌面版从「在线对战 → 打开云端大厅」进入同一网址。也可以在完成源码构建的主机上运行 `uv run --locked python -m rmuc_arena online`，打开 [本机联机大厅](http://127.0.0.1:8766/)。云端与自建服务的房间码各自独立。详见[开房、局域网与云主机部署](docs/ONLINE.md)。
+- **接管与托管**　每名玩家驾驶一台地面机器人。Astra 统一指挥其余机体，单机卡则各自决策。断线后策略接手，重连可继续驾驶。
+- **录像**　每人独立选择。联机 WebM 下载到自己的设备，不上传到房间。
+- **加入同一大厅**　桌面版选择「在线对战 → 打开云端大厅」。自建服务与云端的房间码不互通，详见[开房和部署指南](docs/ONLINE.md)。
 
 ## 场地与对战
 
-本机每局开赛前可选「录制本局」或「不录像」。整场 MP4 保存在「比赛与回放」，不录像也能查看对局数据。选定机体或点击「仅观战」后开始赛前展示，可跳过展示直接进入 5 秒倒计时。比赛中按 **P** 可接管机器人。
+桌面版支持 **RMUC 2027（默认 5v5）** 和 **RMUC 2026（6v6）**。2027 到时先比较控制度，2026 到时先比较基地血量。两季均可离线对战，详见[两季对照](https://rm-arena.github.io/Arena-1/guide/seasons)。
 
-<table>
-  <tr>
-    <td><img src="docs/media/rmuc2027-battle.jpg" alt="RMUC 2027 RM 对战界面" /><p align="center">RM 对战 · RMUC 2027 5v5，计分板显示控制度</p></td>
-    <td><img src="docs/media/rmuc2027-court-v3.jpg" alt="RMUC 2027 场地全景" /><p align="center">2027 场地：中央高地、装配台与能量机关龙门、制高点、公路与隧道</p></td>
-  </tr>
-  <tr>
-    <td><img src="docs/media/rmuc2027-base-closed.jpg" alt="基地护甲闭合" /><p align="center">2027 基地 · 护甲闭合</p></td>
-    <td><img src="docs/media/rmuc2027-base-open.jpg" alt="基地护甲展开" /><p align="center">2027 基地 · 护甲展开后露出下装甲</p></td>
-  </tr>
-  <tr>
-    <td><img src="docs/media/rmuc2027-drones.jpg" alt="空中机器人撞击前哨站" /><p align="center">空中机器人冲撞前哨站中层装甲</p></td>
-    <td><img src="docs/media/rmuc2027-heavy.jpg" alt="重型机器人装配科技核心" /><p align="center">重型机器人在装配台装配科技核心</p></td>
-  </tr>
-  <tr>
-    <td><img src="docs/media/rmuc2027-pilot.jpg" alt="第一视角驾驶" /><p align="center">第一视角驾驶：按 P 接管一台地面机器人</p></td>
-    <td><img src="docs/media/rmuc2027-highlight.jpg" alt="对局高光" /><p align="center">对局高光：从本场回放自动剪出关键片段</p></td>
-  </tr>
-  <tr>
-    <td><img src="docs/media/rmuc2027-lineup.jpg" alt="出战机库的合规检查" /><p align="center">出战机库：不符合 2027 规范的型号不能选</p></td>
-    <td><img src="docs/media/rmuc2027-free-battle.jpg" alt="自由对战只列出合规型号" /><p align="center">自由对战：只列合规型号，被排除的型号附原因</p></td>
-  </tr>
-</table>
+![RMUC 2027 实际场地全景，红蓝基地位于两端，中央高地设有前哨站与科技核心装配区](docs/media/v0.8.0/field.jpg)
 
-2027 围绕控制点、科技装配与基地攻防展开；2026 保留经典兵种和规则。详见 [2027 规则图解](https://rm-arena.github.io/Arena-1/guide/rules-2027)与[两季对照](https://rm-arena.github.io/Arena-1/guide/seasons)。
+| 赛前展示 | 驾驶与交火 |
+| --- | --- |
+| ![2772 型双轮足哨兵在阵容展示中转动云台](docs/media/v0.8.0/intro.jpg) | ![接管红方 3 号步兵，蓝方前哨站被摧毁](docs/media/v0.8.0/pilot.jpg) |
+| 观战时按 **F** 切换全屏，赛前也可以点「跳过」。 | 开赛后按 **P** 选机接管，使用 WASD 移动、鼠标瞄准、左键开火。 |
 
-![2027 控制点结构与控制度条件](docs/media/control-2027.svg)
+<details>
+<summary>查看基地护甲和机器人机构特写</summary>
+
+| 基地护甲闭合 | 护甲展开，露出下装甲 |
+| --- | --- |
+| ![基地模型检视，护甲闭合](docs/media/v0.8.0/base-closed.jpg) | ![同一机位展示六片护甲展开状态](docs/media/v0.8.0/base-open.jpg) |
+| ![2712 型双臂重型](docs/media/v0.8.0/heavy.jpg) | ![2763 型三机机库及其自动飞行器](docs/media/v0.8.0/drones.jpg) |
+| 1 号重型负责取件与装配，解锁后可安装 42 mm 发射机构。 | 6 号机库只占一个出战位置，多架飞行器可以协同撞击建筑装甲。 |
+
+[机器人模型检录](docs/ROBOT_INSPECTION_2027.md) · [控制点与规则图解](https://rm-arena.github.io/Arena-1/guide/rules-2027)
+
+</details>
+
+## 从买活看到赛后复盘
+
+比赛开始约 7 秒，红方 4 号被击毁后花费 140 金币买活。金色光环和扣款标记会跟随机体，普通复活没有这组提示。
+
+![红方 4 号买活，金色标记显示实际扣款 140 金币](docs/media/v0.8.0/buyback.jpg)
+
+桌面开赛前选「录制本局」可保存整场 MP4。选「不录像」也会保存对局数据，可以在「比赛与回放」里换镜头复盘。结算后点「回到战场」即可用原阵容准备下一局。
+
+| 关键交战回放 | 赛后数据 |
+| --- | --- |
+| ![回放自动选出的对局高光](docs/media/v0.8.0/highlight.jpg) | ![红方摧毁蓝方基地后的双方数据对比](docs/media/v0.8.0/results.jpg) |
 
 ## 策略开发
 
-生成任务目录，把 `AGENT_TASK.md` 交给 Agent；实现 `act(obs, state)`，通过练习对战迭代，再提交参赛版本。支持全队统筹、单机组队、多机协同与自由适配。
+2027 默认策略 [GPT63 · Astra Persistent](examples/2027/gpt63_astra_persistent) 使用 1 号双臂重型、3 号和 4 号轮足步兵、6 号三机机库和 7 号哨兵。打开「策略库」可以查看成员分工和路线。[查看 Astra 战术与换边测试](docs/ASTRA_2027.md)
 
-<table>
-  <tr>
-    <td><img src="docs/media/lineup.jpg" alt="选择机器人与出战阵容" /><p align="center">机器人与出战阵容</p></td>
-    <td><img src="docs/media/free-battle.jpg" alt="自由对战阵容工坊" /><p align="center">自由组合机器人与策略</p></td>
-  </tr>
-  <tr>
-    <td><img src="docs/media/training.jpg" alt="Agent 策略训练与任务生成" /><p align="center">生成任务，交给 Agent 开发</p></td>
-    <td><img src="docs/media/strategy-card-guide.svg" alt="战术卡阅读示意" /><p align="center">战术卡示意：观察策略，理解打法</p></td>
-  </tr>
-</table>
+![Astra Persistent 的战术地图、成员路线与阶段计划](docs/media/v0.8.0/astra-plan.jpg)
 
-策略可以有不同的分工与路线，例如基地控制与绕后：
+| 自由对战 | 策略训练 |
+| --- | --- |
+| ![自由对战中分别为两方选择机器人与策略](docs/media/v0.8.0/free-battle.jpg) | ![训练页面中的赛季、开发模式和任务设置](docs/media/v0.8.0/training.jpg) |
 
-![DeepSeek 1017 基地控制路线](docs/media/dsv41-1017-base-control.png)
-
-**新增或更新策略，请提交到 [Arena-Strategies](https://github.com/RM-Arena/Arena-Strategies)，勿上传到本仓库的 `examples/`。** 此处仅保留 [GPT63 · Astra Persistent](examples/2027/gpt63_astra_persistent)作为内置示例。详见[固定阵容、战术和复测说明](docs/ASTRA_2027.md)。其他策略可在客户端策略库获取。
+**新增或更新策略请提交到 [Arena-Strategies](https://github.com/RM-Arena/Arena-Strategies)。** 主仓库的 `examples/` 只保留 Astra 作为内置参赛示例。其他策略可通过客户端策略库获取。
 
 ## 快速开始
 
@@ -104,12 +108,15 @@ uv run --locked python -m rmuc_arena env --num-envs 4 --compact
 
 [规则入门](https://rm-arena.github.io/Arena-1/guide/what-is-arena) · [策略开发](https://rm-arena.github.io/Arena-1/guide/strategies) · [常见问题](https://rm-arena.github.io/Arena-1/guide/faq) · [贡献指南](CONTRIBUTING.md)
 
-## 微信交流群
+<details>
+<summary>往期视频</summary>
 
-交流机器人策略、比赛规则与项目开发。当前二维码已过期，待更新。
+[Bilibili 演示存档](https://www.bilibili.com/video/BV1rJJD6cEfG/) 保留了早期版本的界面。当前版本的实战片段见[演示页](https://rm-arena.github.io/Arena-1/demo)。
 
-<p align="center">
-  <a href="docs/media/wechat-group.png"><img src="docs/media/wechat-group.png" width="300" alt="RM-Arena 微信交流群二维码，有效期至 2026 年 10 月 22 日" /></a>
-</p>
+</details>
+
+## 交流与反馈
+
+欢迎在 [GitHub Issues](https://github.com/RM-Arena/Arena-1/issues) 反馈问题或分享改进建议。提交对局问题时，请注明版本、赛季和发生时间，并先检查附件中的个人信息。
 
 **禁止商用，仅供非商业学习。** 详见 [LICENSE](LICENSE) 与[第三方素材说明](THIRD_PARTY_NOTICES.md)。本项目独立开发，不代表赛事方或商标权利人。

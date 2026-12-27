@@ -4,7 +4,9 @@
 
 依据为《RoboMaster 2027 机甲大师高校系列赛机器人制作规范手册》V1.0.0（2026-10-15）。尺寸、灯组、结构位置和赛季资格以手册为准。实拍 RMUC 2026 用于判断材料、轮组、层次和声音。没有标注尺寸的外壳、走线、紧固件和支架细部均为本项目建模估计。
 
-[轮足步兵近景](media/rmuc2027-infantry-v4.jpg) · [重装车取件](media/rmuc2027-heavy-pick.jpg) · [全向轮哨兵](media/rmuc2027-omni.jpg)
+![v0.8.0 出战机库中的 3 号位型号选择与模型检录入口](media/v0.8.0/lineup.jpg)
+
+[305 型串联腿步兵](media/v0.8.0/infantry.jpg) · [2712 型双臂重型](media/v0.8.0/heavy.jpg) · [2772 型串联腿哨兵](media/v0.8.0/intro.jpg) · [2763 型机库](media/v0.8.0/drones.jpg)
 
 ## 尺寸与配置
 

@@ -67,7 +67,7 @@ ad-hoc 签名不提供 Apple 开发者身份认证，也不等同于公证，浏
 策略库中的「检查更新」可以立即触发检查。用户无需 Git、GitHub 账号或额外令牌。
 
 客户端先校验下载大小、SHA256、归档路径、源码语法、manifest 版本、规则与展示文件，
-全部通过后才切换到新快照。同名在线策略优先于内置版本，用户上传的策略单独保留。
+全部通过后才切换到新快照。内置的 `gpt63_astra_persistent` 保留原名，同名在线策略加 `remote-` 前缀。用户上传的同名策略单独保留。
 下载失败或断网时继续使用缓存与内置策略；运行中的比赛继续读取原版本文件。
 缓存保存在用户数据目录下的 `.arena_data/strategy-library/`，不修改安装目录。
 
@@ -83,7 +83,7 @@ uv run --locked python scripts/strategies/export.py --output build/strategy-repo
 ```
 
 此命令包含独立发布脚本、Actions 工作流、许可和初始策略包，不导出未跟踪的本地实验。
-后续策略直接在独立仓库维护；主仓库 `examples/` 保留为离线后备。
+后续策略直接在独立仓库维护。主仓库的 `examples/2027/gpt63_astra_persistent/` 是桌面版和命令行共用的 2027 默认策略。
 
 **旧安装包需要先升级到支持在线更新的版本一次。** 此后仅策略更新不需要新的安装包；
 引擎、UI 或 SDK 更新仍走正常桌面发布流程。需要关闭联网检查时，设置环境变量
@@ -98,4 +98,4 @@ bun run docs:build
 
 站点基路径为 `/Arena-1/`，发布地址为
 [rm-arena.github.io/Arena-1](https://rm-arena.github.io/Arena-1/)。
-它是静态项目文档；比赛和策略执行仍在本地桌面应用或本机服务中进行。
+站点展示截图、操作指南与演示录像。在线对战由独立的[云端大厅](https://arena-1-match.sergiudm.chatgpt.site/)提供，离线比赛与训练由桌面应用或本机服务运行。

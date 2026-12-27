@@ -28,17 +28,23 @@ WebSocket 代理至 Python 服务。现有 `scripts/start.sh` 仍用于 macOS / 
 
 ## 按赛季运行一局
 
-CLI 默认使用内置的 Sol Max 三叉戟进行 2027 自博弈，地图按策略赛季推断；也可以显式指定：
+命令行默认使用内置的 **GPT63 · Astra Persistent** 进行 2027 自博弈。省略地图时按策略赛季推断。下面的例子先用内置策略跑一局，再从独立策略库同步 2026 队伍。
 
 ```sh
-uv run python -m rmuc_arena match --trusted-local --map rmuc2027 --duration 30
+uv run --locked python -m rmuc_arena match --trusted-local --map rmuc2027 --duration 30
 uv run --locked python -m rmuc_arena strategies sync
-uv run python -m rmuc_arena match --trusted-local --map rmuc2026 --duration 30 --red claude_opus55_xhigh_team --blue claude_opus55_xhigh_hold
+uv run --locked python -m rmuc_arena strategies list --season 2026 --mode team
+# 确认下列策略已安装并且可信后再使用本地执行模式
+uv run --locked python -m rmuc_arena match --trusted-local --map rmuc2026 --duration 30 --red claude_opus55_xhigh_team --blue claude_opus55_xhigh_hold
 ```
 
 30 秒只用于检查启动与基本行为，完整判胜使用 420 秒。2026 和 2027 的策略、阵容与地图不能混用。命令里的 `claude_opus55_xhigh_*` 标明策略由 Claude Opus 5.5 xhigh 编写；界面提供便于比较的基线、守势与型号名称。
 
 并行批量比赛和持久训练环境见 [CLI、并行与强化学习](./cli)。
+
+## 本机联机服务
+
+要在本机测试房间码、入座和托管，请运行 `uv run --locked python -m rmuc_arena online`，再打开 [127.0.0.1:8766](http://127.0.0.1:8766/)。公开大厅与自建服务器的房间码各自独立。详见[服务部署与测试](https://github.com/RM-Arena/Arena-1/blob/main/docs/ONLINE.md)。
 
 ## 更新规则、示例与文档插图
 
@@ -52,9 +58,13 @@ python scripts/build_doc_diagrams.py
 
 按修改范围运行相应生成器。2027 规则、场地和型号的入口分别是 `configure_rmuc2027.py`、`chapter4_2027_layout.py` 和 `robot_designs_2027.py`；两季合规检查在 `robot_compliance.py`。修改 Rust 引擎或它嵌入的规则配置后需要重新编译。
 
-新手文档在 `site/guide/`，实际截图和 SVG 示意图在 `docs/media/`。`scripts/prepare-site.cjs` 把素材复制到站点公共目录；场地地点图读取 `config/rules.json`，修改配置后应重新生成并检查排版。原始规则与接口手册保留在 `docs/agent_guides`，不要把新手图解当成完整接口定义。
+主仓库只随包发布 `examples/2027/gpt63_astra_persistent`。旧示例和预置策略的生成器默认写到 `build/strategy-repository/strategies`。新增策略请提交到 [Arena-Strategies](https://github.com/RM-Arena/Arena-Strategies)。
+
+新手文档在 `site/guide/`，v0.8.0 实际截图在 `docs/media/v0.8.0/`，SVG 示意图在 `docs/media/`。`scripts/prepare-site.cjs` 把素材复制到站点公共目录；场地地点图读取 `config/rules.json`，修改配置后应重新生成并检查排版。原始规则与接口手册保留在 `docs/agent_guides`，不要把新手图解当成完整接口定义。
 
 ## 验证
+
+完整回归需要独立策略仓库内的固定测试样例。首次运行前，按 [tests/README.md](https://github.com/RM-Arena/Arena-1/blob/main/tests/README.md) 准备对应版本。日常对局无需下载这些测试文件。
 
 ```sh
 python scripts/project.py test

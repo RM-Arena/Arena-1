@@ -28,7 +28,7 @@
 3. 填任务名称，例如 `my-first-2027`，设置开发分钟数。
 4. 创建后复制 `AGENT_TASK.md` 路径，交给开发者或 Agent。
 
-**网页创建任务后立即开始开发计时。** 阅读、编码、练习和提交均在同一时间窗口内，截止前最后一次成功提交才是参赛版本。
+**从本机训练页创建任务后立即开始开发计时。** 阅读、编码、练习和提交均在同一时间窗口内，截止前最后一次成功提交才是参赛版本。
 
 给 Agent 的任务可以这样写，把第一行换成应用返回的真实路径：
 
@@ -133,7 +133,7 @@ python -B arena.py submit
 | 动作大小 | 总计 16 KiB，每台 1 KiB |
 | Docker 资源 | 1 GiB 内存、1 CPU；单进程、无网络、只读根目录 |
 
-运行时定义以 `rmuc_arena/worker.py` 及宿主执行器为准。异常、超时、非法数值、越权控制和大小超限会导致策略在本局剩余时间被停用。出现“机器人突然都不动”时，先看练习诊断，再判断是不是导航问题。
+出现动作停顿时，先看练习诊断或「比赛日志」。`policy_lag` 是决策落后提醒。单次决策超时会跳过本轮，连续 3 次超时才会停用该策略。程序异常、非法数值、越权控制和大小超限也可能导致停用。详见[仿真调度与比赛日志](./features#match-log)。
 
 ## 源码用户：命令行创建任务
 
@@ -149,5 +149,5 @@ uv run python -m rmuc_arena start-training agents/my-first-2027
 ## 完整参考
 
 - [2027 中文参赛手册](https://github.com/RM-Arena/Arena-1/tree/main/docs/agent_guides/zh/2027) · [2026 中文参赛手册](https://github.com/RM-Arena/Arena-1/tree/main/docs/agent_guides/zh)
-- [战术卡规范](https://github.com/RM-Arena/Arena-1/blob/main/docs/STRATEGY_SHOWCASE.md) · [可运行策略示例](https://github.com/RM-Arena/Arena-1/tree/main/examples)
+- [战术卡规范](https://github.com/RM-Arena/Arena-1/blob/main/docs/STRATEGY_SHOWCASE.md) · [内置 Astra Persistent 示例](https://github.com/RM-Arena/Arena-1/tree/main/examples/2027/gpt63_astra_persistent) · [其他示例与策略提交](https://github.com/RM-Arena/Arena-Strategies)
 - [2027 规则与适配](https://github.com/RM-Arena/Arena-1/blob/main/docs/RULES_2027_IMPLEMENTATION.md) · [2026 规则审计](https://github.com/RM-Arena/Arena-1/blob/main/docs/RULES_IMPLEMENTATION_AUDIT.md)
