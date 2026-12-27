@@ -18,7 +18,7 @@
 
 <p align="center">RMUC 2027 · Astra Persistent 红蓝对战　<a href="https://rm-arena.github.io/Arena-1/demo">观看两季实战片段</a></p>
 
-> **v0.8.0 正式版** · [发布说明](docs/releases/v0.8.0.md) · [更新记录](CHANGELOG.md)
+> **v0.8.1 正式版** · [发布说明](docs/releases/v0.8.1.md) · [更新记录](CHANGELOG.md)
 
 | 想做什么 | 从这里开始 |
 | --- | --- |
