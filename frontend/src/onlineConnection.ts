@@ -1,5 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type {Frame,RenderFeed} from './types';
+import {liveFeed} from './world';
 import type {OnlineLobbyProps,OnlineModel,OnlineRoom,RoomCommand} from './onlineTypes';
 
 const KEY='arena-online-session-v1';
@@ -133,10 +134,8 @@ export function useOnlineConnection(onEvents:(frame:Frame)=>void,standalone=fals
           const old=feed.current,prev=old.frame;
           if(prev&&prev.tick>=f.tick)return;
           // Interpolate from the previous authoritative tick. HUD updates are cheaper at 8 Hz.
-          const gap=last-old.received;
-          const pace=gap>8&&gap<250?(old.pace??50)*.8+gap*.2:old.pace??50;
-          feed.current={frame:f,previous:prev,received:last,pace,speed:1,paused:f.status!=='running',
-            events:f.events,generation:old.generation,replay:false};
+          feed.current=liveFeed(old,{frame:f,received:last,speed:1,paused:f.status!=='running',
+            events:f.events,generation:old.generation});
           sounds.current(f);
           hudEvents.push(...f.events);
           if(last-stamp>=120||f.status!==prev?.status){

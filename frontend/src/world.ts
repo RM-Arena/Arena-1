@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type {RenderFeed,Robot} from './types';
+import type {Frame,RenderFeed,Robot} from './types';
 
 // The first-person eye sits this many muzzle heights above the barrel line. The lift keeps the
 // camera clear of its own barrel while the view stays parallel to it; the 0.85 factor lowers the
@@ -21,35 +21,56 @@ export const displayBudget=(hz:number)=>1/displayRate(hz);
 
 export const toWorld=(arena:{width:number;height:number},x:number,y:number,z=0,out=new THREE.Vector3())=>out.set(x-arena.width/2,z,y-arena.height/2);
 
-// How long the newest snapshot pair is blended over. The scene blends over the *measured* gap between
-// snapshots rather than the engine's nominal step, because a server that publishes at 10 Hz while the
-// frame says 20 Hz would otherwise leave every robot frozen for the last part of each cycle. `pace`
-// is wall clock, so it already includes the playback speed. The 15 % slack means the blend is still
-// running when the next packet lands, so the field never comes to a stop between snapshots.
+// At a steady cadence the next packet must arrive at phase 1. Stretching every blend leaves
+// part of the move unfinished, which then jumps forward whenever the snapshot pair changes.
 export function sampleSpan(feed:RenderFeed){
-  const f=feed.frame;
-  return f&&feed.pace?Math.max(16,feed.pace*1.15):Math.max(16,(f?.dt??.05)*1000/Math.max(.5,feed.speed));
+  return feed.pace||((feed.frame?.dt||.05)*1000/Math.max(.5,feed.speed));
 }
 
-// The blend phase for the whole scene. It is allowed to run a little past 1.0 so that a late packet
-// leaves the bodies moving instead of parking them on the newest sample — that is the frame
-// compensation. It is safe only because `robotWorld` continues along the Hermite curve, which is
-// continuous in position *and* velocity; a linear extrapolation would have to guess the rate, and a
-// rate change (a pilot starting or stopping a turn) would snap the picture back.
-const OVERDUE_MAX=1.18;
+const MAX_LEAD=.18;
+const CLOCK_GAIN=.1;
+function liveAlpha(feed:RenderFeed,now:number){
+  if(!feed.previous||feed.paused)return 1;
+  const start=feed.phaseStart??0;
+  // Ease a small lead back towards the measured cadence over several ticks.
+  return Math.min(1+MAX_LEAD,start+Math.max(0,now-feed.received)/sampleSpan(feed)*(1-CLOCK_GAIN*start));
+}
+
+// Local and online snapshots share one clock. Keep the newest frame directly available to
+// the cockpit and events even when the previous pose has been extrapolated a few milliseconds.
+type LiveSnapshot=Pick<RenderFeed,'received'|'speed'|'paused'|'generation'|'events'>&{frame:Frame};
+export function liveFeed(old:RenderFeed,next:LiveSnapshot):RenderFeed{
+  const {frame,received,speed}=next;
+  const gap=received-old.received;
+  const previous=!old.replay&&old.generation===next.generation&&old.frame&&frame.tick>old.frame.tick
+    &&gap>=0&&gap<600&&frame.time-old.frame.time<.6?old.frame:null;
+  let pace=(frame.dt||.05)*1000/speed,phaseStart=0;
+  if(previous&&!old.paused&&!next.paused&&speed===old.speed){
+    pace=sampleSpan(old);
+    if(gap>4)pace+=CLOCK_GAIN*(Math.min(gap,pace*3)-pace);
+    // The preceding pair may already have passed its endpoint. Carry that distance into
+    // the new pair to avoid a backwards step, converting to its actual number of ticks.
+    if(old.previous){
+      const ticks=previous.tick-old.previous.tick;
+      phaseStart=Math.min(MAX_LEAD,Math.max(0,liveAlpha(old,received)-1)*ticks/(frame.tick-previous.tick));
+    }
+  }
+  return {...next,previous,replay:false,pace,phaseStart};
+}
+
+// Called once before the scene's frame callbacks so models, effects and camera share a timestamp.
+export function sampleFeed(feed:RenderFeed,now=performance.now()){
+  if(!feed.replay)feed.alpha=liveAlpha(feed,now);
+}
 export function feedAlpha(feed:RenderFeed){
-  const f=feed.frame;if(!f)return 1;
-  if(feed.paused)return 1;
-  if(feed.replay)return feed.alpha??1;
-  return Math.min(OVERDUE_MAX,Math.max(0,(performance.now()-feed.received)/sampleSpan(feed)));
+  if(!feed.frame||feed.paused)return 1;
+  return feed.alpha??(feed.replay?1:liveAlpha(feed,performance.now()));
 }
 
 // Cubic Hermite through p0 → p1 with the sample velocities as tangents. A straight line between two
 // snapshots is continuous in position but not in velocity: the eye changes speed abruptly at every
 // packet boundary, which reads as a series of small ticks even at a steady frame rate. The engine
-// publishes the velocity of every body, so the curve can start and end with exactly the motion the
-// simulation had, the joins disappear, and a phase past 1.0 simply rides on past the last sample
-// with the same velocity instead of jumping.
+// publishes the velocity of every body, so the curve can start and end with the simulated velocity.
 const hermite=(p0:number,p1:number,m0:number,m1:number,t:number)=>{
   const t2=t*t,t3=t2*t;
   return (2*t3-3*t2+1)*p0+(t3-2*t2+t)*m0+(-2*t3+3*t2)*p1+(t3-t2)*m1;
@@ -61,13 +82,21 @@ export function robotWorld(feed:RenderFeed,r:Robot,alpha:number,out:THREE.Vector
   const ox=old.x-f.arena.width/2,oy=old.z||0,oz=old.y-f.arena.height/2;
   const nx=r.x-f.arena.width/2,ny=r.z||0,nz=r.y-f.arena.height/2;
   if(old===r){return out.set(nx,ny,nz);}
-  // A respawn teleports the chassis: two unrelated poses must be joined by a straight line, or the
-  // curve would swing out through a metre of empty air on the way. The same goes for a phase that
-  // has run away (a stalled tab), which is capped so nothing can drift off the field.
+  // The engine publishes metres per simulation second. The same two poses must trace the
+  // same path at every replay speed and even when a packet spans several simulation ticks.
+  const dt=(f.time-feed.previous!.time)||f.dt;
   const gap=Math.hypot(nx-ox,nz-oz);
   const speed=Math.max(Math.hypot(old.vx||0,old.vy||0),Math.hypot(r.vx||0,r.vy||0));
-  if(alpha>1.6||gap>2||gap>speed*(sampleSpan(feed)/1000)*4+.25){return out.set(ox+(nx-ox)*alpha,oy+(ny-oy)*alpha,oz+(nz-oz)*alpha);}
-  const dt=sampleSpan(feed)/1000;
+  // Do not extrapolate a respawn or a seek past its destination.
+  if(dt<=0||dt>.6||gap>2||gap>speed*dt*4+.25){
+    const u=Math.min(1,alpha);
+    return out.set(ox+(nx-ox)*u,oy+(ny-oy)*u,oz+(nz-oz)*u);
+  }
+  // Beyond the endpoint a cubic can reverse even after a clean stop. Continue on its tangent.
+  if(alpha>1){
+    const extra=(alpha-1)*dt;
+    return out.set(nx+(r.vx||0)*extra,ny+(r.vz||0)*extra,nz+(r.vy||0)*extra);
+  }
   return out.set(
     hermite(ox,nx,(old.vx||0)*dt,(r.vx||0)*dt,alpha),
     hermite(oy,ny,(old.vz||0)*dt,(r.vz||0)*dt,alpha),

@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,type MutableRefObject} from 'react';
+import {useEffect,useLayoutEffect,useMemo,useRef,type MutableRefObject} from 'react';
 import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
 import type {Frame,MatchEvent,Projectile,RenderFeed,TeamId} from './types';
@@ -421,6 +421,13 @@ export function Effects({feed}:{feed:MutableRefObject<RenderFeed>}){
       plate:new THREE.PlaneGeometry(2,2).rotateX(-Math.PI/2),ring:new THREE.MeshBasicMaterial({map:ringTexture(),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})};
   },[]);
   useEffect(()=>()=>{for(const item of [assets.glow,assets.smoke,assets.spark,assets.chunk,assets.metal,assets.ball,assets.plastic,assets.plate,assets.ring,fx.glow.geometry,fx.smoke.geometry,fx.sparks.geometry])item.dispose();assets.ring.map?.dispose();},[assets,fx]);
+  // Allocate the instance colour attributes before Prewarm walks the scene.
+  // Otherwise the first impact switches to a new shader in the middle of play.
+  useLayoutEffect(()=>{
+    const white=new THREE.Color();
+    debris.current?.setColorAt(0,white);
+    rings.current?.setColorAt(0,white);
+  },[]);
   useFrame(({camera,size,gl},delta)=>{
     const dt=Math.min(delta,.05),current=feed.current,f=current.frame,alpha=feedAlpha(current);
     if(generation.current!==current.generation){generation.current=current.generation;fx.clear();seen.current.clear();for(const d of Object.values(domeState.current))Object.assign(d,{mode:'idle',age:0,hp:-1,baseHp:-1,shield:-1});}

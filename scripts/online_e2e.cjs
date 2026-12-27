@@ -186,6 +186,7 @@ async function finishCloudMatch(pages){
       console.log('Astra exhibition running with no occupied seats');
       await a.keyboard.press('f');
       await a.waitForFunction(()=>!!document.fullscreenElement);
+      await require('./spectator_camera.cjs')(a);
       await a.keyboard.press('f');
       await a.waitForFunction(()=>!document.fullscreenElement);
       console.log('Spectator fullscreen verified');
@@ -260,6 +261,11 @@ async function finishCloudMatch(pages){
       await confirmRound(a,firstAction,'cancel');
     }
     for(const page of pages){
+      // Retaking the cockpit can lock the pointer to the canvas. Open the pilot menu to release it.
+      if(await page.evaluate(()=>!!document.pointerLockElement)){
+        await page.keyboard.press('p');
+        await page.waitForFunction(()=>!document.pointerLockElement);
+      }
       await button(page,'离开房间').click();
       if(!fullMatch)await button(page,'确认离开').click();
       await button(page,'创建房间').waitFor();

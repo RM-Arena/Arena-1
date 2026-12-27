@@ -6,7 +6,7 @@ import {TEAM_LABEL,TEAMS,robotName} from './matchStats';
 import {Stage,TeamCrest,teamName} from './broadcast';
 import {AgentBadge,AgentLogo} from './agentLogos';
 import {PROVIDERS,agentLabel,providerOf,robotAgent,teamAgents,type RobotAgent} from './agents';
-import {introAt,introSchedule,type IntroCut} from './intro';
+import {introAt,introSchedule,introBeat,demoRig,type DemoRig,type IntroCut} from './intro';
 import './intro.css';
 
 const CHASSIS:Record<string,string>={mecanum:'麦克纳姆轮',swerve:'舵轮',omni:'全向轮',wheel_legged:'双轮足',quadrotor:'多旋翼',hangar:'固定机库',legged:'串联腿'};
@@ -37,7 +37,46 @@ function AgentCard({agent,team,label='策略生成'}:{agent:RobotAgent|null;team
   </div>;
 }
 
-function RobotShot({frame,metadata,r,index,count,length,ranges,models}:{frame:Frame;metadata:Metadata|null;r:Robot;index:number;count:number;length:number;ranges:Record<string,number>;models?:Record<string,RobotHardware>}){
+const actions:Record<DemoRig,[string,string,string,string]>={
+  arm:['ARM','升降机构','夹爪旋转','抬升 · 夹取 · 收拢'],
+  hangar:['AIR','飞行平台','旋翼启动','编队起飞 · 悬停归位'],
+  air:['AIR','空中支援','旋翼调速','垂直起降 · 悬停'],
+  jump:['LEG','轮足底盘','轮腿联动','蓄力起跳 · 缓冲着陆'],
+  sentry:['GUARD','阵地防守','云台扫描','转向跟踪 · 锁定'],
+  hero:['42 MM','重火力','发射机构','抬炮 · 远射瞄准'],
+  swerve:['DRIVE','舵轮底盘','独立转向','横移 · 切换方向'],
+  slide:['DRIVE','全向底盘','轮组传动','横移 · 切换方向'],
+};
+
+function DirectorGraphics({robot,hw,progress,length}:{robot:Robot;hw?:RobotHardware;progress:number;length:number}){
+  const beat=introBeat(progress,length),kind=demoRig(robot,hw);
+  const [code,identity,detail,action]=actions[kind];
+  const labels=[identity,detail,action,'机体就绪'];
+  const {cut,local}=beat;
+  const demo=cut===1||cut===2;
+  const accent=robot.team==='red'?'RED':'BLUE';
+  return <div className="li-film" aria-hidden="true">
+    <div className="li-scope" key={beat.cycle+'-'+cut}>
+      <div className="li-splice"/>
+      {demo&&<div className="li-feature">
+        <div className="li-feature-rule"/>
+        <span>{accent}　/　{String(robot.slot).padStart(2,'0')}　 ·　{code}</span>
+        <strong>{labels[cut]}</strong>
+        <small>{hw?.name||robot.design_name||robotName(robot)}</small>
+        <div className="li-feature-track"><i style={{transform:'scaleX('+local+')'}}/></div>
+      </div>}
+      {demo&&<div className="li-index">
+        <b>0{cut+1}</b><small>{cut===1?'DETAIL':'MOTION'}</small>
+        <span>{cut===1?'机构特写':'能力演示'}</span>
+      </div>}
+    </div>
+    <div className="li-ticks"/>
+    <div className="li-ticks right"/>
+    <div className="li-cue"><b>{String(robot.model_slot??robot.slot)}</b>　/　{labels[cut]}</div>
+  </div>;
+}
+
+function RobotShot({frame,metadata,r,index,count,length,ranges,models,progress}:{progress?:number;frame:Frame;metadata:Metadata|null;r:Robot;index:number;count:number;length:number;ranges:Record<string,number>;models?:Record<string,RobotHardware>}){
   const hw=hardware(frame,r,models),agent=robotAgent(metadata,r.team,r.slot),air=r.role==='aerial',stats=hw?.initial_stats;
   const caps=hw?.capabilities as Record<string,unknown>|undefined,chips=[hw?CHASSIS[hw.chassis_type]||hw.chassis_type:null,caps?.jump?'跳跃':null,caps?.transformation?'变形':null,caps?.tunnel?'过隧道':null,caps?.self_righting?'自扶正':null,caps?.deployment?'部署':null,Number(caps?.arms)>1?'双臂':Number(caps?.arms)===1?'机械臂':null].filter(Boolean) as string[];
   const lines=[
@@ -49,8 +88,10 @@ function RobotShot({frame,metadata,r,index,count,length,ranges,models}:{frame:Fr
     {label:hw?.drone?'单机速度':'机动速度',value:hw?.speed_reference_mps||0,max:ranges.speed,unit:' m/s',digits:1},
     {label:'整机质量',value:r.mass_kg||hw?.mass_kg||0,max:ranges.mass,unit:' kg',digits:1},
   ];
-  return <div className={`li-shot ${r.team}`} style={{'--len':`${length}s`} as CSSProperties}>
+  const beat=progress===undefined?null:introBeat(progress,length);
+  return <div className={`li-shot ${r.team} ${beat?'li-live-cut cut-'+beat.cut:''}`} style={{'--len':`${length}s`} as CSSProperties}>
     <div className="li-flash"/><div className="li-sweep"/>
+    {progress!==undefined&&<DirectorGraphics robot={r} hw={hw} progress={progress} length={length}/>}
     <div className="li-reticle"><i/><i/><i/><i/><b/></div>
     <div className="li-spec">
       <div className="li-number">{String(r.slot).padStart(2,'0')}</div>
@@ -141,12 +182,23 @@ export function LineupIntro({frame,metadata,standings,images,models:catalog,dura
   const last=useRef('');
   useEffect(()=>{if(at&&at.cut.key!==last.current){last.current=at.cut.key;if(!paused)onCut(at.cut);}},[at?.cut.key,paused,onCut]);// eslint-disable-line react-hooks/exhaustive-deps
   if(!at)return null;
-  const s=at.cut.segment,robot=s.kind==='robot'?frame.robots.find(r=>r.id===s.id):undefined;  return <Stage className={`cer-lineup ${paused?'paused':''} ${s.kind}`}>
+  const s=at.cut.segment,robot=s.kind==='robot'?frame.robots.find(r=>r.id===s.id):undefined;
+  const arenaPass=s.kind==='open'&&at.progress<.31;
+  const formation=s.kind==='team'&&at.progress>.5;
+  return <Stage className={`cer-lineup ${paused?'paused':''} ${s.kind} ${formation?'formation':''}`}>
     {(s.kind==='robot'||s.kind==='team')&&<><div className="li-bar top"/><div className="li-bar bottom"/></>}
     <div key={at.cut.key} className="li-cut" style={{'--len':`${at.length}s`} as CSSProperties}>
-      {s.kind==='open'&&<Opening frame={frame} metadata={metadata} standings={standings} free={free}/>}
+      {s.kind!=='robot'&&<div className="li-show-burn" aria-hidden/>}
+      {arenaPass&&<div className="li-arena-pass">
+        <div><small>RMUC {frameSeason(frame)}　/　ARENA-1</small><strong>{free?'自由对战':'机甲对抗赛'}</strong>
+          <span>红方 {frame.robots.filter(r=>r.team==='red').length} 台　×　蓝方 {frame.robots.filter(r=>r.team==='blue').length} 台</span></div>
+      </div>}
+      {s.kind==='open'&&!arenaPass&&<Opening frame={frame} metadata={metadata} standings={standings} free={free}/>}
+      {s.kind==='team'&&formation&&<div className={`li-field-banner ${s.team}`}>
+        <span>{s.team==='red'?'RED':'BLUE'}　/　{TEAM_LABEL[s.team]}阵容</span><strong>{shownName(metadata,s.team)}</strong>
+      </div>}
       {s.kind==='team'&&<TeamCard frame={frame} metadata={metadata} team={s.team} images={images}/>}
-      {s.kind==='robot'&&robot&&<RobotShot frame={frame} metadata={metadata} r={robot} index={s.index} count={s.count} length={at.length} ranges={ranges} models={models}/>}
+      {s.kind==='robot'&&robot&&<RobotShot frame={frame} metadata={metadata} r={robot} index={s.index} count={s.count} length={at.length} progress={at.progress} ranges={ranges} models={models}/>}
       {s.kind==='faceoff'&&<Faceoff frame={frame} metadata={metadata} images={images} progress={at.progress}/>}
     </div>
     <div className="li-bug"><i/>{replay?'REPLAY':'LIVE'} · 赛前自检<b>{Math.ceil(remaining)}s</b></div>

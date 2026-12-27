@@ -86,3 +86,37 @@ test('a team shows its one maker, the mixed emblem for several, and old replays 
  assert.equal(agents.teamEmblem(mixed,'blue'),'openai');assert.equal(agents.robotAgent(mixed,'blue',4).model,'GPT-5');
  assert.equal(agents.teamEmblem({teams:{red:{name:'old',version:'v',mode:'team'}}},'red'),null);
 });
+
+test('presentation cuts always occupy the existing slot and preserve the walk-on length',()=>{
+  const phases=length=>new Set(Array.from({length:1000},(_,k)=>intro.introBeat(k/1000,length).cut));
+  assert.deepEqual([...phases(5)],[0,2]);
+  assert.deepEqual([...phases(11.39)],[0,1,2,3]);
+  for(const length of [5,7,11.39,20.3,106]){
+    for(let i=0;i<=100;i++){
+      const b=intro.introBeat(i/100,length);
+      assert.ok(b.local>=0&&b.local<=1);
+      assert.equal(b.cycle+b.u,i/100*Math.max(1,Math.round(length/10)));
+    }
+    for(const rig of ['arm','hangar','jump','sentry','hero','swerve','air','slide']){
+      for(const time of [0,1]){
+        assert.ok(Object.values(intro.introStunt(time,length,rig)).every(v=>v===0));
+      }
+    }
+  }
+});
+test('only capable chassis perform a jump, with preload, ballistic flight and landing recovery',()=>{
+  const robot=Object.freeze({role:'infantry',legs:[.24,.24]});
+  const kind=intro.demoRig(robot,{capabilities:{jump:true}});
+  assert.equal(kind,'jump');
+  assert.notEqual(intro.demoRig(robot,{capabilities:{jump:false}}),'jump');
+  const at=t=>intro.introStunt(t,11,kind);
+  assert.ok(at(.55).stride<0&&at(.55).height===0);
+  assert.ok(at(.669).height>.26&&at(.669).height<.27);
+  assert.ok(Math.abs(at(.635).height-at(.703).height)<1e-6);
+  assert.ok(at(.77).stride<0&&at(.77).height===0);
+  assert.equal(at(.92).stride,0);
+  assert.equal(intro.introStunt(.669,11,'arm').height,0);
+  assert.ok(intro.introStunt(.64,11,'arm').lift>0);
+  assert.equal(intro.introDrone(.9,11,1).height,0);
+  assert.equal(intro.introDrone(.9,11,1).spread,0);
+});

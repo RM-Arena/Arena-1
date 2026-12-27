@@ -302,6 +302,10 @@ export function batchFlyingBody(source:THREE.Object3D){
   const cached=templates.get(source);if(cached)return cached;
   const scene=source.clone(true);scene.updateMatrixWorld(true);
   finishRobot(scene);
+  // The seven fixed emitters share one steady team colour. Keep their board
+  // and material separate from the spinning rotors and the hull's finishes.
+  const board=scene.getObjectByName('NavigationBoard');
+  if(board)batchStaticStructure(board,{byColour:false,trimShadows:false});
   const spinning=(node:THREE.Object3D)=>{for(let p:THREE.Object3D|null=node;p;p=p.parent)if(ROTOR.test(p.name))return true;return false;};
   // The drone's shell is painted one material per part, so material-keyed merging alone changes
   // nothing; baking each part's colour into vertex colours is what turns ~55 draws into a handful.

@@ -1,0 +1,29 @@
+.viewport .camera-home {
+  position:absolute;
+  left:14px;
+  bottom:12px;
+  z-index:12;
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  padding:7px 10px;
+  white-space:nowrap;
+  font-size:12px;
+  font-weight:600;
+  line-height:1.25;
+  color:#f0f5fb;
+  background:#09141fee;
+  border:1px solid #c3d7ec69;
+  border-radius:5px;
+  box-shadow:0 2px 8px #0005;
+}
+.viewport .camera-home svg{color:#ffd582}
+.viewport .camera-home:hover{border-color:#ffdb95;background:#1c2834}
+.viewport .camera-home:focus-visible{outline:2px solid #ffdb95;outline-offset:2px}
+.viewport .camera-home kbd{color:#ffdb95;border:1px solid #ffdb9599;border-radius:3px;padding:0 4px;font:600 11px/1.3 system-ui}
+.viewport:has(.camera-home) .viewport-bottom{display:none}
+.viewport:has(.pilot-vitals) .camera-home{bottom:44%}
+@media(max-width:790px){
+  .viewport .camera-home{left:8px;bottom:8px;gap:4px;padding:6px;font-size:11px}
+  .viewport .camera-home kbd{display:none}
+}

@@ -94,10 +94,11 @@ def unpack_snapshot(data, destination):
 
 
 class StrategyLibrary:
-    def __init__(self, directory, enabled=True, *, client=None):
+    def __init__(self, directory, enabled=True, *, client=None, on_update=None):
         self.directory = Path(directory)
         self.enabled = enabled and os.environ.get("RMUC_STRATEGY_UPDATES", "1") != "0"
         self.client = client
+        self.on_update = on_update
         self.lock = threading.RLock()
         self.sync_lock = threading.Lock()
         self.stop_event = threading.Event()
@@ -212,6 +213,9 @@ class StrategyLibrary:
             write_json(self.directory / "active.json", active)
             with self.lock:
                 self.active = active
+        # The arena reads status under its own lock. Notify it after releasing ours.
+        if self.on_update is not None:
+            self.on_update(version)
 
     def start(self):
         with self.lock:

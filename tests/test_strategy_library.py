@@ -203,6 +203,22 @@ class StrategyLibraryTests(unittest.TestCase):
         self.assertFalse(disabled.status()["enabled"])
         self.assertEqual(self.requests, [])
 
+    def test_activation_notifies_idle_spectators_once_without_state_polling(self):
+        app = create_app("trusted-local", self.root / "submissions", self.root / "data", test_mode=True)
+        service = app.state.arena
+        self.addCleanup(service.shutdown)
+        library = service.strategy_library
+        library.client = self.client
+        library.enabled = True
+        with TestClient(app).websocket_connect("/api/ws") as socket:
+            self.assertEqual(socket.receive_json()["type"], "static")
+            before = socket.receive_json()["state"]["revision"]
+            self.assertIsNone(library.sync()["error"])
+            self.assertEqual(service.revision, before + 1)
+            self.assertEqual(socket.receive_json()["state"]["strategy_version"], self.catalog["sha256"])
+            self.assertIsNone(library.sync()["error"])
+            self.assertEqual(service.revision, before + 1)
+
     def test_lifespan_downloads_on_startup_and_manual_check_wakes_worker(self):
         app = create_app("trusted-local", self.root / "submissions", self.root / "data", test_mode=True)
         app.state.arena.strategy_library = self.library

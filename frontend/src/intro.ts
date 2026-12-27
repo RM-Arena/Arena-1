@@ -1,4 +1,4 @@
-import type {ArmHardware,Frame,Robot,TeamId} from './types';
+import type {ArmHardware,Frame,Robot,RobotHardware,TeamId} from './types';
 
 // The built-in RM and free-battle themes last 156.36 s and 253.91 s. Leave
 // a short tail for decode/clock jitter. See intro_seconds in server.py.
@@ -45,14 +45,52 @@ const ramp=(p:number,a:number,b:number)=>{
   const t=Math.max(0,Math.min(1,(p-a)/(b-a)));
   return t*t*(3-2*t);
 };
+
+// Cut points are fractions of an existing slot. A long free-battle solo
+// alternates camera sides, while a five-second slot gets two reads, not four.
+export function introBeat(progress:number,length:number){
+  const count=Math.max(1,Math.round(length/10));
+  const phase=Math.max(0,Math.min(1,progress))*count;
+  const cycle=Math.min(count-1,Math.floor(phase));
+  const u=phase-cycle,short=length/count<7;
+  const start=short?(u<.51?0:.51):u<.275?0:u<.51 ? .275:u<.815 ? .51:.815;
+  const end=short?(u<.51 ? .51:1):u<.275 ? .275:u<.51 ? .51:u<.815 ? .815:1;
+  const cut=start===0?0:start===.275?1:start===.51?2:3;
+  return {u,cycle,cut,local:(u-start)/(end-start),seconds:length/count};
+}
+
+export type DemoRig='arm'|'hangar'|'air'|'jump'|'sentry'|'hero'|'swerve'|'slide';
+export function demoRig(r:Robot,hw?:RobotHardware):DemoRig{
+  if(r.role==='heavy'||r.role==='engineer')return 'arm';
+  if(r.role==='aerial')return hw?.drone||r.drones?.length?'hangar':'air';
+  if(r.role==='hero')return 'hero';
+  if(r.role==='sentry')return 'sentry';
+  if(r.legs?.length&&hw?.capabilities?.jump)return 'jump';
+  return hw?.chassis_type==='swerve'?'swerve':'slide';
+}
+
+export function introStunt(progress:number,length:number,kind:DemoRig){
+  const {u}=introBeat(progress,length);
+  // Show a short jump in slow motion. Before liftoff and after contact
+  // the legs shorten with the chassis so neither tyre leaves the floor.
+  const jump=kind==='jump';
+  const compress=ramp(u,.474,.555)-ramp(u,.555,.605);
+  const landing=ramp(u,.733,.77)-ramp(u,.77,.84);
+  const air=Math.min(1,Math.max(0,(u-.605)/.128));
+  const height=jump?4*.265*air*(1-air):0;
+  const stride=jump?-.047*compress-.038*landing+.041*(ramp(u,.56,.62)-ramp(u,.622,.684))*(4*air*(1-air)):0;
+  const lateral=(kind==='slide'||kind==='swerve') ? .145*(ramp(u,.51,.59)-2*ramp(u,.61,.726)+ramp(u,.746,.846)):0;
+  const lift=kind==='arm'?ramp(u,.51,.59)-ramp(u,.731,.84):0;
+  const pulse=ramp(u,.52,.59)-ramp(u,.74,.81);
+  const recoil=(kind==='hero'||kind==='sentry') ? .036*(ramp(u,.638,.651)-ramp(u,.651,.726)):0;
+  return {height,stride,lateral,lift,pulse,recoil};
+}
 // All presentation joints use absolute cut time. Pausing, seeking, skipping or
 // rendering the same instant at a different FPS cannot advance the simulation.
 export function introMotion(segment:IntroSegment,progress:number,length:number,r:Robot){
   const solo=segment.kind==='robot';
   if(solo?segment.id!==r.id:segment.kind==='team'&&segment.team!==r.team)return null;
-  const cycles=Math.max(1,Math.round(length/10));
-  const phase=Math.min(1,Math.max(0,progress))*cycles;
-  const cycle=Math.floor(phase),p=phase-cycle;
+  const {cycle,u:p}=introBeat(progress,length);
   const delay=solo?0:((r.slot*3+(r.team==='blue'?2:0))%7)*.037;
   const t=Math.max(0,(p-delay)/(1-delay));
   const sign=(r.slot+cycle)%2?1:-1;
@@ -87,10 +125,10 @@ export function introRollLimit(f:Frame,r:Robot){
   return Math.max(0,room-.04);
 }
 
-export function introArm(q:number[],spec:ArmHardware,lift:number,wrist:number){
+export function introArm(q:number[],spec:ArmHardware,lift:number,wrist:number,extension=0){
   // Lift the stowed boom vertically, then exercise the wrist and gripper.
   // No lateral swing through the gimbal or the neighbouring machine.
-  for(const [i,delta] of [[1,.145*lift],[5,.65*wrist],[6,.78*wrist]]){
+  for(const [i,delta] of [[1,.145*lift],[2,.042*extension],[5,.65*wrist],[6,.78*wrist]]){
     const [low,high]=spec.limits[i];
     q[i]=Math.min(high,Math.max(low,q[i]+delta));
   }
@@ -100,8 +138,9 @@ export function introDrone(progress:number,length:number,index:number){
   const cycles=Math.max(1,Math.round(length/10));
   const t=progress*cycles,beat=t-Math.floor(t),delay=((index-1)%5)*.073;
   const p=Math.max(0,(beat-delay)/(1-delay));
-  const height=.105*(ramp(p,.13,.4)-ramp(p,.58,.86));
+  const height=(.21+.042*((index-1)%3))*(ramp(p,.13,.39)-ramp(p,.72,.9));
+  const spread=.16*(ramp(p,.397,.55)-ramp(p,.63,.72));
   // Integral turns at either end, so the blades stop at their parked pose.
   const angle=2*Math.PI*Math.max(1,Math.round(length/cycles*3.5))*ramp(p,0,1);
-  return {height,angle};
+  return {height,angle,spread};
 }

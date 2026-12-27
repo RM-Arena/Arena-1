@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
 const source=fs.readFileSync(path.resolve(__dirname,'../frontend/src/onlineConnection.ts'),'utf8');
-const context={exports:{},require,URL,URLSearchParams};
+const context={exports:{},require:id=>id==='./world'?{}:require(id),URL,URLSearchParams};
 vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{
   target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,context);
 const {invitationURL,invitationCode,socketAddress,CLOUD_LOBBY}=context.exports;

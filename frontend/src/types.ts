@@ -67,7 +67,13 @@ export type CameraMode='orbit'|'top'|'follow'|'fpv'|'cinematic';
 // A pilot's live view angles; the scene reads them every frame instead of the frame data,
 // so the camera answers the mouse without waiting for the next snapshot.
 export interface PilotView{yaw:number;pitch:number}
-export interface RenderFeed{frame:Frame|null;previous:Frame|null;received:number;speed:number;paused:boolean;events:MatchEvent[];generation:string;replay:boolean;alpha?:number;pace?:number}
+export interface RenderFeed{
+  frame:Frame|null;previous:Frame|null;received:number;speed:number;paused:boolean;events:MatchEvent[];generation:string;replay:boolean;
+  // Fraction of the snapshot pair shown on this render. Replays supply their own phase.
+  alpha?:number;
+  // Live packet interval in wall-clock ms and the fraction already covered by a late packet.
+  pace?:number;phaseStart?:number;
+}
 export const ROLE_NAMES:Record<Role,string>={hero:'英雄',engineer:'工程',infantry:'步兵',sentry:'哨兵',scout:'侦察',aerial:'空中',heavy:'重型'};
 export const TEAM_COLORS={red:'#e27c6d',blue:'#77bce2'};
 

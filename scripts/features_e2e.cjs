@@ -5,12 +5,31 @@ const {strategyDisplayName}=identity.exports;
 const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 (async()=>{
  const root=path.resolve(__dirname,'..'),output=fs.mkdtempSync(path.join(os.tmpdir(),'arena-features-e2e-'));
- const script=`import os,json,socket\nfrom pathlib import Path\nimport uvicorn\nfrom rmuc_arena.server import create_app\nr=Path(os.environ['ARENA_QA_DATA'])\napp=create_app('trusted-local',r/'submissions',r/'data',test_mode=True)\napp.state.arena.prematch_stages=(('self_check',8),('countdown',2))\nwith socket.socket() as s:\n s.bind(('127.0.0.1',0))\n print(json.dumps({'url':f'http://127.0.0.1:{s.getsockname()[1]}'}),flush=True)\n uvicorn.Server(uvicorn.Config(app,log_level='warning')).run(sockets=[s])\n`;
+ const script=`import os,json,socket
+from pathlib import Path
+import uvicorn
+from rmuc_arena.server import create_app
+r=Path(os.environ['ARENA_QA_DATA'])
+# Test the season boundary without relying on the optional strategy library.
+from rmuc_arena.submissions import save_submission
+stub=r/'idle.py'
+stub.write_text('def act(obs, state): return {}, state')
+for season in ('2026','2027'):
+ save_submission(r/'submissions'/('qa-'+season),'team',{'team':stub},season=season)
+# The fourth card must become disabled at the three-card comparison limit.
+save_submission(r/'submissions'/'qa-reserve','team',{'team':stub},season='2027')
+app=create_app('trusted-local',r/'submissions',r/'data',test_mode=True)
+app.state.arena.prematch_stages=(('self_check',8),('countdown',2))
+with socket.socket() as s:
+ s.bind(('127.0.0.1',0))
+ print(json.dumps({'url':f'http://127.0.0.1:{s.getsockname()[1]}'}),flush=True)
+ uvicorn.Server(uvicorn.Config(app,log_level='warning')).run(sockets=[s])
+`;
  const backend=spawn(path.join(root,process.platform==='win32'?'.venv/Scripts/python.exe':'.venv/bin/python'),['-c',script],{cwd:root,env:{...process.env,RMUC_STRATEGY_UPDATES:'0',ARENA_QA_DATA:output},stdio:['ignore','pipe','pipe']});
  let browser,logs='';backend.stderr.on('data',s=>logs+=s);
  try{
   const url=await new Promise((resolve,reject)=>{let data='';const t=setTimeout(()=>reject(Error('Backend timed out: '+logs)),30000);backend.once('exit',()=>{clearTimeout(t);reject(Error('Backend exited: '+logs));});backend.stdout.on('data',s=>{data+=s;const line=data.split('\n')[0];try{const v=JSON.parse(line);if(v.url){clearTimeout(t);resolve(v.url);}}catch{}});});
-  browser=await chromium.launch({headless:true,...(process.env.CHROME_EXECUTABLE?{executablePath:process.env.CHROME_EXECUTABLE}:{}),args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
+  browser=await chromium.launch({headless:true,...(process.env.CHROME_EXECUTABLE?{executablePath:process.env.CHROME_EXECUTABLE}:{}),args:[...(process.platform==='darwin'?['--use-angle=metal']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']),'--autoplay-policy=no-user-gesture-required']});
   const page=await browser.newPage({viewport:{width:1700,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   console.log('Browser ready: '+url);await page.goto(url);await page.waitForFunction(()=>window.arenaDiagnostics?.().connected);
   await page.getByRole('button',{name:'使用说明',exact:true}).click();
@@ -18,25 +37,73 @@ const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('no
   await page.locator('#ug-content').filter({hasText:'金币买活'}).waitFor();
   await page.getByRole('button',{name:'返回主页',exact:true}).click();
   console.log('Settings');await page.getByRole('button',{name:'战场设置',exact:true}).click();
-  const spread=page.getByRole('spinbutton',{name:'17 mm 弹丸散布半角',exact:true});await spread.waitFor();assert.equal(await spread.inputValue(),'1.8');
+  const defaultSpread=String(require('../config/rules.json').simulation_assumptions.projectile_spread_half_angle_deg['17mm']);
+  const spread=page.getByRole('spinbutton',{name:'17 mm 弹丸散布半角',exact:true});await spread.waitFor();assert.equal(await spread.inputValue(),defaultSpread);
+  const settingsButton=name=>page.getByRole('button',{name,exact:true});
+  const slider=page.getByRole('slider',{name:'17 mm 弹丸散布半角滑杆'});
+  const preview=page.getByRole('region',{name:'实时预览'});
+  const before=await preview.innerText();
+  await slider.press('ArrowRight');
+  assert.equal(await slider.inputValue(),await spread.inputValue());
+  assert.notEqual(await preview.innerText(),before);
+  await settingsButton('恢复17 mm 弹丸散布半角默认值').click();
+  assert.equal(await spread.inputValue(),defaultSpread);
+  await page.getByRole('slider',{name:'目标靶内比例'}).press('End');
+  assert.ok(await settingsButton('保存设置').isDisabled());
+  await settingsButton('应用到两种口径').click();
+  assert.equal(await spread.inputValue(),'0.238');
+  assert.equal(await slider.inputValue(),'0.238');
+  assert.equal(await page.getByRole('spinbutton',{name:'42 mm 弹丸散布半角'}).inputValue(),'0.238');
+  assert.match(await preview.innerText(),/100\.0%/);
+  const [download]=await Promise.all([page.waitForEvent('download'),settingsButton('导出 CLI 参数').click()]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(await download.path(),'utf8')),{
+    'projectile_spread_half_angle_deg.17mm':0.238,'projectile_spread_half_angle_deg.42mm':0.238,
+  });
+  await settingsButton('全部参数').click();
+  assert.equal(await page.getByRole('spinbutton').count(),25);
+  await spread.fill('16');
+  assert.ok(await settingsButton('导出 CLI 参数').isDisabled());
+  assert.ok(await settingsButton('保存设置').isDisabled());
+  const season=page.getByRole('combobox',{name:'设置赛季'});
+  await season.selectOption('2026');
+  assert.equal(await spread.inputValue(),defaultSpread);
+  assert.equal(await page.getByRole('spinbutton').count(),17);
+  await season.selectOption('2027');
+  assert.equal(await spread.inputValue(),'16');
+  await settingsButton('撤销更改').click();
+  for(const [topic,label] of [['相机视野','地面相机水平视场'],['机械臂','机械臂插入速度'],['装配判定','1 级装配末端容差'],
+      ['发射机构','发射机构安装距离'],['无人机','无人机撞击最低冲量']]){
+    await settingsButton(topic).click();
+    const baseline=await preview.innerText();
+    await page.getByRole('slider',{name:label+'滑杆'}).press('End');
+    assert.notEqual(await preview.innerText(),baseline,topic);
+    await settingsButton('撤销更改').click();
+  }
+  await settingsButton('弹丸散布').click();
+  assert.equal(await spread.inputValue(),defaultSpread);
   await spread.fill('0');await page.getByRole('button',{name:'保存设置',exact:true}).click();await page.getByRole('status').filter({hasText:'已保存'}).waitFor();
   assert.equal((await (await fetch(url+'/api/battle-settings')).json()).overrides['projectile_spread_half_angle_deg.17mm'],0);
   await page.reload();await page.waitForFunction(()=>window.arenaDiagnostics?.().connected);await page.getByRole('button',{name:'战场设置',exact:true}).click();assert.equal(await spread.inputValue(),'0');
-  await page.getByRole('button',{name:'恢复默认',exact:true}).click();await page.getByRole('status').filter({hasText:'已恢复'}).waitFor();assert.equal(await spread.inputValue(),'1.8');
+  await page.getByRole('button',{name:'恢复默认',exact:true}).click();await page.getByRole('status').filter({hasText:'已恢复'}).waitFor();assert.equal(await spread.inputValue(),defaultSpread);
   await page.screenshot({path:path.join(output,'settings.png'),fullPage:true});
-  console.log('Strategy matchmaker');await page.getByRole('button',{name:'RM 对战',exact:true}).click();await page.locator('#viewport canvas').waitFor();await page.click('#strategy-matchmaker');
+  if(process.argv.includes('--settings-only')){assert.deepEqual(errors,[]);console.log('Settings passed',output);return;}
+  console.log('Strategy matchmaker');await page.getByRole('button',{name:'RM 对战',exact:true}).click();await page.locator('#viewport canvas').waitFor();
+  await require('./spectator_camera.cjs')(page);
+  await page.click('#strategy-matchmaker');
   await page.getByRole('dialog',{name:'先看策略，再选对手。',exact:true}).waitFor();await page.getByRole('combobox',{name:'策略赛季',exact:true}).selectOption('all');
-  assert.ok(await page.locator('.matchmaker-list article').count()>2);
-  const catalog=await (await fetch(url+'/api/catalog')).json(),keys=Object.keys(catalog),a=keys.find(k=>k==='claude_opus55_xhigh_2027_team'),different=keys.find(k=>catalog[k].season==='2026');
+  assert.ok(await page.locator('.matchmaker-list article').count()>=4);
+  const catalog=await (await fetch(url+'/api/catalog')).json(),keys=Object.keys(catalog),a=keys.find(k=>k==='gpt63_astra_persistent'),different=keys.find(k=>catalog[k].season==='2026');
   assert.ok(a&&different);
   const cards=page.locator('.matchmaker-list article');
   const pick=async(id,team)=>{const names=await cards.locator('strong').allTextContents();const index=names.indexOf(strategyDisplayName(catalog[id]));assert.ok(index>=0,'missing '+id);await cards.nth(index).getByRole('button',{name:team,exact:true}).click();};
   await pick(a,'红方');await pick(different,'蓝方');assert.equal(await page.getByRole('button',{name:'应用对战组合'}).isDisabled(),true);
-  const wrongLineup=keys.find(k=>catalog[k].season==='2027'&&catalog[k].team_lineup&&JSON.stringify(catalog[k].team_lineup)!==JSON.stringify(catalog[a].team_lineup));assert.ok(wrongLineup);
-  await pick(wrongLineup,'蓝方');assert.equal(await page.getByRole('button',{name:'应用对战组合'}).isDisabled(),true);
-  await cards.locator('input[type="checkbox"]:not(:checked):not(:disabled)').first().check();assert.equal(await cards.locator('input[type="checkbox"]:checked').count(),3);assert.equal(await cards.locator('input[type="checkbox"]:not(:checked)').first().isDisabled(),true);
+  const otherLineup=keys.find(k=>catalog[k].season==='2027'&&catalog[k].team_lineup&&JSON.stringify(catalog[k].team_lineup)!==JSON.stringify(catalog[a].team_lineup));assert.ok(otherLineup);
+  await pick(otherLineup,'蓝方');assert.equal(await page.getByRole('button',{name:'应用对战组合'}).isEnabled(),true);
+  const checked=cards.locator('input[type="checkbox"]:checked');
+  for(let n=await checked.count();n<3;n++)await cards.locator('input[type="checkbox"]:not(:checked):not(:disabled)').first().check();
+  assert.equal(await checked.count(),3);assert.equal(await cards.locator('input[type="checkbox"]:not(:checked)').first().isDisabled(),true);
 
-  await page.screenshot({path:path.join(output,'strategy-comparison.png'),fullPage:true});await pick('claude_opus55_xhigh_2027_hold','蓝方');await page.getByRole('button',{name:'应用对战组合'}).click();assert.equal(await page.locator('#red-select').inputValue(),a);assert.equal(await page.locator('#blue-select').inputValue(),'claude_opus55_xhigh_2027_hold');
+  await page.screenshot({path:path.join(output,'strategy-comparison.png'),fullPage:true});await page.getByRole('button',{name:'应用对战组合'}).click();assert.equal(await page.locator('#red-select').inputValue(),a);assert.equal(await page.locator('#blue-select').inputValue(),otherLineup);
   // Only shorten the match duration. Intro/countdown/post-match recording use production code.
   await page.route('**/api/start',route=>{const body=route.request().postDataJSON();return route.continue({postData:JSON.stringify({...body,duration:2})});});
   console.log('Automatic recording');await page.click('#start');await page.click('#record-yes');await page.waitForFunction(()=>window.arenaDiagnostics().recording);
@@ -45,6 +112,7 @@ const {spawn}=require('node:child_process'),fs=require('node:fs'),os=require('no
   await page.getByRole('button',{name:'跳过',exact:true}).waitFor();
   const toggle=page.locator('#viewport .fullscreen-toggle');
   assert.match(await toggle.innerText(),/按\s*F\s*全屏/);
+  await page.waitForFunction(()=>['native','svg'].includes(window.arenaDiagnostics().recordingLayers));
   await toggle.click();
   await page.waitForFunction(()=>window.arenaDiagnostics().fullscreen);
   await page.keyboard.press('f');

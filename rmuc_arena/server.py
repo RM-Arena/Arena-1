@@ -14,6 +14,7 @@ import traceback
 import uuid
 from typing import Literal
 
+from anyio import CancelScope
 from fastapi import FastAPI, Header, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -259,6 +260,8 @@ class ArenaService:
         self._raw_frame = None
         self.battle, self.thread, self.error = None, None, None
         self.speed, self.paused, self.stopping, self.revision = 1, False, False, 0
+        self._revision_lock = threading.Lock()
+        self._revision_waiters = {}
         with Match(duration=420, map_name=season_rules.map_of(season_rules.DEFAULT_SEASON)) as match:
             self.frame = match.snapshot()
         # An untouched arena per map (robots on their start pads), for the field between matches.
@@ -271,7 +274,8 @@ class ArenaService:
         self.metadata, self.match_id = None, None
         self.busy = False
         self.test_mode = test_mode
-        self.strategy_library = StrategyLibrary(self.store.directory / "strategy-library", enabled=not test_mode)
+        self.strategy_library = StrategyLibrary(self.store.directory / "strategy-library", enabled=not test_mode,
+                                                on_update=self._strategy_updated)
         self.strategy_version = self.strategy_library.status()["version"]
         # Rule 6.4/6.5: 15 s referee self-check, then a 5 s countdown before the 7 minutes start.
         # None: the self-check lasts as long as the lineup intro (intro_seconds).
@@ -288,6 +292,40 @@ class ArenaService:
         self.public_frame = {key: value for key, value in frame.items() if key not in STATIC_FRAME_KEYS}
         self.static_frame = {key: frame[key] for key in STATIC_FRAME_KEYS if key in frame}
         return frame
+
+    def _changed(self):
+        """Called under the arena lock. Wake each waiting socket at most once per read."""
+        with self._revision_lock:
+            self.revision += 1
+            waiting, self._revision_waiters = self._revision_waiters, {}
+        for event, loop in waiting.items():
+            try:
+                loop.call_soon_threadsafe(event.set)
+            except RuntimeError:
+                # The socket's event loop was closed during shutdown.
+                pass
+
+    async def wait_for_revision(self, revision, timeout=10):
+        """A slow send skips straight to the newest frame. Only idle sockets need a waiter."""
+        loop, event = asyncio.get_running_loop(), asyncio.Event()
+        # Compare and register atomically, without blocking the event loop on the arena lock.
+        with self._revision_lock:
+            if revision != self.revision:
+                return
+            self._revision_waiters[event] = loop
+        try:
+            await asyncio.wait_for(event.wait(), timeout)
+        except asyncio.TimeoutError:
+            pass  # Recheck state before sending an idle heartbeat.
+        finally:
+            with self._revision_lock:
+                self._revision_waiters.pop(event, None)
+
+    def _strategy_updated(self, version):
+        with self.lock:
+            if version != self.strategy_version:
+                self.strategy_version = version
+                self._changed()
 
     def catalog(self, modes=("team", "squad", "distributed"), season=None):
         """Saved strategies by key; `season` keeps only strategies written for that season."""
@@ -347,8 +385,7 @@ class ArenaService:
         with self.lock:
             strategy_version = self.strategy_library.status()["version"]
             if strategy_version != self.strategy_version:
-                self.strategy_version = strategy_version
-                self.revision += 1
+                self._strategy_updated(strategy_version)
             if known_revision == self.revision:
                 return None
             events = []
@@ -394,6 +431,13 @@ class ArenaService:
     def static_state(self):
         with self.lock:
             return {"match_id": self.match_id, "frame": self.static_frame}
+
+    def stream_update(self, match_id, since, revision):
+        """Check the match and its event cursor together, even during a match switch."""
+        with self.lock:
+            if match_id != self.match_id:
+                return self.static_state(), None
+            return None, self.state(since, slim=True, known_revision=revision)
 
     def resolve_season(self, args):
         """The request with its map and default strategies filled in: an explicit map wins,
@@ -477,7 +521,7 @@ class ArenaService:
             if any(skins.values()):
                 self.metadata["skins"] = skins
             self.store.create(self.match_id, self.metadata)
-            self.revision += 1
+            self._changed()
             self.busy = True
             self.thread = threading.Thread(target=self._run, args=(self.match_id,None if decks else choices[args.red]["path"],None if decks else choices[args.blue]["path"],args,decks,free_team_strategies,skins,None if decks else chosen), daemon=True)
             self.thread.start()
@@ -516,7 +560,7 @@ class ArenaService:
                     with self.lock:
                         if self.match_id == match_id:
                             self._publish(frame, battle.raw_frame)
-                        self.revision += 1
+                        self._changed()
                     delay = clock.due - time.monotonic()
                     if delay > 0 and battle.match.status != "finished":
                         self._wake.wait(delay)
@@ -526,7 +570,7 @@ class ArenaService:
                         if self.match_id == match_id:
                             self._publish(battle.match.snapshot())
                             battle.frames[-1] = self.frame
-                        self.revision += 1
+                        self._changed()
                 replay_path = self.store.directory / "replays" / f"{match_id}.json"
                 battle.finish_diagnostics()
                 battle.save(replay_path)
@@ -537,7 +581,7 @@ class ArenaService:
                        "message": str(exc), "logs": [traceback.format_exc()]}
             with self.lock:
                 self.error = str(exc)
-                self.revision += 1
+                self._changed()
             self.store.finish(match_id,{},error=str(exc))
             payload = self.match_logs(match_id, battle)
             payload["entries"].append(failure)
@@ -549,7 +593,7 @@ class ArenaService:
                 if self.match_id == match_id:
                     self.busy = False
                     self.prematch = None
-                self.revision += 1
+                self._changed()
 
     def match_logs(self, match_id, battle=None):
         record = self.store.match(match_id)
@@ -613,12 +657,12 @@ class ArenaService:
                         announced += self.prematch_extra
                         self.prematch_extra = 0.0
                     self.prematch = {"stage": stage, "remaining": round(max(0.0, left), 3), "duration": round(announced, 3)}
-                    self.revision += 1
+                    self._changed()
                 time.sleep(.1)
         with self.lock:
             self.prematch = None
             self.prematch_extra = 0.0
-            self.revision += 1
+            self._changed()
 
     def highlight_clips(self, data):
         """Only the frames a post-match reel plays, taken from the live frame log.
@@ -678,7 +722,7 @@ class ArenaService:
                     self.prematch_extra += min(args.seconds, max(0, 120.0 - self.prematch_extra))
             if args.command in ("pause", "stop") or old_speed != self.speed:
                 self._wake.set()
-            self.revision += 1
+            self._changed()
 
     def player_control(self, data):
         """Take over one robot of either team while its strategy keeps running for the rest."""
@@ -697,7 +741,7 @@ class ArenaService:
             if args.action is not None and self.speed != 1:
                 self.speed = 1
                 self._wake.set()
-                self.revision += 1
+                self._changed()
             return self.pilot()
 
     def strategies(self):
@@ -1084,45 +1128,50 @@ def create_app(sandbox="docker",submission_root=None,data_root=None,test_mode=Fa
             await websocket.close(code=1008)
             return
         await websocket.accept()
-        # `match_id` is None before the first match starts, so the initial sentinel must be
-        # something else or the idle arena never receives its static frame.
-        revision,since,match_id=-1,-1,object()
-        poll=.025
-        last_send=time.monotonic()
-        try:
+
+        async def send_snapshots():
+            # None identifies the idle arena, which also needs an initial static frame.
+            revision, since, match_id = -1, -1, object()
             while True:
-                current=await asyncio.to_thread(service.state,since,True,revision)
-                if current is not None and current["match_id"]!=match_id:
-                    match_id=current["match_id"]
-                    since=-1
-                    current=await asyncio.to_thread(service.state,since,True)
-                    # The static half of the frame — arena geometry, hardware tables, rule text —
-                    # never changes during a match, so a new connection receives it once and the
-                    # snapshot stream stays about a third of its former size.
-                    static=await asyncio.to_thread(service.static_state)
+                static, current = await asyncio.to_thread(service.stream_update, match_id, since, revision)
+                if static is not None:
+                    revision, since, match_id = -1, -1, static["match_id"]
                     if static["frame"]:
-                        await websocket.send_json({"type":"static","state":static})
-                        current=await asyncio.to_thread(service.state,since,True)
+                        await websocket.send_json({"type": "static", "state": static})
+                    # Sending the map can take several ticks. Read the latest matching frame.
+                    continue
                 if current is not None:
+                    started = time.monotonic()
                     await websocket.send_text(service.snapshot_text(current))
-                    revision=current["revision"]
-                    since=current["frame"]["tick"]
-                    poll=.008 if current.get("player") else .025
-                    last_send=time.monotonic()
-                elif time.monotonic()-last_send>10:
-                    await websocket.send_json({"type":"heartbeat"})
-                    last_send=time.monotonic()
-                # A pilot's view is only as fresh as this poll: at the old 25 ms cadence the newest
-                # gimbal angle could sit in the server for up to half an engine tick (12.5 ms on
-                # average) before going out, which the cockpit feels as a soft follow. While someone
-                # is driving, poll at 8 ms; spectators keep the cheaper 25 ms cadence, which is plenty
-                # for a broadcast and keeps a large fan-out cheap.
-                try:
-                    await asyncio.wait_for(websocket.receive_text(),timeout=poll)
-                except asyncio.TimeoutError:
-                    pass
-        except (WebSocketDisconnect,RuntimeError,ConnectionError):
+                    revision, since = current["revision"], current["frame"]["tick"]
+                    # At 4x/8x the simulator can produce 80/160 large JSON frames per
+                    # second. Keep the previous 40 Hz spectator limit during fast-forward.
+                    if current["speed"] > 2 and current["frame"]["status"] == "running" and not current["paused"]:
+                        remaining = DT / 2 - (time.monotonic() - started)
+                        if remaining > 0:
+                            await asyncio.sleep(remaining)
+                else:
+                    await websocket.send_json({"type": "heartbeat"})
+                await service.wait_for_revision(revision)
+
+        async def wait_for_disconnect():
+            while (await websocket.receive())["type"] != "websocket.disconnect":
+                pass
+
+        # A disconnect must release the waiter even while a match is paused.
+        reader = asyncio.create_task(wait_for_disconnect())
+        writer = asyncio.create_task(send_snapshots())
+        try:
+            done, _ = await asyncio.wait((reader, writer), return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                task.result()
+        except (WebSocketDisconnect, RuntimeError, ConnectionError):
             pass
+        finally:
+            reader.cancel()
+            writer.cancel()
+            with CancelScope(shield=True):
+                await asyncio.gather(reader, writer, return_exceptions=True)
 
     @app.get("/api/matches")
     def matches():

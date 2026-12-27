@@ -1,3 +1,4 @@
+import {QualitySelect} from './renderQuality';
 import {Component,Suspense,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {ArrowLeft,Gamepad2,LogOut,Maximize2,Minimize2,Radio,Volume2,VolumeX,WifiOff,X} from 'lucide-react';
 import {useGLTF} from '@react-three/drei';
@@ -7,6 +8,7 @@ import {useOnlineConnection,type OpenConnection} from './onlineConnection';
 import {useOnlineRecording} from './onlineRecording';
 import {ASTRA_STRATEGY} from './onlineTypes';
 import {ArenaScene} from './ArenaScene';
+import {DefaultViewButton,useSpectatorCamera} from './DefaultView';
 import {PlayerCockpit} from './pilot';
 import {MiniMap} from './broadcast';
 import {ArenaAudio,clock} from './media';
@@ -53,7 +55,9 @@ export function OnlineArena({onBack,sharedAudio,muted=false,openConnection}:{ope
   },!onBack,openConnection);
   const {status,me,room,frame,opening,feed,onLeave,onCommand,sendInput}=c;
   const [panel,setPanel]=useState(false),[handedOff,setHandedOff]=useState(false);
+  const {camera,setCamera,home,homeRevision,onOrbitStart,away}=useSpectatorCamera();
   const [selected,setSelected]=useState('red-1'),[fullscreen,setFullscreen]=useState(false);
+  const watchRobot=useCallback((robot:string)=>{setSelected(robot);setCamera('follow');},[setCamera]);
   const [confirmLeave,setConfirmLeave]=useState(false);
   const container=useRef<HTMLDivElement|null>(null),view=useRef<PilotView|null>(null);
   const seat=room?.seats.find(s=>s.owner===me);
@@ -62,17 +66,30 @@ export function OnlineArena({onBack,sharedAudio,muted=false,openConnection}:{ope
   const backup=astra?'Astra':'策略卡';
   const pilotLabel=handedOff?(astra?'Astra 托管':'策略托管'):seat?.manual?'驾驶中':'已入席';
   const connected=status==='connected',playing=room?.phase==='playing',finished=room?.phase==='finished';
+  // The room clock is authoritative. Many snapshots, including a reconnect,
+  // may contain the same second. Never play catch-up pips for a late viewer.
+  const lastCount=useRef({round:'',second:Infinity});
+  useEffect(()=>{
+    if(!room||!connected||!(room.phase==='countdown'||room.phase==='playing'))return;
+    const round=room.code+'/'+room.round;
+    const old=lastCount.current;
+    const second=room.phase==='playing'?0:Math.ceil(room.countdown);
+    if(round===old.round&&second>=old.second)return;
+    lastCount.current={round,second};
+    if(sound&&(second>0||(round===old.round&&old.second===1)))audio.countdown(second);
+  },[audio,connected,room?.code,room?.round,room?.phase,room?.countdown,sound]);
   const inGame=room&&opening&&frame&&(playing||finished||room.phase==='countdown');
   const recording=useOnlineRecording({room,me,connected,audio,sound,feed,inGame:!!inGame,
     finished:frame?.status==='finished',onCommand});
   const driving=id&&playing&&frame?.status==='running'&&connected&&!handedOff&&!confirmLeave;
   const focus=id??selected;
+  useEffect(()=>{home();setSelected('red-1');},[room?.code,room?.round,home]);
   // Load only the current roster, while players are still choosing seats.
   const lineup=room?.seats.map(s=>s.model).join(',');
   const required=useMemo(()=>{
     if(!lineup)return [];
     const wanted=new Set(lineup.split(',').map(Number));
-    const urls=new Set(['map-rmuc2027','base-2027','outpost-ch4','rune-ch4v2','tech-core-ch4v2','energy-unit-ch4']
+    const urls=new Set(['map-rmuc2027','base-2027','outpost-2027','rune-2027','tech-core-ch4v2','energy-unit-ch4']
       .map(name=>'/assets/'+name+'.glb'));
     for(const model of c.models)if(wanted.has(model.id)&&/^\/assets\/robot-[a-z0-9-]+\.glb$/i.test(model.asset)){
       urls.add(model.asset);
@@ -124,12 +141,14 @@ export function OnlineArena({onBack,sharedAudio,muted=false,openConnection}:{ope
       if(e.defaultPrevented||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
       if(guide&&e.key==='Escape'){setGuide(false);return;}
       const target=e.target as HTMLElement|null;
-      if(!inGame||e.key.toLowerCase()!=='f'||target?.closest('input,textarea,select,[contenteditable="true"],dialog,[role="dialog"]'))return;
+      if(!inGame||target?.closest('input,textarea,select,[contenteditable="true"],dialog,[role="dialog"]'))return;
+      if(!id&&e.key==='1'){e.preventDefault();home();return;}
+      if(e.key.toLowerCase()!=='f')return;
       e.preventDefault();toggleFullscreen();
     };
     window.addEventListener('keydown',onKey);
     return()=>window.removeEventListener('keydown',onKey);
-  },[inGame,driving,confirmLeave,guide,toggleFullscreen]);
+  },[inGame,driving,confirmLeave,guide,toggleFullscreen,id,home]);
   const leave=()=>{
     if(document.fullscreenElement)void document.exitFullscreen();
     document.exitPointerLock?.();setConfirmLeave(false);onLeave();
@@ -149,6 +168,7 @@ export function OnlineArena({onBack,sharedAudio,muted=false,openConnection}:{ope
           <small key={s.owner}>{names[s.team]} {s.slot} 号托管</small>)}
       </div>}
       {recording.status}
+      <QualitySelect compact/>
       {!inGame&&<button type="button" className="oa-guide-link" onClick={()=>setGuide(true)}>使用说明</button>}
       <span className={'oa-status '+status}>{connected?<Radio size={15}/>:status==='reconnecting'?<WifiOff size={15}/>:null}
         {connected?'已连接':status==='reconnecting'?'正在重连':status==='connecting'?'正在连接':'RMUC 2027'}</span>
@@ -161,8 +181,9 @@ export function OnlineArena({onBack,sharedAudio,muted=false,openConnection}:{ope
     </header>
     {inGame?<div id="viewport" className={`viewport oa-field ${driving?'pilot-active':''} ${panel?'pilot-panel-open':''} ${seat?'pilot-team-'+seat.team:''}`}
       data-phase={room.phase} data-tick={frame.tick} data-seat={id??'spectator'} onContextMenu={e=>e.preventDefault()}>
-      <ArenaScene key={room.round} frame={opening} feed={feed} mode={id?'fpv':'orbit'} selected={focus}
-        lockFpv={!!id} pilot={id} onCanvas={recording.onCanvas} onRender={recording.onRender} onSelect={id?none:setSelected} audio={audio}/>
+      <ArenaScene key={room.round} frame={opening} feed={feed} mode={id?'fpv':camera} selected={focus} homeRevision={homeRevision} onOrbitStart={onOrbitStart}
+        lockFpv={!!id} pilot={id} onCanvas={recording.onCanvas} onRender={recording.onRender} onSelect={id?none:watchRobot} audio={audio}/>
+      {!id&&playing&&connected&&away&&!confirmLeave&&<DefaultViewButton onReset={home}/>}
       <div className="oa-scores"><Score team="red" frame={frame}/><time>{clock(frame.remaining)}</time><Score team="blue" frame={frame}/></div>
       <div className="oa-map"><MiniMap frame={frame} selected={focus}/></div>
       {driving&&<PlayerCockpit frame={frame} liveFeed={feed} active={id} view={view} paused={false} open={panel}

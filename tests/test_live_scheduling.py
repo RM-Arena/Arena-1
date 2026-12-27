@@ -1,13 +1,18 @@
 """Deterministic tests for live scheduling, snapshot transport and log de-duplication."""
 
+import asyncio
 from concurrent.futures import Future
 import copy
 import json
 from pathlib import Path
 import queue
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
+
+from fastapi import WebSocket
+from fastapi.testclient import TestClient
 
 from rmuc_arena.diagnostics import RuntimeMonitor, diagnostic_summary, log_payload, normalize_log
 from rmuc_arena.engine import DT
@@ -37,6 +42,12 @@ class LiveSchedulingTests(unittest.TestCase):
         battle = Battle(team, team, duration=2, sandbox="trusted-local")
         self.addCleanup(battle.close)
         return battle
+
+    def app(self):
+        folder = self.folder()
+        app = create_app("trusted-local", folder / "submissions", folder / "data", test_mode=True)
+        self.addCleanup(app.state.arena.shutdown)
+        return app
 
     def test_clock_absorbs_jitter_but_never_queues_wall_clock_debt(self):
         clock = LiveClock()
@@ -78,9 +89,7 @@ class LiveSchedulingTests(unittest.TestCase):
             second.set_result(({}, None))
 
     def test_compact_wire_matches_snapshot_and_never_includes_unpublished_events(self):
-        folder = self.folder()
-        service = create_app("trusted-local", folder / "submissions", folder / "data", test_mode=True).state.arena
-        self.addCleanup(service.shutdown)
+        service = self.app().state.arena
         battle = self.battle()
         service.battle = battle
         service._publish(battle.step(), battle.raw_frame)
@@ -95,6 +104,90 @@ class LiveSchedulingTests(unittest.TestCase):
         service._publish(next_frame, battle.raw_frame)
         self.assertEqual(service.state(since=1)["events"], [{"type": "note", "tick": 2}])
         self.assertEqual(json.loads(service.snapshot_text(first))["state"], first)
+
+    def test_revision_wakes_all_clients_and_releases_cancelled_waiters(self):
+        service = self.app().state.arena
+
+        async def exercise():
+            revision = service.revision
+            watching = [asyncio.create_task(service.wait_for_revision(revision)) for _ in range(3)]
+            await asyncio.sleep(0)
+            self.assertEqual(len(service._revision_waiters), 3)
+            watching[0].cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await watching[0]
+            self.assertEqual(len(service._revision_waiters), 2)
+            await asyncio.to_thread(service.control, {"command": "pause"})
+            await asyncio.wait_for(asyncio.gather(*watching[1:]), timeout=2)
+            self.assertFalse(service._revision_waiters)
+            # An update during a send must not wait for the *next* publication.
+            await asyncio.wait_for(service.wait_for_revision(revision), timeout=2)
+            await service.wait_for_revision(service.revision, timeout=0)
+            self.assertFalse(service._revision_waiters)
+
+        asyncio.run(exercise())
+
+    def test_idle_timeout_sends_heartbeat_then_resumes_on_control(self):
+        app = self.app()
+        service = app.state.arena
+        wait = service.wait_for_revision
+        timeouts = iter([0])
+
+        async def expire_first_wait(revision):
+            await wait(revision, timeout=next(timeouts, 10))
+
+        with (
+            patch.object(service, "wait_for_revision", expire_first_wait),
+            TestClient(app).websocket_connect("/api/ws") as socket,
+        ):
+            self.assertEqual(socket.receive_json()["type"], "static")
+            self.assertEqual(socket.receive_json()["type"], "snapshot")
+            self.assertEqual(socket.receive_json(), {"type": "heartbeat"})
+            service.control({"command": "pause"})
+            self.assertTrue(socket.receive_json()["state"]["paused"])
+        self.assertFalse(service._revision_waiters)
+
+    def test_slow_socket_gets_latest_snapshot_and_all_intervening_events(self):
+        app = self.app()
+        service = app.state.arena
+        battle = self.battle()
+        resume = threading.Event()
+        send = WebSocket.send_text
+
+        async def delay_first_tick(socket, text):
+            await send(socket, text)
+            if json.loads(text)["state"]["frame"]["tick"] == 1:
+                await asyncio.to_thread(resume.wait, 5)
+
+        def publish_tick():
+            frame = battle.step()
+            battle.frames.events[-1].append({"type": "note", "tick": frame["tick"]})
+            with service.lock:
+                service.battle = battle
+                service.match_id = "new-match"
+                service._publish(frame, battle.raw_frame)
+                service._changed()
+
+        with (
+            patch.object(WebSocket, "send_text", delay_first_tick),
+            TestClient(app).websocket_connect("/api/ws") as socket,
+        ):
+            self.assertEqual(socket.receive_json()["type"], "static")
+            self.assertIsNone(socket.receive_json()["state"]["match_id"])
+            publish_tick()
+            static = socket.receive_json()
+            self.assertEqual((static["type"], static["state"]["match_id"]), ("static", "new-match"))
+            self.assertEqual(socket.receive_json()["state"]["frame"]["tick"], 1)
+            try:
+                publish_tick()
+                publish_tick()
+            finally:
+                resume.set()
+            latest = socket.receive_json()["state"]
+            self.assertEqual(latest["frame"]["tick"], 3)
+            self.assertNotIn("arena", latest["frame"])
+            self.assertEqual([e["tick"] for e in latest["events"] if e["type"] == "note"], [2, 3])
+        self.assertFalse(service._revision_waiters)
 
     def test_timeout_does_not_invent_stderr_or_repeat_previous_worker_output(self):
         battle = self.battle()

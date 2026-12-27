@@ -49,7 +49,7 @@ export class WheelContacts extends THREE.InstancedMesh<THREE.PlaneGeometry,THREE
   // Keep the raw simulation snapshot untouched. At tick zero the engine has
   // not cast its first suspension rays yet. Even in a replay the nominal leg
   // extension in that frame describes an unloaded spring, not the axle height.
-  update(frame:Frame,r:Robot,old:Robot,u:number,rig:Gear){
+  update(frame:Frame,r:Robot,old:Robot,u:number,rig:Gear,demo?:{stride:number;height:number;pulse:number}|null,steer=false){
     const spec=frame.robot_models?.[String(r.model_slot??r.slot)];
     const radius=spec?.wheel_radius_m??.08,halfWidth=(spec?.wheel_width_m??.055)*.5;
     const lerp=(a:number,b:number)=>a+(b-a)*u;
@@ -59,17 +59,22 @@ export class WheelContacts extends THREE.InstancedMesh<THREE.PlaneGeometry,THREE
       const was=old.legs??r.legs,turn=(r.hip_angle??0)-(old.hip_angle??0);
       const wrapped=turn-Math.round(turn/(2*Math.PI))*2*Math.PI;
       this.hip=(r.hip_angle??0)-wrapped*(1-u);
-      for(let k=0;k<2;k++)this.lengths[k]=lerp(was[k],r.legs[k]);
+      for(let k=0;k<2;k++){
+        // Take the weight on the springs before launch. When clear of the
+        // floor the leg follows the airborne pose, not a suspension ray.
+        this.lengths[k]=demo?rig.legs.geometry.hip_height_m-radius+demo.stride:lerp(was[k],r.legs[k]);
+      }
       poseLegs(rig.legs,this.lengths,this.wheels,this.hip);
     }else if(!rig.legs){
       const rest=spec?.suspension_rest_m??.09;
       for(let i=0;i<this.wheels.length;i++){
         const k=i^1,length=r.suspension?.[k]??rest,angle=r.steering_angles?.[k]??0;
         this.strokes[i]=Math.min(this.travel,rest-lerp(old.suspension?.[k]??length,length));
-        this.steering[i]=lerp(old.steering_angles?.[k]??angle,angle);
+        this.steering[i]=steer&&demo?demo.pulse*Math.PI/2:lerp(old.steering_angles?.[k]??angle,angle);
         poseWheel(rig,i,radius,this.strokes[i],this.steering[i]);
       }
     }
+    if(demo&&demo.height>.002){this.visible=false;this.count=0;return;}
     this.pose(frame.arena,r,radius,halfWidth,rig,frame.tick===0);
   }
 

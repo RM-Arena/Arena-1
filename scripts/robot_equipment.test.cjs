@@ -179,16 +179,18 @@ test('drone guards, bay sizes and seven steady S80 navigation lights match the p
     const template=batchFlyingBody(raw);
     for(const colour of ['red','blue']){
       const drone=team.cloneForTeam(template,colour);
-      let nav=0;
+      const emitters=[];
       drone.traverse(o=>{
         if(o.material?.name==='TeamNavigation'){
-          nav++;
+          emitters.push(o);
           assert.equal(o.material.emissive.getHex(),colour==='blue'?0x0000ff:0xff0000);
           assert.equal(o.material.toneMapped,false);
           assert.equal(o.material.emissiveIntensity,1);
         }
       });
-      assert.ok(nav>0);
+      assert.equal(emitters.length,1,'all seven steady lights share one draw');
+      const indices=lights.reduce((sum,led)=>sum+led.children[0].geometry.index.count,0);
+      assert.equal(emitters[0].geometry.index.count,indices);
       const fleet=rig.dockedCraft(scene,drone);
       assert.equal(fleet.length,d.drone_count);
       for(const {craft,rotors} of fleet){
