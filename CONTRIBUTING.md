@@ -38,8 +38,5 @@ under `strategies/<season>/<provider>/<name>/`. Do not add strategy submissions 
 `examples/`; it contains only the [GPT63 · Astra Persistent](examples/2027/gpt63_astra_persistent) reference.
 Regression strategy inputs live in the independent repository as well; see [tests/README.md](tests/README.md).
 
-Reference strategy outcomes include full-field return/re-entry routes, economy completion under
-enemy fire, and a full-field camera probe. These retain their original time limits in the manual
-benchmark. Normal CI checks engine mechanics, action/transport contracts, and the real camera
-with controlled initial conditions; it does not require a heuristic strategy to complete the
-same long route on every OS.
+The manual benchmark covers the deck, tunnel and fly-lane opening, highland access and heavy
+robot assembly. Normal CI checks engine mechanics, replay verification and strategy interfaces.

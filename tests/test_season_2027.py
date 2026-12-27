@@ -149,13 +149,15 @@ class SeasonApiTests(unittest.TestCase):
         self.assertEqual(mixed.status_code, 409)
 
     def test_a_match_may_field_two_different_complete_lineups(self):
-        started = self.client.post("/api/start", json={"red": "gpt61_2027_lineup_omni", "blue": "claude_opus55_xhigh_2027_team",
+        started = self.client.post("/api/start", json={"red": ASTRA_KEY, "blue": "claude_opus55_xhigh_2027_team",
                                                        "map": "rmuc2027", "duration": 2})
         self.assertEqual(started.status_code, 200, started.text)
         record = self.wait(started.json()["match_id"])
         self.assertEqual(record["status"], "finished", record)
         self.assertEqual(record["result"]["policy_errors"], 0)
-        self.assertEqual(record["metadata"]["red_lineup"], {"1": 2713, "3": 303, "4": 301, "6": 2762, "7": 2771})
+        manifest, _ = load_submission(ASTRA_PATH)
+        self.assertNotEqual(manifest["team_lineup"], season_rules.default_lineup("2027"))
+        self.assertEqual(record["metadata"]["red_lineup"], manifest["team_lineup"])
         self.assertEqual(record["metadata"]["blue_lineup"], season_rules.default_lineup("2027"))
         for team in ("red", "blue"):
             self.assertEqual({str(d["slot"]): d["model"] for d in record["metadata"]["lineups"][team]},

@@ -1,8 +1,4 @@
-"""Run a same-hardware comparison or validate a completed Docker cross-play run.
-
-Only the two local project sources run directly. External strategies must
-already have played in the Docker batch, whose journal is read as data.
-"""
+"""Compare Astra with an explicitly selected 2027 team in Docker or validate a cross-play run."""
 
 import argparse
 from collections import Counter
@@ -17,8 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from rmuc_arena.showcase import load_profile
 from rmuc_arena.strategy_sources import ASTRA_KEY, ASTRA_PATH
-from rmuc_arena.submissions import load_submission
-from scripts import build_gpt61_max_2027 as former
+from rmuc_arena.submissions import load_submission, manifest_season
 
 # Include the docking failures which led to the short-reach correction.
 SEEDS = (
@@ -39,14 +34,13 @@ SEEDS = (
     873201102,
     1650244184,
 )
-BASE_VERSION = "a1f0e6d112019715"
-HOST = ROOT / "scripts/evaluate_sol_max_2027.py"
+HOST = ROOT / "scripts/evaluate_2027.py"
 CROSSPLAY_JOBS = ROOT / "benchmarks/gpt63_astra_persistent_jobs.json"
 
 
-def run_directory(version, seeds):
-    """Keep custom seed collections from overwriting or resuming the reference run."""
-    base = ROOT / "build" / "astra-benchmark" / version
+def run_directory(version, seeds, reference_version):
+    """Isolate each pairing and seed collection from other journals."""
+    base = ROOT / "build" / "astra-benchmark" / version / ("reference-" + reference_version)
     ordered = sorted(seeds)
     if ordered == sorted(SEEDS):
         return base
@@ -230,7 +224,7 @@ def summarize(data, candidate, reference, seeds):
         "source_hashes": candidate["hashes"],
         "agent": load_profile(ASTRA_PATH)["agent"],
         "reference": {
-            "submission": former.NAME,
+            "submission": reference["name"],
             "version": reference["version"],
             "source_hashes": reference["hashes"],
         },
@@ -240,9 +234,9 @@ def summarize(data, candidate, reference, seeds):
             "seeds": list(seeds),
             "duration_s": 420,
             "sides": ["red", "blue"],
-            "sandbox": "trusted-local",
+            "sandbox": data["sandbox"],
             "decision_timeout_ms": 200,
-            "scope": "One historical opponent. Identical registered hardware. Control degree is the first timeout tiebreaker.",
+            "scope": "Identical registered hardware. Control degree is the first timeout tiebreaker.",
         },
         "engine_hash": engine,
         "rules_hash": rules,
@@ -270,7 +264,9 @@ def main():
     parser.add_argument("--jobs", type=int, choices=(1, 2, 4), default=1)
     parser.add_argument("--seeds", type=int, nargs="+", default=SEEDS)
     parser.add_argument("--resume", action="store_true")
-    parser.add_argument("--crossplay-run", type=Path, help="Summarize a completed native-lineup Docker batch")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--reference", type=Path, help="Registered 2027 team directory with the same lineup as Astra")
+    mode.add_argument("--crossplay-run", type=Path, help="Summarize a completed native-lineup Docker batch")
     parser.add_argument(
         "--summarize-only",
         action="store_true",
@@ -290,19 +286,25 @@ def main():
         target.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(target, report["summary"])
         return
-    run = run_directory(candidate["version"], args.seeds)
-    policy = run / former.NAME
-    policy.mkdir(exist_ok=True, parents=True)
-    for filename, payload in former.output(reference=True).items():
-        (policy / filename).write_bytes(payload)
+    policy = args.reference.resolve()
     reference, _ = load_submission(policy)
-    if reference["version"] != BASE_VERSION or candidate["team_lineup"] != reference["team_lineup"]:
-        raise ValueError("The former bundle or its registered hardware has changed")
+    if (
+        manifest_season(reference) != "2027"
+        or reference["mode"] != "team"
+        or reference.get("team_lineup") != candidate["team_lineup"]
+    ):
+        parser.error("--reference must be a 2027 team using Astra's registered hardware")
+    reference["name"] = policy.name
+    run = run_directory(candidate["version"], args.seeds, reference["version"])
     raw = run / "games.json"
+    if args.summarize_only and not raw.is_file():
+        parser.error(f"No recorded games for this pairing and seed set at {raw}")
     if (args.resume or args.summarize_only) and raw.exists():
-        old = json.loads(raw.read_text())
+        old = json.loads(raw.read_text(encoding="utf-8"))
         if old["evaluation_host_sha256"] != hashlib.sha256(HOST.read_bytes()).hexdigest():
             raise ValueError("The evaluation code changed between attempts")
+        if old.get("sandbox") != "docker":
+            raise ValueError("Expected a Docker evaluation")
     command = [
         sys.executable,
         "-u",
@@ -324,7 +326,7 @@ def main():
         command.append("--resume")
     if not args.summarize_only:
         subprocess.run(command, cwd=ROOT, check=True)
-    report = summarize(json.loads(raw.read_text()), candidate, reference, args.seeds)
+    report = summarize(json.loads(raw.read_text(encoding="utf-8")), candidate, reference, args.seeds)
     target = args.report or run / "summary.json"
     target.parent.mkdir(exist_ok=True, parents=True)
     target.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

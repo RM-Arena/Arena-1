@@ -678,18 +678,19 @@ class AstraBenchmarkTests(unittest.TestCase):
     def test_different_seed_sets_do_not_overwrite_the_default_journal(self):
         from scripts.benchmark_astra_2027 import SEEDS, run_directory
 
-        original = run_directory("test", SEEDS)
-        self.assertEqual(original, run_directory("test", list(reversed(SEEDS))))
-        custom = run_directory("test", [122, 509])
-        self.assertEqual(custom, run_directory("test", [509, 122]))
+        original = run_directory("test", SEEDS, "reference-a")
+        self.assertEqual(original, run_directory("test", list(reversed(SEEDS)), "reference-a"))
+        self.assertNotEqual(original, run_directory("test", SEEDS, "reference-b"))
+        custom = run_directory("test", [122, 509], "reference-a")
+        self.assertEqual(custom, run_directory("test", [509, 122], "reference-a"))
         self.assertNotEqual(custom, original)
-        self.assertNotEqual(custom, run_directory("test", [122, 884]))
+        self.assertNotEqual(custom, run_directory("test", [122, 884], "reference-a"))
 
     def test_comparison_requires_both_sides_and_a_single_valid_run_per_side(self):
         from scripts.benchmark_astra_2027 import summarize
 
         candidate, _ = load_submission(ASTRA_PATH)
-        reference = {"version": "baseline", "hashes": {}}
+        reference = {"name": "selected", "version": "baseline", "hashes": {}}
         team = {"control": 50, "attack_damage": 10, "completed_difficulties": []}
         red = dict(
             seed=17,
@@ -716,7 +717,7 @@ class AstraBenchmarkTests(unittest.TestCase):
         blue = dict(red, side="blue", versions={"blue": candidate["version"], "red": "baseline"})
 
         def report(*matches):
-            data = dict(matches=matches, duration=420, evaluation_host_sha256="host")
+            data = dict(matches=matches, duration=420, evaluation_host_sha256="host", sandbox="docker")
             return summarize(data, candidate, reference, [17])
 
         retry = dict(blue, valid=False, policy_errors=1)
@@ -727,6 +728,8 @@ class AstraBenchmarkTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             report(red, dict(blue, lineup={**LINEUP, "3": 2731}))
         complete = report(red, retry, blue)
+        self.assertEqual(complete["reference"]["submission"], "selected")
+        self.assertEqual(complete["protocol"]["sandbox"], "docker")
         self.assertEqual(complete["summary"]["valid_games"], 2)
         self.assertEqual(complete["summary"]["mean_control_margin"], 38)
         self.assertEqual(complete["excluded_attempts"][0]["side"], "blue")

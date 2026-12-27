@@ -157,9 +157,9 @@ Astra 场均控制度领先 278.49。28 场完成三级装配，30 场激活大�
 
 这组样本较小，且对手固定。实际对战取决于地图、对手和比赛中双方的争点决策。
 
-### 旧版示例回放
+### 历史对局片段
 
-以下历史命令需先在旧版源码中运行，或将红方路径改为解压后的旧版目录。在「RM 对战」点击「载入回放」，选择生成的 JSON。种子 3761 的红方一局可以看到装配受阻后的调整和最后一分钟的反超。时间均从开赛算起。
+以下记录来自种子 3761 的旧版对局，Astra 执红。时间从开赛算起。对手版本为 `a1f0e6d112019715`，当前仓库不再生成这份策略。
 
 | 时间 | 可以观察的决策 |
 | --- | --- |
@@ -169,26 +169,18 @@ Astra 场均控制度领先 278.49。28 场完成三级装配，30 场激活大�
 | 04:00 | 红方控制度仍以 80.30 对 215.05 落后 |
 | 06:15 | 红方追平并反超，终局控制度为 260.30 对 215.05 |
 
-```sh
-uv run --locked python scripts/build_gpt61_max_2027.py --reference --output build/astra-reference
-uv run --locked python -m rmuc_arena match --season 2027 --seed 3761 --trusted-local --red bundled:gpt63_astra_persistent --blue build/astra-reference/gpt61_sol_max_2027 --output build/astra-3761.json
-uv run --locked python -m rmuc_arena verify-replay build/astra-3761.json
-```
+### 用当前版本做同阵容评测
 
-这组命令只运行项目自带的两份源码。对来源不明的策略请保留默认 Docker 隔离模式。
-
-### 旧版复测
-
-以下复测仅针对旧版。在对应版本的项目根目录执行这些命令。先用一个 24 秒短局验证默认选择，再用同样的阵容运行两组 420 秒换边赛。最后一条命令复测策略定版后抽取的八个种子。
+将 `REFERENCE` 指向另一支已检录的 2027 整队策略目录，其中应包含 `manifest.json` 和策略源码。双方必须使用与内置 Astra 一致的注册机型。启动 Docker 并按[开发指南](../site/guide/development.md)准备策略镜像后，运行以下命令。第一条对局命令会保存回放，最后一条执行指定种子的换边评测。
 
 ```sh
 cargo build --release --locked --manifest-path simulation/Cargo.toml
-uv run --locked python -m rmuc_arena run --season 2027 --seed 42 --duration 24 --no-replay
-uv run --locked python scripts/benchmark_astra_2027.py --jobs 2
-uv run --locked python scripts/benchmark_astra_2027.py --jobs 2 --seeds 489984326 52129820 1315795920 859144960 844253711 147432113 1191683453 1306328058
+uv run --locked python -m rmuc_arena match --season 2027 --seed 3761 --red bundled:gpt63_astra_persistent --blue "$REFERENCE" --output build/astra-3761.json
+uv run --locked python -m rmuc_arena replay verify build/astra-3761.json
+uv run --locked python scripts/benchmark_astra_2027.py --reference "$REFERENCE" --jobs 2 --seeds 42 3761
 ```
 
-基准测试使用旧版哈希 `a1f0e6d112019715`，不依赖已下载的策略库。每次决策仍限时 200 毫秒。入选场次必须完成，且没有策略错误、决策超时或非法动作。原始记录保留驻守、卡住和恢复等运行提醒，守点提醒不计作决策错误。测试报告与详细时间线写入 `build/astra-benchmark/<策略版本>/`。自定义种子组保存在独立子目录。若系统繁忙导致超时，可以在空闲时用同一命令加 `--resume` 续跑，报告保留被排除的尝试。
+评测在 Docker 中运行，每个种子交换红蓝各打一场。结果按双方策略版本和种子组分别保存在 `build/astra-benchmark/` 下。加上 `--resume` 可以继续未完成的评测。引擎或策略版本变化都会影响赛果，新评测应与上面的历史记录分开统计。
 
 ### 旧版与策略库对手交叉验证
 
@@ -201,7 +193,7 @@ uv run --locked python scripts/benchmark_astra_2027.py --jobs 2 --seeds 48998432
 | `gemini38_2027_blitz` | 910.95 / 257.50 | 991.20 / 94.90 |
 | `deepseek_flash_2027_anchor` | 330.55 / 0.00 | 362.40 / 0.00 |
 
-缓存对应版本的四支队伍后，可使用[换边任务列表](../benchmarks/gpt63_astra_persistent_jobs.json)在 Docker 隔离环境中复测。
+上表保留当时四支对手的成绩。当前[换边任务列表](../benchmarks/gpt63_astra_persistent_jobs.json)只包含 DeepSeek V4.1、Gemini 和 DeepSeek Flash 三支外部队伍，共六场。缓存这三支队伍后，可在 Docker 隔离环境中运行新一轮评测。
 
 ```sh
 uv run --locked python -m rmuc_arena batch --season 2027 --duration 420 --workers 1 --jobs benchmarks/gpt63_astra_persistent_jobs.json --no-replay --output build/astra-crossplay
