@@ -114,23 +114,25 @@ def heavy(designs):
                     muzzle_z_m=.64, muzzle_reach_m=.30, armor_width_m=.135, carried_units_max=2,
                     referee_modules=['main_controller', 'power_management', 'light_bar', 'small_armor_x4', 'video_transmitter',
                                      'field_interaction', 'positioning', 'supercap_manager', 'speed_42mm_on_module'],
-                    supercap_nominal_j=1800, supercap_max_current_a=12, step_climb_m=0)
+                    supercap_nominal_j=1800, supercap_max_current_a=12, step_climb_m=0,
+                    # A loaded heavy tops out at 2.5 m/s on every chassis and slows as it spins.
+                    speed_reference_mps=2.5, turn_speed_loss_per_rad_s=.6)
     a = base(designs, 2, 2711, 'heavy', 'HV-A 单臂重装', '单臂取放能量单元、工作台装模块化42mm',
              'HV-A Single-arm Heavy', 'One arm for energy units; modular 42 mm launcher from the workbench',
              bare_mass_kg=28.9, referee_mass_kg=HEAVY_REFEREE_KG, battery_wh=280, voltage_v=24,
-             stowed_m=[.59, .59, .59], extended_m=[1.18, 1.18, 1.08], speed_reference_mps=3.2, **launcher)
+             stowed_m=[.59, .59, .59], extended_m=[1.18, 1.18, 1.08], **launcher)
     finish(beside_gimbal(tall_lift(a)), designs)
     d = base(designs, 201, 2712, 'heavy', 'HV-D 双臂重装', '双臂同时操作两枚能量单元，适合四级双核心',
              'HV-D Dual-arm Heavy', 'Two arms handle both cores of a level-4 assembly',
              bare_mass_kg=31.2, referee_mass_kg=HEAVY_REFEREE_KG, battery_wh=290, voltage_v=24, chassis_type='swerve',
-             steer_rate_rad_s=5.0, stowed_m=[.60, .60, .60], extended_m=[1.20, 1.20, 1.08], speed_reference_mps=2.8,
+             steer_rate_rad_s=5.0, stowed_m=[.60, .60, .60], extended_m=[1.20, 1.20, 1.08],
              tire_friction=1.2, lateral_friction_ratio=1.0, drive_efficiency=.84, motor_force_max_n=150, **launcher)
     d['launcher_module_kg'] = 5.6
     finish(beside_gimbal(tall_lift(d)), designs)
     o = base(designs, 203, 2713, 'heavy', 'HV-O 全向轻装重装', '轻量全向底盘、快速腕部与较轻发射模块',
              'HV-O Light Omni Heavy', 'Light omni chassis, fast wrist and a lighter launcher module',
              bare_mass_kg=26.4, referee_mass_kg=HEAVY_REFEREE_KG, battery_wh=260, voltage_v=24,
-             stowed_m=[.59, .59, .59], extended_m=[1.18, 1.18, 1.06], speed_reference_mps=3.7, **launcher)
+             stowed_m=[.59, .59, .59], extended_m=[1.18, 1.18, 1.06], **launcher)
     o.update(launcher_module_kg=4.6, muzzle_speed_mps=15.2)
     finish(beside_gimbal(tall_lift(o)), designs)
 

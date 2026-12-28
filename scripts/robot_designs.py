@@ -131,7 +131,7 @@ def make_designs():
         chassis_size_m=chassis,ground_clearance_m=clearance,com_m=[0,0,com],wheelbase_m=wb,track_m=track,wheel_radius_m=wheel,wheel_width_m=.045 if slot==3 else .055,
         chassis_type='quadrotor' if role=='aerial' else 'mecanum',speed_reference_mps=maxspeed,tire_friction=mu,lateral_friction_ratio=.72 if slot==3 else .82,
         drive_efficiency=.82 if slot==3 else .76 if role=='aerial' else .85,rolling_resistance=.018 if slot==3 else .025,drag_area_m2=.11 if slot==3 else .18,
-        motor_force_max_n=110 if role=='hero' else 125 if role=='engineer' else 95 if slot==7 else 100,brake_force_max_n=130 if slot==7 else 100,
+        motor_force_max_n=110 if role=='hero' else 125 if role=='engineer' else 95 if slot==7 else 100,brake_force_max_n=220 if slot==7 else 170,
         yaw_torque_max_nm=7 if role in ('hero','engineer') else 5,velocity_gain_per_s=4,yaw_gain_per_s=5,
         **suspension(mass, role=='aerial' or slot==3),
         inertia_kgm2=[round(mass*(chassis[1]**2+chassis[2]**2)/12,5),round(mass*(chassis[0]**2+chassis[2]**2)/12,5),round(mass*(chassis[0]**2+chassis[1]**2)/12,5)],
@@ -154,10 +154,10 @@ def make_designs():
         # Two-wheel-legged balancing chassis: five-bar legs per side, hub motors at the
         # feet. The body balances actively; leg joints are not chassis power (S, p.49).
         result['3'].update(chassis_type='wheel_legged',leg_type='five_bar',wheel_width_m=.05,lateral_friction_ratio=1.0,drive_efficiency=.80,
-          rolling_resistance=.015,drag_area_m2=.12,motor_force_max_n=170,brake_force_max_n=120,yaw_torque_max_nm=9,
+          rolling_resistance=.015,drag_area_m2=.12,motor_force_max_n=170,brake_force_max_n=200,yaw_torque_max_nm=9,
           inertia_kgm2=[.40,.46,.62],hip_height_m=.30,leg_min_m=.12,leg_max_m=.34,leg_nominal_m=.20+LEG_SAG-.025,leg_speed_mps=1.2,
           leg_stiffness_npm=round((18.4+3.25)*9.81/(2*LEG_SAG),1),leg_damping_nspm=LEG_DAMPING[0],leg_passive_ratio=.2,
-          jump_duration_s=.16,jump_thrust_gain=1.7,jump_cooldown_s=.8,jump_tuck_s=.35,
+          jump_duration_s=.16,jump_thrust_gain=1.7,jump_cooldown_s=.8,jump_tuck_s=.35,step_climb_m=.2,
           balance_kp_nm_per_rad=180,balance_kd_nms_per_rad=19,balance_torque_max_nm=45,air_torque_max_nm=5,
           stand_torque_max_nm=80,coast_friction=.10,leg_holding_power_w=18,
           suspension_rest_m=.20,suspension_travel_m=.16,
@@ -189,6 +189,7 @@ def make_designs():
         design['capabilities']={'deployment':design['deploy_allowed'],'transformation':design['transform_allowed'],
             'jump':design['chassis_type']=='wheel_legged','self_righting':design.get('leg_type')=='serial','tunnel':design.get('folded_height_m',1)>0 and design.get('folded_height_m',1)<=.25,
             'arms':design['arm_count'],'drive':design['chassis_type']}
+        if 'step_climb_m' in design:design['capabilities']['step_climb_m']=design['step_climb_m']
     return fit_competition_modules(result)
 
 
@@ -220,7 +221,7 @@ def add_variants(designs):
         'leg_passive_ratio','jump_duration_s','jump_thrust_gain','jump_cooldown_s','jump_tuck_s','balance_kp_nm_per_rad',
         'balance_kd_nms_per_rad','balance_torque_max_nm','air_torque_max_nm','stand_torque_max_nm','leg_holding_power_w']:
         leg[key]=designs['3'][key]
-    leg.update(inertia_kgm2=[.66,.78,1.02],motor_force_max_n=220,brake_force_max_n=155,yaw_torque_max_nm=12,
+    leg.update(inertia_kgm2=[.66,.78,1.02],motor_force_max_n=220,brake_force_max_n=265,yaw_torque_max_nm=12,
         hip_height_m=.33,leg_min_m=.13,leg_max_m=.37,leg_nominal_m=.23+LEG_SAG-.025,leg_stiffness_npm=leg['mass_kg']*9.81/(2*LEG_SAG),
         leg_damping_nspm=LEG_DAMPING[1],balance_kp_nm_per_rad=260,balance_kd_nms_per_rad=28,balance_torque_max_nm=72,
         stand_torque_max_nm=115,air_torque_max_nm=8,jump_thrust_gain=2.4,jump_duration_s=.20,leg_upper_m=.15,leg_lower_m=.31,suspension_rest_m=.23,suspension_travel_m=.18,
@@ -244,7 +245,7 @@ def add_variants(designs):
     variant(302,4,'I-S 舵轮重装步兵','高抓地力、定向加速与爆发',chassis_type='swerve',steer_rate_rad_s=5,
         bare_mass_kg=24.3,speed_reference_mps=4.4,tire_friction=1.25,lateral_friction_ratio=1.0,drive_efficiency=.84)
     variant(303,7,'I-O 全向轻步兵','轻量全向、快速横移与持续射击',chassis_type='omni',bare_mass_kg=18.8,
-        speed_reference_mps=5.1,tire_friction=.9,lateral_friction_ratio=.75,chassis_profile='power',
+        speed_reference_mps=5.0,tire_friction=.9,lateral_friction_ratio=.75,chassis_profile='power',
         motor_force_max_n=105,yaw_torque_max_nm=8,battery_wh=220)
     athletic=variant(304,3,'I-W 长行程轮足步兵','更高跃升、较慢转向与较小续航',bare_mass_kg=20.9,battery_wh=180,
         muzzle_z_m=.435,leg_max_m=.38,leg_upper_m=.15,leg_lower_m=.33,leg_speed_mps=1.45,jump_thrust_gain=1.9,jump_cooldown_s=1.15,

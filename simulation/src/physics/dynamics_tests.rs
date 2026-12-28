@@ -216,3 +216,93 @@ fn a_beached_legged_chassis_reaches_down_and_drives_off() {
         );
     }
 }
+
+#[test]
+fn serial_power_loss_dissipates_swing_on_the_highland() {
+    let mut m = fixture();
+    let i = m.robots.iter().position(|r| r.id == "red-9").unwrap();
+    m.apply_training_scenario(&json!({"robots":{"red-9":{"x":17.17,"y":7.36,"heading":1.25}}}))
+        .unwrap();
+    for _ in 0..20 {
+        m.advance(&json!({}));
+    }
+    let r = &mut m.robots[i];
+    r.alive = false;
+    r.hp = 0.;
+    r.referee.respawn_required = 10.;
+    for _ in 0..70 {
+        m.advance(&json!({}));
+    }
+    let r = &m.robots[i];
+    assert!(!r.power.powered && !r.alive);
+    assert_eq!(r.wheel_legs.serial_motor_torques.unwrap(), [[0.; 3]; 2]);
+    assert!(r
+        .wheel_legs
+        .serial_motor_speeds
+        .unwrap()
+        .iter()
+        .all(|s| s[0].abs() < 0.1));
+    assert!(r.wheel_legs.hip_angle.unwrap().abs() < std::f64::consts::PI);
+}
+
+#[test]
+fn serial_recovers_with_one_wheel_under_the_highland_surface() {
+    // A side fall on the highland leaves the lower axle under the top
+    // face at revival. The wheel must cross back out and accept load.
+    let mut m = fixture();
+    let i = m.robots.iter().position(|r| r.id == "red-9").unwrap();
+    let (x, y) = (17.55, 6.19);
+    let r = &mut m.robots[i];
+    r.x = x;
+    r.y = y;
+    r.z = height_at(&m.arena, x, y) + 0.163;
+    let h = std::f64::consts::FRAC_1_SQRT_2;
+    r.quaternion = [0., h, h, 0.];
+    let mut recovered = false;
+    for _ in 0..90 {
+        m.advance(&json!({}));
+        recovered |= m
+            .events
+            .iter()
+            .any(|e| e["type"] == "self_righted" && e["robot"] == "red-9");
+    }
+    let r = &m.robots[i];
+    assert!(recovered && !r.wheel_legs.self_righting && r.chassis.upright > 0.98);
+    assert!(r.chassis.wheel_loads_n[..2].iter().all(|&load| load > 1.));
+    assert!(r.chassis.suspension[..2].iter().all(|&l| l > 0.1));
+}
+
+#[test]
+fn serial_can_back_away_after_jumping_against_the_highland_rim() {
+    // Push into the 200 mm lip with the legs tucked, jump, then reverse.
+    // A trapped wheel stays at zero ray travel under maximum load.
+    let heading = std::f64::consts::PI;
+    for (y, launch) in [(6.88, 13), (7.6, 25)] {
+        let mut m = fixture();
+        let i = m.robots.iter().position(|r| r.id == "red-9").unwrap();
+        m.apply_training_scenario(&json!({"robots":{
+            "red-9":{"x":18.25,"y":y,"heading":heading}
+        }}))
+        .unwrap();
+        let mut jumped = false;
+        for tick in 0..launch + 60 {
+            let approach = tick < launch + 16;
+            m.advance(&json!({"red":{"9":{
+                "heading":heading,"jump":tick == launch,"power":180,
+                "move":[if approach {-0.5} else {0.5},0.],
+                "leg_height":if approach {0.12} else {0.245}
+            }}}));
+            jumped |= m
+                .events
+                .iter()
+                .any(|e| e["type"] == "jump" && e["robot"] == "red-9");
+        }
+        let r = &m.robots[i];
+        assert!(
+            jumped && r.x > 19.0 && r.chassis.upright > 0.9,
+            "y {y}, x {}, up {}, jumped {jumped}",
+            r.x,
+            r.chassis.upright
+        );
+    }
+}
