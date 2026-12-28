@@ -1,47 +1,37 @@
-// Centred rays against a perpendicular plate, as in simulation/src/mechanism_tests.rs.
-// The engine samples uniformly in solid angle, so projected area alone is insufficient.
-function projection(degrees: number, distanceM: number, widthMm: number) {
+// How much of a spread cone lands on a plate. The engine samples uniformly in solid angle, so
+// projected area alone is insufficient.
+
+// The plate as seen from the muzzle: tangents of the angles from the bore line to its edges.
+// The vertical pair differs because gravity bends a high shot and a low shot by different amounts.
+export type Window = {side:number; above:number; below:number};
+
+export function coneCoverage(degrees: number, {side, above, below}: Window) {
   const angle = degrees * Math.PI / 180;
-  const distance = distanceM * 1000;
-  const radiusMm = distance * Math.tan(angle);
+  const radius = Math.tan(angle);
+  if (radius <= Math.min(side, above, below)) return 1;
   const cap = 2 * Math.sin(angle / 2) ** 2; // 1 - cos(angle), stable near zero
-  const w = widthMm / 2, h = 125 / 2;
 
   // Split a quadrant at the plate corner. From the side normal to the
-  // intersection at azimuth b, integrate 1 - cos(atan(side / (d cos φ))).
+  // intersection at azimuth b, integrate 1 - cos(atan(side / cos φ)).
   // The remaining azimuths in this sector contain the whole cone.
-  function sector(side: number, other: number) {
-    const end = Math.atan2(other, side);
-    const b = Math.min(end, Math.acos(Math.min(1, side / radiusMm)));
-    const clipped = b - Math.asin(distance * Math.sin(b) / Math.hypot(distance, side));
+  function sector(near: number, other: number) {
+    const end = Math.atan2(other, near);
+    const b = Math.min(end, Math.acos(Math.min(1, near / radius)));
+    const clipped = b - Math.asin(Math.sin(b) / Math.hypot(1, near));
     return clipped + (end - b) * cap;
   }
-  const coverage = radiusMm <= Math.min(w, h) ? 1
-    : Math.min(1, (sector(w, h) + sector(h, w)) / (Math.PI / 2 * cap));
-  return {distance, cap, radiusMm, coverage};
+  const quadrant = (up: number) => (sector(side, up) + sector(up, side)) / (Math.PI / 2 * cap);
+  return Math.min(1, (quadrant(above) + quadrant(below)) / 2);
 }
 
 // Coverage decreases monotonically. Find the widest cone meeting the requested
 // fraction, rounding down to a thousandth of a degree so it still meets the goal.
-export function spreadForCoverage(fraction: number, distanceM: number, widthMm: number, maxDegrees: number) {
+export function spreadForCoverage(fraction: number, window: Window, maxDegrees: number) {
   let low = 0, high = Math.floor(maxDegrees * 1000);
   while (low < high) {
     const mid = Math.ceil((low + high) / 2);
-    if (projection(mid / 1000, distanceM, widthMm).coverage >= fraction) low = mid;
+    if (coneCoverage(mid / 1000, window) >= fraction) low = mid;
     else high = mid - 1;
   }
   return low / 1000;
-}
-
-export function spreadPreview(degrees: number, distanceM: number, widthMm: number) {
-  const {distance, cap, radiusMm, coverage} = projection(degrees, distanceM, widthMm);
-  // Fixed golden-angle samples illustrate the distribution without jitter while dragging.
-  const count = 72;
-  const points = Array.from({length: count}, (_, i) => {
-    const z = cap * (i + 0.5) / count;
-    const r = distance * Math.sqrt(z * (2 - z)) / (1 - z);
-    const phi = i * Math.PI * (3 - Math.sqrt(5));
-    return {x: r * Math.cos(phi), y: r * Math.sin(phi)};
-  });
-  return {radiusMm, coverage, points};
 }

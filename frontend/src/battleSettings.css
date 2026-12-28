@@ -102,9 +102,6 @@
 .bt-diagrams > div + div {border-left: 1px solid #aacfe320}
 .bt-diagrams svg {display: block; width: 100%; max-height: 194px; margin: 8px auto}
 .bt-diagrams strong {font-size: 13px; font-weight: 550; color: #d6e4ef}
-.bt-diagrams small, .bt-reading {font-size: 11px; color: var(--bt-muted)}
-.bt-reading {margin-bottom: 4px}
-.bt-reading b {color: var(--gold); font-weight: 500; font-size: 21px; margin-right: 2px}
 .bt-trial {display: flex; align-items: center; gap: 14px; white-space: nowrap; font-size: 12px; color: #bfd1db}
 .bt-trial b {min-width: 64px; text-align: right; color: var(--mint); font-size: 13px; font-weight: 550}
 .bt-trial input[type=range] {flex: 1; min-width: 0; --fill: var(--mint)}
@@ -132,6 +129,25 @@
 .bt-tests b {font-weight: 500; color: var(--gold)}
 .bt-pass, .bt-fail {display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--mint)}
 .bt-fail {color: #f29183}
+
+/* The firing range needs the width more than its two sliders do. */
+.bt-workspace.firing {grid-template-columns: minmax(290px, 27%) minmax(0, 1fr)}
+.bt-heading:has(.bt-toggle + .bt-toggle) h2 {margin-right: auto}
+.fr-stage {position: relative; flex: 1; min-height: 430px; overflow: hidden; border: 1px solid #2f4554; border-radius: 8px; background: #0b141b}
+.fr-stage > div:has(> div > canvas), .fr-stage canvas {position: absolute !important; inset: 0}
+.fr-waiting {display: grid; place-items: center; font-size: 12px; color: var(--bt-muted)}
+.fr-views {position: absolute; top: 12px; left: 12px; background: #0d161dd9}
+.fr-inset {position: absolute; top: 12px; right: 12px; width: clamp(132px, 34%, 340px); aspect-ratio: 1.35; padding: 0; border: 1px solid #6b8ea3; border-radius: 4px; background: none; box-shadow: 0 4px 18px #0008}
+.fr-inset:hover {background: none; border-color: var(--gold)}
+.fr-inset span {position: absolute; left: 0; bottom: 0; padding: 4px 9px; font-size: 11px; color: #dbe8f0; background: #0d161dcc; border-radius: 0 4px 0 3px}
+.fr-fire {position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; pointer-events: none}
+.fr-fire button {pointer-events: auto; padding: 9px 14px; font-size: 12px; color: #dbe7ee; border: 1px solid #3f596a; background: #13212bec; border-radius: 6px}
+.fr-fire button:hover {background: #1f3441}
+.fr-fire button[aria-pressed=true] {color: #f2d09a; border-color: #8a744c; background: #37342cf0}
+.fr-fire .fr-single {color: #10202a; border-color: var(--gold); background: var(--gold)}
+.fr-fire .fr-single:hover {background: #f5cd8b}
+.fr-stage + .bt-stats {padding: 11px 0}
+.bt-preview > p strong {font-weight: 500; color: var(--gold)}
 
 .bt-all section + section {margin-top: 30px}
 .bt-all section > div {display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 0 40px}
@@ -173,7 +189,7 @@
   .bt-all section > div {grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 28px}
 }
 @media (max-width: 795px) {
-  .bt-workspace {grid-template-columns: 1fr}
+  .bt-workspace, .bt-workspace.firing {grid-template-columns: 1fr}
   .bt-preview {border-left: none; border-top: 1px solid var(--bt-line)}
   .bt-controls:has(.bt-field:nth-child(3):last-child) .bt-field, .bt-field {padding: 12px 0}
   .bt-topics button {flex: 1}
@@ -193,5 +209,9 @@
   .bt-levels th, .bt-levels td {padding: 10px 4px; font-size: 11px}
   .bt-number input[type=number] {width: 68px}
   .bt-preview {gap: 14px}
+  .fr-stage {min-height: 380px}
+  .fr-fire button {padding: 8px 10px; font-size: 11px}
+  .fr-stage + .bt-stats {flex-wrap: wrap}
+  .fr-stage + .bt-stats span {flex: 1 0 40%}
   .bt-trial {gap: 8px}
 }

@@ -5,25 +5,23 @@ const context={exports:{}};
 vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{
   module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,
 }}).outputText,context);
-const {spreadPreview,spreadForCoverage}=context.exports;
+const {coneCoverage,spreadForCoverage}=context.exports;
+// A 125 mm tall plate square to the bore line.
+const square=(distance,width)=>({side:width/2000/distance,above:0.0625/distance,below:0.0625/distance});
 
 test('inverse tuning selects the largest allowed millidegree that meets the target',()=>{
-  for(const distance of [1,10,15,30]) for(const width of [135,230]) for(const goal of [0.1,0.8,0.9,1]){
-    const degrees=spreadForCoverage(goal,distance,width,15);
-    assert.ok(degrees<=15 && spreadPreview(degrees,distance,width).coverage>=goal);
-    assert.ok(degrees===15 || spreadPreview(degrees+0.001,distance,width).coverage<goal);
+  const low={side:0.0045,above:0.003,below:0.0052};
+  for(const window of [low,...[1,10,15,30].flatMap(d=>[135,230].map(w=>square(d,w)))]) for(const goal of [0.1,0.8,0.9,1]){
+    const degrees=spreadForCoverage(goal,window,15);
+    assert.ok(degrees<=15 && coneCoverage(degrees,window)>=goal);
+    assert.ok(degrees===15 || coneCoverage(degrees+0.001,window)<goal);
   }
-  assert.equal(spreadForCoverage(1,15,135,15),0.238);
+  assert.equal(spreadForCoverage(1,square(15,135),15),0.238);
 });
 
 test('centred shots fit the plate at zero spread and at the 10 m default',()=>{
-  const zero=spreadPreview(0,30,135);
-  assert.equal(zero.radiusMm,0);
-  assert.equal(zero.coverage,1);
-  assert.ok(zero.points.every(p=>p.x===0&&p.y===0));
-  const base=spreadPreview(0.3,10,135);
-  assert.equal(base.coverage,1);
-  assert.ok(Math.abs(base.radiusMm-52.36036)<0.00001);
+  assert.equal(coneCoverage(0,square(30,135)),1);
+  assert.equal(coneCoverage(0.3,square(10,135)),1);
 });
 
 test('solid-angle coverage handles partial clipping and very small distant targets',()=>{
@@ -32,16 +30,13 @@ test('solid-angle coverage handles partial clipping and very small distant targe
     [0.3,15,135,0.8307500464], [0.3,15,230,0.8926649362],
     [5,1,135,0.6993929384], [15,30,135,0.0000875778],
   ]){
-    assert.ok(Math.abs(spreadPreview(angle,distance,width).coverage-expected)<1e-9);
+    assert.ok(Math.abs(coneCoverage(angle,square(distance,width))-expected)<1e-9);
   }
 });
 
-test('sample directions stay fixed as the target moves and remain inside the cone',()=>{
-  const near=spreadPreview(15,5,135),far=spreadPreview(15,10,230);
-  assert.equal(near.points.length,72);
-  near.points.forEach(({x,y},i)=>{
-    assert.ok(Math.hypot(x,y)<=near.radiusMm);
-    assert.equal(far.points[i].x,2*x);
-    assert.equal(far.points[i].y,2*y);
-  });
+test('unequal edges average the two halves of the cone',()=>{
+  const halves=[0.003,0.0052].map(edge=>coneCoverage(0.3,{side:0.0045,above:edge,below:edge}));
+  const both=coneCoverage(0.3,{side:0.0045,above:0.003,below:0.0052});
+  assert.ok(Math.abs(both-(halves[0]+halves[1])/2)<1e-12);
+  assert.ok(halves[0]<halves[1]);
 });

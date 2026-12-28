@@ -428,10 +428,17 @@ export function Effects({feed}:{feed:MutableRefObject<RenderFeed>}){
     debris.current?.setColorAt(0,white);
     rings.current?.setColorAt(0,white);
   },[]);
-  useFrame(({camera,size,gl},delta)=>{
+  // Sprite sizes follow the viewport being drawn, which is smaller when a scene shows a second view.
+  const fit=useMemo(()=>{
+    const area=new THREE.Vector4();
+    return (gl:THREE.WebGLRenderer,_:THREE.Scene,camera:THREE.Camera,__:THREE.BufferGeometry,material:THREE.Material)=>{
+      assets.uniforms.uScale.value=gl.getCurrentViewport(area).w/(2*Math.tan(((camera as THREE.PerspectiveCamera).fov||42)*Math.PI/360));
+      (material as THREE.ShaderMaterial).uniformsNeedUpdate=true;
+    };
+  },[assets]);
+  useFrame(({camera},delta)=>{
     const dt=Math.min(delta,.05),current=feed.current,f=current.frame,alpha=feedAlpha(current);
     if(generation.current!==current.generation){generation.current=current.generation;fx.clear();seen.current.clear();for(const d of Object.values(domeState.current))Object.assign(d,{mode:'idle',age:0,hp:-1,baseHp:-1,shield:-1});}
-    assets.uniforms.uScale.value=size.height*gl.getPixelRatio()/(2*Math.tan(((camera as THREE.PerspectiveCamera).fov||42)*Math.PI/360));
     if(f){fx.arena=f.arena;for(const e of current.events){const key=e.id||`${e.tick}:${e.type}:${e.robot}:${e.x}:${e.y}`;if(seen.current.has(key))continue;seen.current.add(key);fx.spawn(e,current,alpha);}}
     if(f)for(const team of ['red','blue'] as const){
       const d=domeState.current[team],outpost=f.outposts?.[team],base=f.bases[team],mesh=domes.current[team],u=domeMaterials[team].uniforms;
@@ -460,9 +467,9 @@ export function Effects({feed}:{feed:MutableRefObject<RenderFeed>}){
     if(debris.current)fx.writeDebris(debris.current,dt);if(rings.current)fx.writeRings(rings.current,dt);fx.writeLights(lights.current,dt);
   });
   return <>
-    <points geometry={fx.smoke.geometry} material={assets.smoke} frustumCulled={false} renderOrder={5}/>
-    <points geometry={fx.glow.geometry} material={assets.glow} frustumCulled={false} renderOrder={6}/>
-    <mesh geometry={fx.sparks.geometry} material={assets.spark} frustumCulled={false} renderOrder={7}/>
+    <points geometry={fx.smoke.geometry} material={assets.smoke} onBeforeRender={fit} frustumCulled={false} renderOrder={5}/>
+    <points geometry={fx.glow.geometry} material={assets.glow} onBeforeRender={fit} frustumCulled={false} renderOrder={6}/>
+    <mesh geometry={fx.sparks.geometry} material={assets.spark} onBeforeRender={fit} frustumCulled={false} renderOrder={7}/>
     <instancedMesh ref={balls} args={[assets.ball,assets.plastic,320]} frustumCulled={false}/>
     <instancedMesh ref={debris} args={[assets.chunk,assets.metal,DEBRIS]} frustumCulled={false} castShadow/>
     <instancedMesh ref={rings} args={[assets.plate,assets.ring,RINGS]} frustumCulled={false} renderOrder={4}/>

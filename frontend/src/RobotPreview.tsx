@@ -18,7 +18,7 @@ function useReducedMotion(){
   return reduced;
 }
 
-class PreviewBoundary extends Component<{children:ReactNode;onRetry:()=>void},{failed:boolean}>{
+export class PreviewBoundary extends Component<{children:ReactNode;onRetry:()=>void},{failed:boolean}>{
   state={failed:false};
   static getDerivedStateFromError(){return {failed:true};}
   render(){return this.state.failed?<div className="hangar-preview-failure"><ScanLine size={32}/><p>3D 模型暂时无法加载</p><button onClick={this.props.onRetry}>重新加载</button></div>:this.props.children;}

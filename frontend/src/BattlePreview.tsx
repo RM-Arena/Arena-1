@@ -1,16 +1,18 @@
-import {useState, type CSSProperties, type ReactNode} from 'react';
+import {useMemo, useState, type CSSProperties, type ReactNode} from 'react';
 import {Activity, Check, X} from 'lucide-react';
 import {assemblyCheck, dockCheck, droneCheck, settleSeconds, type Field, type Topic, type Values} from './battleTuning';
-import {spreadForCoverage, spreadPreview} from './spreadPreview';
-import type {Season} from './types';
+import {FiringRange} from './FiringRange';
+import {MAX_DISTANCE, gunOf, station, type Caliber, type RangeChoice, type RangeModel} from './ballistics';
+import {spreadForCoverage} from './spreadPreview';
+import {DEFAULT_LINEUPS} from './TeamLineup';
+import type {RobotHardware, Season} from './types';
 
-type Target = {distance:number; width:number};
+type Models = Record<string, RobotHardware>;
 type PreviewProps = {
   topic:Topic; season:Season; values:Values; defaults:Values; level:number; invalid:Field[];
-  target:Target; onTarget:(target:Target)=>void;
+  models:Models; range:RangeChoice; onRange:(range:RangeChoice)=>void;
 };
 const format = (n: number) => Number(n.toFixed(3));
-const percent = (fraction: number) => fraction < 0.001 ? '< 0.1%' : (fraction * 100).toFixed(1) + '%';
 
 function Heading({children, action}: {children:ReactNode; action?:ReactNode}) {
   return <div className="bt-heading"><h2><Activity size={17}/>{children}</h2>{action}</div>;
@@ -32,55 +34,63 @@ function Trial(props: RangeProps) {
   </label>;
 }
 
-export function SpreadGoal({target, max, onApply, disabled}: {
-  target:Target; max:number; onApply:(degrees:number)=>void; disabled:boolean;
+// The default lineup supplies both ends: slot 1 carries the 42 mm gun, slot 4 a 17 mm one,
+// and slot 3 stands in as the infantry target.
+function useRange(models: Models, season: Season, {distance, caliber, wide}: RangeChoice) {
+  return useMemo(() => {
+    const at = (slot: number) => models[DEFAULT_LINEUPS[season][slot]] as RangeModel | undefined;
+    const heavy = at(1), light = at(4), infantry = at(3);
+    if (!heavy || !light || !infantry) return null;
+    const target = wide ? null : infantry;
+    const end = (caliber: Caliber, metres: number) => {
+      const shooter = caliber === 42 ? heavy : light;
+      return {shooter, target, station:station(gunOf(shooter, caliber), target, metres)};
+    };
+    // The chosen gun may not reach the requested distance; everything then uses where it does.
+    const chosen = end(caliber, distance), other = end(caliber === 42 ? 17 : 42, chosen.station.distance);
+    return {chosen, other};
+  }, [models, season, distance, caliber, wide]);
+}
+
+export function SpreadGoal({models, season, range, max, onApply, disabled}: {
+  models:Models; season:Season; range:RangeChoice; max:number; onApply:(degrees:number)=>void; disabled:boolean;
 }) {
   const [goal, setGoal] = useState(90);
-  const angle = spreadForCoverage(goal / 100, target.distance, target.width, max);
+  const ends = useRange(models, season, range);
+  if (!ends) return null;
+  // One angle serves both guns, so the harder one decides. A gun that cannot reach has no say.
+  const {distance} = ends.chosen.station;
+  const reached = [ends.chosen, ends.other].filter(end => end.station.distance === distance);
+  const angle = Math.min(...reached.map(end => spreadForCoverage(goal / 100, end.station.window, max)));
   return <div className="bt-goal">
-    <Trial label="目标靶内比例" value={goal} onChange={setGoal} unit="%" min={10} max={100}/>
+    <Trial label="目标上靶率" value={goal} onChange={setGoal} unit="%" min={10} max={100}/>
     <div>
-      <span>{target.distance} m 处半角上限 <b>{angle}°</b></span>
+      <span>{distance} m 处半角上限 <b>{angle}°</b></span>
       <button disabled={disabled} onClick={() => onApply(angle)}>应用到两种口径</button>
     </div>
   </div>;
 }
 
-function Spread({values, defaults, target, onTarget}: PreviewProps) {
-  const {distance, width} = target;
-  const targets = [17, 42].map(caliber => {
-    const path = `projectile_spread_half_angle_deg.${caliber}mm`;
-    return {caliber, ...spreadPreview(values[path], distance, width),
-      defaultRadius:distance * 1000 * Math.tan(defaults[path] * Math.PI / 180)};
-  });
-  // Keep both plates at the same scale, including when the spread exceeds the target.
-  const scale = Math.min(202 / width, 1.15, 82 / Math.max(...targets.map(t => Math.max(t.radiusMm, t.defaultRadius))));
-  const w = width * scale, h = 125 * scale;
+function Spread({season, values, defaults, models, range, onRange}: PreviewProps) {
+  const {caliber, wide} = range;
+  const end = useRange(models, season, range)?.chosen;
+  const path = `projectile_spread_half_angle_deg.${caliber}mm`;
+  const short = end && end.station.distance < range.distance;
   return <>
-    <Heading action={<div className="bt-toggle" role="group" aria-label="参考装甲板">
-      {[135,230].map(n => <button key={n} aria-pressed={width === n} onClick={() => onTarget({distance, width:n})}>{n} × 125 mm</button>)}
-    </div>}>落点预览</Heading>
-    <div className="bt-diagrams">
-      {targets.map(({caliber, points, coverage, radiusMm, defaultRadius}) =>
-        <div key={caliber}>
-          <strong>{caliber} mm</strong>
-          <svg viewBox="-128 -90 256 180" role="img" aria-label={`${caliber} mm 弹丸散布示意`}>
-            <path d="M-118 0H118M0-90V90" stroke="#527183" strokeDasharray="3 4" opacity=".7"/>
-            <rect x={-w/2} y={-h/2} width={w} height={h} rx="3" fill="#24465d" fillOpacity=".42" stroke="#7cb8d4"/>
-            {[-1,1].map(side => <g key={side} transform={`scale(${side} 1)`}>
-              <path d={`M${w/2} ${-h*.38}v${h*.76}`} stroke="#95d9f7" strokeWidth="3"/>
-              <path d="M12 0H23M0 12V23" stroke="#9cc1d5" transform={`scale(1 ${side})`}/>
-            </g>)}
-            <circle r={radiusMm * scale} stroke="var(--gold)" strokeOpacity=".84" fill="#e7b97114"/>
-            {defaultRadius !== radiusMm && <circle r={defaultRadius * scale} stroke="#c3d5df" fill="none" strokeDasharray="4 4"/>}
-            {points.map((p,i) => <circle key={i} cx={p.x * scale} cy={p.y * scale} r="1.75" fill="#ffd28b"/>)}
-          </svg>
-          <div className="bt-reading"><b>{percent(coverage)}</b> 靶内</div>
-          <small>散布直径 {Number((radiusMm*2).toFixed(1))} mm</small>
-        </div>)}
-    </div>
-    <Trial label="预览靶距" value={distance} onChange={n => onTarget({distance:n, width})} min={1} max={30} unit="m"/>
-    <p>静止正对靶心，按散布锥估算靶内比例。{targets.some(t => t.defaultRadius !== t.radiusMm) && '虚线为默认范围。'}未计重力、运动与遮挡。</p>
+    <Heading action={<>
+      <div className="bt-toggle" role="group" aria-label="弹丸口径">
+        {([17,42] as const).map(n => <button key={n} aria-pressed={caliber === n} onClick={() => onRange({...range, caliber:n})}>{n} mm</button>)}
+      </div>
+      <div className="bt-toggle" role="group" aria-label="射击目标">
+        <button aria-pressed={!wide} onClick={() => onRange({...range, wide:false})}>步兵 135 mm</button>
+        <button aria-pressed={wide} onClick={() => onRange({...range, wide:true})}>基地 230 mm</button>
+      </div>
+    </>}>实弹靶场</Heading>
+    {end ? <FiringRange {...end} season={season} spread={values[path]} baseline={defaults[path]}/>
+      : <div className="fr-stage fr-waiting">载入机器人…</div>}
+    <Trial label="靶距" value={end?.station.distance ?? range.distance} onChange={n => onRange({...range, distance:n})} min={1} max={MAX_DISTANCE} unit="m"/>
+    <p>{short && <strong>{end.shooter.name} 的 {caliber} mm 弹丸最远打到 {end.station.distance} m。</strong>}
+      绿点上靶，红点脱靶。金圈为当前散布边界{values[path] !== defaults[path] && '，虚线为默认值'}。弹道与比赛一致，计入重力和空气阻力；机器人静止，不计热量和弹量。</p>
   </>;
 }
 

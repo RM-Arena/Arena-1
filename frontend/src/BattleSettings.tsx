@@ -1,8 +1,9 @@
 import {useEffect, useState} from 'react';
 import {Camera, Check, Crosshair, Download, List, Move3D, Plane, RotateCcw, Save, Scan, SlidersHorizontal, Terminal, Undo2, Wrench} from 'lucide-react';
-import {SEASON_LABELS, SEASON_MAPS, type Season} from './types';
+import {SEASON_LABELS, SEASON_MAPS, type RobotHardware, type Season} from './types';
 import {isValid, overrides, sliderStep, topicFor, type Field, type Settings, type Topic, type Values} from './battleTuning';
 import {BattlePreview, Range, SpreadGoal} from './BattlePreview';
+import type {RangeChoice} from './ballistics';
 import './battleSettings.css';
 
 const topics = [
@@ -52,13 +53,13 @@ function exportSettings(season: Season, values: Values) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function BattleSettings({initialSeason='2027'}:{initialSeason?:Season}) {
+export function BattleSettings({initialSeason='2027', models}: {initialSeason?:Season; models:Record<string, RobotHardware>}) {
   const [season, setSeason] = useState<Season>(initialSeason);
   const [data, setData] = useState<Settings | null>(null);
   const [drafts, setDrafts] = useState<Partial<Record<Season, Values>>>({});
   const [topic, setTopic] = useState<Topic | 'all'>('spread');
   const [level, setLevel] = useState(0);
-  const [target, setTarget] = useState({distance:15, width:135});
+  const [range, setRange] = useState<RangeChoice>({distance:15, caliber:17, wide:false});
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
@@ -161,7 +162,7 @@ export function BattleSettings({initialSeason='2027'}:{initialSeason?:Season}) {
             <div>{fields.filter(f => f.group === name).map(renderField)}</div>
           </section>)}
         </div> :
-        <div className="bt-workspace">
+        <div className={'bt-workspace' + (active === 'spread' ? ' firing' : '')}>
           <div className="bt-controls">
             <div className="bt-heading">
               <h2><SlidersHorizontal size={16}/>参数调整</h2>
@@ -172,12 +173,12 @@ export function BattleSettings({initialSeason='2027'}:{initialSeason?:Season}) {
               </div>}
             </div>
             {visible.map(renderField)}
-            {active === 'spread' && <SpreadGoal target={target} disabled={saving}
+            {active === 'spread' && <SpreadGoal models={models} season={season} range={range} disabled={saving}
               max={Math.min(...visible.map(f => f.max))}
               onApply={angle => edit(Object.fromEntries(visible.map(f => [f.path,angle])))}/>}
           </div>
           <BattlePreview topic={active} season={season} values={values} defaults={data.defaults}
-            target={target} onTarget={setTarget} level={level} invalid={invalid.filter(f => group.includes(f))}/>
+            models={models} range={range} onRange={setRange} level={level} invalid={invalid.filter(f => group.includes(f))}/>
         </div>}
 
       <div className="bt-actions">

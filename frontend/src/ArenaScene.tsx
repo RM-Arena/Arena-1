@@ -449,7 +449,7 @@ function DroneModel({robot,droneId,team,url,feed,selected,onSelect,shot}:{shot?:
   </group>;
 }
 
-function BaseModel({team,feed,url}:{team:TeamId;feed:MutableRefObject<RenderFeed>;url:string}){
+export function BaseModel({team,feed,url}:{team:TeamId;feed:MutableRefObject<RenderFeed>;url:string}){
   const asset=useAsset(url,team),group=useRef<THREE.Group>(null),opening=useRef(0);
   // Figures 4-10/4-11: six half-shells hinged at the pyramid corners swing outward as the
   // armour opens (same 1.15 rad sweep as the engine's collision shells).
