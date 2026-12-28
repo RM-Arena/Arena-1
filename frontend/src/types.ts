@@ -31,6 +31,13 @@ export interface Robot {id:string;slot:number;model_slot?:number;team:TeamId;rol
   // Final buff values the engine applied this tick (same-kind gains already took the maximum).
   attack_multiplier?:number;defense_buff?:number;vulnerability?:number;cooling_multiplier?:number;cooling_bonus?:number}
 export interface MatchEvent {type:string;tick:number;requested_tick?:number;kind?:string;logs?:string[];budget_s?:number;slots?:number[]|null;disabled?:boolean;consecutive_timeouts?:number;instant?:boolean;cost?:number;time?:number;id?:string;target?:string;x?:number;y?:number;z?:number;robot?:string;killer?:string;team?:TeamId;role?:Role;zone?:string;message?:string;reason?:string;branch?:string;damage?:number;angle?:number;pitch?:number;radius?:number;winner?:TeamId|null;target_team?:TeamId;weakspot?:boolean;impulse_n_s?:number;muzzle_origin?:boolean;
+  timing?:{
+    tick:number;complete:boolean;total_ms:number;decision_ms?:number;limit_ms?:number;reply_ms?:number;
+    deadline_stage?:string;draining_tick?:number;stages_ms:Record<string,number>;
+    frame?:{budget_ms:number;wait_ms:number;poll_ms:number;error_ms?:number};
+    worker?:{input_ms?:number;decode_ms:number;decode_cpu_ms?:number;act_ms:number;act_cpu_ms:number;
+      encode_ms:number;encode_cpu_ms?:number;return_ms?:number};
+  };
   // 2027 event attribution: `source` is the shooter of a `hit`, `robot` on a structure hit is the
   // attacker, and `drone` (with `valid`/`by`) identifies the aerial body that struck or was hit.
   source?:string;drone?:string;by?:string;valid?:boolean}

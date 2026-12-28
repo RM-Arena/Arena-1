@@ -6,6 +6,7 @@ import math
 import os
 import random
 import sys
+import time
 import traceback
 
 # Sandbox budgets. This file runs alone inside the policy container; the host imports the
@@ -46,6 +47,8 @@ def main():
         return
     for line in sys.stdin:
         try:
+            received = time.monotonic_ns()
+            read_cpu = time.process_time_ns()
             observation = json.loads(line)
             chunk = observation.pop("__static__", None)
             if chunk is not None:
@@ -53,7 +56,11 @@ def main():
             if static:
                 observation = {**static, **observation}
             with contextlib.redirect_stdout(sys.stderr):
+                acting = time.monotonic_ns()
+                act_cpu = time.process_time_ns()
                 result = strategy.act(observation, state)
+                acted_cpu = time.process_time_ns()
+                acted = time.monotonic_ns()
             if not isinstance(result, (tuple, list)) or len(result) != 2:
                 raise ValueError("act must return (actions, new_state)")
             actions, new_state = result
@@ -64,9 +71,16 @@ def main():
                 if len(state_json.encode()) > STATE_LIMIT:
                     raise ValueError(f"state exceeds {STATE_LIMIT // 1024} KiB")
             response = json.dumps({"actions": actions}, allow_nan=False, separators=(",", ":"))
-            if len(response.encode()) > ACTIONS_LIMIT:
+            size = len(response.encode())
+            if size > ACTIONS_LIMIT:
                 raise ValueError(f"actions exceed {ACTIONS_LIMIT // 1024} KiB")
             state = new_state
+            # Optional envelope metadata, never part of an action or the next observation.
+            # Keep the original line limit even for a submission at the size boundary.
+            timing = (f',"_timing_ns":[{received},{acting},{acted},{time.monotonic_ns()},'
+                      f'{act_cpu - read_cpu},{acted_cpu - act_cpu},{time.process_time_ns() - acted_cpu}]')
+            if size + len(timing) <= ACTIONS_LIMIT:
+                response = response[:-1] + timing + "}"
             output.write(response + "\n")
             output.flush()
         except BaseException as exc:

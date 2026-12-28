@@ -25,11 +25,14 @@ export function matchEventKey(event:MatchEvent){
 // their first occurrence, without touching the original replay.
 export function cleanLogEntries(source:MatchEvent[]){
   const seen=new Set<string>(), clean:MatchEvent[]=[];
+  // The journal follows the immutable frame events and can include late reply timings.
+  const timings=new Map(source.filter(e=>e.timing).map(e=>[matchEventKey(e),e.timing]));
   const histories=new Map<string,{messages:Set<string>;counts:Map<string,number>}>();
-  for(const event of source){
-    const key=matchEventKey(event);
+  for(const entry of source){
+    const key=matchEventKey(entry);
     if(seen.has(key))continue;
     seen.add(key);
+    const event=timings.has(key)?{...entry,timing:timings.get(key)}:entry;
     if(event.type!=='policy_error'){clean.push(event);continue;}
     const scope=JSON.stringify([event.team,event.slots??null]);
     if(!histories.has(scope))histories.set(scope,{messages:new Set(),counts:new Map()});
@@ -48,6 +51,43 @@ export function cleanLogEntries(source:MatchEvent[]){
     clean.push({...event,logs:logs.length?logs:undefined});
   }
   return clean;
+}
+
+const phases:Record<string,string>={
+  observation:'生成观测',dispatch:'分发',queue:'线程排队',prepare:'准备请求',drain:'清理上轮回复',
+  write:'写入管道',wait:'等待回包',wake:'唤醒处理线程',validate:'解析和校验',
+  input:'传入观测',decode:'解析观测',act:'执行策略',encode:'编码结果',return:'回传结果',
+};
+
+export function decisionTimingText(event:MatchEvent){
+  const t=event.timing;
+  if(!t||!Number.isFinite(t.total_ms))return [];
+  const ms=(n:number)=>n.toFixed(2)+' ms';
+  const summary=[`请求 tick ${t.tick}`,`含观测共 ${ms(t.total_ms)}${t.complete?'':'（计时中）'}`];
+  if(typeof t.decision_ms==='number')summary.push('决策 '+ms(t.decision_ms));
+  if(t.deadline_stage&&Object.hasOwn(phases,t.deadline_stage)){
+    const limit=event.budget_s!=null?event.budget_s*1000:t.limit_ms;
+    summary.push(`${typeof limit==='number'?ms(limit):'时限'} 到期时正在${phases[t.deadline_stage]}`);
+  }
+  if(t.draining_tick!=null)summary.push(`上轮请求 tick ${t.draining_tick}`);
+  const host=Object.entries(t.stages_ms??{}).filter(([k,v])=>Object.hasOwn(phases,k)&&Number.isFinite(v))
+    .map(([k,v])=>phases[k]+' '+ms(v));
+  if(typeof t.reply_ms==='number')host.push('回包到达于决策开始后 '+ms(t.reply_ms));
+  const rows=[summary.join(' · ')];
+  if(t.frame&&Number.isFinite(t.frame.poll_ms)&&Number.isFinite(t.frame.budget_ms)){
+    const f=t.frame;
+    rows.push(`主循环在 ${ms(f.poll_ms)} 后检查结果（帧预算 ${ms(f.budget_ms)}）`
+      +(typeof f.error_ms==='number'?` · 在 ${ms(f.error_ms)} 后记录错误`:''));
+  }
+  rows.push(host.join(' · '));
+  if(t.worker){
+    const w=t.worker;
+    const detail=[['传入观测',w.input_ms],['解析观测',w.decode_ms,w.decode_cpu_ms],
+      ['策略用时',w.act_ms,w.act_cpu_ms],['编码结果',w.encode_ms,w.encode_cpu_ms],['回传结果',w.return_ms]] as const;
+    rows.push(detail.flatMap(([k,v,cpu])=>typeof v==='number'&&Number.isFinite(v)
+      ?[k+' '+ms(v)+(typeof cpu==='number'&&Number.isFinite(cpu)?`（CPU ${ms(cpu)}）`:'')]:[]).join(' · '));
+  }
+  return rows.filter(Boolean);
 }
 export function policyErrorText(event:MatchEvent){
   const team=event.team==='red'?'红方':event.team==='blue'?'蓝方':'',scope=event.slots?.length?`${event.slots.join('、')} 号策略`:'全队策略';

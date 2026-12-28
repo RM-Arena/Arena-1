@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 
 from rmuc_arena.diagnostics import RuntimeMonitor, diagnostic_summary, log_payload, normalize_log
 from rmuc_arena.engine import DT
-from rmuc_arena.runner import Battle
+from rmuc_arena.runner import Battle, DecisionTiming
 from rmuc_arena.server import LiveClock, create_app
 from rmuc_arena.submissions import save_submission
 
@@ -25,6 +25,87 @@ def done(actions):
     completed = Future()
     completed.set_result((actions, None))
     return completed
+
+
+class DecisionTimingTests(unittest.TestCase):
+    def request(self):
+        with patch("rmuc_arena.runner.time.monotonic", return_value=10.020):
+            timing = DecisionTiming(42, 10., 10.015)
+        timing.marks["prepare"] = 10.025
+        timing.begin(10.030, 10.230, None)
+        timing.marks.update(write=10.030, wait=10.034)
+        return timing
+
+    def test_late_worker_report_is_attributed_to_the_original_deadline(self):
+        timing = self.request()
+        warning = {"budget_s": .05}
+        with patch("rmuc_arena.runner.time.monotonic", return_value=10.052):
+            timing.attach(warning)
+        self.assertFalse(warning["timing"]["complete"])
+        with patch("rmuc_arena.runner.time.monotonic", return_value=10.231):
+            timing.finish()
+        failure = {}
+        timing.attach(failure)
+        self.assertEqual(failure["timing"]["deadline_stage"], "wait")
+        self.assertNotIn("worker", failure["timing"])
+        line = json.dumps({"actions": {}, "_timing_ns": [
+            10_035_000_000, 10_037_000_000, 10_270_000_000, 10_271_000_000, 1_000_000, 8_000_000, 500_000]})
+        with patch("rmuc_arena.runner.time.monotonic", return_value=10.275):
+            timing.received(line, local=True)
+        for event in (warning, failure):
+            report = event["timing"]
+            self.assertTrue(report["complete"])
+            self.assertEqual(report["tick"], 42)
+            self.assertEqual(report["deadline_stage"], "act")
+            self.assertEqual(report["decision_ms"], 201)
+            self.assertEqual(report["limit_ms"], 200)
+            self.assertEqual(report["reply_ms"], 245)
+            self.assertEqual(sum(report["stages_ms"].values()), report["total_ms"])
+            self.assertEqual(report["worker"], dict(input_ms=5, decode_ms=2, decode_cpu_ms=1,
+                                                     act_ms=233, act_cpu_ms=8, encode_ms=1,
+                                                     encode_cpu_ms=.5, return_ms=4))
+
+    def test_deadline_distinguishes_worker_return_host_wakeup_and_validation(self):
+        for arrived, validation, phase in [(10.24, 10.25, "return"), (10.1, 10.25, "wake"),
+                                            (10.1, 10.11, "validate")]:
+            with self.subTest(phase=phase):
+                timing = self.request()
+                timing.arrived = arrived
+                timing.marks["validate"] = validation
+                timing.read_worker([10_040_000_000, 10_041_000_000, 10_042_000_000,
+                                    10_044_000_000, 500_000, 900_000, 800_000], local=True)
+                timing.ended = 10.26
+                report = timing.snapshot()
+                self.assertEqual(report["deadline_stage"], phase)
+                self.assertEqual(report["total_ms"], 260)
+                self.assertEqual(report["decision_ms"], 230)
+                self.assertEqual(sum(report["stages_ms"].values()), 260)
+                self.assertEqual(timing.snapshot(.01)["deadline_stage"], "observation")
+                self.assertEqual(timing.snapshot(.022)["deadline_stage"], "queue")
+
+    def test_missing_malformed_or_container_timestamps_cannot_change_host_time(self):
+        timing = self.request()
+        timing.ended = 10.24
+        timing.arrived = 10.25
+        for invalid in (None, "foo", [0]*4, [0, 1, 2, 0, 3, 0, 0], [0, 1, 2, 3, 2**64, 0, 0], [False]*7):
+            timing.read_worker(invalid, local=True)
+            self.assertNotIn("worker", timing.snapshot())
+        timing.read_worker([0, 1, 2_000_001, 3_000_001, 1, 1_000_000, 10], local=False)
+        report = timing.snapshot()
+        self.assertEqual(report["worker"]["act_ms"], 2)
+        self.assertNotIn("return_ms", report["worker"])
+        self.assertEqual(report["deadline_stage"], "wait")
+        self.assertEqual(report["decision_ms"], 210)
+
+    def test_original_frame_poll_is_not_confused_with_a_later_error_report(self):
+        timing = self.request()
+        timing.ended = 10.24
+        timing.frame_wait = (.05, 10.025, 10.051)
+        error = {"type": "policy_error", "requested_tick": 42, "tick": 43}
+        with patch("rmuc_arena.runner.time.monotonic", return_value=10.270):
+            timing.attach(error)
+        self.assertEqual(error["timing"]["frame"], dict(budget_ms=50, wait_ms=26, poll_ms=51, error_ms=270))
+        self.assertEqual(error["timing"]["tick"], 42)
 
 
 class LiveSchedulingTests(unittest.TestCase):
@@ -210,6 +291,25 @@ class LiveSchedulingTests(unittest.TestCase):
         self.assertEqual(payload["entries"][-1]["tick"], 3)
         self.assertEqual(payload["entries"][-1]["logs"], ["next trace\n"])
         self.assertEqual(json.dumps(payload).count("decision exceeded deadline"), 2)
+
+    def test_timed_out_reply_survives_drain_and_export_without_polluting_the_next_action(self):
+        battle = self.battle()
+        red = battle.policies[0][2]
+        with patch.object(red.lines, "get", side_effect=queue.Empty):
+            battle.step()
+        battle.step()
+        battle.step()
+        previous = battle.diagnostics[0]["timing"]
+        self.assertEqual(previous["tick"], 0)
+        self.assertIn("worker", previous)
+        self.assertEqual(previous["limit_ms"], 200)
+        current = red.last_timing.snapshot()
+        self.assertEqual((current["tick"], current["draining_tick"]), (2, 0))
+        self.assertIn("drain", current["stages_ms"])
+        self.assertNotIn("drain", previous["stages_ms"])
+        self.assertFalse(any("_timing_ns" in json.dumps(a) for a in battle.actions))
+        self.assertEqual(battle.replay()["diagnostics"][0]["timing"], previous)
+        self.assertEqual(battle.result()["policy_errors"], 1)
 
     def test_old_cumulative_logs_collapse_without_losing_paired_failures_or_tracebacks(self):
         message = "decision exceeded deadline"

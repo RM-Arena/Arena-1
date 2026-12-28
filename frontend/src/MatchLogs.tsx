@@ -2,7 +2,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {AlertTriangle,ChevronDown,Download,FileText,RotateCw,X} from 'lucide-react';
 import {SEASON_LABELS,seasonOfMap,type MatchEvent,type MatchLog,type Replay} from './types';
-import {diagnosticText,isRuntimeDiagnostic,logLevel,matchEventKey,cleanLogEntries,runtimeIssues} from './matchDiagnostics';
+import {decisionTimingText,diagnosticText,isRuntimeDiagnostic,logLevel,matchEventKey,cleanLogEntries,runtimeIssues} from './matchDiagnostics';
 import {strategyDisplayName} from './strategyIdentity';
 import {clock,download} from './media';
 import './matchLogs.css';
@@ -24,13 +24,13 @@ const FILTERS=[['runtime','运行诊断'],['all','全部'],['error','错误'],['
 const LEVEL:Record<string,[string,string]>={error:['错误','bad'],warning:['提醒','warn']};
 function unit(e:MatchEvent){const team=e.team==='red'?'红方':e.team==='blue'?'蓝方':'',slot=/-(\d+)$/.exec(e.robot||'')?.[1];return slot?`${team||(e.robot!.startsWith('red')?'红方':'蓝方')} ${slot} 号`:e.robot||team;}
 
-// One row per entry: when, how serious, what, who. The row opens to its traceback and raw record; errors start open.
+// One row per entry: when, how serious, what, who. The row opens to its timings, traceback and raw record; errors start open.
 function LogEntry({entry:e,text}:{entry:MatchEvent;text:string}){
   const kind=logLevel(e),level=LEVEL[kind];
   return <details className="log-entry" open={kind==='error'}><summary><time className="num">{clock(e.time??e.tick*.05)}</time>
     <strong>{level&&<span className={`tag ${level[1]}`}>{level[0]}</span>}{text}</strong>
     <small>{[unit(e),`tick ${e.tick}`,text!==e.type&&e.type].filter(Boolean).join('，')}</small><ChevronDown size={16}/></summary>
-    <div>{!!e.logs?.length&&<pre>{e.logs.join('\n')}</pre>}<pre>{JSON.stringify(e,null,2)}</pre></div></details>;
+    <div>{decisionTimingText(e).map((line,i)=><p key={i}>{line}</p>)}{!!e.logs?.length&&<pre>{e.logs.join('\n')}</pre>}<pre>{JSON.stringify(e,null,2)}</pre></div></details>;
 }
 
 export function MatchLogDialog({id,replay,onClose,eventText,onLoaded}:{id?:string;replay?:Replay;onClose:()=>void;eventText:(e:MatchEvent)=>string;onLoaded:()=>void}){

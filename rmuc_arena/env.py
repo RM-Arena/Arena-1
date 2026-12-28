@@ -4,6 +4,7 @@ import json
 import copy
 import math
 import os
+import time
 from pathlib import Path
 
 from .action_protocol import validate_actions
@@ -12,7 +13,7 @@ from .communication import TeamCommunication, limit_messages, message_byte_limit
 from .engine import Match, DT, POLICY_INTERVAL
 from .models import mirrored_lineups, normalize_team_lineup
 from .replays import write_replay
-from .runner import FrameLog, Policy
+from .runner import DecisionTiming, FrameLog, Policy
 from .submissions import load_submission, manifest_season
 from . import seasons
 
@@ -165,9 +166,13 @@ class ArenaEnv:
                 held = {t:{} for t in TEAMS}
                 for team in TEAMS:
                     if self.opponent and team == other:
-                        futures = [(slots,p,self.pool.submit(p.decide,self._observation(team,slots),
-                                    message_byte_limit(self.match.bases.get(team), self.match._static.get('rulebook_rules'))))
-                                   for slots,p in self.policies]
+                        futures = []
+                        limit = message_byte_limit(self.match.bases.get(team), self.match._static.get('rulebook_rules'))
+                        for slots, p in self.policies:
+                            started = time.monotonic()
+                            observation = self._observation(team, slots)
+                            timing = DecisionTiming(self.match.tick, started, time.monotonic())
+                            futures.append((slots, p, self.pool.submit(p.decide, observation, limit, timing)))
                         for slots, policy, future in futures:
                             chosen, error = future.result()
                             held[team].update(chosen)
@@ -175,6 +180,7 @@ class ArenaEnv:
                                 detail={'type':'policy_error','id':f'policy:{team}:{slots}:{self.match.tick}',
                                         'team':team,'slots':slots,'tick':self.match.tick,'time':self.match.time,
                                         'message':error,'disabled':policy.disabled}
+                                policy.last_timing.attach(detail)
                                 self.diagnostics.append(detail); failures.append(detail)
                     else:
                         held[team] = {slot:dict(action) for slot,action in actions.get(team,{}).items()}

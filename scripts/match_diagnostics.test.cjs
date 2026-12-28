@@ -1,6 +1,22 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript');
 const scope={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync('frontend/src/matchDiagnostics.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,scope);
-const {isCleanFinish,matchStatus,matchEventKey,policyErrorText,runtimeIssues,logLevel,cleanLogEntries}=scope.exports;
+const {isCleanFinish,matchStatus,matchEventKey,policyErrorText,runtimeIssues,logLevel,cleanLogEntries,decisionTimingText}=scope.exports;
+
+test('decision timing shows the original request and preserves a late worker report',()=>{
+ const event={type:'policy_error',tick:43,requested_tick:42,id:'red-42',message:'decision exceeded deadline'};
+ const timing={tick:42,total_ms:207,decision_ms:201,limit_ms:200,complete:true,stages_ms:{observation:6,wait:201},deadline_stage:'wait'};
+ const reply={...timing,deadline_stage:'act',reply_ms:245,frame:{budget_ms:50,poll_ms:51,wait_ms:45,error_ms:220},worker:{act_ms:230,act_cpu_ms:8,decode_ms:1,encode_ms:2}};
+ const original={...event,timing};
+ const [entry]=cleanLogEntries([original,{...event,timing:reply}]);
+ const text=decisionTimingText(entry).join(' ');
+ assert.match(text,/tick 42.*200.00 ms 到期时正在执行策略/);
+ assert.match(text,/主循环在 51.00 ms.*帧预算 50.00 ms.*220.00 ms 后记录错误/);
+ assert.match(text,/生成观测 6.00 ms.*等待回包 201.00 ms.*245.00 ms/);
+ assert.match(text,/策略用时 230.00 ms.*CPU 8.00 ms/);
+ assert.equal(original.timing.deadline_stage,'wait');
+ assert.equal(decisionTimingText(event).length,0);
+ assert.match(decisionTimingText({type:'policy_lag',budget_s:.05,timing:{...timing,deadline_stage:'queue'}})[0],/50.00 ms.*线程排队/);
+});
 
 test('rolling snapshots keep separate decisions and new traceback lines without changing the source',()=>{
  const message='decision exceeded deadline';

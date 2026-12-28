@@ -311,6 +311,138 @@ class EncodedObservation:
         self.static = static
 
 
+class DecisionTiming:
+    """One request, including any reply discarded on a later tick.
+
+    Host stages partition elapsed time. The worker clock describes activity
+    *inside* the exchange, so its durations must not be added to those stages.
+    Only incidents are serialized. Keep the last request available for profiling.
+    """
+    def __init__(self, tick, batch=None, observed=None):
+        self.tick = tick
+        self.marks = {} if batch is None else {"observation": batch, "dispatch": observed,
+                                               "queue": time.monotonic()}
+        self.started = self.deadline = self.ended = self.arrived = None
+        self.draining_tick = self.worker = None
+        self.frame_wait = self.reported = None
+        self.local_stages = ()
+        self.events = []
+
+    def begin(self, started, deadline, previous):
+        self.started, self.deadline = started, deadline
+        if previous is not None:
+            self.draining_tick = previous.tick
+            self.marks["drain"] = started
+
+    def finish(self):
+        self.ended = time.monotonic()
+        self._refresh()
+
+    def received(self, line, local):
+        if self.arrived is not None:
+            return
+        self.arrived = time.monotonic()
+        if self.arrived >= self.deadline:
+            # The decision thread may already have stopped waiting, including
+            # on the last tick. Only inspect metadata here. The usual drain
+            # still validates the response and discards its actions.
+            try:
+                response = json.loads(line)
+            except (ValueError, RecursionError):
+                response = None
+            if isinstance(response, dict):
+                self.read_worker(response.get("_timing_ns"), local)
+            self._refresh()
+
+    def read_worker(self, stamps, local):
+        # Optional, untrusted and diagnostic only. Old Docker images omit it.
+        if not (isinstance(stamps, list) and len(stamps) == 7
+                and all(type(v) is int and 0 <= v < 2**63 for v in stamps)):
+            return
+        received, acting, acted, encoded, decode_cpu, act_cpu, encode_cpu = stamps
+        if not received <= acting <= acted <= encoded:
+            return
+        worker = {
+            "decode_ms": round((acting - received) / 1e6, 3),
+            "decode_cpu_ms": round(decode_cpu / 1e6, 3),
+            "act_ms": round((acted - acting) / 1e6, 3),
+            "act_cpu_ms": round(act_cpu / 1e6, 3),
+            "encode_ms": round((encoded - acted) / 1e6, 3),
+            "encode_cpu_ms": round(encode_cpu / 1e6, 3),
+        }
+        # Only local children share the host monotonic clock. A pipe write
+        # may still be returning while the child is already processing it.
+        if local and self.arrived is not None and "write" in self.marks:
+            sent = self.marks["write"]
+            if sent <= received / 1e9 <= encoded / 1e9 <= self.arrived:
+                worker.update(input_ms=round((received / 1e9 - sent) * 1000, 3),
+                              return_ms=round((self.arrived - encoded / 1e9) * 1000, 3))
+                self.local_stages = (("input", received / 1e9), ("decode", acting / 1e9),
+                                     ("act", acted / 1e9), ("encode", encoded / 1e9),
+                                     ("return", self.arrived))
+        self.worker = worker
+        if self.ended is not None:
+            self._refresh()
+
+    def snapshot(self, budget=None):
+        marks = list(self.marks.items())
+        end = self.ended or time.monotonic()
+        start = marks[0][1]
+        stages = {}
+        for i, (name, at) in enumerate(marks):
+            stop = marks[i+1][1] if i+1 < len(marks) else end
+            if name == "wait" and self.arrived is not None and self.arrived <= stop:
+                # The reader may have queued the line well before Queue.get
+                # returned to the thread in charge of enforcing the deadline.
+                stop_read = max(at, self.arrived)
+                stages["wait"] = round((stop_read - at) * 1000, 3)
+                stages["wake"] = round((stop - stop_read) * 1000, 3)
+            else:
+                stages[name] = round((stop - at) * 1000, 3)
+        result = {"tick": self.tick, "total_ms": round((end - start) * 1000, 3),
+                  "stages_ms": stages, "complete": self.ended is not None}
+        if self.frame_wait is not None:
+            # The live loop can be stalled independently of both policies.
+            # Preserve its original poll time even if the error arrives a tick later.
+            frame_budget, waiting, polled = self.frame_wait
+            result["frame"] = {"budget_ms": round(frame_budget * 1000, 3),
+                               "wait_ms": round((polled - waiting) * 1000, 3),
+                               "poll_ms": round((polled - start) * 1000, 3)}
+            if self.reported is not None:
+                result["frame"]["error_ms"] = round((self.reported - start) * 1000, 3)
+        if self.started is not None:
+            result.update(decision_ms=round((end - self.started) * 1000, 3),
+                          limit_ms=round((self.deadline - self.started) * 1000, 3))
+            if self.arrived is not None:
+                result["reply_ms"] = round((self.arrived - self.started) * 1000, 3)
+        if self.worker is not None:
+            result["worker"] = self.worker
+        if self.draining_tick is not None:
+            result["draining_tick"] = self.draining_tick
+        cutoff = start + budget if budget is not None else self.deadline
+        if cutoff is not None and end >= cutoff:
+            phase = next((name for name, at in reversed(marks) if at <= cutoff), marks[0][0])
+            if phase == "wait" and self.arrived is not None:
+                if self.arrived <= cutoff:
+                    phase = "wake"
+                else:
+                    phase = next((name for name, stop in self.local_stages if stop > cutoff), "wait")
+            result["deadline_stage"] = phase
+        return result
+
+    def attach(self, event):
+        if event.get("type") == "policy_error":
+            self.reported = time.monotonic()
+        self.events.append(event)
+        event["timing"] = self.snapshot(event.get("budget_s"))
+
+    def _refresh(self):
+        # Replace the report atomically. A lag warning can precede completion,
+        # and a timed-out reply may only get parsed when the next request drains it.
+        for event in self.events:
+            event["timing"] = self.snapshot(event.get("budget_s"))
+
+
 class Policy:
     def __init__(self, path, seed, sandbox="docker", timeout=0.2, expected_digest=None, deadline=None, stop_event=None, dynamic_messages=False):
         self.timeout, self.sandbox, self.disabled = timeout, sandbox, False
@@ -319,6 +451,7 @@ class Policy:
         self.logs, self.lines, self.calls, self.errors = deque(maxlen=32), queue.Queue(maxsize=2), 0, 0
         self._log_lock, self._unreported = threading.Lock(), 0
         self.pending_response, self.consecutive_timeouts = None, 0
+        self.pending_timing = self.last_timing = None
         self.name, self.temp = "rmuc-" + uuid.uuid4().hex[:16], tempfile.TemporaryDirectory(prefix="rmuc-policy-")
         stage = Path(self.temp.name)
         stage.chmod(0o755)
@@ -391,6 +524,9 @@ class Policy:
                     break
                 if len(line) > 16385 or not line.endswith(b"\n"):
                     line = b'{"error":"oversized protocol output"}\n'
+                timing = self.pending_timing
+                if timing is not None:
+                    timing.received(line, self.sandbox == "trusted-local")
                 try:
                     self.lines.put_nowait(line)
                 except queue.Full:
@@ -430,9 +566,13 @@ class Policy:
             if text:
                 self._output(text)
 
-    def decide(self, observation, message_limit=MAX_MESSAGE_BYTES):
+    def decide(self, observation, message_limit=MAX_MESSAGE_BYTES, timing=None):
         if self.disabled:
             return {}, None
+        if timing is None:
+            timing = DecisionTiming(observation.get("tick") if isinstance(observation, dict) else None)
+        self.last_timing = timing
+        timing.marks["prepare"] = time.monotonic()
         self.calls += 1
         try:
             if isinstance(observation, EncodedObservation):
@@ -442,22 +582,30 @@ class Policy:
                 controlled, has_messages = set(observation["controlled_ids"]), "messages" in observation
             started = time.monotonic()
             if (self.deadline is not None and started >= self.deadline) or (self.stop_event and self.stop_event.is_set()):
+                timing.finish()
                 return {}, None
             until = min(started + self.timeout, self.deadline if self.deadline is not None else float("inf"))
+            timing.begin(started, until, self.pending_timing)
             if self.pending_response is not None:
                 # Only one request may be in flight. Discard its late response before
                 # sending fresh observations, preserving private state without ever
                 # applying old actions to a new tick or building a stdin backlog.
                 self._receive(until, message_limit)
-            if time.monotonic() >= until:
+            writing = time.monotonic()
+            if writing >= until:
                 raise queue.Empty
+            timing.marks["write"] = writing
+            self.pending_timing = timing
             self.pending_response = controlled, has_messages
             self.process.stdin.write(payload)
             self.process.stdin.flush()
+            timing.marks["wait"] = time.monotonic()
             actions = self._receive(until, message_limit)
+            timing.finish()
             self.consecutive_timeouts = 0
             return actions, None
         except queue.Empty:
+            timing.finish()
             self.errors += 1
             self.consecutive_timeouts += 1
             message = "decision exceeded deadline"
@@ -465,6 +613,7 @@ class Policy:
                 self.close()
             return {}, message
         except Exception as exc:
+            timing.finish()
             self.errors += 1
             message = str(exc)
             self.close()
@@ -477,7 +626,13 @@ class Policy:
         raw = self.lines.get(timeout=remaining)
         controlled, has_messages = self.pending_response
         self.pending_response = None
+        timing = getattr(self, "pending_timing", None)
+        self.pending_timing = None
+        if timing is not None and timing.ended is None:
+            timing.marks["validate"] = time.monotonic()
         response = json.loads(raw, parse_constant=lambda s: (_ for _ in ()).throw(ValueError("non-finite JSON")))
+        if timing is not None and timing.worker is None:
+            timing.read_worker(response.get("_timing_ns"), self.sandbox == "trusted-local")
         if response.get("error"):
             raise ValueError(response["error"])
         actions = response.get("actions")
@@ -883,19 +1038,28 @@ class Battle:
         futures = []
         # A single soft deadline for the whole batch. Include observation and
         # dispatch time. Each worker still enforces its own hard deadline.
-        until = None if budget is None else time.monotonic() + budget
+        batch = time.monotonic()
+        until = None if budget is None else batch + budget
         if deciding:
-            for (team, slots, p), observation in zip(deciding, self.encoded_observations(deciding)):
-                future = self.pool.submit(p.decide, observation, self.message_byte_limit(team))
+            observations = self.encoded_observations(deciding)
+            observed = time.monotonic()
+            for (team, slots, p), observation in zip(deciding, observations):
+                limit = self.message_byte_limit(team)
+                timing = DecisionTiming(self.match.tick, batch, observed)
+                future = self.pool.submit(p.decide, observation, limit, timing)
                 self.inflight[p] = future
                 self.inflight_context[p] = (self.match.tick, self.match.time)
-                futures.append((team, p, slots, future))
+                futures.append((team, p, slots, future, timing))
         late = set()
         if futures and until is not None:
-            _, late = wait([item[3] for item in futures], timeout=max(0., until - time.monotonic()))
+            waiting = time.monotonic()
+            _, late = wait([item[3] for item in futures], timeout=max(0., until - waiting))
+            frame_wait = (budget, waiting, time.monotonic())
+            for *_, timing in futures:
+                timing.frame_wait = frame_wait
         commands = {"red": {}, "blue": {}} if policy_tick else {team: dict(actions) for team, actions in self.held_commands.items()}
         outgoing = []
-        for team, p, slots, future in futures:
+        for team, p, slots, future, timing in futures:
             if future in late:
                 self.coasting_since.setdefault(p, self.match.tick)
                 if not getattr(p, "lag_reported", False):
@@ -903,6 +1067,7 @@ class Battle:
                     detail = {"type": "policy_lag", "id": f"policy-lag:{team}:{slots}:{self.match.tick}",
                         "tick": self.match.tick, "time": self.match.time, "team": team, "slots": slots,
                         "budget_s": budget}
+                    timing.attach(detail)
                     self.diagnostics.append(detail)
                     failures.append(detail)
                 continue
@@ -967,6 +1132,8 @@ class Battle:
         if requested:
             detail["id"] += f":request:{requested[0]}"
             detail.update(requested_tick=requested[0], requested_time=requested[1])
+        if policy.last_timing is not None and policy.last_timing.tick == detail.get("requested_tick", self.match.tick):
+            policy.last_timing.attach(detail)
         self.diagnostics.append(detail)
         return detail
 
