@@ -37,7 +37,8 @@
 .vitals-slot{--c:var(--red);flex:none;min-width:64px;padding:0 15px;text-align:center;font-size:56px;font-weight:700;line-height:76px;color:var(--bone);background:linear-gradient(var(--c),var(--c)) left/5px 100% no-repeat,linear-gradient(var(--c),var(--c)) right/5px 100% no-repeat}
 .team-blue .vitals-slot{--c:var(--blue)}
 .vitals-main{display:grid;grid-template-columns:232px 138px;gap:0 28px}
-.vitals-tags{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:2px 14px;min-height:22px;margin-bottom:2px;font-size:14px;line-height:22px}
+/* One line, wider than the gauges if need be: a second row would climb into the key hints. */
+.vitals-tags{grid-column:1/-1;display:flex;align-items:center;gap:2px 14px;width:max-content;white-space:nowrap;min-height:22px;margin-bottom:2px;font-size:14px;line-height:22px}
 .vitals-level{display:inline-flex;align-items:center;gap:7px;font-size:15px;font-weight:700}
 .vitals-level .meter{width:34px}
 .pilot-vitals .meter{height:3px;background-color:rgba(255,255,255,.2)}
@@ -292,6 +293,7 @@ body.pilot-cursor-hidden,body.pilot-cursor-hidden *{cursor:none!important}
   .pilot-vitals{left:12px;bottom:10px;gap:12px}
   .vitals-slot{min-width:44px;padding:0 10px;font-size:36px;line-height:50px}
   .vitals-main{grid-template-columns:minmax(0,150px) minmax(0,84px);gap:0 16px}
+  .vitals-tags{flex-wrap:wrap;width:auto;white-space:normal}
   .vitals-hp strong,.vitals-gun strong{font-size:32px;line-height:34px}
   .vitals-energy,.vitals-heat{display:none}
   .viewport:has(.pilot-vitals) .runtime-notice{left:8px;bottom:76px}

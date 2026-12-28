@@ -1,13 +1,13 @@
 ---
 layout: home
 title: Arena-1 机器人策略对战
-description: 用 v0.8.0 实战画面认识 RMUC 2027 和 2026。在线开房，接管机器人，或编写 Python 策略指挥整队。
+description: 用实战画面认识 RMUC 2027 和 2026。在线开房，接管机器人，或编写 Python 策略指挥整队。
 hero:
   name: Arena-1
   text: 亲自驾驶，或指挥整队
-  tagline: v0.8.0 正式版 · 和朋友在线打 5v5，也可以在桌面端训练 Python 策略、离线对战和复盘。
+  tagline: v0.8.1 正式版 · 和朋友在线打 5v5，也可以在桌面端训练 Python 策略、离线对战和复盘。
   image:
-    src: /media/v0.8.0/skirmish.jpg
+    src: /media/current/skirmish.jpg
     alt: RMUC 2027 中央高地上，红方 4 号步兵和蓝方 7 号哨兵近距离交火
   actions:
     - theme: brand
@@ -15,7 +15,7 @@ hero:
       link: https://arena-1-match.sergiudm.chatgpt.site/
     - theme: alt
       text: 下载桌面版
-      link: https://github.com/RM-Arena/Arena-1/releases/tag/v0.8.0
+      link: https://github.com/RM-Arena/Arena-1/releases/tag/v0.8.1
     - theme: alt
       text: 观看实战片段
       link: /demo
@@ -38,7 +38,7 @@ features:
 
 下图左边是红方基地，右边是蓝方基地。先看两边的前哨站，再观察中央高地。开场时，步兵和哨兵抢占卡片，重型机器人前往资源点取件，空中机器人从机库出发。
 
-[![v0.8.0 的 RMUC 2027 场地全景，包含基地、中央高地、前哨与装配区](/media/v0.8.0/field.jpg)](/guide/rules-2027)
+[![RMUC 2027 场地全景，包含基地、中央高地、前哨与装配区](/media/current/field.jpg)](/guide/rules-2027)
 
 **想亲自试一局？** 进入桌面版「RM 对战」，保留默认的双方策略，选择是否录像，再点「仅观战」。按 **F** 全屏，开赛后按 **P** 可选机驾驶。[安装与第一场比赛](/guide/getting-started)
 
@@ -46,9 +46,9 @@ features:
 
 <div class="arena-previews">
 
-[![在线大厅中红方由 Astra 指挥，蓝方使用单机策略卡](/media/v0.8.0/room.jpg)](/guide/features#online)
+[![在线大厅中红方由闪击策略指挥，蓝方使用单机策略卡](/media/current/room.jpg)](/guide/features#online)
 
-[![第一视角驾驶红方 3 号，蓝方前哨站被摧毁](/media/v0.8.0/pilot.jpg)](/guide/features#pilot)
+[![第一视角驾驶红方 7 号哨兵，瞄准蓝方基地](/media/current/pilot.jpg)](/guide/features#pilot)
 
 </div>
 
