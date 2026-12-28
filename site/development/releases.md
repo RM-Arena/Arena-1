@@ -23,7 +23,7 @@ Python 依赖按 `uv.lock` 的版本与哈希安装。运行时保存在 `build/
 ## 自动化
 
 - `Checks`：Windows / macOS / Linux 原生测试，另有 Linux Docker 隔离测试。
-- `Desktop installers`：手动运行或推送 `v*` 标签，构建四种系统/架构组合并上传安装包和 SHA256。
+- `Desktop installers`：手动运行或推送 `v*` 标签，构建 macOS arm64、Windows x64 和 Linux x64 的安装包，并上传安装包和 SHA256。
 - 标签构建及同一提交的原生回归检查通过后，创建 GitHub Release 并附上安装包。正式版可从[最新正式版](https://github.com/RM-Arena/Arena-1/releases/latest)获取，Beta 版在[全部发布记录](https://github.com/RM-Arena/Arena-1/releases)中标为预发布。
 - `Documentation`：main 分支相关文档改动后构建 VitePress，部署到 GitHub Pages。
 

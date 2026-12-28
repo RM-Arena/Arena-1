@@ -13,7 +13,6 @@ jobs:
       matrix:
         include:
           - {os: macos-15, arch: arm64}
-          - {os: macos-15-intel, arch: x64}
           - {os: windows-latest, arch: x64}
           - {os: ubuntu-24.04, arch: x64}
     runs-on: ${{ matrix.os }}
@@ -64,11 +63,7 @@ jobs:
         run: |
           app_path=$(find dist/desktop -maxdepth 3 -name '*.app' -print -quit)
           test -n "$app_path"
-          if [ "${{ matrix.arch }}" = x64 ]; then
-            "$app_path/Contents/MacOS/Arena-1" --smoke-test --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader
-          else
-            "$app_path/Contents/MacOS/Arena-1" --smoke-test
-          fi
+          "$app_path/Contents/MacOS/Arena-1" --smoke-test
       - name: Smoke test packaged app (Windows)
         if: runner.os == 'Windows'
         run: |

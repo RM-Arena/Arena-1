@@ -34,7 +34,8 @@ function compareVersions(left, right) {
 function installerName(version, platform, arch, appImage) {
   if (!['arm64', 'x64'].includes(arch)) return null;
   const base = `Arena-1-${version}`;
-  if (platform === 'darwin') return `${base}-mac-${arch}.zip`;
+  // v0.8.1 was the last release with an Intel Mac build.
+  if (platform === 'darwin') return arch === 'arm64' ? `${base}-mac-arm64.zip` : null;
   if (platform === 'win32') return `${base}-win-${arch}.exe`;
   if (platform !== 'linux') return null;
   return appImage ? `${base}-linux-${arch === 'x64' ? 'x86_64' : arch}.AppImage`

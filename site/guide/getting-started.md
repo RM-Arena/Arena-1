@@ -10,7 +10,7 @@
 
 | 系统 | 安装格式 | 如何选 |
 | --- | --- | --- |
-| macOS | DMG / ZIP | Apple Silicon 选 arm64；Intel Mac 选 x64 |
+| macOS | DMG / ZIP | 选 arm64，需要 Apple Silicon 和 macOS 13 以上。Intel Mac 与 macOS 12 只能用到 [v0.8.1](https://github.com/RM-Arena/Arena-1/releases/tag/v0.8.1) |
 | Windows | 安装程序 EXE / ZIP | 选 x64 构建，按安装程序提示操作或解压 ZIP |
 | Linux | AppImage / DEB | 选 x64；Ubuntu 24.04 及更新版本优先使用 DEB |
 

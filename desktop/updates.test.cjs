@@ -12,7 +12,7 @@ const {AppUpdates, compareVersions, findUpdate, fetchReleases, RELEASES_URL, API
 function release(version = '0.7.2-beta.10', overrides = {}) {
   const tag = `v${version}`;
   return {tag_name: tag, draft: false, prerelease: true, published_at: '2026-10-24T20:00:00Z',
-    assets: ['mac-arm64.zip', 'mac-arm64.dmg', 'mac-x64.zip', 'mac-x64.dmg', 'win-x64.exe', 'linux-amd64.deb', 'linux-x86_64.AppImage'].map(suffix => {
+    assets: ['mac-arm64.zip', 'mac-arm64.dmg', 'win-x64.exe', 'linux-amd64.deb', 'linux-x86_64.AppImage'].map(suffix => {
       const name = `Arena-1-${version}-${suffix}`;
       return {name, state: 'uploaded', size: bytes.length, digest, browser_download_url: `${RELEASES_URL}/download/${tag}/${name}`};
     }), ...overrides};
@@ -66,7 +66,7 @@ test('finds the greatest published version including Beta, ignoring drafts and m
 
 test('download links select the native macOS, Windows, DEB, or AppImage installer', () => {
   for (const [platform, arch, appImage, suffix] of [['darwin', 'arm64', false, 'mac-arm64.zip'],
-    ['darwin', 'x64', false, 'mac-x64.zip'], ['win32', 'x64', false, 'win-x64.exe'],
+    ['win32', 'x64', false, 'win-x64.exe'],
     ['linux', 'x64', false, 'linux-amd64.deb'], ['linux', 'x64', true, 'linux-x86_64.AppImage']]) {
     const update = findUpdate([release()], '0.7.2-beta.2', {platform, arch, appImage});
     assert.equal(update.downloadUrl, `${RELEASES_URL}/download/v0.7.2-beta.10/Arena-1-0.7.2-beta.10-${suffix}`);
@@ -77,7 +77,7 @@ test('the stable release replaces its beta on every supported package type and i
   const stable = release('0.8.0', {prerelease:false});
   const published = [release('0.8.0-beta.2'), stable, release('0.8.0-beta.1')];
   for (const [platform, arch, appImage, suffix] of [['darwin', 'arm64', false, 'mac-arm64.zip'],
-    ['darwin', 'x64', false, 'mac-x64.zip'], ['win32', 'x64', false, 'win-x64.exe'],
+    ['win32', 'x64', false, 'win-x64.exe'],
     ['linux', 'x64', false, 'linux-amd64.deb'], ['linux', 'x64', true, 'linux-x86_64.AppImage']]) {
     const target = {platform, arch, appImage};
     const update = findUpdate(published, '0.8.0-beta.2', target);
@@ -133,6 +133,17 @@ test('unsupported architectures cannot start an installer or open the browser by
   const {updater, opened} = harness({arch: 'riscv64', showMessageBox: async () => ({response: 0})});
   await updater.check();
   assert.deepEqual(opened, []);
+});
+
+test('Intel Macs are told about a release but never offered an installer', async () => {
+  const intel = release('0.7.2-beta.10');
+  const name = 'Arena-1-0.7.2-beta.10-mac-x64.zip';
+  intel.assets.push({...intel.assets[0], name, browser_download_url: `${RELEASES_URL}/download/${intel.tag_name}/${name}`});
+  for (const published of [release(), intel]) {
+    const update = findUpdate([published], '0.7.2-beta.2', {platform: 'darwin', arch: 'x64'});
+    assert.equal(update.downloadUrl, null);
+    assert.equal(update.releaseUrl, `${RELEASES_URL}/tag/v0.7.2-beta.10`);
+  }
 });
 
 test('up-to-date automatic checks are quiet and manual checks show the current version', async () => {

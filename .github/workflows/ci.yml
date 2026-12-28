@@ -22,8 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Apple-silicon macOS: the Intel pool is heavily oversubscribed, where this suite needs
-        # three times the wall clock and starts timing out on its own real-time match fixtures.
+        # macos-15 is Apple silicon, the only Mac architecture with a desktop build.
         os: [ubuntu-24.04, windows-latest, macos-15]
     runs-on: ${{ matrix.os }}
     env:

@@ -2,6 +2,7 @@
 
 ## 未发布
 
+- 停止提供 Intel Mac 安装包，macOS 版仅支持 Apple Silicon，并需要 macOS 13 以上。v0.8.1 是最后一个支持 Intel Mac 和 macOS 12 的版本，这些设备请继续使用 v0.8.1。
 - 桌面版升级到 Electron 45，内置 Python 升级到 3.12.16，并更新有安全公告的依赖。
 
 ## v0.8.1 — 2026-12-27

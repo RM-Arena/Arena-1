@@ -99,7 +99,8 @@ def verify(bundle, team):
 
 
 def prepare(app, stage, archive, version, architecture, digest):
-    arch = {"arm64": "arm64", "x64": "x86_64"}[architecture]
+    require(architecture == "arm64", "macOS 版仅支持 Apple Silicon。")
+    arch = architecture
     before = identity(app, arch)
     unpack(Path(archive), stage, digest)
     after = identity(stage / APP, arch)

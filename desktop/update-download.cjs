@@ -8,7 +8,7 @@ const {pipeline} = require('node:stream/promises');
 const MAX_BYTES = 2 * 1024 ** 3;
 const RELEASES_URL = 'https://github.com/RM-Arena/Arena-1/releases';
 const ASSET_HOSTS = new Set(['release-assets.githubusercontent.com', 'objects.githubusercontent.com']);
-const SAFE_NAME = /^Arena-1-[0-9a-zA-Z.+-]+-(?:mac-(?:x64|arm64)\.zip|win-(?:x64|arm64)\.exe|linux-(?:amd64|arm64)\.deb|linux-(?:x86_64|arm64)\.AppImage)$/;
+const SAFE_NAME = /^Arena-1-[0-9a-zA-Z.+-]+-(?:mac-arm64\.zip|win-(?:x64|arm64)\.exe|linux-(?:amd64|arm64)\.deb|linux-(?:x86_64|arm64)\.AppImage)$/;
 
 // Only remove our own completed installers and abandoned partial downloads.
 // Never recurse into a user directory, even when cleaning up after a crash.
