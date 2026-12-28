@@ -22,15 +22,15 @@ jobs:
       RMUC_STRATEGY_BENCHMARKS: ${{ inputs.strategy_benchmarks && '1' || '0' }}
       RMUC_TEST_STRATEGIES: .arena_data/strategy-tests/fixtures/arena1-4303d7c/examples
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           repository: RM-Arena/Arena-Strategies
           ref: a2ee3ca3971e368a3ee8d598a0d90aa108539d66
           path: .arena_data/strategy-tests
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: '0.13.1'
+          version: '0.13.6'
           python-version: '3.12'
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2

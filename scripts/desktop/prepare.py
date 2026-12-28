@@ -10,7 +10,7 @@ import sys
 from notices import collect as collect_notices
 
 ROOT = Path(__file__).resolve().parents[2]
-PYTHON_VERSION = "3.12.12"
+PYTHON_VERSION = "3.12.16"
 
 
 def run(*args, **kwargs):

@@ -21,8 +21,8 @@ jobs:
       PYTHONUTF8: '1'
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
       - name: Match the release tag to the application version
@@ -34,9 +34,9 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.3.14'
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: '0.13.1'
+          version: '0.13.6'
           python-version: '3.12'
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -54,7 +54,7 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app_path"
       - name: Collect installers and checksums
         run: uv run --locked python scripts/desktop/collect.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Arena-1-${{ matrix.os }}-${{ matrix.arch }}
           path: dist/installers/*
@@ -87,7 +87,7 @@ jobs:
       contents: write
       actions: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Require successful native regression checks
         env:
           GH_TOKEN: ${{ github.token }}
@@ -99,7 +99,7 @@ jobs:
             sleep 15
           done
           echo 'No successful native checks for this commit'; exit 1
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: installers
       - name: Publish release assets
