@@ -78,7 +78,7 @@ else {
     });
     const url = await backend.start();
     if (!window || window.isDestroyed()) {
-      window = new BrowserWindow({width:1600,height:1000,minWidth:1000,minHeight:680,show:false,backgroundColor:'#08131c',
+      window = new BrowserWindow({width:1600,height:1000,minWidth:1000,minHeight:680,show:false,backgroundColor:'#08090b',
         webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,backgroundThrottling:false}});
       // Only the documentation and GitHub profile pages (strategy uploaders) leave the app, in the system browser.
       window.webContents.setWindowOpenHandler(({url:target}) => {

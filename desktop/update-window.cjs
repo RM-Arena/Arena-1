@@ -33,7 +33,7 @@ function createUpdateWindow({BrowserWindow, parent, version, onCancel}) {
   const win = new BrowserWindow({
     parent, title: 'Arena-1 更新', show: false, width: 454, height: 222, useContentSize: true,
     resizable: false, maximizable: false, fullscreenable: false, autoHideMenuBar: true,
-    skipTaskbar: true, backgroundColor: '#101c27',
+    skipTaskbar: true, backgroundColor: '#0f1013',
     webPreferences: {nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true},
   });
   if (process.platform !== 'darwin') win.removeMenu();

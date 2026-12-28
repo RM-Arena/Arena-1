@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type {TeamId} from './types';
 
-// Broadcast palette: saturated referee-light colours for LEDs and HUD fills; TEAM_COLORS stays the softer UI tint.
+// Broadcast palette: saturated referee-light colours for LEDs and HUD fills; TEAM_COLORS is the interface's own red and blue.
 export const LED_COLORS:Record<TeamId,string>={red:'#ff3b30',blue:'#2f8cff'};
 export const SHELL:Record<TeamId,string>={red:'#1c1517',blue:'#131922'};
 // Smallest geometry radius that still casts a shadow: below this a part only costs a draw in every

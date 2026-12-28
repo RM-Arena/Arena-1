@@ -1,6 +1,6 @@
 ﻿import {useEffect,useMemo,useRef,useState,type CSSProperties,type MutableRefObject} from 'react';
-import {Gamepad2,RotateCcw,X,Coins,Layers,PlugZap,Zap,Maximize2,Minimize2,Sword,ShieldCheck,Swords,Shield,Move} from 'lucide-react';
-import {ROLE_NAMES,TEAM_COLORS,type Arena,type CameraMode,type Frame,type MatchEvent,type PilotView,type RenderFeed,type Robot,type RobotHardware,type Structure,type TeamId} from './types';
+import {ArrowLeft,LogOut,X,Maximize2,Minimize2,Swords,Shield,Move} from 'lucide-react';
+import {ROLE_NAMES,type Arena,type CameraMode,type Frame,type MatchEvent,type PilotView,type RenderFeed,type Robot,type RobotHardware,type Structure,type TeamId} from './types';
 import {CameraControls} from './CameraControls';
 import {RespawnPanel} from './RespawnPanel';
 import {terrainHeight} from './terrain';
@@ -69,7 +69,6 @@ const POSTURE_OPTIONS=[
 ];
 
 const wrap=(a:number)=>((a%(Math.PI*2))+Math.PI*2)%(Math.PI*2);
-const pct=(value:number,max:number)=>`${Math.max(0,Math.min(1,max>0?value/max:0))*100}%`;
 
 function command(yaw:number,pitch:number,keys:Set<string>,spin=0,options:{fire:boolean;boost:boolean;limit:number;legHeight?:number|null;jump?:number|null;climb?:boolean}):PilotAction{
   const forward=(keys.has('KeyW')?1:0)-(keys.has('KeyS')?1:0);
@@ -265,6 +264,7 @@ function supercapNominalFor(frame:Frame,robot:Robot|null){
   return nominal&&nominal>0?nominal:1800;
 }
 
+const NO_LOCK='这里不能锁定鼠标：在画面内移动鼠标或按方向键即可转向';
 // Pointer lock is not available in every host (embedded previews reject it outright), so aiming
 // also works with a plain mouse over the viewport, the arrow keys, and a hidden cursor. The lock is
 // requested on the viewport because the canvas carries `pointer-events:none` while piloting.
@@ -277,7 +277,7 @@ function requestLock(onDenied:(message:string)=>void){
     document.querySelector('#viewport') as HTMLElement|null,
     document.body,
   ].filter((element):element is HTMLElement=>!!element);
-  const denied=()=>onDenied('此环境不允许锁定鼠标：在画面内移动鼠标即可转向（或用方向键）');
+  const denied=()=>onDenied(NO_LOCK);
   for(const target of targets){
     let result:unknown;
     try{result=target.requestPointerLock?.();}catch{continue;}
@@ -289,11 +289,10 @@ function requestLock(onDenied:(message:string)=>void){
   denied();
 }
 
-// Center HUD: the barrel heat lives on a ring hugging the crosshair (grey when cold, red at the
-// limit, deep red once the gun locks), the chassis heading rides a 60° arc just outside it, and the
-// three larger arcs show the supercapacitor, the hull and the drive power.
-const RING_R=33,RING_SPAN=76,RING_STROKE=3.4/4;
-const HEAT_R=19,HEAT_STROKE=3,HEAT_CIRC=2*Math.PI*HEAT_R,CHASSIS_R=24.5,CHASSIS_SPAN=60;
+// Centre of the view: a crosshair, the barrel heat as two arcs that rise on its sides, the hull's heading as a short
+// arc outside them, and one light bar on each side while the aim assist holds a target. Everything else is read at
+// the lower left, so the target itself stays clear.
+const RET=132,MID=RET/2,HEAT_R=34,HEAT_SPAN=70,CHASSIS_R=45,CHASSIS_SPAN=34;
 // `value` in 0..1 picks how much of the span is drawn from the arc's start.
 function arcPart(cx:number,cy:number,r:number,fromDeg:number,spanDeg:number,value:number){
   const v=Math.max(0,Math.min(1,value));
@@ -301,121 +300,107 @@ function arcPart(cx:number,cy:number,r:number,fromDeg:number,spanDeg:number,valu
   const a=(d:number)=>d*Math.PI/180,from=a(fromDeg),to=a(fromDeg+spanDeg*v);
   return `M${(cx+r*Math.cos(from)).toFixed(2)} ${(cy+r*Math.sin(from)).toFixed(2)} A${r} ${r} 0 0 1 ${(cx+r*Math.cos(to)).toFixed(2)} ${(cy+r*Math.sin(to)).toFixed(2)}`;
 }
-const ARCS=[-140,-30,80] as const;
-// Grey at rest, amber through the guard zone, red at the limit; a locked barrel reads deep red.
+// Bone at rest, warning through the guard zone, bad at the limit.
 function heatTone(share:number,locked:boolean){
-  if(locked)return '#7c0f12';
+  if(locked)return 'var(--bad)';
   const t=Math.max(0,Math.min(1,share));
-  const cold=[232,238,241],warm=[255,198,74],hot=[255,64,52];
-  // The first leg is eased so ordinary bursts keep the ring grey and it only warms near the guard.
+  const cold=[244,242,237],warm=[246,161,60],hot=[255,96,80];
+  // The first leg is eased so ordinary bursts keep the arcs neutral and they only warm near the guard.
   const leg=t<.75?[cold,warm,(t/.75)**2] as const:[warm,hot,(t-.75)/.25] as const;
   const [from,to,k]=leg;
   const mix=(a:number,b:number)=>Math.round(a+(b-a)*k);
   return `rgb(${mix(from[0],to[0])},${mix(from[1],to[1])},${mix(from[2],to[2])})`;
 }
 
-function AimRing({robot,heatBlocked,capNominal,viewYaw}:{robot:Robot;heatBlocked:boolean;capNominal:number;viewYaw:number}){
-  const share=(value:number,max:number)=>max>0?Math.max(0,Math.min(1,value/max)):0;
-  const hp=share(robot.hp,robot.max_hp);
-  const power=share(robot.power_w??0,robot.power_limit||200);
-  const supercap=share(robot.supercap_energy_j??0,capNominal);
-  const heat=share(robot.heat,robot.max_heat);
+function AimRing({robot,heatBlocked,viewYaw,lock}:{robot:Robot;heatBlocked:boolean;viewYaw:number;lock:TeamId|null}){
+  const heat=robot.max_heat>0?Math.max(0,Math.min(1,robot.heat/robot.max_heat)):0;
   // Chassis front in view space: the turret is the eye, so the cockpit's own yaw is the forward.
   const headingDeg=((robot.heading??0)-viewYaw)*180/Math.PI;
-  return <>
-    {/* Arc order clockwise from the lower left: supercapacitor, hull, drive power. */}
-    <div className={`pilot-reticle ${robot.overheated?'overheated':''}`} aria-hidden="true">
-      <svg viewBox="0 0 96 96">
-        {ARCS.map((start,i)=><path key={`t${i}`} d={arcPart(48,48,RING_R,start,RING_SPAN,1)} fill="none" stroke="#ffffff" strokeOpacity=".22" strokeWidth={RING_STROKE} strokeLinecap="round"/>)}
-        <path d={arcPart(48,48,RING_R,ARCS[0],RING_SPAN,supercap)} fill="none" stroke="#63ecff" strokeWidth={RING_STROKE} strokeLinecap="round"/>
-        <path d={arcPart(48,48,RING_R,ARCS[1],RING_SPAN,hp)} fill="none" stroke={hp<.3?'#ff6a5a':'#7fe0a8'} strokeWidth={RING_STROKE} strokeLinecap="round"/>
-        <path d={arcPart(48,48,RING_R,ARCS[2],RING_SPAN,power)} fill="none" stroke="#ffcf4a" strokeWidth={RING_STROKE} strokeLinecap="round"/>
-      </svg>
-    </div>
-    <div className={`pilot-heatring ${robot.overheated?'locked':heatBlocked?'guard':''}`} aria-label={`枪管热量 ${Math.round(heat*100)}%`}>
-      <svg viewBox="0 0 96 96">
-        <circle cx="48" cy="48" r={HEAT_R} fill="none" stroke="#0a1014" strokeOpacity=".55" strokeWidth={HEAT_STROKE+1.8}/>
-        <circle cx="48" cy="48" r={HEAT_R} fill="none" stroke="#a6b3b9" strokeOpacity=".18" strokeWidth={HEAT_STROKE}/>
-        <circle cx="48" cy="48" r={HEAT_R} fill="none" stroke={heatTone(heat,robot.overheated)} strokeWidth={HEAT_STROKE} strokeLinecap="round"
-          strokeDasharray={`${Math.max(0,heat)*HEAT_CIRC} ${HEAT_CIRC}`} transform="rotate(-90 48 48)"/>
-        {/* Chassis heading: a 60° wedge centred on where the hull points in the view. */}
-        <path d={arcPart(48,48,CHASSIS_R,-90+headingDeg-CHASSIS_SPAN/2,CHASSIS_SPAN,1)} fill="none" stroke="#eaf4fa" strokeOpacity=".82" strokeWidth="2.4" strokeLinecap="round"/>
-      </svg>
-    </div>
-    <svg className="pilot-cross" viewBox="0 0 32 32" aria-hidden="true">
-      {/* `var()` only resolves in a style property, not in an SVG presentation attribute, so the
-          crosshair rides the team accent through inline style instead of `stroke=`. */}
-      <g style={{stroke:'var(--hud-cross,#eaf2f8)'}} strokeWidth="1.6" strokeLinecap="round" fill="none">
-        <path d="M16 5v5M16 22v5M5 16h5M22 16h5"/>
-      </g>
-      <circle cx="16" cy="16" r="1.2" style={{fill:'var(--hud-cross,#eaf2f8)'}}/>
+  const tone=heatTone(heat,robot.overheated),span=HEAT_SPAN*heat;
+  return <div className={`pilot-reticle ${lock?`locked ${lock}`:''}`}>
+    <svg viewBox={`0 0 ${RET} ${RET}`} fill="none" aria-hidden="true">
+      <path className="ret-hull" d={arcPart(MID,MID,CHASSIS_R,-90+headingDeg-CHASSIS_SPAN/2,CHASSIS_SPAN,1)}/>
+      {heat>.01&&<g className={`ret-heat ${robot.overheated?'locked':heatBlocked?'guard':''}`}>
+        <path className="ret-track" d={arcPart(MID,MID,HEAT_R,-HEAT_SPAN/2,HEAT_SPAN,1)}/>
+        <path className="ret-track" d={arcPart(MID,MID,HEAT_R,180-HEAT_SPAN/2,HEAT_SPAN,1)}/>
+        <path d={arcPart(MID,MID,HEAT_R,HEAT_SPAN/2-span,span,1)} style={{stroke:tone}}/>
+        <path d={arcPart(MID,MID,HEAT_R,180-HEAT_SPAN/2,span,1)} style={{stroke:tone}}/>
+      </g>}
+      {/* The same strokes twice: a dark one underneath keeps the cross readable over a bright floor. */}
+      {['ret-shadow','ret-cross'].map(name=><path key={name} className={name} d={`M${MID} ${MID-16}v9M${MID} ${MID+7}v9M${MID-16} ${MID}h9M${MID+7} ${MID}h9M${MID-.75} ${MID}h1.5`}/>)}
     </svg>
-    <div className={`pilot-readout ${robot.overheated?'overheated':''}`} aria-hidden="true">
-      <span className="pilot-ammo">{robot.ammo}<i>发</i></span>
-      <small>{robot.overheated?'过热':robot.max_heat>0?`热 ${Math.round(robot.heat)}/${Math.round(robot.max_heat)}`:'无热限'}</small>
-    </div>
-  </>;
+    <span className="sr">{`枪管热量 ${Math.round(heat*100)}%`}</span>
+  </div>;
 }
 
-function Vitals({robot,thresholds,portrait,launcherUnlocked,disengage,chips}:{robot:Robot;thresholds:number[];portrait?:string;launcherUnlocked:boolean;disengage:number;chips?:BuffChip[]}){
-  const level=Math.max(1,robot.level||1);
-  // Rules thresholds define each level's span; without them fall back to the even 550 curve.
-  const floor=thresholds[level-1]??(level-1)*550,ceiling=thresholds[level]??level*550;
-  const xp=ceiling>floor?pct((robot.experience??0)-floor,ceiling-floor):'100%';
-  const hp=Math.max(0,Math.ceil(robot.hp)),maxHp=Math.max(1,Math.ceil(robot.max_hp));
-  const buffer=Math.round(robot.buffer_energy_j??0);
-  const posture=robot.role==='sentry'&&robot.posture?POSTURE_NAMES[robot.posture]:'';
-  const powered=robot.alive&&robot.powered!==false;
-  // Over-power cut: the drive is offline for the penalty window while the battery still holds charge.
-  const chassisOverload=robot.alive&&robot.powered===false&&(robot.battery_remaining_wh??0)>.5;
-  // The 42 mm module only draws power once the rules unlock it and it is bolted on; an empty
-  // magazine, an overheated barrel or a locked gun cuts the same bus. Everything re-arms by itself
-  // as soon as the engine clears the fault, so the chips follow the frame instead of a local latch.
+// The six supplies of a machine. Only a lost one is shown while driving; the cockpit panel lists all of them.
+// The 42 mm module only draws power once the rules unlock it and it is bolted on; an empty magazine, an overheated
+// barrel or a locked gun cuts the same bus. Everything re-arms by itself as soon as the engine clears the fault, so
+// the states follow the frame instead of a local latch.
+function moduleStates(robot:Robot,launcherUnlocked:boolean):[string,boolean][]{
   const launcherReady=robot.role!=='heavy'||robot.launcher==='installed'||(robot.launcher==='fitted'&&launcherUnlocked);
   const launcherLive=robot.alive&&launcherReady&&robot.ammo>0&&!robot.overheated&&!robot.heat_permanent_lock&&!robot.launcher_fault&&!robot.overspeed_locked&&!robot.overspeed_permanent_lock;
-  // An over-power penalty or a flat battery cuts the drive only: the gimbal and the gun keep their
-  // own supply, so those lamps stay green while the chassis lamp goes red.
-  const modules:[string,boolean][]=[
+  // An over-power penalty or a flat battery cuts the drive only: the gimbal and the gun keep their own supply.
+  return [
     ['供电',robot.alive],
-    ['底盘',powered],
+    ['底盘',robot.alive&&robot.powered!==false],
     ['云台',robot.alive],
     ['发射机构',launcherLive],
     ['装甲',robot.alive&&!robot.red_card],
     ['超电',robot.alive],
   ];
+}
+
+const Gauge=({label,value,unit,share}:{label:string;value:number;unit:string;share:number})=>
+  <span className="vitals-gauge" aria-label={`${label} ${value} ${unit}`}>{label}<b className="num">{value}</b><small>{unit}</small><i className="meter" style={{'--v':share} as CSSProperties}/></span>;
+
+function Vitals({robot,thresholds,capNominal,launcherUnlocked,disengage,chips}:{robot:Robot;thresholds:number[];capNominal:number;launcherUnlocked:boolean;disengage:number;chips?:BuffChip[]}){
+  const level=Math.max(1,robot.level||1);
+  // Rules thresholds define each level's span; without them fall back to the even 550 curve.
+  const floor=thresholds[level-1]??(level-1)*550,ceiling=thresholds[level]??level*550;
+  const share=(value:number,max:number)=>max>0?Math.max(0,Math.min(1,value/max)):0;
+  const xp=ceiling>floor?share((robot.experience??0)-floor,ceiling-floor):1;
+  const hp=Math.max(0,Math.ceil(robot.hp)),maxHp=Math.max(1,Math.ceil(robot.max_hp)),hpShare=share(robot.hp,robot.max_hp);
+  const heat=share(robot.heat,robot.max_heat),ground=robot.role!=='aerial',gun=ground&&robot.role!=='engineer';
+  // An aerial system has no hull to shoot at: its strength is the drones it can still fly.
+  const fleet=robot.drones??[],flyable=fleet.filter(d=>d.state!=='disabled').length;
+  const posture=robot.role==='sentry'&&robot.posture?POSTURE_NAMES[robot.posture]:'';
+  // Over-power cut: the drive is offline for the penalty window while the battery still holds charge.
+  const chassisOverload=robot.alive&&robot.powered===false&&(robot.battery_remaining_wh??0)>.5;
+  const unfitted=robot.role==='heavy'&&!['fitted','installed'].includes(robot.launcher??'');
+  // An empty magazine and a hot barrel already say so in the gun column, so they are not repeated as a fault.
+  const gunSays=!gun||robot.ammo<=0||robot.overheated||unfitted;
+  const faults=ground&&robot.alive?moduleStates(robot,launcherUnlocked).filter(([name,on])=>!on&&!(name==='发射机构'&&gunSays)).map(([name])=>name==='底盘'&&chassisOverload?'底盘超限':`${name}离线`):[];
+  const gunNote=robot.heat_permanent_lock?'枪管锁死':robot.overheated?'冷却中':unfitted?'未装发射机构':robot.max_heat>0?'热量':'无热限';
   return <div className={`pilot-vitals team-${robot.team} ${robot.alive?'':'is-dead'}`} aria-label="机体状态">
-    <div className="vitals-top">
-      <div className="vitals-badge">
-        <b className="vitals-level" aria-label={`等级 ${level}`}>LV {level}</b>
-        <i className="vitals-exp" aria-label={`经验 ${Math.round(Number.parseFloat(xp))}%`}><em style={{height:xp}}/></i>
-        <span className="vitals-face">
-          <span className="vitals-face-art">{portrait?<img src={portrait} alt="" draggable={false}/>:<em>{ROLE_NAMES[robot.role]}</em>}</span>
-          <b className="vitals-slot" aria-label={`${robot.slot} 号机器人`}>{robot.slot}</b>
-        </span>
+    <b className="vitals-slot num" aria-label={`${robot.slot} 号机器人`}>{robot.slot}</b>
+    <div className="vitals-main">
+      <div className="vitals-tags">
+        <span>{ROLE_NAMES[robot.role]}</span>
+        <span className="vitals-level num" aria-label={`等级 ${level}，经验 ${Math.round(xp*100)}%`} title={`经验 ${Math.round(xp*100)}%`}>LV {level}<i className="meter" style={{'--v':xp} as CSSProperties}/></span>
+        {posture&&<span className="vitals-posture">{posture}姿态{robot.posture_enhanced?'，强化':''}</span>}
+        {!!chips?.length&&<BuffChips chips={chips} size={12}/>}
+        {robot.alive&&disengage>0&&<span className="vitals-disengage" title="仍在交战：脱战后才能远程补给">交战中 <b className="num">{Math.ceil(disengage)}</b> s</span>}
+        {ground&&!robot.alive&&<span className="vitals-fault">已阵亡</span>}
+        {faults.map(name=><span key={name} className="vitals-fault" role="status" title={name==='底盘超限'?'底盘缓冲能量耗尽，超功率保护断电 5 秒':undefined}>{name}</span>)}
       </div>
-      <div className="vitals-bars">
-        {(posture||!!chips?.length)&&<div className="vitals-tags">
-          {posture&&<span className={`vitals-posture ${robot.posture_enhanced?'enhanced':''}`}><ShieldCheck size={11} aria-hidden="true"/>{posture}姿态{robot.posture_enhanced?' · 强化':''}</span>}
-          {!!chips?.length&&<BuffChips chips={chips} size={11} className="vitals-buffs"/>}
-        </div>}
-        <div className="vitals-hp-row">
-          <div className="vitals-hp" role="meter" aria-label="生命值" aria-valuemin={0} aria-valuemax={maxHp} aria-valuenow={hp}>
-            <i style={{width:pct(robot.hp,robot.max_hp)}}/>
-            <span>{hp} / {maxHp}</span>
-          </div>
-          <span className={`vitals-disengage ${disengage>0?'':'is-idle'}`} aria-hidden={disengage<=0} title={disengage>0?'仍在交战：脱战后才能远程补给':undefined}><Sword size={12} aria-hidden="true"/>{Math.max(0,Math.ceil(disengage))}<small>s 脱战</small></span>
-        </div>
-        <div className="vitals-buffer-row">
-          <span className="vitals-buffer-label">缓冲 {buffer} J</span>
-          <div className="vitals-buffer" aria-label={`缓冲能量 ${buffer} 焦耳`}>
-            <i style={{width:pct(robot.buffer_energy_j??0,60)}}/>
-          </div>
-          {chassisOverload&&<span className="vitals-overload" role="status" title="底盘缓冲能量耗尽，超功率保护断电 5 秒">底盘超限</span>}
-        </div>
+      {!ground&&(fleet.length?<div className="vitals-hp" aria-label={`可用无人机 ${flyable} 架，共 ${fleet.length} 架`}>
+        <strong className="num">{flyable}</strong><small>/{fleet.length} 架可用</small>
+        <i style={{'--v':share(flyable,fleet.length)} as CSSProperties}/>
+      </div>:<div className="vitals-air">{robot.support_active?'空中支援中':'停机待命'}</div>)}
+      {ground&&<><div className={`vitals-hp ${hpShare<.3?'low':''}`} role="meter" aria-label="生命值" aria-valuemin={0} aria-valuemax={maxHp} aria-valuenow={hp}>
+        <strong className="num">{hp}</strong><small className="num">/{maxHp}</small>
+        <i style={{'--v':hpShare} as CSSProperties}/>
       </div>
-    </div>
-    <div className="vitals-modules" aria-label="机器人系统状态">
-      {modules.map(([name,on])=><span key={name} className={`vitals-module ${on?'is-on':'is-off'}`} aria-label={`${name}${on?'已上电':'断电'}`} title={`${name}${on?'已上电':'断电'}`}><i/>{name}</span>)}
+      {gun&&<div className={`vitals-gun ${robot.overheated||robot.heat_permanent_lock?'hot':heat>.75?'warm':''}`} aria-label={`弹药 ${robot.ammo} 发，热量 ${Math.round(robot.heat)}`}>
+        <strong className={`num ${robot.ammo<=0&&!unfitted?'out':''}`}>{robot.ammo}</strong><small>发</small>
+        <i style={{'--v':heat} as CSSProperties}/>
+      </div>}
+      <div className="vitals-energy">
+        <Gauge label="缓冲" value={Math.round(robot.buffer_energy_j??0)} unit="J" share={share(robot.buffer_energy_j??0,60)}/>
+        <Gauge label="电容" value={Math.round(robot.supercap_energy_j??0)} unit="J" share={share(robot.supercap_energy_j??0,capNominal)}/>
+      </div>
+      {gun&&<div className="vitals-heat">{gunNote}{robot.max_heat>0&&!robot.heat_permanent_lock&&!unfitted&&<b className="num">{Math.round(robot.heat)}/{Math.round(robot.max_heat)}</b>}</div>}</>}
     </div>
   </div>;
 }
@@ -428,53 +413,54 @@ const launcherUnlockedFor=(frame:Frame,robot:Robot|null)=>
 // The two long jobs a heavy robot does with its hands — grabbing an energy unit and bolting the 42 mm
 // launcher on — both take a second or two of standing still. Neither published anything on screen
 // beyond a one-line hint, so a pilot could not tell a job that was running from one that had been
-// refused. This is the same instrument panel for both: a named bar with the percentage, and for the
-// grab the arm stage it is in.
-const PICK_STAGE:{[stage:string]:string}={approaching:'机械臂对准取矿口',gripping:'夹爪闭合',lifting:'抬升单元',stowing:'收入弹仓',carrying:'夹爪带矿 · 送往装配台'};
+// refused. Both draw the same thing: a named bar with the percentage and what to keep doing.
+const PICK_STAGE:{[stage:string]:string}={approaching:'机械臂正在对准，保持停稳并按住 I',gripping:'夹爪正在闭合，继续按住 I',lifting:'正在抬升，继续按住 I',stowing:'正在收入弹仓，继续按住 I',carrying:'夹爪带着单元，送往装配台'};
 function WorkProgress({robot}:{robot:Robot}){
   const grab=robot.unit_pickup,installing=robot.launcher==='installing';
   if(robot.role!=='heavy'||(!grab&&!installing))return null;
   const share=grab?Math.max(0,Math.min(1,grab.progress??0)):Math.max(0,Math.min(1,robot.launcher_progress??0));
-  const title=grab?'取矿':`装配 42 mm 发射机构`;
-  const detail=grab?(PICK_STAGE[grab.stage]??grab.stage):'留在工位内按住 J 直到装配完成';
+  const title=grab?'取矿':'安装 42 mm 发射机构';
+  const detail=grab?(PICK_STAGE[grab.stage]??grab.stage):'留在工位内，按住 J 直到装好';
   return <div className={`pilot-work ${grab?'pick':'install'}`} role="progressbar" aria-label={title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share*100)}>
-    <div className="pilot-work-head"><b>{title}</b><em>{Math.round(share*100)}%</em></div>
-    <div className="pilot-work-track"><i style={{width:`${share*100}%`}}/></div>
+    <div className="pilot-work-head"><b>{title}</b><em className="num">{Math.round(share*100)}%</em></div>
+    <i className="meter" style={{'--v':share} as CSSProperties}/>
     <small>{detail}</small>
   </div>;
 }
 
 // Audience first-person view: the same bottom-left strip the pilot reads, driven by the chassis the
 // camera is riding. No cockpit controls hang off it, so spectating keeps the plain field.
-export function SpectatorVitals({frame,robot,portrait}:{frame:Frame;robot:Robot;portrait?:string}){
+export function SpectatorVitals({frame,robot}:{frame:Frame;robot:Robot;portrait?:string}){
   const [thresholds,setThresholds]=useState<number[]>([]);
   useEffect(()=>{let live=true;fetch('/api/health').then(r=>r.json()).then(v=>{if(live&&Array.isArray(v?.experience?.thresholds))setThresholds(v.experience.thresholds);}).catch(()=>undefined);return()=>{live=false;};},[]);
-  return <Vitals robot={robot} thresholds={thresholds} portrait={portrait} launcherUnlocked={launcherUnlockedFor(frame,robot)} disengage={disengageWait(frame,robot)} chips={robotBuffs(robot,frame)}/>;
+  return <Vitals robot={robot} thresholds={thresholds} capNominal={supercapNominalFor(frame,robot)} launcherUnlocked={launcherUnlockedFor(frame,robot)} disengage={disengageWait(frame,robot)} chips={robotBuffs(robot,frame)}/>;
 }
 
 // Hover card of the pre-match chassis picker: the same numbers the lineup inspection shows, so a
 // pilot can size a chassis up under the pointer instead of guessing from the model alone.
 const CHASSIS_NAMES:Record<string,string>={mecanum:'麦克纳姆轮',swerve:'舵轮',omni:'全向轮',wheel_legged:'双轮足',quadrotor:'多旋翼',legged:'串联腿'};
-export function PickRobotCard({robot,hardware,image,hint='点击接管这台机体'}:{robot:Robot;hardware?:RobotHardware;image?:string;hint?:string}){
+export function PickRobotCard({robot,hardware,image,hint=''}:{robot:Robot;hardware?:RobotHardware;image?:string;hint?:string}){
   const caps=hardware?.capabilities as Record<string,unknown>|undefined,air=robot.role==='aerial';
   const stats=hardware?.initial_stats;
   const chips=[hardware?(CHASSIS_NAMES[hardware.chassis_type]||hardware.chassis_type):null,caps?.jump?'跳跃':null,caps?.transformation?'变形':null,caps?.tunnel?'过隧道':null,caps?.self_righting?'自扶正':null,caps?.deployment?'部署':null].filter(Boolean) as string[];
+  const rows:[string,string,string][]=[
+    ['生命值',air?'空中支援':String(Math.round(robot.max_hp)),''],
+    ['底盘功率',String(Math.round(robot.power_limit||stats?.power_w||0)),'W'],
+    ['热量上限',robot.max_heat?String(Math.round(robot.max_heat)):'无',''],
+    stats?.damage?['单发伤害',String(stats.damage),stats.damage>=100?'42 mm':'17 mm']:['弹丸',ammoKind(robot)?.replace('mm','')??'—',ammoKind(robot)?'mm':''],
+    ['速度',(hardware?.speed_reference_mps||0).toFixed(1),'m/s'],
+    ['质量',(robot.mass_kg||hardware?.mass_kg||0).toFixed(1),'kg'],
+  ];
   return <div className={`pilot-pick-card ${robot.team}`}>
     <div className="ppc-head">
-      <b>{String(robot.slot).padStart(2,'0')}</b>
-      <div><span>{robot.team==='red'?'红方':'蓝方'} · {ROLE_NAMES[robot.role]}</span><h3>{hardware?.name||robot.design_name||ROLE_NAMES[robot.role]}</h3><small>{robot.model_slot??robot.slot} 型 · {hardware?.focus||robot.design_focus||''}</small></div>
+      <b className="num">{robot.slot}</b>
+      <div><h3>{hardware?.name||robot.design_name||ROLE_NAMES[robot.role]}</h3><small>{robot.team==='red'?'红方':'蓝方'}{ROLE_NAMES[robot.role]}，{robot.model_slot??robot.slot} 型</small></div>
       {image&&<img className="ppc-art" src={image} alt=""/>}
     </div>
-    <div className="ppc-stats">
-      <span>生命值<b>{air?'空中支援':Math.round(robot.max_hp)}</b></span>
-      <span>底盘功率<b>{Math.round(robot.power_limit||stats?.power_w||0)} W</b></span>
-      <span>热量上限<b>{robot.max_heat?Math.round(robot.max_heat):'无发射'}</b></span>
-      <span>单发伤害<b>{stats?.damage?`${stats.damage} · ${stats.damage>=100?'42mm':'17mm'}`:'—'}</b></span>
-      <span>机动速度<b>{(hardware?.speed_reference_mps||0).toFixed(1)} m/s</b></span>
-      <span>整机质量<b>{(robot.mass_kg||hardware?.mass_kg||0).toFixed(1)} kg</b></span>
-    </div>
-    {chips.length>0&&<div className="ppc-chips">{chips.map(c=><span key={c}>{c}</span>)}</div>}
-    <div className="ppc-hint">{hint}</div>
+    {(hardware?.focus||robot.design_focus)&&<p className="ppc-focus">{hardware?.focus||robot.design_focus}</p>}
+    <dl className="ppc-stats">{rows.map(([label,value,unit])=><div key={label}><dt>{label}</dt><dd><b className="num">{value}</b>{unit&&<small>{unit}</small>}</dd></div>)}</dl>
+    {chips.length>0&&<p className="ppc-chips">{chips.join('、')}</p>}
+    {hint&&<div className="ppc-hint">{hint}</div>}
   </div>;
 }
 
@@ -483,8 +469,8 @@ export function PickRobotCard({robot,hardware,image,hint='点击接管这台机�
 const pointerNow={x:0,y:0,seen:false};
 if(typeof window!=='undefined')window.addEventListener('pointermove',(event)=>{pointerNow.x=event.clientX;pointerNow.y=event.clientY;pointerNow.seen=true;},{passive:true});
 
-// Link Start keeps the pointer free while it scans the field: the card rides the pointer and names
-// the chassis underneath, so the pilot reads the numbers before committing to a link.
+// The pointer stays free while the pilot looks for a robot on the field: the card names the chassis underneath, so
+// the numbers are read before committing to it.
 export function LinkHoverCard({robot,hardware,image}:{robot:Robot;hardware?:RobotHardware;image?:string}){
   const host=useRef<HTMLDivElement|null>(null);
   useEffect(()=>{
@@ -503,7 +489,7 @@ export function LinkHoverCard({robot,hardware,image}:{robot:Robot;hardware?:Robo
     return()=>window.removeEventListener('resize',place);
   },[]);
   return <div ref={host} className="pilot-link-hover" aria-live="polite">
-    <PickRobotCard robot={robot} hardware={hardware} image={image} hint="点击这台机体 · 建立连接"/>
+    <PickRobotCard robot={robot} hardware={hardware} image={image} hint="点击驾驶这台机器人"/>
   </div>;
 }
 
@@ -520,16 +506,13 @@ export function LinkConfirm({robot,hardware,image,onConfirm,onCancel}:{robot:Rob
     window.addEventListener('keydown',key);
     return()=>window.removeEventListener('keydown',key);
   },[onConfirm,onCancel]);
-  return <div className="link-confirm" ref={host} role="dialog" aria-modal="true" aria-label="建立神经连接">
-    <div className="link-confirm-ring" aria-hidden="true"/>
-    <div className={`link-confirm-panel ${robot.team}`}>
-      <span className="link-confirm-eyebrow"><PlugZap size={13}/>LINK START</span>
-      <h2>建立神经连接？</h2>
-      <p className="link-confirm-lead">接管后这台机体交由你直接操控，策略仍指挥其余机体。</p>
-      <PickRobotCard robot={robot} hardware={hardware} image={image} hint="确认后视角将切入第一人称"/>
-      <div className="link-confirm-actions">
-        <button className="link-back" onClick={onCancel}><X size={13}/>取消</button>
-        <button className="link-go" ref={accept} onClick={onConfirm}><Zap size={14}/>LINK START</button>
+  return <div className="link-confirm" ref={host} role="dialog" aria-modal="true" aria-label="确认驾驶">
+    <div className={`link-confirm-panel sheet ${robot.team}`}>
+      <div className="sheet-head"><div><h2>驾驶{robot.team==='red'?'红方':'蓝方'} {robot.slot} 号？</h2><p>确认后进入第一视角，由你操控。其余机器人继续执行策略。</p></div></div>
+      <div className="sheet-body"><PickRobotCard robot={robot} hardware={hardware} image={image}/></div>
+      <div className="sheet-foot link-confirm-actions">
+        <button className="link-back" onClick={onCancel}>取消</button>
+        <button className="link-go solid" ref={accept} onClick={onConfirm}>开始驾驶</button>
       </div>
     </div>
   </div>;
@@ -542,17 +525,16 @@ export type HalfBriefData={team:string;strategy:string;mode:string;standing?:{ra
 export function HalfBrief({side,team,strategy,mode,standing,robots}:HalfBriefData&{side:TeamId;robots:number}){
   const rate=standing&&standing.games>0?Math.round(standing.wins/standing.games*100):null;
   return <div className={`half-brief ${side}`} data-half={side}>
-    <span className="hb-side"><i/>{team} · 阵地</span>
+    <span className="hb-side">{team}，{mode}，{robots} 台可驾驶</span>
     <b>{strategy}</b>
-    <div className="hb-rows">
-      <span>胜率<em>{rate===null?'首战':`${rate}%`}</em></span>
-      <span>Elo<em>{standing?Math.round(standing.rating):'—'}</em></span>
-      <span>战绩<em>{standing?`${standing.wins}/${standing.losses}/${standing.draws}`:'—'}</em></span>
-      <span>机体<em>{robots}<small>台</small></em></span>
-    </div>
-    <small>{mode} · 单击确认</small>
+    {standing&&rate!==null
+      ?<div className="hb-rows"><span>胜率<em className="num">{rate}%</em></span><span>Elo<em className="num">{Math.round(standing.rating)}</em></span><span><em className="num">{standing.wins}</em>胜<em className="num">{standing.losses}</em>负<em className="num">{standing.draws}</em>平</span></div>
+      :<div className="hb-rows"><span>首次登场</span></div>}
   </div>;
 }
+
+const Head=({title,note,close,onClose}:{title:string;note?:string;close:string;onClose:()=>void})=>
+  <div className="sheet-head"><div><h2>{title}</h2>{note&&<p>{note}</p>}</div><button className="icon-button" onClick={onClose} aria-label={close} title="关闭"><X size={18}/></button></div>;
 
 export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,paused,onError,camera,onCamera,onPause,fullscreen=false,onFullscreen,link=false,onLink,linkPending=null,onLinkPick,linkImage,portrait,sendInput,liveFeed}:{
   frame:Frame;
@@ -574,7 +556,7 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
   /** The viewport is fullscreen: the panel offers the way back out as well as in. */
   fullscreen?:boolean;
   onFullscreen?:()=>void;
-  /** Link Start is unfolded: the panel is docked to the right and the field becomes the picker. */
+  /** The pilot is picking a robot: the panel is docked to the right and the field becomes the picker. */
   link?:boolean;
   onLink?:(on:boolean)=>void;
   /** Chassis waiting for the pilot's confirmation, or null while the field is still being scanned. */
@@ -662,7 +644,7 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
     if(!next)lobScope.sight=0;
     // Seed the shared sight line so the first frame of the sight is already where the pilot looks.
     if(next){lobScope.yaw=sent.current??0;lobScope.pitch=view.current?.pitch??0;}
-    setNotice(next?'吊射模式 · 机械瞄具已翻到眼前（2.5× 镜内放大）· 准星即落点':'瞄具翻回，退出吊射模式');
+    setNotice('');
   }  const modal=open||store!==null||assembly||posturePanel;
   openRef.current=modal;
   // The match only accepts input once the prep phase ends; before that the pointer stays free so
@@ -673,7 +655,7 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
   // True once the pilot asked for the mouse in this engagement, so a respawn can take it back.
   const armed=useRef(false),wasDead=useRef(false),quietLock=useRef(false);
   // The pointer the field currently holds, so the panel can take it back before it is clickable.
-  const captured=useRef<number|null>(null);
+  const captured=useRef<number|null>(null),lockRefused=useRef(false);
   // The aerial system flies itself, so only chassis robots can be piloted.
   const roster=useMemo(()=>online?[]:frame.robots.filter(r=>r.team===team&&r.role!=='aerial'),[online,frame.robots,team]);
   // A pilot keeps the robot they engaged even if the lineup changes under them.
@@ -743,7 +725,7 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
       if(stage==='failed'){
         const held=Number(core?.core_units??0);
         const salvage=Number(core?.recover_in_s??0);
-        setNotice(`${piloted?.role==='heavy'?'装配失败':'科技核心装配失败'}：${assemblyFailText(core?.fail_reason)}${held>0?` · ${salvage.toFixed(0)} 秒后核心回收能量单元`:''}`);
+        setNotice(`${piloted?.role==='heavy'?'装配失败':'科技核心装配失败'}：${assemblyFailText(core?.fail_reason)}${held>0?`，${salvage.toFixed(0)} 秒后核心回收能量单元`:''}`);
       }
     }
   },[frame.assemblies,piloted?.team,piloted?.role]);
@@ -771,7 +753,7 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
     const purchase=frame.events.find(event=>event.type==='ammo_purchase'&&event.robot===piloted?.id) as (MatchEvent&{amount?:number;cost?:number;remote?:boolean})|undefined;
     if(purchase){
       buyPending.current=0;
-      setNotice(`+${purchase.amount??0} 发 · ${purchase.cost??0} 金币${purchase.remote?'（远程，6 秒送达）':'（补给区）'}`);
+      setNotice(`+${purchase.amount??0} 发，花费 ${purchase.cost??0} 金币${purchase.remote?'（远程，6 秒送达）':'（补给区）'}`);
     }
   },[frame.events,piloted]);
   // A refused order says why, instead of looking like a lost click.
@@ -828,6 +810,15 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
   };
 
   const activeId=piloted?.id??null;
+  // The basic keys are spelled out until they were on screen for a while once, or the pilot opened the full list.
+  const [keysRead,setKeysRead]=useState(()=>{try{return localStorage.getItem('rmuc-pilot-keys')==='1';}catch{return false;}});
+  useEffect(()=>{
+    if(keysRead||!activeId||!running)return;
+    const read=()=>{setKeysRead(true);try{localStorage.setItem('rmuc-pilot-keys','1');}catch{/* private mode */}};
+    if(open){read();return;}
+    const timer=window.setTimeout(read,20000);
+    return()=>window.clearTimeout(timer);
+  },[keysRead,activeId,running,open]);
   // Taking a chassis marks this engagement as one that wants the mouse, even when the takeover came
   // from the pre-match picker instead of the cockpit's own engage button.
   useEffect(()=>{if(activeId)armed.current=true;},[activeId]);
@@ -998,14 +989,14 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
         if(heavyHold.current.pick&&!robot.weak&&(grabbing||inPlace)&&Math.hypot(robot.vx||0,robot.vy||0)<1.4)action.pick_unit=true;
         const grab=robot.unit_pickup;
         if(grab&&grab.stage==='carrying'){
-          const label='夹爪已带 1 个能量单元 · 弹仓 2 个已满 · 开到装配台按 I 直接插入';
+          const label='弹仓已满，夹爪还带着 1 个能量单元：开到装配台按 I 直接插入';
           if(label!==pickNotice.current){pickNotice.current=label;setNotice(label);}
         }else if(grab&&grab.stage==='approaching'&&(grab.elapsed??0)>2){
           const label='机械臂够不到能量单元：开到取矿位、让车头正对取矿口';
           if(label!==pickNotice.current){pickNotice.current=label;setNotice(label);}
         }else if(grab){
           const stage=grab.stage==='approaching'?'对准取矿台':grab.stage==='gripping'?'夹住能量单元':grab.stage==='lifting'?'抬升':grab.stage==='stowing'?'收入弹仓':'取矿';
-          const label=`取矿 · ${stage} ${Math.round((grab.progress??0)*100)}% · 保持停稳并按住 I`;
+          const label=`取矿：${stage} ${Math.round((grab.progress??0)*100)}%，保持停稳并按住 I`;
           if(label!==pickNotice.current){pickNotice.current=label;setNotice(label);}
         }else if(heavyHold.current.pick&&!robot.weak){
           // Holding I while still lining up: keep the park vector on screen instead of dropping
@@ -1014,7 +1005,7 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
             :!inZone?'开到己方矿区的取矿台边再按住 I'
             :gap>spot.reach+PICK_REACH_SLACK?`离取矿位还有 ${place.toFixed(1)} m：再向取矿台开近一点`
             :facing>PICK_FACING?'车头没有正对取矿口：先把车头转向取矿台'
-            :parked?'机械臂正在对准取矿口 · 保持按住 I':'先把机体停稳，再按住 I 取矿';
+            :parked?'机械臂正在对准取矿口，继续按住 I':'先把机体停稳，再按住 I 取矿';
           if(label!==pickNotice.current){pickNotice.current=label;setNotice(label);}
         }else if(pickNotice.current){pickNotice.current='';setNotice('');}
       }
@@ -1115,7 +1106,7 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
         if(event.code==='KeyY'&&!event.repeat){
           setFreePicked(true);
           const left=respawnNow.current;
-          setNotice(left>0?`免费复活 · 读条结束后返场（还剩 ${left}s）`:'免费复活 · 正在返场');
+          setNotice(left>0?`已选免费复活，${left} 秒后返场`:'正在返场');
         }
         return;
       }
@@ -1294,7 +1285,7 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
     const relock=()=>{if(!openRef.current&&!posturePanelRef.current&&runningRef.current&&!deadRef.current)requestLock(setNotice);};
     // Automatic grabs (after the countdown, after a respawn) cannot carry a user gesture, so their
     // refusal stays quiet: the "click to lock" hint is guidance enough.
-    const onLockError=()=>{if(quietLock.current){quietLock.current=false;return;}setNotice('此环境不允许锁定鼠标：在画面内移动鼠标即可转向（或用方向键）');};
+    const onLockError=()=>{if(quietLock.current){quietLock.current=false;return;}setNotice(NO_LOCK);};
     window.addEventListener('keydown',onKeyDown);
     window.addEventListener('keyup',onKeyUp);
     window.addEventListener('blur',onBlur);
@@ -1539,8 +1530,8 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
       :unitsOnBoard(piloted)<carry?`需要携带 ${carry} 个能量单元（当前 ${unitsOnBoard(piloted)}；夹爪可夹 1 个）`
       :coreState?.difficulty_locked?'核心内已有能量单元：装配完成或核心回收后才能换难度'
       :busy?`${coreState?.difficulty??1} 级装配进行中`
-      :reinit>0?`能量核心重新初始化中 · 还剩 ${Math.ceil(reinit)} 秒`
-      :completed.includes(level)?'已完成 · 可再次装配（非首次收益）':'可装配';
+      :reinit>0?`核心重新初始化，还剩 ${Math.ceil(reinit)} 秒`
+      :completed.includes(level)?'已完成，可再次装配':'可装配';
     const ready=reason==='可装配'||reason.startsWith('已完成');
     return {level,ready,reason,first:!completed.includes(level)};
   });
@@ -1549,21 +1540,22 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
   const coreFailed=coreState?.stage==='failed';
   const coreHeld=Number(coreState?.core_units??0);
   const salvageIn=Number(coreState?.recover_in_s??0);
-  const failText=coreFailed?`装配失败：${assemblyFailText(coreState?.fail_reason)}${coreHeld>0?` · 科技核心 ${salvageIn.toFixed(1)} 秒后回收能量单元`:''}`:'';
-  const rewards:Record<number,string>={
-    1:'首次：重装机器人升至 5 级，此后每 10 秒 +40 金币；非首次：每 10 秒额外 +4 金币',
-    2:'首次：升至 7 级，等级上限 5 → 7，每 10 秒额外 +20 金币；非首次：每 10 秒额外 +8 金币',
-    3:'首次：升至 10 级，全队地面机器人 / 前哨站 / 基地 +25% 防御，解锁 42 mm 发射机构，等级上限 → 10，每 10 秒额外 +20 金币；非首次：每 10 秒额外 +12 金币',
-    4:'首次：全队 +50% 防御，每 10 秒额外 +40 金币（本场仅一次）',
+  const failText=coreFailed?`装配失败：${assemblyFailText(coreState?.fail_reason)}${coreHeld>0?`。科技核心 ${salvageIn.toFixed(1)} 秒后回收能量单元`:''}`:'';
+  // First completion, then what every later one adds.
+  const rewards:Record<number,[string,string]>={
+    1:['重装升至 5 级，此后每 10 秒 +40 金币','每 10 秒额外 +4 金币'],
+    2:['升至 7 级，等级上限 5 → 7，每 10 秒额外 +20 金币','每 10 秒额外 +8 金币'],
+    3:['升至 10 级，全队地面机器人、前哨站和基地 +25% 防御，解锁 42 mm 发射机构，等级上限 → 10，每 10 秒额外 +20 金币','每 10 秒额外 +12 金币'],
+    4:['全队 +50% 防御，每 10 秒额外 +40 金币','本场只有一次'],
   };
   // The rules' unlock decides when the 42 mm may shoot; bolting the module on is allowed at any time.
   const teamLauncherUnlocked=launcherUnlockedFor(frame,piloted);
   const launcherNote=piloted&&piloted.role==='heavy'
-    ?(piloted.launcher==='installed'?'42 mm 发射机构已安装 · H 是远程补给'
-      :piloted.launcher==='fitted'?(teamLauncherUnlocked?'42mm 未最终确认 · 开一枪即定装':'42mm 已装好 · 解锁后才能发射')
+    ?(piloted.launcher==='installed'?'42 mm 发射机构已安装'
+      :piloted.launcher==='fitted'?(teamLauncherUnlocked?'42 mm 已装上，开一枪即确认':'42 mm 已装好，解锁后才能发射')
       :piloted.launcher==='installing'?'正在安装 42 mm 发射机构：留在工位内按住 J'
       :piloted.launcher==='unlocked'?'42 mm 已解锁：开到己方工位按住 J 安装'
-      :'42 mm 可随时提前安装 · 解锁后才能发射')
+      :'42 mm 可以提前安装，解锁后才能发射')
     :'';
 
   function closeAssembly(){
@@ -1629,14 +1621,14 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
     const cost=Math.round(amount/rule.batch*rule.cost);
     const stamp=performance.now();
     buyPending.current=stamp;
-    setNotice(remote?`远程下单 ${amount} 发 · ${cost} 金币 · 6 秒后送达`:`补给区下单 ${amount} 发 · ${cost} 金币 · 立即补弹`);
+    setNotice(remote?`已下单 ${amount} 发，${cost} 金币，6 秒后送达`:`已下单 ${amount} 发，${cost} 金币`);
     window.setTimeout(()=>{
       if(buyPending.current!==stamp)return;
       buyPending.current=0;
       const team=frameRef.current.teams?.[piloted.team] as {resources?:number;purchased_42?:number;purchased_17?:number}|undefined;
       const kind=ammoKind(piloted);
       const bought=Number((kind==='42mm'?team?.purchased_42:team?.purchased_17)??0)-purchased;
-      if(bought>0)setNotice(`+${bought} 发 · ${Math.round(gold-Number(team?.resources??gold))} 金币${remote?'（远程，6 秒送达）':'（补给区）'}`);
+      if(bought>0)setNotice(`+${bought} 发，花费 ${Math.round(gold-Number(team?.resources??gold))} 金币${remote?'（远程，6 秒送达）':'（补给区）'}`);
       else setNotice('下单未生效：请查看服务端返回的原因');
     },1600);
   }
@@ -1651,7 +1643,7 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
     }else{
       if(disengage>0||gold<healCost)return;
       heal.current=true;
-      setNotice(`远程兑换血量 · ${healCost} 金币 · 6 秒后送达（期间阵亡则失效且不退款）`);
+      setNotice(`已兑换血量，${healCost} 金币，6 秒后送达。这期间阵亡则失效且不退款`);
     }
     closeStore();
   }
@@ -1660,14 +1652,14 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
     if(!piloted)return;
     if(gold<reviveCost){setNotice(`金币不足：立即复活需 ${reviveCost} 金币（现有 ${Math.round(gold)}）`);return;}
     revive.current=true;
-    setNotice(`立即复活 · ${reviveCost} 金币 · 保留等级与经验`);
+    setNotice(`立即复活，花费 ${reviveCost} 金币`);
   }
   // Choosing the free card is a real answer to the panel's question: it marks the countdown as the
   // path taken (and can be pressed with Y), so a pilot never spends gold by reflex.
   function pickFreeRevive(){
     if(!piloted||piloted.alive)return;
     setFreePicked(true);
-    setNotice(respawnLeft>0?`已选择免费复活 · 读条结束后返场（还剩 ${respawnLeft}s）`:'免费复活 · 正在返场');
+    setNotice(respawnLeft>0?`已选免费复活，${respawnLeft} 秒后返场`:'正在返场');
   }
 
   // The board closes on a choice and hands the pointer back, so a stance switch is one keypress and
@@ -1676,7 +1668,7 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
     if(!piloted||piloted.role!=='sentry')return;
     postureWanted.current=value;
     setPosturePanel(false);
-    setNotice(`${POSTURE_NAMES[value]}姿态 · ${value==='attack'?'火力与射速优先':value==='defense'?'装甲与减伤优先':'机动与转移优先'}`);
+    setNotice(`已切换到${POSTURE_NAMES[value]}姿态`);
     requestAnimationFrame(()=>requestLock(setNotice));
   }
 
@@ -1686,17 +1678,58 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
     ?(()=>{const p=lobPoint(piloted,frame,view.current?.yaw??piloted.aim??0,view.current?.pitch??0);
         return p?Math.hypot(p[0]-piloted.x,p[1]-piloted.y):null;})()
     :null;
-  const lobReach=lobRange===null?' · 无落点（准星压在地面或装甲板上）'
-    :lobRange>LOB_MAX_RANGE?' · 超出射程（42 mm 平射约 21 m）'
-    :` · ${lobRange.toFixed(0)} m`;
+  const lobReach=lobRange===null?'准星没有压在地面或装甲板上'
+    :lobRange>LOB_MAX_RANGE?'超出射程，42 mm 约 21 m'
+    :lobShot.current?'正在抬炮，到位自动发射':'准星就是落点';
+
+  // Every key of this machine, for the P panel.
+  const keyRows=([
+    [true,'W A S D','移动，松开即刹车'],
+    [true,'鼠标','转动云台，方向键也可以'],
+    [true,'左键',`开火${legsFor?'':'，空格也可以'}，接近热量上限时自动停火`],
+    [true,'右键','按住，瞄准离准星最近的装甲板'],
+    [legsFor,'空格','跳跃'],
+    [climbMode,'F','按住，抵住台阶自动抬腿'],
+    [true,'SHIFT','按住，小陀螺自旋，A / D 换方向'],
+    [true,'C','按住，超级电容输出 200 W'],
+    [true,'X','刹车'],
+    [true,'O','在补给区购买弹药'],
+    [true,'H','远程补给弹药或血量，需脱战 6 秒'],
+    [heavy,'I','矿区按住取矿，装配区选择难度'],
+    [heavy,'J','在工位内按住，安装 42 mm 发射机构'],
+    [heavy,'R','吊射瞄具，装好 42 mm 后可用'],
+    [sentry,'Y','切换哨兵姿态'],
+    [true,'P','关闭菜单，回到驾驶'],
+  ] as [unknown,string,string][]).filter(([on])=>on);
+  // What this spot offers right now, so the key list can stay behind P.
+  const zones=piloted?.last_raw_zones??[],own=(zone:string)=>!!piloted&&zones.includes(`${piloted.team}_${zone}`);
+  const armed42=!heavy||['fitted','installed'].includes(piloted?.launcher??''),shopHere=inSupply(piloted,frame);
+  const prompts:[string,string][]=!piloted||dead?[]:([
+    [heavy&&own('resource')&&!piloted.unit_pickup&&unitsOnBoard(piloted)<3,'I','按住取矿'],
+    [heavy&&atAssembly,'I','装配能量单元'],
+    [heavy&&own('workbench')&&(piloted.launcher==='locked'||piloted.launcher==='unlocked'),'J','按住安装 42 mm 发射机构'],
+    [!!storeKind&&shopHere&&!piloted.weak&&armed42,'O','购买弹药'],
+    [!!storeKind&&!shopHere&&armed42&&disengage<=0&&(piloted.ammo<=(heavy?0:10)||piloted.hp<piloted.max_hp*.35),'H','远程补给'],
+    [lob,'R','收起瞄具'],
+  ] as [boolean,string,string][]).filter(([on])=>on).map(([,key,label])=>[key,label]);
+  const doing=[
+    spinning&&`小陀螺，${spinDir} ${spinRateFor(frame,piloted,boostActive).toFixed(1)} rad/s`,
+    boostActive&&'超电输出 200 W',
+    jumping&&(jump.current.stage==='crouch'?'下蹲蓄力':jump.current.stage==='air'?'腾空':'落地缓冲'),
+    climbing&&!jumping&&'登阶，抵住台阶自动抬腿',
+  ].filter(Boolean);
+  // A host that refuses the lock says so once; asking for a click again and again would not change it.
+  if(locked)lockRefused.current=false;else if(notice===NO_LOCK)lockRefused.current=true;
+  // The pick-up progress has its own bar, so the message that repeats it is not drawn twice.
+  const message=piloted?.unit_pickup&&notice.startsWith('取矿：')?'':notice;
 
   return <>
     {piloted&&<>
       {lob&&!dead&&<div className="pilot-scope" aria-label="吊射机械瞄具">
         {/* The tube is modelled in 3D and the lens pass in `sight.tsx` magnifies its bore; the cross
             itself is UI, so it stays a one-pixel hairline at any resolution and any magnification. */}
-        <div className="pilot-lob-cross" aria-hidden="true">
-          <svg viewBox="0 0 200 200">
+        <div className="pilot-lob-cross">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
             <g className="lob-shadow">
               <line x1="100" y1="6" x2="100" y2="88" vectorEffect="non-scaling-stroke"/>
               <line x1="100" y1="112" x2="100" y2="194" vectorEffect="non-scaling-stroke"/>
@@ -1711,181 +1744,184 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
             </g>
             <circle className="lob-dot" cx="100" cy="100" r="1.3"/>
           </svg>
+          <div className={`pilot-scope-label ${lobRange===null||lobRange>LOB_MAX_RANGE?'out':''}`}>{lobRange!==null&&<><b className="num">{lobRange.toFixed(0)}</b> m</>}<small>{lobReach}</small></div>
         </div>
-        <div className="pilot-scope-label">吊射 · 2.5× 镜内放大 · 准星即落点{lobReach}{lobShot.current?' · 抬炮中，到位自动发射':''}</div>
       </div>}
-      <AimRing robot={piloted} heatBlocked={heatBlocked} capNominal={supercapNominal} viewYaw={view.current?.yaw??piloted.aim??piloted.heading??0}/>
+      <AimRing robot={piloted} heatBlocked={heatBlocked} lock={lockInfo&&!dead?lockInfo.side??(lockInfo.id.startsWith('red')?'red':'blue'):null} viewYaw={view.current?.yaw??piloted.aim??piloted.heading??0}/>
       {/* Barrel lock: the first-person view goes black until the heatsink clears, while every HUD
           element keeps drawing on top so the pilot can still read the machine and the rules. */}
       {heatLocked&&!dead&&<>
         <div className="pilot-overheat-veil" aria-hidden="true"/>
         <div className="pilot-overheat-note" role="status" aria-live="polite">
-          <b>热量超限</b>
-          <small>{piloted.heat_permanent_lock?'枪管永久锁死 · 本局无法再开火':`枪管冷却中 · ${Math.ceil(piloted.heat)} / ${Math.round(piloted.max_heat)} · 清零后解锁`}</small>
+          <b>枪管过热</b>
+          {piloted.heat_permanent_lock?<small>永久锁死，本局不能再开火</small>:<><i className="meter" style={{'--v':piloted.max_heat>0?Math.min(1,piloted.heat/piloted.max_heat):0} as CSSProperties}/><small>正在冷却，降到 0 后恢复射击</small></>}
         </div>
       </>}
-      <Vitals robot={piloted} thresholds={thresholds} portrait={portrait} launcherUnlocked={teamLauncherUnlocked} disengage={disengage} chips={robotBuffs(piloted,frame)}/>
+      <Vitals robot={piloted} thresholds={thresholds} capNominal={supercapNominal} launcherUnlocked={teamLauncherUnlocked} disengage={disengage} chips={robotBuffs(piloted,frame)}/>
       {hitTick>0&&<div key={hitTick} className="pilot-hit" aria-hidden="true"/>}
-      <div className="pilot-status">
-        {lockInfo&&!dead&&<div className="pilot-lock">
-          <i className="bracket"/><span>锁定 {lockLabel(lockInfo.id,lockInfo.side)}</span><em>{lockInfo.distance.toFixed(1)} m</em>
-        </div>}
-        {spinning&&<div className="pilot-spin"><i/>{`小陀螺 · ${spinDir} · ${spinRateFor(frame,piloted,boostActive).toFixed(1)} rad/s${boostActive?' · 超电加速':''}`}</div>}
-        {boostActive&&<div className="pilot-boost"><i/>超电输出 · 200 W · {Math.round(piloted.supercap_energy_j??0)} J</div>}
-        {jumping&&<div className="pilot-jump"><i/>{jump.current.stage==='crouch'?'下蹲蓄力':jump.current.stage==='air'?'腾空':'落地缓冲'}</div>}
-        {climbing&&!jumping&&<div className="pilot-jump"><i/>登阶模式 · 抵住台阶自动抬腿上台阶</div>}
-        {lob&&!dead&&<div className="pilot-lob"><i/>吊射 · 瞄具已翻到眼前 · R 翻回</div>}
-        {heatLocked&&!dead&&<div className="pilot-heatlock">枪管过热 · 冷却中</div>}
-        {piloted.launcher_interlock&&!dead&&<div className="pilot-heatlock">机体遮挡射线 · 暂停射击</div>}
-        {heatBlocked&&!heatLocked&&!dead&&triggerHeld&&<div className="pilot-heatlock">热量保护 · 暂停射击</div>}
+      {!dead&&<div className="pilot-status">
+        {lockInfo&&<div className="pilot-lock">{lockLabel(lockInfo.id,lockInfo.side)}<b className="num">{lockInfo.distance.toFixed(1)} m</b></div>}
+        {piloted.launcher_interlock&&<div className="pilot-heatlock">机体挡住枪口，暂停射击</div>}
+        {heatBlocked&&!heatLocked&&triggerHeld&&<div className="pilot-heatlock">热量接近上限，暂停射击</div>}
+      </div>}
+      <div className="pilot-feed">
+        {doing.length>0&&<div className="pilot-doing">{doing.join('，')}</div>}
+        {!dead&&<WorkProgress robot={piloted}/>}
+        {message&&<div className="pilot-notice" role="status">{message}</div>}
+        {!dead&&!open&&prompts.length>0&&<div className="pilot-prompts" data-no-record>{prompts.map(([key,label])=><span key={key}><kbd>{key}</kbd>{label}</span>)}</div>}
+        {!locked&&!lockRefused.current&&!dead&&!open&&running&&<div className="pilot-grab">点击画面锁定鼠标</div>}
       </div>
-      {!locked&&!dead&&!open&&<div className="pilot-grab">鼠标未锁定 · 点击画面锁定（或直接移动鼠标转向）</div>}
-      {notice&&<div className="pilot-notice"><i/>{notice}</div>}
-      {!dead&&<WorkProgress robot={piloted}/>}
+      {!dead&&!open&&<div className="pilot-keys" data-no-record>
+        {!keysRead&&<><span><kbd>W A S D</kbd>移动</span><span><kbd>左键</kbd>开火</span><span><kbd>右键</kbd>自动瞄准</span>{legsFor&&<span><kbd>空格</kbd>跳跃</span>}{sentry&&<span><kbd>Y</kbd>姿态</span>}</>}
+        <span><kbd>P</kbd>{keysRead?'菜单':'全部按键'}</span>
+      </div>}
       {dead&&<RespawnPanel robot={piloted} respawnLeft={respawnLeft} respawnShare={respawnShare} gold={gold} reviveCost={reviveCost} freePicked={freePicked} onBuy={buyRevive} onFree={pickFreeRevive}/>}
     </>}
     {open&&(!online||piloted)&&<>
-      {/* While Link Start scans the field the panel is docked to the right and the field itself is
-          the picker, so the backdrop that would swallow every canvas click is left out. */}
+      {/* While the pilot picks a robot the panel is docked to the right and the field itself is the
+          picker, so the backdrop that would swallow every canvas click is left out. */}
       {(!link||online)&&<div className="pilot-backdrop" onClick={()=>onOpen(false)}/>}
-      <div className={`pilot-panel ${!piloted&&link?`pilot-link team-${team}`:''}`} role="dialog" aria-label={!piloted&&link?'选择机体':'第一视角驾驶'}>
-        <div className="pilot-heading"><Gamepad2 size={14}/><span>{!piloted&&link?'LINK START':'第一视角驾驶'}</span><em>{piloted?`${paused?'已暂停':'接管中'} · ${piloted.team==='red'?'红':'蓝'}方 ${piloted.slot} 号`:link?'俯视选机 · 点击机体':'P 打开/关闭'}</em><button className="pilot-x" onClick={()=>onOpen(false)} aria-label="关闭面板"><span className="pilot-x-glyph" aria-hidden="true">✕</span></button></div>
-        {!piloted?(link?<div className="pilot-roster-wrap">
-          <div className="pilot-team-switch" role="group" aria-label="阵营">
-            {(['red','blue'] as const).map(side=><button key={side} className={team===side?'active':''} style={{'--team':TEAM_COLORS[side]} as CSSProperties} onClick={()=>setTeam(side)}>{side==='red'?'红方':'蓝方'} · {frame.robots.filter(r=>r.team===side&&r.role!=='aerial').length} 台</button>)}
+      {!piloted&&link?<div className="pilot-panel sheet pilot-link" role="dialog" aria-label="选择机体">
+        <Head title="选一台机器人" note="点战场上的机器人，或在这里选。" close="关闭面板" onClose={()=>onOpen(false)}/>
+        <div className="sheet-body">
+          <div className="pilot-team-switch seg" role="group" aria-label="阵营">
+            {(['red','blue'] as const).map(side=><button key={side} className={`bars ${side} ${team===side?'active':''}`} aria-pressed={team===side} onClick={()=>setTeam(side)}>{side==='red'?'红方':'蓝方'}</button>)}
           </div>
-          <div className="pilot-roster" role="group" aria-label="选择机体">
-            {roster.map(r=><button key={r.id} className={`pilot-roster-row ${r.alive?'':'dead'}`} onClick={()=>onLinkPick?.(r.id)} aria-label={`${r.team==='red'?'红':'蓝'}方${r.slot}号${ROLE_NAMES[r.role]}${r.alive?'':' · 已阵亡'}`}>
-              <b>{String(r.slot).padStart(2,'0')}</b>
+          <div className={`pilot-roster rows ${team}`} role="group" aria-label="选择机体">
+            {roster.map(r=><button key={r.id} className={`pilot-roster-row ${r.alive?'':'dead'}`} onClick={()=>onLinkPick?.(r.id)} aria-label={`${r.team==='red'?'红':'蓝'}方${r.slot}号${ROLE_NAMES[r.role]}${r.alive?'':'，已阵亡'}`}>
+              <b className="num">{r.slot}</b>
               <span>{ROLE_NAMES[r.role]}</span>
-              <i><s style={{width:`${r.max_hp>0?Math.max(0,Math.min(100,r.hp/r.max_hp*100)):0}%`}}/></i>
-              <em>{Math.ceil(Math.max(0,r.hp))}</em>
+              <em className="num">{r.alive?Math.ceil(Math.max(0,r.hp)):'阵亡'}</em>
+              <i className="meter" style={{'--v':r.max_hp>0?Math.max(0,Math.min(1,r.hp/r.max_hp)):0} as CSSProperties}/>
             </button>)}
           </div>
-          <p className="pilot-link-tip">悬停战场上的机体：镜头俯冲到该机体（约占画面 30%）并显示详细参数，点击机体建立连接。</p>
-          <button className="link-back" onClick={()=>onLink?.(false)}><X size={13}/>返回</button>
-        </div>:<div className="pilot-setup">
-          <button className="pilot-link-start" onClick={()=>onLink?.(true)} aria-label="Link Start 选择机体">
-            <span className="pls-glow" aria-hidden="true"/>
-            <PlugZap size={17}/>
-            <b>LINK START</b>
-            <small>建立神经连接 · 俯视选机</small>
-          </button>
-          {camera&&onCamera&&<div className="pilot-panel-camera" aria-label="镜头模式">
-            <CameraControls compact mode={camera} onChange={onCamera}/>
-          </div>}
-          {onFullscreen&&<button className="pilot-setup-act" onClick={onFullscreen} title={fullscreen?'退出全屏 (F / Esc)':'全屏观战 (F)'}>{fullscreen?<Minimize2 size={13}/>:<Maximize2 size={13}/>}{fullscreen?'退出全屏':'全屏观战'}</button>}
-          <p className="pilot-hints">点击 LINK START 后视角切到俯视，鼠标靠近机体即可查看参数，点选机体确认后直接切入第一人称。空中机器人由自动飞行系统控制，不可手动驾驶。</p>
-        </div>):<div className="pilot-readouts">
-          <span><b>HP</b>{Math.max(0,Math.ceil(piloted.hp))}<small>/{Math.ceil(piloted.max_hp)}</small></span>
-          <span><b>弹量</b>{piloted.ammo}</span>
-          <span className={piloted.overheated?'hot':''}><b>热量</b>{Math.round(piloted.heat)}<small>/{Math.round(piloted.max_heat)}</small></span>
-          <span><b>速度</b>{Math.hypot(piloted.vx,piloted.vy).toFixed(1)}<small>m/s</small></span>
-          <span><b>金币</b>{Math.round(frame.teams[piloted.team]?.resources??0)}</span>
-          <span><b>位置</b>{inSupply(piloted,frame)?'补给区':'野外'}</span>
-          {legsFor&&<span><b>腿长</b>{(piloted.legs?.[0]??0).toFixed(2)}<small>m · 空格跳跃</small></span>}
-        </div>}
-        {piloted&&<div className="pilot-actions">
-          <button className="pilot-act-resume" onClick={()=>{onOpen(false);requestLock(setNotice);}}><RotateCcw size={13}/>继续操控</button>
-          {onFullscreen&&<button className="pilot-act-fullscreen" onClick={onFullscreen} title={fullscreen?'退出全屏 (F / Esc)':'全屏观战 (F)'}>{fullscreen?<Minimize2 size={13}/>:<Maximize2 size={13}/>}{fullscreen?'退出全屏':'全屏'}</button>}
-          {!online&&onPause&&<button className="pilot-act-pause" onClick={onPause}>{paused?'继续比赛':'暂停比赛'}</button>}
-          <button className="pilot-act-exit" onClick={()=>void release()}><X size={13}/>{online?'交还策略托管':'退出驾驶'}</button>
-        </div>}
-        {piloted&&<>
-          <div className="pilot-hints-title">驾驶小则</div>
-          <p className="pilot-hints">鼠标/方向键 转云台 · 右键按住 自动瞄准：锁定离准星最近的装甲板（机器人、前哨站、基地）· <b>O 补给区购买弹药</b>· <b>H 远程补给</b>（远程需脱离交战 6 秒）{heavy?<>{' · '}<b>I 重装：矿区取矿 · 装配区选装配难度</b>{' · '}<b>J 工位内按住安装 42 mm 发射机构</b>{' · '}<b>R 吊射 3× 镜（装好 42 mm 后，准星即落点）</b></>:null}{sentry?<>{' · '}<b>Y 切换哨兵姿态</b></>:null} · WASD 移动（松开自动刹车）· 左键 开火（热量接近上限时自动停火保护枪管）{legsFor?' · 空格 跳跃（下蹲 0.3 s，落地缓冲 0.5 s）':' · 空格 开火'}{climbMode?' · F 按住登阶（抵住台阶自动抬腿）':''} · <b>Shift 小陀螺自旋</b>（A/D 定方向）· <b>C 超电输出</b>（200 W，同时加快自旋）· X 刹车 · P 关闭面板即继续操控并重新锁定鼠标</p>
-        </>}
+          <button className="link-back" onClick={()=>onLink?.(false)}><ArrowLeft size={15}/>返回</button>
+        </div>
       </div>
+      :!piloted?<div className="pilot-panel sheet" role="dialog" aria-label="第一视角驾驶">
+        <Head title="驾驶菜单" note="亲自操控一台机器人，其余的继续执行策略。" close="关闭面板" onClose={()=>onOpen(false)}/>
+        <div className="sheet-body pilot-setup">
+          <button className="pilot-link-start go" onClick={()=>onLink?.(true)}>驾驶一台机器人</button>
+          <p className="pilot-hints">画面会切到俯视，点一台机器人并确认后进入第一视角。空中机器人自动飞行，不能驾驶。</p>
+          {camera&&onCamera&&<section><h3>只换视角</h3><CameraControls compact mode={camera} onChange={onCamera}/></section>}
+          {onFullscreen&&<button className="pilot-setup-act" onClick={onFullscreen} title={fullscreen?'退出全屏 (F / Esc)':'全屏观战 (F)'}>{fullscreen?<Minimize2 size={15}/>:<Maximize2 size={15}/>}{fullscreen?'退出全屏':'全屏观战'}<kbd>F</kbd></button>}
+        </div>
+      </div>
+      :<div className={`pilot-panel sheet pilot-menu ${piloted.team}`} role="dialog" aria-label="第一视角驾驶">
+        <div className="sheet-head">
+          <b className="pilot-plate num">{piloted.slot}</b>
+          <div><h2>{piloted.team==='red'?'红方':'蓝方'} {piloted.slot} 号</h2><p>{ROLE_NAMES[piloted.role]}{piloted.design_name?`，${piloted.design_name}`:''}，{paused?'比赛已暂停':'正在由你驾驶'}</p></div>
+          {portrait&&<img className="pilot-portrait" src={portrait} alt="" draggable={false}/>}
+          <button className="icon-button" onClick={()=>onOpen(false)} aria-label="关闭面板" title="关闭 (P)"><X size={18}/></button>
+        </div>
+        <div className="sheet-body">
+          <div className="pilot-actions">
+            <button className="pilot-act-resume solid" onClick={()=>{onOpen(false);requestLock(setNotice);}}>继续操控</button>
+            {onFullscreen&&<button className="pilot-act-fullscreen" onClick={onFullscreen} title={fullscreen?'退出全屏 (F / Esc)':'全屏观战 (F)'}>{fullscreen?<Minimize2 size={15}/>:<Maximize2 size={15}/>}{fullscreen?'退出全屏':'全屏'}</button>}
+            {!online&&onPause&&<button className="pilot-act-pause" onClick={onPause}>{paused?'继续比赛':'暂停比赛'}</button>}
+            <button className="pilot-act-exit" onClick={()=>void release()}><LogOut size={15}/>{online?'交还策略托管':'退出驾驶'}</button>
+          </div>
+          <dl className="pilot-readouts">
+            <div><dt>速度</dt><dd><b className="num">{Math.hypot(piloted.vx,piloted.vy).toFixed(1)}</b> m/s</dd></div>
+            <div><dt>驱动功率</dt><dd><b className="num">{Math.round(piloted.power_w??0)}</b> / {Math.round(piloted.power_limit||0)} W</dd></div>
+            {legsFor&&<div><dt>腿长</dt><dd><b className="num">{(piloted.legs?.[0]??0).toFixed(2)}</b> m</dd></div>}
+            <div><dt>金币</dt><dd className="coin"><b className="num">{Math.round(gold)}</b></dd></div>
+            <div><dt>位置</dt><dd>{shopHere?'补给区':'野外'}</dd></div>
+            <div className="pilot-modules" aria-label="机器人系统状态"><dt>系统</dt><dd>{moduleStates(piloted,teamLauncherUnlocked).map(([name,on])=><span key={name} className={on?'is-on':'is-off'} title={on?'正常':'离线'}>{name}<span className="sr">{on?'正常':'离线'}</span></span>)}</dd></div>
+          </dl>
+          <h3>按键</h3>
+          <dl className="pilot-keylist">{keyRows.map(([,key,label])=><div key={key}><dt><kbd>{key}</kbd></dt><dd>{label}</dd></div>)}</dl>
+        </div>
+      </div>}
     </>}
     {posturePanel&&<>
       <div className="pilot-backdrop" onClick={()=>setPosturePanel(false)}/>
-      <div className="pilot-panel pilot-posture" role="dialog" aria-label="更换哨兵姿态">
-        <div className="pilot-heading"><ShieldCheck size={14}/><span>哨兵姿态</span><em>{piloted?`当前 ${POSTURE_NAMES[piloted.posture??'move']}${piloted.posture_enhanced?' · 强化':''} · Y 关闭`:'未接管'}</em><button className="pilot-x" onClick={()=>setPosturePanel(false)} aria-label="关闭姿态面板"><span className="pilot-x-glyph" aria-hidden="true">✕</span></button></div>
-        {!sentry
+      <div className={`pilot-panel sheet pilot-posture ${piloted?.team??''}`} role="dialog" aria-label="更换哨兵姿态">
+        <Head title="哨兵姿态" note="切换后冷却 5 秒，每种姿态可强化 15 秒。" close="关闭姿态面板" onClose={()=>setPosturePanel(false)}/>
+        <div className="sheet-body">{!sentry
           ?<p className="pilot-hints">只有全自动哨兵可以切换姿态。</p>
           :<div className="pilot-posture-options">
-            {POSTURE_OPTIONS.map(({id,name,desc,Icon})=><button key={id} className={piloted?.posture===id?'active':''} aria-pressed={piloted?.posture===id} onClick={()=>choosePosture(id)}>
-              <Icon size={17} aria-hidden="true"/>
+            {POSTURE_OPTIONS.map(({id,name,desc,Icon})=><button key={id} className="bars" aria-pressed={piloted?.posture===id} onClick={()=>choosePosture(id)}>
+              <Icon size={20} aria-hidden="true"/>
               <b>{name}</b>
-              <small>{desc}</small>
+              <small>{piloted?.posture===id?(piloted.posture_enhanced?'当前，强化中':'当前'):desc}</small>
             </button>)}
-          </div>}
-        {sentry&&<p className="pilot-posture-foot">切换冷却 5 秒 · 强化每姿态 15 秒</p>}
+          </div>}</div>
       </div>
     </>}
     {assembly&&<>
       <div className="pilot-backdrop" onClick={closeAssembly}/>
-      <div className="pilot-panel pilot-store pilot-assembly" role="dialog" aria-label="选择装配难度">
-        <div className="pilot-heading"><Layers size={14}/><span>兑矿 / 装配难度</span><em>{piloted?`重装 · ${piloted.team==='red'?'红':'蓝'}方 ${piloted.slot} 号 · 携带 ${unitsOnBoard(piloted)} 个能量单元${piloted.unit_pickup?.stage==='carrying'?'（含夹爪 1 个）':''}`:'未接管'}</em><button className="pilot-x" onClick={closeAssembly} aria-label="关闭装配"><span className="pilot-x-glyph" aria-hidden="true">✕</span></button></div>
+      <div className="pilot-panel sheet pilot-assembly" role="dialog" aria-label="选择装配难度">
+        <Head title="装配能量单元" note={piloted?`携带 ${unitsOnBoard(piloted)} 个能量单元${piloted.unit_pickup?.stage==='carrying'?'，其中 1 个在夹爪上':''}`:'还没有接管机器人'} close="关闭装配" onClose={closeAssembly}/>
         {!piloted||piloted.role!=='heavy'
-          ?<p className="pilot-hints">只有重装机器人执行兑矿装配。</p>
-          :<>
-            <div className="pilot-store-info"><b>装配顺序</b><span>每级需先完成上一级 · 4 级本场仅一次 · 一级 1 个能量单元，四级 2 个</span></div>
-            <div className="pilot-store-info"><b>发射机构</b><span>{launcherNote}</span></div>
-            <div className="pilot-assembly-levels" role="group" aria-label="装配难度">
-              {assemblyLevels.map(({level,ready,reason,first})=><button key={level} className={ready?'ready':''} disabled={!ready} onClick={()=>orderAssembly(level)}>
-                <b>{level} 级</b><small>{reason}</small><i>{first?'首次收益':'重复收益'}：{rewards[level]}</i>
+          ?<div className="sheet-body"><p className="pilot-hints">只有重装机器人执行兑矿装配。</p></div>
+          :<><div className="sheet-body">
+            {coreFailed&&<p className="note bad">{failText}</p>}
+            {unitsOnBoard(piloted)<1?<p className="note warn">没有携带能量单元：先开到己方矿区，按住 I 夹取。</p>
+              :!atAssembly&&<p className="note warn">不在己方装配区：开到场地中央的兑矿台再下达装配。</p>}
+            {coreState&&['moving','inserting','buffered'].includes(coreState.stage)&&<p className="note ok">{coreState.difficulty} 级装配进行中：{coreState.operation??'操作中'}。机械臂会自动完成余下步骤。</p>}
+            {coreState?.stage==='complete'&&reinit>0&&<p className="note">装配已完成，核心还需 {reinit.toFixed(1)} 秒重新初始化。</p>}
+            {coreState?.difficulty_locked&&coreHeld>0&&<p className="note">核心内已有 {coreHeld} 个能量单元，难度暂时不能更改。</p>}
+            <div className="pilot-assembly-levels rows" role="group" aria-label="装配难度">
+              {assemblyLevels.map(({level,ready,reason,first})=><button key={level} className={ready?'ready':''} disabled={!ready} onClick={()=>orderAssembly(level)} title={`首次：${rewards[level][0]}。再次：${rewards[level][1]}`}>
+                <b className="num">{level}</b><span><span className="sr">{level} 级，</span>{atAssembly&&<strong>{reason}</strong>}<small>{first?'首次':'再次'}：{rewards[level][first?0:1]}</small></span>
               </button>)}
             </div>
-            {coreState&&['moving','inserting','buffered'].includes(coreState.stage)&&<p className="pilot-store-note">当前 {coreState.difficulty} 级装配进行中：{coreState.operation??'操作中'} · 机械臂会自动完成插入 / 抬升 / 翻转 / 旋转 / 确认。</p>}
-            {coreState?.stage==='complete'&&reinit>0&&<p className="pilot-store-note">装配已完成：能量核心重新初始化中，还需 {reinit.toFixed(1)} 秒才能开始下一次装配。</p>}
-            {coreFailed&&<p className="pilot-store-fail">{failText}</p>}
-            {coreState?.difficulty_locked&&coreHeld>0&&<p className="pilot-store-note">核心内已有 {coreHeld} 个能量单元：装配难度已锁定（规则：核心内有单元时不得改难度）。</p>}
-            {!coreFailed&&['moving','inserting','buffered'].includes(coreState?.stage??'')&&coreHeld>0&&<div className="pilot-actions"><button onClick={orderExtract}>取回能量单元（装配立即失败）</button></div>}
-            {coreFailed&&coreHeld>0&&<div className="pilot-actions"><button onClick={confirmCancel}>取消装配 · 立刻回收能量单元</button></div>}
-            {unitsOnBoard(piloted)<1&&<p className="pilot-store-warn">没有携带能量单元：先开到己方矿区，按住 I 让机械臂夹取。</p>}
-            {!atAssembly&&<p className="pilot-store-warn">当前不在己方装配区：开到兑矿台（场心）再下达装配。</p>}
-            {atAssembly&&<p className="pilot-store-note">己方装配区内重装机器人处于无敌状态：装配时不会被击穿，可以放心留在工位。</p>}
-            <div className="pilot-actions">
-              {storePrices&&inSupply(piloted,frame)&&<button onClick={openLocalStore}>本区购买 {storeKind} 弹药</button>}
-              <button onClick={closeAssembly}>关闭</button>
-            </div>
-          </>}
+            <details className="pilot-rules"><summary>装配规则</summary>
+              <p>每一级都要先完成上一级。1 到 3 级用 1 个能量单元，4 级用 2 个，本场只能完成一次。装配区内的重装机器人处于无敌状态。</p>
+              <p>{launcherNote}。</p></details>
+          </div>
+          <div className="sheet-foot">
+            {!coreFailed&&['moving','inserting','buffered'].includes(coreState?.stage??'')&&coreHeld>0&&<button onClick={orderExtract} title="装配立即判负">取回能量单元，放弃装配</button>}
+            {coreFailed&&coreHeld>0&&<button onClick={confirmCancel}>立刻回收能量单元</button>}
+            {storePrices&&inSupply(piloted,frame)&&<button onClick={openLocalStore}>购买 {storeKind} 弹药</button>}
+            <button onClick={closeAssembly}>关闭</button>
+          </div></>}
       </div>
     </>}
     {store&&<>
       <div className="pilot-backdrop" onClick={closeStore}/>
-      <div className={`pilot-panel pilot-store ${store.tab==='ammo'?'pilot-ammo-board':''}`} role="dialog" aria-label={store.tab==='ammo'?`${storeKind??''} 弹丸补给面板`:'远程补给'}>
-        <div className="pilot-heading"><Coins size={14}/><span>{store.tab==='ammo'?`${storeKind??''} 弹丸补给面板`:'远程补给'}</span><em>{piloted?`${store.mode==='local'?'补给区 · 立即补弹':'远程 · 6 秒送达'} · ${piloted.team==='red'?'红':'蓝'}方 ${piloted.slot} 号`:'未接管'}</em><button className="pilot-x" onClick={closeStore} aria-label="关闭购买"><span className="pilot-x-glyph" aria-hidden="true">✕</span></button></div>
-        {!piloted?<p className="pilot-hints">请先接管一台机器人。</p>:<>
-          {store.mode==='remote'&&<div className="pilot-team-switch" role="group" aria-label="远程项目">
-            <button className={store.tab==='ammo'?'active':''} disabled={!storePrices} onClick={()=>setStore(s=>s?{...s,tab:'ammo',amount:0}:s)}>远程买弹</button>
-            <button className={store.tab==='heal'?'active':''} onClick={()=>setStore(s=>s?{...s,tab:'heal'}:s)}>远程买血</button>
+      <div className="pilot-panel sheet pilot-store" role="dialog" aria-label={store.tab==='ammo'?`${storeKind??''} 弹丸补给面板`:'远程补给'}>
+        <Head title={store.mode==='local'?`购买 ${storeKind??''} 弹药`:'远程补给'} note={store.mode==='local'?'补给区价格，立即到账。':'下单 6 秒后送达。'} close="关闭购买" onClose={closeStore}/>
+        {!piloted?<div className="sheet-body"><p className="pilot-hints">请先接管一台机器人。</p></div>:<>
+          <div className="sheet-body">
+          {store.mode==='remote'&&<div className="seg" role="group" aria-label="远程项目">
+            <button className={`bars ${piloted.team} ${store.tab==='ammo'?'active':''}`} aria-pressed={store.tab==='ammo'} disabled={!storePrices} onClick={()=>setStore(s=>s?{...s,tab:'ammo',amount:0}:s)}>{storeKind??''} 弹药</button>
+            <button className={`bars ${piloted.team} ${store.tab==='heal'?'active':''}`} aria-pressed={store.tab==='heal'} onClick={()=>setStore(s=>s?{...s,tab:'heal'}:s)}>血量</button>
           </div>}
           {store.tab==='ammo'
             ?(storePrices?<>
-              <div className="pilot-ammo-slot">
-                <span className="pilot-ammo-caption">已有 / 可兑换允许发弹量</span>
-                <b className="pilot-ammo-ratio">{Math.floor(piloted.ammo)} / {storeLeft}</b>
-                <div className="pilot-ammo-stepper" role="group" aria-label="兑换数量">
-                  {[...ammoSteps].reverse().map(step=><button key={'m'+step} disabled={storeAmount-step<0} onClick={()=>adjustStore(-step)}>-{step}</button>)}
-                  <output aria-live="polite">{storeAmount}</output>
-                  {ammoSteps.map(step=><button key={'p'+step} disabled={storeAmount+step>storeMax} onClick={()=>adjustStore(step)}>+{step}</button>)}
-                </div>
+              <div className="pilot-ammo-stepper" role="group" aria-label="兑换数量">
+                {[...ammoSteps].reverse().map(step=><button key={'m'+step} className="num" disabled={storeAmount-step<0} onClick={()=>adjustStore(-step)}>-{step}</button>)}
+                <output className="num" aria-live="polite">{storeAmount}</output>
+                {ammoSteps.map(step=><button key={'p'+step} className="num" disabled={storeAmount+step>storeMax} onClick={()=>adjustStore(step)}>+{step}</button>)}
               </div>
-              <div className="pilot-ammo-meta">
-                <span>合计 <b>{storeCost}</b> 金币</span>
-                <span>{store.mode==='local'?'补给区':'远程'} {storeRule?.batch} 发 / {storeRule?.cost} 金币</span>
-                <span>现有 {Math.round(gold)} · 已购 {purchased}/{storeRule?.cap} · 剩余 {storeLeft} 发</span>
-              </div>
-              {store.mode==='local'&&!inSupply(piloted,frame)&&<p className="pilot-store-warn">已离开补给区/完全控制的前哨站，本次下单会被拒绝。</p>}
-              {storeCost>gold&&<p className="pilot-store-warn">金币不足。</p>}
-              {store.mode==='remote'&&disengage>0&&<p className="pilot-store-warn">远程下单需脱离交战 6 秒：还要 {Math.ceil(disengage)} 秒</p>}
+              <dl className="pilot-bill">
+                <div><dt>弹量</dt><dd><b className="num">{Math.floor(piloted.ammo)}</b>{storeAmount>0&&<> → <b className="num">{Math.floor(piloted.ammo)+storeAmount}</b></>} 发</dd></div>
+                <div><dt>费用</dt><dd><b className="num coin">{storeCost}</b> 金币，现有 <b className="num">{Math.round(gold)}</b></dd></div>
+                <div><dt>单价</dt><dd><b className="num">{storeRule?.batch}</b> 发 <b className="num">{storeRule?.cost}</b> 金币</dd></div>
+                <div><dt>本局额度</dt><dd>还剩 <b className="num">{storeLeft}</b> / {storeRule?.cap} 发</dd></div>
+              </dl>
+              {store.mode==='local'&&!inSupply(piloted,frame)&&<p className="note warn">已离开补给点，回到补给区或完全控制的前哨站再下单。</p>}
+              {storeCost>gold&&<p className="note warn">金币不足。</p>}
+              {store.mode==='remote'&&disengage>0&&<p className="note warn">脱离交战满 6 秒才能下单，还要 {Math.ceil(disengage)} 秒。</p>}
             </>:<p className="pilot-hints">正在读取规则价格…</p>)
             :<>
-              <div className="pilot-store-info"><b>远程兑换血量</b><span>6 秒后恢复 60% 上限血量 · 次数不限</span></div>
-              <div className="pilot-store-info"><span>费用 <b>{healCost}</b> 金币</span><span>50 + ROUNDUP(已进行秒数 ÷ 60 × 20) · 现有 {Math.round(gold)}</span></div>
-              <p className="pilot-store-note">确认后 6 秒送达；这 6 秒内阵亡则本次兑换失效，金币不返还。</p>
-              {disengage>0&&<p className="pilot-store-warn">远程兑换需脱离交战 6 秒：还要 {Math.ceil(disengage)} 秒</p>}
+              <dl className="pilot-bill">
+                <div><dt>恢复</dt><dd>血量上限的 <b className="num">60%</b></dd></div>
+                <div><dt>费用</dt><dd><b className="num coin">{healCost}</b> 金币，现有 <b className="num">{Math.round(gold)}</b></dd></div>
+              </dl>
+              <p className="pilot-hints" title="50 + ROUNDUP(已进行秒数 ÷ 60 × 20)">次数不限，费用随比赛时间上涨。送达前阵亡则兑换失效，金币不退。</p>
+              {disengage>0&&<p className="note warn">脱离交战满 6 秒才能兑换，还要 {Math.ceil(disengage)} 秒。</p>}
             </>}
-          <button className="pilot-ammo-confirm" onClick={confirmStore} disabled={store.tab==='ammo'
+          </div>
+          <div className="sheet-foot"><button onClick={closeStore}>取消</button><button className="pilot-ammo-confirm solid" onClick={confirmStore} disabled={store.tab==='ammo'
             ?(storeAmount<=0||storeAmount>storeMax||storeCost>gold||(store.mode==='local'?!inSupply(piloted,frame):disengage>0))
-            :(disengage>0||gold<healCost||dead)}>确定</button>
+            :(disengage>0||gold<healCost||dead)}>{store.tab==='ammo'?(storeAmount>0?`购买 ${storeAmount} 发`:'购买'):'兑换血量'}</button></div>
         </>}
       </div>
     </>}
-    {/* Link Start confirmation: the chassis the pilot just clicked, with its numbers, before the
-        camera dives into the cockpit. */}
+    {/* The robot the pilot just clicked, with its numbers, before the camera moves into the cockpit. */}
     {linkRobot&&<LinkConfirm robot={linkRobot} hardware={frame.robot_models?.[String(linkRobot.model_slot??linkRobot.slot)]} image={linkImage} onConfirm={()=>engage(linkRobot.id)} onCancel={()=>onLinkPick?.(null)}/>}
   </>;
 }

@@ -145,25 +145,30 @@
     "peak_before_mastering": 0.59925
   },
   "arena-theme": {
-    "style": "hybrid-orchestral",
-    "key": "D minor",
-    "bpm": 110,
-    "bars": 40,
-    "seconds": 87.273,
+    "style": "driving-electronic",
+    "key": "E minor",
+    "bpm": 128,
+    "bars": 56,
+    "seconds": 105.0,
     "lufs": -18.0,
-    "true_peak_dbtp": -4.23,
+    "true_peak_dbtp": -6.76,
     "bus_rms_db": {
-      "strings": -17.1,
-      "spiccato": -19.6,
-      "brass": -14.3,
-      "choir": -19.1,
-      "piano": -19.8,
-      "bell": -31.0,
-      "arp": -21.8,
-      "bass": -18.5,
-      "drums": -16.7,
-      "perc": -18.5,
-      "fx": -41.7
+      "kick": -11.4,
+      "drums": -19.2,
+      "hats": -28.9,
+      "steel": -27.5,
+      "sub": -12.7,
+      "growl": -23.3,
+      "bass": -14.3,
+      "pads": -20.6,
+      "stab": -22.8,
+      "arp": -22.0,
+      "lead": -17.4,
+      "harmony": -24.3,
+      "brass": -23.5,
+      "choir": -25.4,
+      "glass": -24.7,
+      "fx": -30.4
     }
   }
 }

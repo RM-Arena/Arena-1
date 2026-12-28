@@ -1,11 +1,12 @@
 import {useEffect,useMemo,useRef,type MutableRefObject} from 'react';
 import {useFrame} from '@react-three/fiber';
-import {Html} from '@react-three/drei';
+import {CanvasHtml} from './CanvasLoading';
 import * as THREE from 'three';
 import {fortressCapture} from './fortressAlert';
 import {terrainHeight} from './terrain';
 import {LED_COLORS} from './teamMaterials';
 import type {RenderFeed,TeamId} from './types';
+import './marks.css';
 
 const HEIGHT=4.1;
 const vertex=`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
@@ -34,7 +35,7 @@ export function FortressWarning({defender,feed,hidden=false}:{defender:TeamId;fe
   if(capture){
    g.position.set(capture.x-f.arena.width/2,terrainHeight(f.arena,capture.x,capture.y)+.025,capture.y-f.arena.height/2);
    if(number.current)number.current.textContent=capture.hold.toFixed(1);
-   if(total.current)total.current.textContent=`s / ${capture.holdSeconds} s`;
+   if(total.current)total.current.textContent=`/ ${capture.holdSeconds} 秒`;
    if(bar.current)bar.current.style.width=`${(capture.progress*100).toFixed(1)}%`;
    // The hexagon spins faster as the countdown closes, so the last seconds read as urgent.
    if(hex.current)hex.current.rotation.z=-f.time*(.45+1.7*capture.progress);
@@ -53,6 +54,6 @@ export function FortressWarning({defender,feed,hidden=false}:{defender:TeamId;fe
   <mesh rotation={[-Math.PI/2,0,0]} renderOrder={11}><ringGeometry args={[.62,.75,80]}/><meshBasicMaterial ref={ring} color={LED_COLORS[attacker]} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} side={THREE.DoubleSide}/></mesh>
   <mesh ref={hex} rotation={[-Math.PI/2,0,0]} position={[0,.009,0]} renderOrder={11}><ringGeometry args={[.84,.92,6,1]}/><meshBasicMaterial ref={hexRing} color={LED_COLORS[attacker]} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} side={THREE.DoubleSide}/></mesh>
   <mesh rotation={[-Math.PI/2,0,0]} position={[0,.006,0]} renderOrder={10}><circleGeometry args={[.69,6]}/><meshBasicMaterial ref={core} color={LED_COLORS[attacker]} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false}/></mesh>
-  <Html center position={[0,HEIGHT+.32,0]} zIndexRange={[4,1]} style={{pointerEvents:'none'}}><div ref={label} className={`fortress-countdown ${attacker}`} data-fortress-warning={defender} data-attacker={attacker} role="timer" aria-label={`${defender==='red'?'红':'蓝'}方堡垒正在被占领`} style={{display:'none'}}><span>堡垒正在被占领</span><div><b ref={number}>0.0</b><small ref={total}>s / 10 s</small></div><i className="fortress-bar"><em ref={bar}/></i></div></Html>
+  <CanvasHtml center position={[0,HEIGHT+.32,0]} zIndexRange={[4,1]} style={{pointerEvents:'none'}}><div ref={label} className={`fortress-countdown ${attacker}`} data-fortress-warning={defender} data-attacker={attacker} role="timer" aria-label={`${defender==='red'?'红':'蓝'}方堡垒正在被占领`} style={{display:'none'}}><span>堡垒正在被占领</span><div><b ref={number}>0.0</b><small ref={total}>/ 10 秒</small></div><i className="fortress-bar"><em ref={bar}/></i></div></CanvasHtml>
  </group>;
 }

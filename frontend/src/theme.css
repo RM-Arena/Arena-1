@@ -1,0 +1,164 @@
+/* Arena-1 design language.
+   The 3D scene carries the picture; the interface is graphite and bone at its edges. Red and blue only ever mean the
+   two sides, gold only ever means coins. One motif ties the pages together: the armour plate, two light bars around a
+   number. Anything selected lights its bars. */
+@font-face{font-family:"Arena Plate";src:url(/assets/fonts/arena-plate-700.woff2) format("woff2");font-weight:600 900;font-display:swap}
+@font-face{font-family:"Arena Plate";src:url(/assets/fonts/arena-plate-400.woff2) format("woff2");font-weight:300 500;font-display:swap}
+:root{
+  color-scheme:dark;
+  /* surfaces, from the void behind the page to raised controls */
+  --ink-0:#08090b;--ink-1:#0f1013;--ink-2:#16181c;--ink-3:#1f2227;--ink-4:#2b2f36;
+  --scrim:rgba(8,9,11,.78);--veil:rgba(255,255,255,.06);--veil-2:rgba(255,255,255,.11);
+  --rule:rgba(255,255,255,.1);--rule-2:rgba(255,255,255,.2);
+  /* text */
+  --bone:#f4f2ed;--text:#eceae5;--text-2:#b4b5b9;--text-3:#8a8d94;--on-bone:#0c0d0f;
+  /* meaning */
+  --red:#ff4d40;--red-2:#ff8a7e;--red-deep:#5c1410;--blue:#3b93ff;--blue-2:#8cc0ff;--blue-deep:#0d2f63;
+  --coin:#f6bd45;--ok:#43cf93;--warn:#f6a13c;--bad:#ff7a6b;
+  /* type */
+  --font:-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC","Segoe UI",system-ui,sans-serif;
+  --plate:"Arena Plate","DIN Alternate","Bahnschrift","PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;
+  --t-xs:12px;--t-sm:13px;--t-md:14px;--t-lg:16px;--t-xl:20px;--t-2xl:28px;--t-3xl:40px;
+  /* space and shape */
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;--s8:72px;
+  --r1:2px;--r2:4px;--cut:12px;--header:64px;
+  --shadow:0 24px 80px rgba(0,0,0,.6);
+  /* motion */
+  --ease:cubic-bezier(.2,.8,.2,1);--fast:.14s;--mid:.26s;--slow:.5s;
+  /* names used by pages written before this file */
+  --bg:var(--ink-0);--panel:var(--ink-1);--raised:var(--ink-3);--line:var(--rule);--muted:var(--text-3);--gold:var(--bone);--mint:var(--ok);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{background:var(--ink-0)}
+body{margin:0;font:400 var(--t-md)/1.6 var(--font);color:var(--text);background:var(--ink-0);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{text-wrap:balance;line-height:1.25}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit}
+kbd{font:600 11px/1 var(--plate);letter-spacing:.04em;color:inherit;opacity:.75;border:1px solid currentColor;border-radius:var(--r1);padding:3px 5px}
+.num{font-family:var(--plate);font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--bone);outline-offset:3px;border-radius:var(--r1)}
+::selection{background:var(--bone);color:var(--on-bone)}
+*{scrollbar-width:thin;scrollbar-color:var(--ink-4) transparent}
+
+/* ---- buttons: quiet by default, one bone button per view */
+button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:9px 14px;border:1px solid transparent;border-radius:var(--r1);background:var(--veil);color:var(--text);font-size:var(--t-sm);font-weight:500;line-height:1.4;transition:background-color var(--fast),color var(--fast),border-color var(--fast),opacity var(--fast),transform var(--fast)}
+button:hover:not(:disabled){background-color:var(--veil-2);color:var(--bone)}
+button:active:not(:disabled){transform:translateY(1px)}
+button:disabled{cursor:default;opacity:.38}
+.primary,.solid{background:var(--bone);color:var(--on-bone);font-weight:650}
+.primary:hover:not(:disabled),.solid:hover:not(:disabled){background-color:#fff;color:#000}
+.ghost{background:transparent;color:var(--text-2)}
+.line{background:transparent;border-color:var(--rule-2)}
+.icon-button{padding:0;width:40px;height:40px;flex:none;background:transparent;color:var(--text-2)}
+
+/* The launch button is an armour plate: bone, cut corners, red bar left, blue bar right. */
+.go{position:relative;min-height:64px;padding:0 44px;border:0;border-radius:0;background:var(--bone);color:var(--on-bone);font-size:21px;font-weight:700;letter-spacing:.06em;clip-path:polygon(var(--cut) 0,calc(100% - var(--cut)) 0,100% var(--cut),100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,var(--cut) 100%,0 calc(100% - var(--cut)),0 var(--cut))}
+.go::before,.go::after{content:'';position:absolute;top:24%;bottom:24%;width:5px;border-radius:1px;background:var(--red);transition:top var(--mid) var(--ease),bottom var(--mid) var(--ease)}
+.go::before{left:14px}.go::after{right:14px;background:var(--blue)}
+.go:hover:not(:disabled){background-color:#fff;color:#000}
+.go:hover:not(:disabled)::before,.go:hover:not(:disabled)::after,.go:focus-visible::before,.go:focus-visible::after{top:14%;bottom:14%}
+.go:disabled{opacity:1;background:var(--ink-4);color:var(--text-3)}
+.go:disabled::before,.go:disabled::after{background:var(--text-3);opacity:.4}
+.go:focus-visible{outline:0;box-shadow:inset 0 0 0 3px var(--ink-0),inset 0 0 0 5px var(--bone)}
+.go kbd{font-size:12px;opacity:.55}
+
+/* ---- the light bars: grow from the middle when lit */
+.bars{--bar-l:var(--red);--bar-r:var(--blue);background-image:linear-gradient(var(--bar-l),var(--bar-l)),linear-gradient(var(--bar-r),var(--bar-r));background-repeat:no-repeat;background-position:left center,right center;background-size:3px 0,3px 0;transition:background-size var(--mid) var(--ease),color var(--fast),background-color var(--fast)}
+.bars:where(:hover:not(:disabled)){background-size:3px 24%,3px 24%}
+.bars.on,.bars.active,.bars[aria-pressed=true],.bars[aria-selected=true],.bars[aria-current=page],.bars[aria-expanded=true]{background-size:3px 58%,3px 58%;color:var(--bone)}
+.bars.red,.red>.bars{--bar-r:var(--red)}.bars.blue,.blue>.bars{--bar-l:var(--blue)}
+
+/* ---- fields */
+input,select,textarea{min-width:0;color:var(--text);background:var(--ink-2);border:1px solid var(--rule);border-radius:var(--r1);transition:border-color var(--fast),background-color var(--fast)}
+input:hover:not(:disabled),select:hover:not(:disabled),textarea:hover:not(:disabled){border-color:var(--rule-2)}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:0;border-color:var(--bone);background:var(--ink-3)}
+input::placeholder,textarea::placeholder{color:var(--text-3)}
+select{cursor:pointer;appearance:none;padding-right:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='m1 1 4 4 4-4' fill='none' stroke='%23b4b5b9' stroke-width='1.6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center}
+select:disabled,input:disabled{opacity:.5;cursor:default}
+option,optgroup{background:var(--ink-2);color:var(--text)}
+input[type=checkbox],input[type=radio]{accent-color:var(--bone)}
+input[type=range]{appearance:none;height:20px;padding:0;border:0;background:transparent;cursor:pointer;--fill:var(--bone)}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:0;background:var(--rule-2)}
+input[type=range]::-moz-range-track{height:3px;background:var(--rule-2)}
+input[type=range]::-moz-range-progress{height:3px;background:var(--fill)}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:8px;height:18px;margin-top:-7.5px;border:0;border-radius:1px;background:var(--fill)}
+input[type=range]::-moz-range-thumb{width:8px;height:18px;border:0;border-radius:1px;background:var(--fill)}
+input[type=range]:focus-visible{outline:2px solid var(--bone);outline-offset:4px}
+input[type=range]:disabled{cursor:default}
+.field{display:grid;gap:6px;font-size:var(--t-xs);color:var(--text-2)}
+.field>input,.field>select{width:100%;height:42px;padding:0 12px;font-size:var(--t-md)}
+.field>select{padding-right:32px}
+
+/* ---- segmented choice */
+.seg{display:inline-flex;gap:0;background:var(--veil)}
+.seg>button{padding:9px 18px;background-color:transparent;border:0;color:var(--text-2)}
+.seg>button.active,.seg>button[aria-pressed=true],.seg>button[aria-selected=true]{color:var(--bone);background-color:var(--veil-2)}
+
+.text-red{color:var(--red-2)}.text-blue{color:var(--blue-2)}
+/* Kept for screen readers and headings the layout already explains. */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+/* ---- pages: one column, one heading, actions on the right */
+.page{flex:1;width:100%;max-width:1360px;margin:0 auto;padding:36px var(--s7) 72px;animation:page-in var(--slow) var(--ease) both}
+@keyframes page-in{from{opacity:0;translate:0 12px}}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--s5);margin-bottom:var(--s6)}
+.page-head h1{font-size:var(--t-3xl);font-weight:600;line-height:1.2;color:var(--bone)}
+.page-head p{margin-top:10px;max-width:44em;font-size:var(--t-md);color:var(--text-2);text-wrap:pretty}
+.page-actions{display:flex;align-items:center;gap:var(--s2);flex:none}
+.page-actions button,.page-actions select{min-height:44px;padding:0 18px;font-size:var(--t-md)}
+.page-actions select{padding-right:36px}
+
+/* ---- tabs: a row of words; the open one lights its bars */
+.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin:0 0 var(--s5) -14px}
+.tabs>button{flex:none;height:44px;padding:0 20px;font-size:var(--t-lg);font-weight:500;color:var(--text-2);background-color:transparent;white-space:nowrap}
+.tabs>button:hover:not(:disabled){background-color:transparent;color:var(--bone)}
+.tabs>button.active,.tabs>button[aria-selected=true],.tabs>button[aria-pressed=true]{color:var(--bone);font-weight:600}
+.tabs>button b{font:600 14px/1 var(--plate);color:var(--text-3)}
+
+/* ---- surfaces: a step of ink, never an outline */
+.slab{background:var(--ink-1);padding:var(--s5)}
+.slab>h2,.slab>header h2{font-size:var(--t-xl);font-weight:600;color:var(--bone)}
+.rows>*+*{border-top:1px solid var(--rule)}
+
+/* ---- dialogs. `.modal` is the backdrop, `.sheet` the surface; a native <dialog> takes `.sheet` itself. */
+.modal{position:fixed;inset:0;z-index:1100;display:grid;place-items:center;padding:20px;background:rgba(4,5,6,.76);backdrop-filter:blur(10px);animation:fade-in var(--mid) both}
+dialog::backdrop{background:rgba(4,5,6,.76);backdrop-filter:blur(10px)}
+.sheet{display:flex;flex-direction:column;width:min(680px,100%);max-height:calc(100dvh - 40px);padding:0;border:0;color:var(--text);background:var(--ink-1);box-shadow:var(--shadow);overflow:hidden;animation:sheet-in var(--mid) var(--ease) both}
+dialog.sheet{margin:auto;width:min(680px,calc(100vw - 40px))}
+dialog.sheet:not([open]){display:none}
+.sheet-head{flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s4);padding:26px 20px 18px 30px}
+.sheet-head h2{font-size:26px;font-weight:600;color:var(--bone)}
+.sheet-head p{margin-top:6px;font-size:var(--t-md);color:var(--text-2)}
+.sheet-head .icon-button{margin-top:-4px}
+.sheet-body{flex:1;min-height:0;overflow:auto;padding:4px 30px 26px}
+.sheet-foot{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:16px 30px 24px}
+.sheet-foot>:first-child:not(button){margin-right:auto;font-size:var(--t-sm);color:var(--text-2)}
+.sheet-foot button{min-height:48px;padding:0 24px;font-size:var(--t-md)}
+.danger{background:var(--red);color:#1b0402;font-weight:650}.danger:hover:not(:disabled){background-color:var(--red-2);color:#1b0402}
+@keyframes fade-in{from{opacity:0}}
+@keyframes sheet-in{from{opacity:0;translate:0 18px}}
+
+/* ---- tables and small marks */
+.table{width:100%;border-collapse:collapse;text-align:left;font-size:var(--t-md)}
+.table th{padding:0 16px 12px;font-size:var(--t-sm);font-weight:400;color:var(--text-3);white-space:nowrap}
+.table td{padding:16px;border-top:1px solid var(--rule);vertical-align:middle}
+.table tbody tr{transition:background-color var(--fast)}
+.table tbody tr:hover{background:var(--ink-1)}
+.table small{display:block;margin-top:2px;font-size:var(--t-xs);color:var(--text-3)}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;font-size:var(--t-xs);line-height:1.5;color:var(--text-2);background:var(--veil);white-space:nowrap}
+.tag.ok{color:var(--ok)}.tag.warn{color:var(--warn)}.tag.bad{color:var(--bad)}
+.meter{display:block;height:3px;background:linear-gradient(var(--c,var(--bone)),var(--c,var(--bone))) left/calc(var(--v,0)*100%) 100% no-repeat,var(--rule)}
+.note{padding:12px 16px;font-size:var(--t-sm);line-height:1.7;color:var(--text-2);background:linear-gradient(var(--c,var(--text-3)),var(--c,var(--text-3))) left/3px 100% no-repeat,var(--veil)}
+.note.warn{--c:var(--warn)}.note.bad{--c:var(--red);color:var(--red-2)}.note.ok{--c:var(--ok)}
+.empty{display:grid;justify-items:center;gap:16px;padding:88px 20px;text-align:center;color:var(--text-2)}
+.empty svg{color:var(--text-3)}
+
+@media(max-width:980px){.page{padding:24px 20px 56px}.page-head{flex-wrap:wrap;margin-bottom:var(--s5)}.page-head h1{font-size:30px}}
+@media(max-width:680px){
+  .modal{padding:0;place-items:end stretch}
+  .sheet{width:100%;max-height:94dvh}dialog.sheet{width:100vw;max-width:100vw;margin:auto 0 0}
+  .sheet-head{padding:20px 12px 14px 20px}.sheet-head h2{font-size:22px}.sheet-body{padding:4px 20px 20px}
+  .sheet-foot{padding:14px 20px 20px;flex-wrap:wrap}.sheet-foot button{flex:1}
+}
+@media(hover:none){.go kbd{display:none}}

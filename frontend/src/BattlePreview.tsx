@@ -1,5 +1,5 @@
 import {useMemo, useState, type CSSProperties, type ReactNode} from 'react';
-import {Activity, Check, X} from 'lucide-react';
+import {Check, X} from 'lucide-react';
 import {assemblyCheck, dockCheck, droneCheck, settleSeconds, type Field, type Topic, type Values} from './battleTuning';
 import {FiringRange} from './FiringRange';
 import {MAX_DISTANCE, gunOf, station, type Caliber, type RangeChoice, type RangeModel} from './ballistics';
@@ -14,8 +14,8 @@ type PreviewProps = {
 };
 const format = (n: number) => Number(n.toFixed(3));
 
-function Heading({children, action}: {children:ReactNode; action?:ReactNode}) {
-  return <div className="bt-heading"><h2><Activity size={17}/>{children}</h2>{action}</div>;
+function Heading({children}: {children:ReactNode}) {
+  return <h2 className="bt-heading">{children}</h2>;
 }
 
 type RangeProps = {
@@ -30,7 +30,7 @@ export function Range({label, value, onChange, unit, max, min=0, step=1, disable
 
 function Trial(props: RangeProps) {
   return <label className="bt-trial">
-    {props.label}<Range {...props}/><b>{props.value} {props.unit}</b>
+    <span>{props.label}</span><Range {...props}/><b>{props.value}<small>{props.unit}</small></b>
   </label>;
 }
 
@@ -77,20 +77,22 @@ function Spread({season, values, defaults, models, range, onRange}: PreviewProps
   const path = `projectile_spread_half_angle_deg.${caliber}mm`;
   const short = end && end.station.distance < range.distance;
   return <>
-    <Heading action={<>
-      <div className="bt-toggle" role="group" aria-label="弹丸口径">
-        {([17,42] as const).map(n => <button key={n} aria-pressed={caliber === n} onClick={() => onRange({...range, caliber:n})}>{n} mm</button>)}
-      </div>
-      <div className="bt-toggle" role="group" aria-label="射击目标">
-        <button aria-pressed={!wide} onClick={() => onRange({...range, wide:false})}>步兵 135 mm</button>
-        <button aria-pressed={wide} onClick={() => onRange({...range, wide:true})}>基地 230 mm</button>
-      </div>
-    </>}>实弹靶场</Heading>
+    <h2 className="sr">实弹靶场</h2>
     {end ? <FiringRange {...end} season={season} spread={values[path]} baseline={defaults[path]}/>
-      : <div className="fr-stage fr-waiting">载入机器人…</div>}
-    <Trial label="靶距" value={end?.station.distance ?? range.distance} onChange={n => onRange({...range, distance:n})} min={1} max={MAX_DISTANCE} unit="m"/>
-    <p>{short && <strong>{end.shooter.name} 的 {caliber} mm 弹丸最远打到 {end.station.distance} m。</strong>}
-      绿点上靶，红点脱靶。金圈为当前散布边界{values[path] !== defaults[path] && '，虚线为默认值'}。弹道与比赛一致，计入重力和空气阻力；机器人静止，不计热量和弹量。</p>
+      : <div className="fr-stage fr-waiting">正在载入机器人…</div>}
+    <div className="fr-setup">
+      <div className="seg" role="group" aria-label="弹丸口径">
+        {([17,42] as const).map(n => <button key={n} className="bars" aria-pressed={caliber === n} onClick={() => onRange({...range, caliber:n})}>{n} mm</button>)}
+      </div>
+      <div className="seg" role="group" aria-label="射击目标">
+        <button className="bars" aria-pressed={!wide} onClick={() => onRange({...range, wide:false})}>步兵 135 mm</button>
+        <button className="bars" aria-pressed={wide} onClick={() => onRange({...range, wide:true})}>基地 230 mm</button>
+      </div>
+      <Trial label="靶距" value={end?.station.distance ?? range.distance} onChange={n => onRange({...range, distance:n})} min={1} max={MAX_DISTANCE} unit="m"/>
+    </div>
+    <p className="fr-legend"><i className="hit"/>上靶 <i className="miss"/>脱靶 <i className="ring"/>当前散布边界{values[path] !== defaults[path] && <> <i className="ring usual"/>默认边界</>}
+      {short ? <strong>{end.shooter.name}的 {caliber} mm 弹丸最远打到 {end.station.distance} m。</strong>
+        : <span>弹道与比赛一致，计入重力和空气阻力。机器人静止，不计热量和弹量。</span>}</p>
   </>;
 }
 
@@ -102,7 +104,7 @@ function sector(angle: number, radius: number) {
 
 function Gauge({value, reference, max, pass}: {value:number; reference:number; max:number; pass?:boolean}) {
   return <div className="bt-gauge" aria-hidden="true">
-    <i style={{width:value/max*100+'%', background:pass == null ? 'var(--gold)' : pass ? 'var(--mint)' : 'var(--red)'}}/>
+    <i style={{width:value/max*100+'%', background:pass == null ? 'var(--bone)' : pass ? 'var(--ok)' : 'var(--red)'}}/>
     <em style={{left:reference/max*100+'%'}}/>
   </div>;
 }
@@ -118,17 +120,17 @@ function Vision({values, defaults}: PreviewProps) {
         return <div key={axis}>
           <strong>{horizontal ? '水平' : '垂直'} {angle}°</strong>
           <svg viewBox="-126 -124 252 144" aria-hidden="true">
-            {[30,60,90,116].map(r => <path key={r} d={sector(180, r)} fill="none" stroke="#2b4354"/>)}
-            <path d={sector(angle,116)} fill="#61c5ef33" stroke="#77bce2"/>
-            {horizontal && <path d={sector(angle,116*ratio)} fill="#ecb66566" stroke="var(--gold)"/>}
-            <path d={sector(defaults[path],116)} fill="none" stroke="#c3d5df" strokeDasharray="4 4"/>
-            <circle r="4" fill="#e4ebef"/>
+            {[30,60,90,116].map(r => <path key={r} d={sector(180, r)} fill="none" stroke="var(--rule)"/>)}
+            <path d={sector(angle,116)} fill="rgba(244,242,237,.13)" stroke="var(--text-2)"/>
+            {horizontal && <path d={sector(angle,116*ratio)} fill="rgba(246,161,60,.42)" stroke="var(--warn)"/>}
+            {defaults[path] !== values[path] && <path d={sector(defaults[path],116)} fill="none" stroke="var(--bone)" strokeDasharray="4 4"/>}
+            <circle r="4" fill="var(--bone)"/>
           </svg>
         </div>;
       })}
     </div>
-    <div className="bt-stats"><span>正常视距 <b>18 m</b></span><span>过热视距 <b>{format(18*ratio)} m</b></span></div>
-    <p>虚线为默认视场，金色区域为过热时的水平视野。实际视野还受遮挡影响，水平视场上限为 179°。</p>
+    <div className="bt-stats"><span>正常视距 <b>18<small>m</small></b></span><span>过热视距 <b>{format(18*ratio)}<small>m</small></b></span></div>
+    <p>虚线为默认视场，橙色区域为过热时的水平视野。实际视野还受遮挡影响，水平视场上限为 179°。</p>
   </>;
 }
 
@@ -147,7 +149,7 @@ function Arm({season, values, defaults}: PreviewProps) {
     <div className="bt-bars">
       {current.map(({name,time}, i) => <div key={i}><span>{name}</span>
         <Gauge value={time} reference={base[i].time} max={max}/>
-        <b>{time} s</b>
+        <b>{time}<small>s</small></b>
       </div>)}
     </div>
     <Trial label="测试转角" value={angle} onChange={setAngle} unit="°" max={90}/>
@@ -164,7 +166,7 @@ function Assembly({values, level, season}: PreviewProps) {
   const [offset, setOffset] = useState(10);
   return <>
     <Heading>末端对位测试</Heading>
-    <table className="bt-levels">
+    <table className="table bt-levels">
       <thead><tr><th>等级</th><th>末端容差</th><th>确认保持</th><th>对位结果</th></tr></thead>
       <tbody>{[0,1,2,3].map(i => {
         const {tolerance, hold, aligned} = assemblyCheck(values, season, i, offset);
@@ -190,7 +192,7 @@ function Launcher({values}: PreviewProps) {
         <Gauge value={offset} reference={radius} max={1.2} pass={inRange}/></div>
       <div>底盘速度 ≤ {speedLimit} m/s <Verdict pass={slowEnough} yes="速度合格" no="底盘超速"/>
         <Gauge value={speed} reference={speedLimit} max={0.6} pass={slowEnough}/></div>
-      <div>安装静止时间 <b>机型指定 6 s · 缺省 {values['launcher_install.stationary_s']} s</b></div>
+      <div>安装静止时间 <b>机型指定 6 s，缺省 {values['launcher_install.stationary_s']} s</b></div>
     </div>
     <Trial label="距中心" value={offset} onChange={setOffset} unit="m" max={1.2} step={0.01}/>
     <Trial label="底盘速度" value={speed} onChange={setSpeed} unit="m/s" max={0.6} step={0.01}/>
@@ -204,16 +206,16 @@ function Drone({values}: PreviewProps) {
   return <>
     <Heading>2761 型无人机撞击测试</Heading>
     <div className="bt-tests">
-      <div>法向速度 {speed} m/s · 最低 {minSpeed} m/s <Verdict pass={enoughSpeed} yes="达标" no="速度不足"/>
+      <div>法向速度 {speed} m/s，最低 {minSpeed} m/s <Verdict pass={enoughSpeed} yes="达标" no="速度不足"/>
         <Gauge value={speed} reference={minSpeed} max={Math.max(minSpeed*2,speed)} pass={enoughSpeed}/></div>
-      <div>冲量 {format(impulse)} N·s · 最低 {minImpulse} N·s <Verdict pass={enoughImpulse} yes="达标" no="冲量不足"/>
+      <div>冲量 {format(impulse)} N·s，最低 {minImpulse} N·s <Verdict pass={enoughImpulse} yes="达标" no="冲量不足"/>
         <Gauge value={impulse} reference={minImpulse} max={Math.max(minImpulse*2,impulse)} pass={enoughImpulse}/></div>
     </div>
     <Trial label="相对法向速度" value={speed} onChange={setSpeed} unit="m/s" max={30} step={0.1}/>
     <div className="bt-stats">
-      <span>撞击间隔 <b>{values['drone_impact.plate_interval_s']} s</b></span>
-      <span>恢复时间 <b>{values['drone_impact.recovery_s']} s</b></span>
-      <span>17 mm 击毁护圈 <b>{shots === null ? '无损耗' : shots + ' 发'}</b></span>
+      <span>撞击间隔 <b>{values['drone_impact.plate_interval_s']}<small>s</small></b></span>
+      <span>恢复时间 <b>{values['drone_impact.recovery_s']}<small>s</small></b></span>
+      <span>17 mm 击毁护圈 <b>{shots === null ? '无损耗' : <>{shots}<small>发</small></>}</b></span>
     </div>
     <p>按 145 g 机体估算，速度和冲量须同时达到白线。同一护甲和该无人机均需满足撞击间隔。护圈按满耐久 3 点且仅受 17 mm 命中计算。</p>
   </>;
@@ -227,6 +229,6 @@ export function BattlePreview(props: PreviewProps) {
   for (const field of props.invalid) values[field.path] = props.defaults[field.path];
   return <section className="bt-preview" aria-label="实时预览">
     <Preview {...props} values={values}/>
-    {!!props.invalid.length && <p>本组有无效数值，对应参数暂按默认值预览。</p>}
+    {!!props.invalid.length && <p className="note warn">本组有无效数值，对应参数暂按默认值预览。</p>}
   </section>;
 }

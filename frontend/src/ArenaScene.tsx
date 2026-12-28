@@ -1,8 +1,9 @@
 import {FortressWarning} from './FortressWarning';
 import {Component,Suspense,memo,useCallback,useEffect,useLayoutEffect,useMemo,useRef,type MutableRefObject,type ReactNode} from 'react';
 import {Canvas,useFrame,useThree,type ThreeEvent} from '@react-three/fiber';
-import {OrbitControls,useGLTF,Html} from '@react-three/drei';
-import {CanvasLoading} from './CanvasLoading';
+import {OrbitControls,useGLTF} from '@react-three/drei';
+
+import {CanvasHtml,CanvasLoading} from './CanvasLoading';
 import * as THREE from 'three';
 import type {CameraMode,Drone,Frame,RenderFeed,Robot,TeamId} from './types';
 import {frameSeason,is42} from './types';
@@ -388,7 +389,7 @@ function RobotModel({id,role,team,url,feed,selected,onSelect,hidden,hover,pick,o
     {(role==='engineer'||role==='heavy')&&<><group ref={heldUnit} visible={false}>
       <primitive object={unitAsset} rotation={[0,0,-Math.PI/2]}/>
     </group><PickupHud id={id} feed={feed}/></>}
-    <mesh ref={ring} rotation={[-Math.PI/2,0,0]} position={[0,.024,0]} visible={selected===id}><ringGeometry args={[.75,.79,48]}/><meshBasicMaterial color="#edc27a" transparent opacity={.9} side={THREE.DoubleSide}/></mesh>
+    <mesh ref={ring} rotation={[-Math.PI/2,0,0]} position={[0,.024,0]} visible={selected===id}><ringGeometry args={[.75,.79,48]}/><meshBasicMaterial color="#f4f2ed" transparent opacity={.9} side={THREE.DoubleSide}/></mesh>
     <mesh ref={pickRing} rotation={[-Math.PI/2,0,0]} position={[0,.03,0]} visible={false}><ringGeometry args={[.52,.62,48]}/><meshBasicMaterial color={TEAM_COLORS[team]} transparent opacity={.85} side={THREE.DoubleSide} depthWrite={false}/></mesh>
     <mesh ref={shield} position={[0,.47,0]} visible={false}><sphereGeometry args={[.82,20,12]}/><meshBasicMaterial color={TEAM_COLORS[team]} transparent opacity={.1} depthWrite={false}/></mesh>
   </group>;
@@ -1443,8 +1444,8 @@ function HalfPicker({feed,onPick,onHover,briefs}:{feed:MutableRefObject<RenderFe
       <meshBasicMaterial ref={cursorMat} color="#ffffff" transparent opacity={.75} side={THREE.DoubleSide} depthWrite={false} depthTest={false} blending={THREE.AdditiveBlending}/>
     </mesh>
     {briefs&&<>
-      <Html center position={[midX.red,2.8,0]} zIndexRange={[13,11]} style={{pointerEvents:'none'}}><HalfBrief side="red" robots={robotsFor('red')} {...briefs.red}/></Html>
-      <Html center position={[midX.blue,2.8,0]} zIndexRange={[13,11]} style={{pointerEvents:'none'}}><HalfBrief side="blue" robots={robotsFor('blue')} {...briefs.blue}/></Html>
+      <CanvasHtml center position={[midX.red,2.8,0]} zIndexRange={[13,11]} style={{pointerEvents:'none'}}><HalfBrief side="red" robots={robotsFor('red')} {...briefs.red}/></CanvasHtml>
+      <CanvasHtml center position={[midX.blue,2.8,0]} zIndexRange={[13,11]} style={{pointerEvents:'none'}}><HalfBrief side="blue" robots={robotsFor('blue')} {...briefs.blue}/></CanvasHtml>
     </>}
   </group>;
 }
@@ -1553,9 +1554,10 @@ function Prewarm({signature}:{signature:string}){
   return null;
 }
 
-function ArenaSceneView({frame,feed,mode,selected,homeRevision=0,onOrbitStart,lockFpv=false,audio,onSelect,onCanvas,onRender,shot,pilot,pick,onPick,onPickHalf,onPickHalfHover,onPickHover,pickView,linkPick,onLinkPick,onLinkHover,briefs}:{homeRevision?:number;onOrbitStart?:()=>void;frame:Frame;lockFpv?:boolean;feed:MutableRefObject<RenderFeed>;mode:CameraMode;selected:string;audio?:ArenaAudio;onSelect:(id:string)=>void;onCanvas:(canvas:HTMLCanvasElement)=>void;onRender:()=>void;shot?:IntroShot|null;pilot?:string|null;pick?:boolean;onPick?:(id:string)=>void;onPickHalf?:(team:TeamId)=>void;onPickHalfHover?:(zone:TeamId|null)=>void;onPickHover?:(id:string|null)=>void;pickView?:PickView|null;linkPick?:boolean;onLinkPick?:(id:string)=>void;onLinkHover?:(id:string|null)=>void;briefs?:HalfBriefs|null}){
+function ArenaSceneView({frame,feed,mode,selected,homeRevision=0,onOrbitStart,lockFpv=false,audio,onSelect,onCanvas,onRender,shot,pilot,pick,onPick,onPickHalf,onPickHalfHover,onPickHover,pickView,linkPick,onLinkPick,onLinkHover,briefs,quiet=false}:{quiet?:boolean;homeRevision?:number;onOrbitStart?:()=>void;frame:Frame;lockFpv?:boolean;feed:MutableRefObject<RenderFeed>;mode:CameraMode;selected:string;audio?:ArenaAudio;onSelect:(id:string)=>void;onCanvas:(canvas:HTMLCanvasElement)=>void;onRender:()=>void;shot?:IntroShot|null;pilot?:string|null;pick?:boolean;onPick?:(id:string)=>void;onPickHalf?:(team:TeamId)=>void;onPickHalfHover?:(zone:TeamId|null)=>void;onPickHover?:(id:string|null)=>void;pickView?:PickView|null;linkPick?:boolean;onLinkPick?:(id:string)=>void;onLinkHover?:(id:string|null)=>void;briefs?:HalfBriefs|null}){
   // A pilot sees the field through a first-person HUD, so the broadcast plates — enemy health bars,
-  // structure bars, mechanism prompts — are switched off with the same flag.
+  // structure bars, mechanism prompts — are switched off with the same flag. `quiet` does it for the
+  // empty field before a match, where every plate would read full or zero.
   if(lockFpv){
     mode='fpv';
     if(pilot)selected=pilot;
@@ -1563,7 +1565,7 @@ function ArenaSceneView({frame,feed,mode,selected,homeRevision=0,onOrbitStart,lo
     pickView=null;
     pick=linkPick=false;
   }
-  const hud=!pilot&&!lockFpv;
+  const hud=!pilot&&!lockFpv&&!quiet;
   function retry(){for(const url of new Set([frame.arena.asset,outpostAsset(frame),runeAsset(frame)??'/assets/rune-ch4v2.glb',...Object.values(frame.arena.structure_assets||{}),...frame.robots.map(r=>r.model_asset||`/assets/robot-${r.role}.glb`),...frame.robots.filter(r=>r.drones?.length&&r.model_asset).map(r=>r.model_asset!.replace('/robot-','/drone-'))]))useGLTF.clear(url);}
   // Hover state lives in a ref: the picker must not re-render the whole scene tree as the pointer
   // travels from chassis to chassis. Link Start keeps its own ref so the two probes never share one.
@@ -1600,7 +1602,7 @@ function ArenaSceneView({frame,feed,mode,selected,homeRevision=0,onOrbitStart,lo
     {pickView?.stage==='side'&&onPickHalf&&<HalfPicker feed={feed} onPick={onPickHalf} onHover={onPickHalfHover} briefs={briefs}/>}
     {frameSeason(frame)==='2027'?<FieldLights2027/>:<><hemisphereLight args={['#e4eefb','#1c2128',1.9]}/><ambientLight intensity={.22}/><Sun/></>}<directionalLight position={[-18,12,-14]} color="#9fb9ff" intensity={1.1}/><directionalLight position={[18,9,14]} color="#c9b8ff" intensity={.45}/>
     <Venue season={frameSeason(frame)}/>
-    <Suspense fallback={<CanvasLoading><div className="scene-loading">加载 Blender / glTF 资产…</div></CanvasLoading>}><Prewarm signature={sceneSignature(frame)}/><ArenaMap frame={frame} feed={feed}/><BaseModel team="red" feed={feed} url={frame.arena.structure_assets?.base||'/assets/base.glb'}/><BaseModel team="blue" feed={feed} url={frame.arena.structure_assets?.base||'/assets/base.glb'}/>{frame.outposts&&<><OutpostModel team="red" feed={feed} url={outpostAsset(frame)}/><OutpostModel team="blue" feed={feed} url={outpostAsset(frame)}/></>}{frame.runes&&<><RuneModel team="red" feed={feed} url={runeAsset(frame)}/><RuneModel team="blue" feed={feed} url={runeAsset(frame)}/></>}{frame.arena.structure_assets?.core&&frame.arena.assembly_frames&&<><TechCore team="red" feed={feed} url={frame.arena.structure_assets.core}/><TechCore team="blue" feed={feed} url={frame.arena.structure_assets.core}/></>}{frame.robots.map(r=><RobotModel key={r.id} id={r.id} role={r.role} team={r.team} shot={shot} url={r.model_asset||`/assets/robot-${r.role}.glb`} feed={feed} selected={selected} onSelect={onSelect} hidden={mode==='fpv'&&r.id===selected} hover={hoverPick} pick={pick} onPick={onPick}/>)}{frame.robots.filter(r=>r.drones?.length&&r.model_asset).flatMap(r=>r.drones!.map(d=><DroneModel key={d.id} shot={shot?.segment.kind==='robot'&&shot.segment.id===r.id?shot:null} robot={r.id} droneId={d.id} team={r.team} url={r.model_asset!.replace('/robot-','/drone-')} feed={feed} selected={selected} onSelect={onSelect}/>))}</Suspense>
+    <Suspense fallback={<CanvasLoading><div className="scene-loading">载入战场…</div></CanvasLoading>}><Prewarm signature={sceneSignature(frame)}/><ArenaMap frame={frame} feed={feed}/><BaseModel team="red" feed={feed} url={frame.arena.structure_assets?.base||'/assets/base.glb'}/><BaseModel team="blue" feed={feed} url={frame.arena.structure_assets?.base||'/assets/base.glb'}/>{frame.outposts&&<><OutpostModel team="red" feed={feed} url={outpostAsset(frame)}/><OutpostModel team="blue" feed={feed} url={outpostAsset(frame)}/></>}{frame.runes&&<><RuneModel team="red" feed={feed} url={runeAsset(frame)}/><RuneModel team="blue" feed={feed} url={runeAsset(frame)}/></>}{frame.arena.structure_assets?.core&&frame.arena.assembly_frames&&<><TechCore team="red" feed={feed} url={frame.arena.structure_assets.core}/><TechCore team="blue" feed={feed} url={frame.arena.structure_assets.core}/></>}{frame.robots.map(r=><RobotModel key={r.id} id={r.id} role={r.role} team={r.team} shot={shot} url={r.model_asset||`/assets/robot-${r.role}.glb`} feed={feed} selected={selected} onSelect={onSelect} hidden={mode==='fpv'&&r.id===selected} hover={hoverPick} pick={pick} onPick={onPick}/>)}{frame.robots.filter(r=>r.drones?.length&&r.model_asset).flatMap(r=>r.drones!.map(d=><DroneModel key={d.id} shot={shot?.segment.kind==='robot'&&shot.segment.id===r.id?shot:null} robot={r.id} droneId={d.id} team={r.team} url={r.model_asset!.replace('/robot-','/drone-')} feed={feed} selected={selected} onSelect={onSelect}/>))}</Suspense>
     {/* The world-space plates are DOM overlays (drei `Html`): a pilot has none of them, so they
         are unmounted rather than hidden, which saves both the per-frame DOM updates and the
         broadcast readouts a pilot must not see. */}
@@ -1619,7 +1621,7 @@ function ArenaSceneView({frame,feed,mode,selected,homeRevision=0,onOrbitStart,lo
 // The scene only needs a new React pass when its structure changes (match, lineup, camera mode);
 // per-tick robot motion is read from `feed` inside the render loop.
 export const ArenaScene=memo(ArenaSceneView,(a,b)=>
-  a.homeRevision===b.homeRevision&&a.onOrbitStart===b.onOrbitStart
+  a.homeRevision===b.homeRevision&&a.onOrbitStart===b.onOrbitStart&&a.quiet===b.quiet
   &&a.feed===b.feed&&a.lockFpv===b.lockFpv&&a.mode===b.mode&&a.selected===b.selected&&a.pilot===b.pilot&&a.shot===b.shot
   &&a.pick===b.pick&&a.onPick===b.onPick&&a.onPickHalf===b.onPickHalf&&a.onPickHalfHover===b.onPickHalfHover&&a.onPickHover===b.onPickHover&&a.pickView===b.pickView&&a.briefs===b.briefs
   &&a.linkPick===b.linkPick&&a.onLinkPick===b.onLinkPick&&a.onLinkHover===b.onLinkHover

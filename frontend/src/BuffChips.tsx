@@ -1,5 +1,6 @@
 import {Activity,BatteryCharging,Flame,Lock,Shield,ShieldOff,Sparkles,Swords,Thermometer} from 'lucide-react';
 import type {BuffChip,BuffKind} from './buffs';
+import './marks.css';
 
 // The glyph each buff kind draws. Defence is a shield, vulnerability its broken twin, cooling a
 // thermometer; the rest name themselves.
@@ -7,7 +8,7 @@ const ICONS:Record<BuffKind,typeof Shield>={attack:Swords,defense:Shield,vulnera
   power:BatteryCharging,invulnerable:Sparkles,weak:Activity,heat:Flame,lock:Lock};
 
 /**
- * A robot's buffs and debuffs as small circles with the final figure in them. `size` is the glyph,
+ * A robot's buffs and debuffs as small ink chips with the final figure in them. `size` is the glyph,
  * the number rides beside it so it stays legible at broadcast scale.
  */
 export function BuffChips({chips,size=11,className=''}:{chips:BuffChip[];size?:number;className?:string}){

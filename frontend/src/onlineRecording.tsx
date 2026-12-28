@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useRef,useState,type MutableRefObject} from 'react';
-import {Download, Video, X} from 'lucide-react';
+import {Download,X} from 'lucide-react';
 import {BroadcastRecorder,download,type ArenaAudio} from './media';
 import {RecordingChoice} from './RecordingChoice';
 import type {OnlineRoom,RoomCommand} from './onlineTypes';
@@ -109,16 +109,16 @@ export function useOnlineRecording({room,me,connected,audio,sound,feed,inGame,fi
   },[finished,round]);
 
   const status=<>
-    {recording&&<span className="oa-recording" role="status"><Video size={15}/>录像中</span>}
+    {recording&&<span className="oa-recording" role="status"><i/>录像中</span>}
     {files.length>0&&(!inGame||finished)&&<details className="oa-files">
-      <summary><Download size={15}/>本机录像 ({files.length})</summary>
+      <summary><Download size={16}/>本机录像 <b className="num">{files.length}</b></summary>
       <div>
         <p>已请求下载。若浏览器拦截了下载，请在离开页面前手动保存。</p>
         {files.map(file=><div key={file.name}>
           <button onClick={()=>download(file.blob,file.name)} title={file.name}>
-            <Download size={15}/>下载录像 · 第 {file.round} 局 · WebM · {(file.blob.size/1048576).toFixed(1)} MB
+            <Download size={16}/><span>下载录像，第 {file.round} 局<small>WebM，{(file.blob.size/1048576).toFixed(1)} MB</small></span>
           </button>
-          <button aria-label="从列表移除录像" onClick={()=>setFiles(old=>old.filter(it=>it!==file))}><X size={15}/></button>
+          <button className="icon-button" aria-label="从列表移除录像" title="从列表移除" onClick={()=>setFiles(old=>old.filter(it=>it!==file))}><X size={15}/></button>
         </div>)}
       </div>
     </details>}

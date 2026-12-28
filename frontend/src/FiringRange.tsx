@@ -3,7 +3,7 @@ import {Canvas, useFrame, useThree} from '@react-three/fiber';
 import {Line, OrbitControls} from '@react-three/drei';
 import * as THREE from 'three';
 import type {OrbitControls as Controls} from 'three-stdlib';
-import {ChevronsDown, Crosshair, Eraser, Pause, Repeat, ScanLine} from 'lucide-react';
+import {Crosshair, Eraser, Pause, Repeat, Snail} from 'lucide-react';
 import {BaseModel} from './ArenaScene';
 import {CanvasLoading} from './CanvasLoading';
 import {useRobotScene} from './customModels';
@@ -20,7 +20,7 @@ type Tally = {fired:number; landed:number; hits:number};
 type Orders = {single:number};
 const VIEWS: [View, string][] = [['shooter', '射手'], ['side', '侧面'], ['target', '靶面']];
 const NONE: Tally = {fired:0, landed:0, hits:0};
-const HIT = new THREE.Color('#7af7cf'), MISS = new THREE.Color('#ff6a4d'), FRESH = new THREE.Color('#ffffff');
+const HIT = new THREE.Color('#5cf0b0'), MISS = new THREE.Color('#ff4d40'), FRESH = new THREE.Color('#ffffff');
 const MARKS = 260, RAYS = 72, SLOW = 0.2;
 // The swept cone reads well along the lane but hides the plate up close, so only some cameras draw it.
 const CONE_LAYER = 1;
@@ -43,18 +43,18 @@ function Lane({start, wall}: {start:number; wall:number}) {
   const {lane, grid} = useMemo(() => {
     // 128 px per metre. Distances face the shooter on the lane and the side camera on its near edge.
     const lane = ruled(4096, 320, ctx => {
-      ctx.fillStyle = '#0c161d';
+      ctx.fillStyle = '#0c0d10';
       ctx.fillRect(0, 0, 4096, 320);
-      ctx.fillStyle = '#101e27';
+      ctx.fillStyle = '#17191d';
       ctx.fillRect(0, 0, 4096, 256);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       for (let metre = 0; metre < 32; metre++) {
         const major = metre % 5 === 0, x = metre * 128;
-        ctx.fillStyle = major ? '#5f8aa1' : '#223643';
+        ctx.fillStyle = major ? '#8a8d94' : '#2b2f36';
         ctx.fillRect(x - (major ? 3 : 2), 0, major ? 6 : 4, 256);
         if (!major || !metre) continue;
-        ctx.fillStyle = '#86aec3';
+        ctx.fillStyle = '#b4b5b9';
         ctx.font = '600 58px system-ui, sans-serif';
         ctx.fillText(metre + ' m', x, 293);
         ctx.save();
@@ -64,15 +64,15 @@ function Lane({start, wall}: {start:number; wall:number}) {
         ctx.fillText(metre + ' m', 0, 0);
         ctx.restore();
       }
-      ctx.fillStyle = '#3d5b6c';
+      ctx.fillStyle = '#565a63';
       ctx.fillRect(0, 0, 4096, 6);
       ctx.fillRect(0, 250, 4096, 6);
     });
     const grid = ruled(512, 512, ctx => {
-      ctx.fillStyle = '#14232d';
+      ctx.fillStyle = '#16181c';
       ctx.fillRect(0, 0, 512, 512);
       for (let i = 0; i <= 10; i++) {
-        ctx.fillStyle = i % 10 ? '#223744' : '#3f5d6e';
+        ctx.fillStyle = i % 10 ? '#24272d' : '#43474f';
         const at = i * 51.2, weight = i % 10 ? 2 : 6;
         ctx.fillRect(at - weight / 2, 0, weight, 512);
         ctx.fillRect(0, at - weight / 2, 512, weight);
@@ -85,10 +85,10 @@ function Lane({start, wall}: {start:number; wall:number}) {
   useEffect(() => () => { lane.dispose(); grid.dispose(); }, [lane, grid]);
   return <>
     <mesh rotation={[-Math.PI/2, 0, 0]} position={[wall/2, -0.012, 0]} receiveShadow>
-      <planeGeometry args={[90, 60]}/><meshStandardMaterial color="#0a1319" roughness={0.9}/>
+      <planeGeometry args={[90, 60]}/><meshStandardMaterial color="#0c0d10" roughness={0.9}/>
     </mesh>
     <mesh rotation={[-Math.PI/2, 0, 0]} position={[start + 16, -0.004, 0.25]} receiveShadow>
-      <planeGeometry args={[32, 2.5]}/><meshStandardMaterial map={lane} roughness={0.8}/>
+      <planeGeometry args={[32, 2.5]}/><meshStandardMaterial map={lane} roughness={0.9}/>
     </mesh>
     <mesh rotation={[0, -Math.PI/2, 0]} position={[wall, 4.5, 0]} receiveShadow>
       <planeGeometry args={[60, 9]}/><meshStandardMaterial map={grid} roughness={0.85}/>
@@ -153,11 +153,11 @@ function Envelope({station, spread, baseline}: {station:Station; spread:number; 
   useEffect(() => () => surface.dispose(), [surface]);
   return <>
     <mesh geometry={surface} renderOrder={3} layers={CONE_LAYER}>
-      <meshBasicMaterial color="#e7b971" transparent opacity={0.13} side={THREE.DoubleSide} depthWrite={false} blending={THREE.AdditiveBlending}/>
+      <meshBasicMaterial color="#f4f2ed" transparent opacity={0.09} side={THREE.DoubleSide} depthWrite={false} blending={THREE.AdditiveBlending}/>
     </mesh>
-    {spread > 0 && <Line points={ring} color="#ffc96b" lineWidth={2} depthTest={false} transparent renderOrder={9}/>}
+    {spread > 0 && <Line points={ring} color="#f4f2ed" lineWidth={2} depthTest={false} transparent renderOrder={9}/>}
     {baseline !== spread && baseline > 0 &&
-      <Line points={usual} color="#d5e4ec" lineWidth={1.3} dashed dashSize={0.018} gapSize={0.014} depthTest={false} transparent opacity={0.8} renderOrder={9}/>}
+      <Line points={usual} color="#b4b5b9" lineWidth={1.3} dashed dashSize={0.018} gapSize={0.014} depthTest={false} transparent opacity={0.8} renderOrder={9}/>}
   </>;
 }
 
@@ -298,11 +298,15 @@ function OpenBase({x, season}: {x:number; season:Season}) {
   return <BaseModel team="blue" feed={feed} url={BASE_ASSETS[season]}/>;
 }
 
-const insetWidth = (width: number) => Math.min(340, Math.max(132, width * 0.34));
+// The close-up of the plate is worth a third of the lane; the lane behind a close-up is only a reminder.
+const insetWidth = (width: number, view: View) => view === 'target'
+  ? Math.min(240, Math.max(112, width * 0.24)) : Math.min(340, Math.max(132, width * 0.34));
 const INSET_ASPECT = 1.35, INSET_MARGIN = 12;
+// Share of the stage height that the figures and the fire buttons cover at the bottom. A phone stacks them.
+const captionShare = (aspect: number) => aspect < 1 ? 0.29 : 0.17;
 
 // Positions the camera and returns the point it orbits.
-function place(camera: THREE.PerspectiveCamera, view: View, station: Station, extent: number, aspect: number) {
+function place(camera: THREE.PerspectiveCamera, view: View, station: Station, extent: number, aspect: number, caption = 0) {
   const centre = world(station.plate.center), look = centre.clone();
   const lens = Math.tan(LENS * Math.PI / 360);
   camera.fov = LENS;
@@ -313,7 +317,7 @@ function place(camera: THREE.PerspectiveCamera, view: View, station: Station, ex
     // Frame everything from the front wheels to the top of the arc, which is steep for 42 mm.
     const [arc] = envelope(station, 0, 1);
     const top = Math.max(...arc.map(([x, , z]) => Math.atan2(z - height, x + back))) + 0.05;
-    const bottom = -Math.atan2(height, back - 0.4) - 0.03;
+    const feet = -Math.atan2(height, back - 0.4) - 0.03, bottom = feet - (top - feet) * caption / (1 - caption);
     camera.fov = Math.max(LENS, (top - bottom) * 180 / Math.PI);
     look.y = height + (centre.x + back) * Math.tan(bottom + camera.fov * Math.PI / 360);
     look.sub(camera.position).setLength(back).add(camera.position);
@@ -341,7 +345,7 @@ function Views({view, station, extent, reset}: {view:View; station:Station; exte
   const aspect = size.width / size.height;
   const framing = view === 'target' ? extent : 0;
   useLayoutEffect(() => {
-    const look = place(camera as THREE.PerspectiveCamera, view, station, framing, aspect);
+    const look = place(camera as THREE.PerspectiveCamera, view, station, framing, aspect, captionShare(aspect));
     controls.current?.target.copy(look);
     controls.current?.update();
   }, [camera, view, station, framing, aspect, reset]);
@@ -353,7 +357,7 @@ function Views({view, station, extent, reset}: {view:View; station:Station; exte
     gl.shadowMap.needsUpdate = true;
     gl.setViewport(0, 0, size.width, size.height);
     gl.render(scene, camera);
-    const w = insetWidth(size.width), h = w / INSET_ASPECT;
+    const w = insetWidth(size.width, view), h = w / INSET_ASPECT;
     const x = size.width - w - INSET_MARGIN, y = size.height - h - INSET_MARGIN;
     gl.setViewport(x, y, w, h);
     gl.setScissor(x, y, w, h);
@@ -401,46 +405,46 @@ export function FiringRange({station, shooter, target, season, spread, baseline}
   const rate = coneCoverage(spread, station.window);
   const percent = (fraction: number) => fraction > 0 && fraction < 0.001 ? '< 0.1%' : (fraction * 100).toFixed(1) + '%';
 
-  return <>
-    <div className="fr-stage">
-      <PreviewBoundary key={attempt} onRetry={() => setAttempt(n => n + 1)}>
-        <Canvas shadows="percentage" dpr={[1, 1.5]} camera={{fov:LENS, near:0.05, far:160}} gl={{antialias:true}}>
-          <color attach="background" args={['#0b141b']}/>
-          <Lights wall={plate.center[0] + WALL_GAP}/>
-          <Lane start={gun.reach} wall={plate.center[0] + WALL_GAP}/>
-          <Suspense fallback={<CanvasLoading><div className="hangar-model-loading"><ScanLine size={24}/><span>布置靶场…</span></div></CanvasLoading>}>
-            <Machine key={shooter.asset} model={shooter} team="red" pitch={station.pitch} kick={kick}/>
-            <group ref={body}>
-              {target ? <Machine model={target} team="blue" x={station.targetX} heading={Math.PI}/>
-                : <OpenBase x={station.targetX} season={season}/>}
-            </group>
-            <Shooting station={current} spread={spread} extent={extent} auto={auto} slow={slow} orders={orders} kick={kick} target={body} onTally={setTally}/>
-          </Suspense>
-          <Envelope station={station} spread={spread} baseline={baseline}/>
-          <Views view={view} station={station} extent={extent} reset={reset}/>
-        </Canvas>
-        <div className="bt-toggle fr-views" role="group" aria-label="观察视角">
-          {VIEWS.map(([id, label]) => <button key={id} aria-pressed={view === id}
-            onClick={() => { setView(id); setReset(n => n + 1); }}>{label}</button>)}
-        </div>
-        <button className="fr-inset" aria-label={view === 'target' ? '放大射手视角' : '放大靶面特写'}
-          onClick={() => setView(view === 'target' ? 'shooter' : 'target')}>
-          <span>{view === 'target' ? '射手' : '靶面特写'}</span>
-        </button>
-      </PreviewBoundary>
-      <div className="fr-fire">
-        <button className="fr-single" onClick={() => { setAuto(false); orders.current.single++; }}><Crosshair size={15}/>单发</button>
-        <button aria-pressed={auto} onClick={() => { orders.current.single = 0; setAuto(!auto); }}>
-          {auto ? <Pause size={15}/> : <Repeat size={15}/>}{auto ? '停火' : '连发'}</button>
-        <button aria-pressed={slow} onClick={() => setSlow(!slow)}><ChevronsDown size={15}/>慢放</button>
-        <button onClick={() => setRound(n => n + 1)}><Eraser size={15}/>清空弹痕</button>
+  return <div className="fr-stage">
+    <PreviewBoundary key={attempt} onRetry={() => setAttempt(n => n + 1)}>
+      <Canvas shadows="percentage" dpr={[1, 1.5]} camera={{fov:LENS, near:0.05, far:160}} gl={{antialias:true}}>
+        <color attach="background" args={['#0a0b0d']}/>
+        <Lights wall={plate.center[0] + WALL_GAP}/>
+        <Lane start={gun.reach} wall={plate.center[0] + WALL_GAP}/>
+        <Suspense fallback={<CanvasLoading><div className="fr-loading">正在布置靶场…</div></CanvasLoading>}>
+          <Machine key={shooter.asset} model={shooter} team="red" pitch={station.pitch} kick={kick}/>
+          <group ref={body}>
+            {target ? <Machine model={target} team="blue" x={station.targetX} heading={Math.PI}/>
+              : <OpenBase x={station.targetX} season={season}/>}
+          </group>
+          <Shooting station={current} spread={spread} extent={extent} auto={auto} slow={slow} orders={orders} kick={kick} target={body} onTally={setTally}/>
+        </Suspense>
+        <Envelope station={station} spread={spread} baseline={baseline}/>
+        <Views view={view} station={station} extent={extent} reset={reset}/>
+      </Canvas>
+      <div className="seg fr-views" role="group" aria-label="观察视角">
+        {VIEWS.map(([id, label]) => <button key={id} className="bars" aria-pressed={view === id}
+          onClick={() => { setView(id); setReset(n => n + 1); }}>{label}</button>)}
+      </div>
+      <button className={'fr-inset' + (view === 'target' ? ' small' : '')} aria-label={view === 'target' ? '放大射手视角' : '放大靶面特写'}
+        onClick={() => setView(view === 'target' ? 'shooter' : 'target')}>
+        <span>{view === 'target' ? '射手' : '靶面特写'}</span>
+      </button>
+    </PreviewBoundary>
+    <div className="fr-foot">
+      <div className="bt-stats">
+        <span>理论上靶率 <b>{percent(rate)}</b></span>
+        <span>实测上靶率 <b>{tally.landed ? percent(tally.hits / tally.landed) : '—'}</b></span>
+        <span>上靶 / 落点 <b>{tally.hits} / {tally.landed}</b></span>
+        <span>靶面散布宽度 <b>{width < 1 ? (width * 1000).toFixed(0) : width.toFixed(2)}<small>{width < 1 ? 'mm' : 'm'}</small></b></span>
+      </div>
+      <div className="fr-fire" role="group" aria-label="射击控制">
+        <button onClick={() => { setAuto(false); orders.current.single++; }}><Crosshair size={16}/>单发</button>
+        <button className="fr-auto" onClick={() => { orders.current.single = 0; setAuto(!auto); }}>
+          {auto ? <Pause size={16}/> : <Repeat size={16}/>}{auto ? '停火' : '连发'}</button>
+        <button className="icon-button" aria-label="慢放" title="慢放，五分之一速度" aria-pressed={slow} onClick={() => setSlow(!slow)}><Snail size={18}/></button>
+        <button className="icon-button" aria-label="清空弹痕" title="清空弹痕，重新计数" onClick={() => setRound(n => n + 1)}><Eraser size={18}/></button>
       </div>
     </div>
-    <div className="bt-stats">
-      <span>上靶 / 落点 <b>{tally.hits} / {tally.landed}</b></span>
-      <span>实测上靶率 <b>{tally.landed ? percent(tally.hits / tally.landed) : '—'}</b></span>
-      <span>理论上靶率 <b>{percent(rate)}</b></span>
-      <span>靶面散布宽度 <b>{width < 1 ? (width * 1000).toFixed(0) + ' mm' : width.toFixed(2) + ' m'}</b></span>
-    </div>
-  </>;
+  </div>;
 }

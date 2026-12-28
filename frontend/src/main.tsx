@@ -1,5 +1,6 @@
 import {createRoot} from 'react-dom/client';
 import {Suspense} from 'react';
+import './theme.css';
 import {App,OnlineArena} from './App';
 import './style.css';
 createRoot(document.getElementById('root')!).render(

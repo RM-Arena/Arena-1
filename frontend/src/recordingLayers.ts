@@ -46,6 +46,16 @@ function layerStyles(){
   return out;
 }
 
+// An SVG image is a document of its own and cannot see the page's web fonts, so the two weights of
+// the plate face (under 4 KB together) travel inside it. Native element capture needs none of this.
+let faces:Promise<string>|null=null;
+const plateFaces=()=>faces??=Promise.all([['700','600 900'],['400','300 500']].map(async([file,weight])=>{
+  const response=await fetch(`/assets/fonts/arena-plate-${file}.woff2`);
+  if(!response.ok)throw new Error(String(response.status));
+  const bytes=new Uint8Array(await response.arrayBuffer());
+  return `@font-face{font-family:"Arena Plate";font-weight:${weight};font-display:swap;src:url(data:font/woff2;base64,${btoa(String.fromCharCode(...bytes))}) format("woff2")}\n`;
+})).then(list=>list.join(''),()=>'');
+
 const allowedImage=/^data:image\/(?:png|jpeg|webp);base64,/i;
 
 export class RecordingLayers{
@@ -71,6 +81,7 @@ export class RecordingLayers{
   private images=new Map<string,string>();
   private serializer=new XMLSerializer();
   private css='';
+  private faces:string|null=null;
   private classes=new Set<string>();
   private keys=new WeakMap<KeyframeEffect,string[]>();
   get mode(){return this.native?'native':this.surface?'svg':this.next===Infinity?'legacy':'loading';}
@@ -263,8 +274,12 @@ export class RecordingLayers{
     this.dirty=false;
     const start=performance.now(),rev=this.revision;
     const w=this.width,h=this.height;
+    if(this.faces===null){
+      this.faces='';
+      void plateFaces().then(css=>{if(this.disposed||!css)return;this.faces=css;this.css='';this.dirty=true;});
+    }
     if(!this.css){
-      this.css=this.styles.filter(r=>r.classes&&(!r.classes.length||r.classes.some(k=>this.classes.has(k))))
+      this.css=this.faces+this.styles.filter(r=>r.classes&&(!r.classes.length||r.classes.some(k=>this.classes.has(k))))
         .map(r=>r.text).join('\n')+cleanStyles+
         '\n*,:before,:after{animation:none!important;transition:none!important}';
     }
@@ -308,7 +323,7 @@ export class RecordingLayers{
     if(this.native&&!this.painted&&now-this.started>500)this.detach();
     if(!this.native)this.snapshot(now);
     if(!this.native&&!this.surface&&now-this.started>300)return false;
-    c.fillStyle='#080e14';c.fillRect(0,0,this.canvas.width,this.canvas.height);
+    c.fillStyle='#08090b';c.fillRect(0,0,this.canvas.width,this.canvas.height);
     c.drawImage(source,x,y,w,h);
     if(this.native){
       if(this.painted){

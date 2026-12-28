@@ -1,0 +1,42 @@
+/* Training: the four ways to develop on the left, the task that starts the clock on the right. */
+.training-body{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:clamp(40px,6vw,96px);align-items:start}
+.training-modes>section{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 20px;border-top:1px solid var(--rule);padding:10px 0}
+.training-modes>section>button{justify-self:start;margin-left:-18px;padding:8px 20px 9px 18px;font-size:24px;font-weight:600;line-height:1.4;color:var(--text-3);background-color:transparent}
+.training-modes>section>button:hover:not(:disabled){color:var(--text);background-color:transparent}
+.training-modes>section>button.active{font-size:32px;color:var(--bone)}
+.training-modes>section>small{font-size:var(--t-sm);color:var(--text-3)}
+.training-modes>.open>small{color:var(--text-2)}
+.training-about{grid-column:1/-1;padding:10px 0 26px;animation:training-open var(--mid) var(--ease) both}
+.training-about>p{max-width:40em;font-size:var(--t-lg);line-height:1.75;color:var(--text-2);text-wrap:pretty}
+.training-about>button{height:44px;padding:0 18px;font-size:var(--t-md)}
+@keyframes training-open{from{opacity:0;translate:0 -6px}}
+.training-roster{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(206px,1fr));gap:18px 20px;margin:24px 0;padding:0}
+.training-roster li{display:flex;align-items:center;gap:12px;min-width:0}
+.training-roster b{flex:none;width:24px;font-size:32px;line-height:1;text-align:center;color:var(--bone)}
+.training-roster span{min-width:0;font-size:var(--t-md);line-height:1.4;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.training-roster small{display:block;font-size:var(--t-xs);color:var(--text-3)}
+.training-task,.training-task form{display:grid;gap:20px}
+.training-task{padding:28px 30px 30px}
+.training-task h2{display:flex;align-items:center;gap:10px;font-size:var(--t-xl);font-weight:600;color:var(--bone)}
+.training-task h2 svg{color:var(--ok)}
+.training-task .field span{color:var(--text-3);line-height:1.6}
+.training-task .field .bad{color:var(--bad)}
+.training-task [aria-invalid=true]{border-color:var(--red)}
+.training-task .solid{min-height:54px;font-size:var(--t-lg)}
+.training-task>p{font-size:var(--t-md);line-height:1.75;color:var(--text-2)}
+.training-task code{display:block;padding:14px 16px;font:500 var(--t-sm)/1.7 var(--font);color:var(--bone);background:var(--ink-3);overflow-wrap:anywhere;user-select:all}
+.training-task dl{display:flex;align-items:baseline;justify-content:space-between;margin:0;font-size:var(--t-sm);color:var(--text-2)}
+.training-task dd{margin:0;font-size:24px;font-weight:700;line-height:1.2;color:var(--bone)}
+.training-task>.ghost{margin-top:-10px}
+.training-next{display:flex;align-items:center;flex-wrap:wrap;gap:2px;padding:14px 14px 0 30px;font-size:var(--t-sm)}
+.training-next p{margin-right:auto;color:var(--text-3)}
+@media(max-width:1180px){.training-body{grid-template-columns:minmax(0,1fr) 340px;gap:36px}.training-task{padding:24px}.training-next{padding-left:24px}.training-next p{flex-basis:100%}.training-next button{margin-left:-14px;margin-right:14px}}
+@media(max-width:900px){.training-body{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){
+  .training-modes>section>button{font-size:20px;padding:6px 16px 7px 14px;margin-left:-14px}.training-modes>section>button.active{font-size:26px}
+  .training-modes>section>small{font-size:var(--t-xs)}.training-about>p{font-size:15px}
+  .training-roster{grid-template-columns:1fr 1fr;gap:14px 12px}.training-roster b{width:18px;font-size:26px}.training-roster span{font-size:var(--t-sm)}
+  .training-task{padding:22px 20px}.training-next{padding-left:20px}
+}
+
+/* The scene boundary in ArenaScene falls back to this when a field model fails to load. */

@@ -16,9 +16,9 @@ const {Backend,runtimeLayout}=require('../desktop/backend.cjs');
       args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
     const page=await browser.newPage({viewport:{width:1600,height:1000},acceptDownloads:true}),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
-    await page.goto(url);await page.waitForFunction(()=>window.arenaDiagnostics?.().connected);
+    await require('./qa_frontend.cjs')(page);await page.goto(url);await page.waitForFunction(()=>window.arenaDiagnostics?.().connected);
     await page.getByRole('button',{name:'RM 对战',exact:true}).first().click();
-    await page.locator('#viewport canvas').waitFor({state:'visible'});
+    await page.locator('#viewport canvas').waitFor({state:'visible'});await page.click('[data-panel=capture]');
     // A clip: record, stop, and the dock carries the save through to a downloaded file.
     const saved=()=>page.evaluate(()=>window.arenaDiagnostics().videoSaves);
     const record=async(name,recover=false)=>{

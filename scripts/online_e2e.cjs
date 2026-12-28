@@ -84,6 +84,7 @@ async function finishCloudMatch(pages){
   try{
     for(const [i,name] of ['红方选手','蓝方选手'].entries()){
       const page=await browser.newPage({viewport:{width:1180,height:720}});
+      await require('./qa_frontend.cjs')(page);
       pages.push(page);
       if(fullMatch)await page.addInitScript(observeCloudMatch);
       if(i===1&&cold){

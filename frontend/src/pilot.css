@@ -1,503 +1,311 @@
-.pilot-backdrop{position:absolute;inset:0;z-index:20;background:#04080c66;backdrop-filter:blur(2px)}
+/* The pilot's side of the game. While driving, only three things stay on screen: the crosshair, one strip at the lower
+   left, and a line of text when something needs an answer. Everything else is behind P, O, H, I or Y. */
+
 /* The field is a game viewport, not a document: no text selection, no touch scrolling and no
    native drag may swallow a held mouse button while the pilot aims. */
 .viewport{user-select:none;-webkit-user-select:none;touch-action:none}
-/* Glass panels: a 1 px gradient hairline instead of a solid frame, a mostly clear fill and a soft
-   inner highlight, so a dialog reads as a pane of glass floating over the field. */
-.pilot-panel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:21;width:392px;max-width:calc(100% - 24px);display:flex;flex-direction:column;gap:8px;padding:13px 14px;border:1px solid transparent;border-radius:12px;background:linear-gradient(180deg,#0b1723a6,#050b12c2) padding-box,linear-gradient(155deg,var(--hud-ink,#cfe6ff),#ffffff09 40%,var(--hud-accent-2,#7fd0ff)) border-box;backdrop-filter:blur(22px) saturate(125%);box-shadow:0 22px 60px #00000073,inset 0 1px 0 #ffffff16;color:#c6d6e1;font-size:11px}
-.pilot-heading{display:flex;align-items:center;gap:6px;color:var(--hud-accent,#8fd3e8);font-size:11px;letter-spacing:.6px}
-.pilot-heading>span{white-space:nowrap}
-/* The panel's own icons carry the field's palette: cold instrument cyan for the frame, amber for the
-   arming controls, red for anything that hands the chassis back. */
-.pilot-heading>svg{color:var(--hud-accent,#8fd3e8);filter:drop-shadow(0 0 6px var(--hud-accent,#8fd3e8))}
-.pilot-heading em{margin-left:auto;font-style:normal;font-size:10px;color:#9fb4c3;white-space:nowrap}
-.pilot-x{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-left:6px;border:1px solid var(--hud-ink,#cfe6ff);border-radius:6px;background:#ffffff09;color:#b3c6d3;padding:0;font-size:13px;line-height:1;transition:border-color .15s ease,color .15s ease,background-color .15s ease}
-.pilot-x:hover{border-color:#ff9d8a80;color:#ffd6cd;background:#ff8f7a1a}
-.pilot-x-glyph{font-size:13px;line-height:1;font-weight:400}
-.pilot-setup{display:flex;flex-direction:column;gap:6px}
-.pilot-team-switch{display:flex;gap:4px}
-.pilot-team-switch button{flex:1;padding:5px 4px;font-size:10px;border-radius:5px;border:1px solid #405463;background:#13202a;color:#a9bfcd}
-.pilot-team-switch button.active{color:var(--team);border-color:var(--team);background:#16242e;box-shadow:0 0 12px #ffffff0d}
-.pilot-setup select{width:100%;padding:6px 7px;font-size:11px;border-radius:5px;border:1px solid #405463;background:#0d1720;color:#d5e3ec}
-.pilot-engage,.pilot-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:7px 8px;font-size:11px;border-radius:5px;border:1px solid #3f7d93;background:#10232c;color:var(--hud-ink,#cfe6ff)}
-.pilot-engage:disabled{opacity:.45}
-.pilot-readouts{display:grid;grid-template-columns:repeat(2,1fr);gap:5px 8px;padding:7px 8px;border:1px solid var(--hud-ink,#cfe6ff);border-radius:7px;background:#0b141ba6;backdrop-filter:blur(6px)}
-.pilot-readouts span{display:flex;align-items:baseline;gap:4px;font-size:12px;font-variant-numeric:tabular-nums;color:#e6f0f6}
-.pilot-readouts b{font-weight:400;font-size:9px;letter-spacing:.5px;color:#7f96a5}
-.pilot-readouts small{font-size:9px;color:#7f96a5}
-.pilot-readouts span.hot{color:#ff9d8b}
-.pilot-actions{display:flex;gap:5px}
-.pilot-actions button{flex:1;font-size:10px;border-color:#405463;background:#13202a;color:#a9bfcd;padding:6px 6px}
-.pilot-actions button svg{flex:none}
-.pilot-actions .pilot-act-resume{border-color:#3f6a7d;background:#0f2029;color:#a8dcef}
-.pilot-actions .pilot-act-resume svg{color:var(--hud-accent,#8fd3e8)}
-.pilot-actions .pilot-act-resume:hover{border-color:var(--hud-accent,#8fd3e8);color:var(--hud-ink-2,#e6f7ff);background:#122a35}
-.pilot-actions .pilot-act-pause{border-color:#6a563a;background:#1d1810;color:#b7dcea}
-.pilot-actions .pilot-act-pause svg{color:#a9d8ff}
-.pilot-actions .pilot-act-pause:hover{border-color:var(--hud-accent,#8fd3e8);color:var(--hud-ink-2,#e6f7ff);background:#26200f}
-.pilot-actions .pilot-act-exit{border-color:#6b3b3b;background:#221313;color:#e8a79c}
-.pilot-actions .pilot-act-exit svg{color:#ff8f7a}
-.pilot-actions .pilot-act-exit:hover{border-color:#ff9d8aaa;color:#ffd6cd;background:#2c1717}
-/* Fullscreen lives in the cockpit too: while piloting the top-right toggle is out of reach. */
-.pilot-actions .pilot-act-fullscreen{border-color:#3f5c6a;background:#0f1e26;color:#b7d3e0}
-.pilot-actions .pilot-act-fullscreen svg{color:#9fd3e8}
-.pilot-actions .pilot-act-fullscreen:hover{border-color:var(--hud-accent,#8fd3e8);color:var(--hud-ink-2,#e6f7ff);background:#122a35}
-.pilot-setup-act{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:7px 8px;border:1px solid #405463;border-radius:5px;background:#13202a;color:#a9bfcd;font-size:11px}
-.pilot-setup-act svg{color:#9fd3e8}
-.pilot-setup-act:hover{border-color:var(--hud-accent,#8fd3e8);color:var(--hud-tint,#cfeaff);background:#122a35}
-/* The camera menu and the transport live in the cockpit panel while piloting. The five modes are one
-   row of icon tiles so nothing wraps onto a second line at the panel width. */
-.pilot-panel-camera{display:block}
-.pilot-panel-camera .camera-buttons{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;width:100%;box-sizing:border-box}
-.pilot-panel-camera .camera-compact button{flex-direction:column;justify-content:center;gap:2px;padding:5px 2px;font-size:10px;color:#8fa2b1;border-color:var(--hud-ink,#cfe6ff);background:#0b141b7a}
-.pilot-panel-camera .camera-compact button svg{color:#7fa8c0;transition:color .16s ease,filter .16s ease}
-.pilot-panel-camera .camera-compact button:hover{border-color:var(--hud-ink,#cfe6ff);color:#d6e6f2}
-.pilot-panel-camera .camera-compact button:hover svg{color:#bfe4f6}
-/* Each mode keeps its own instrument colour, so the tile is recognisable before it is read. */
-.pilot-panel-camera .camera-compact button[data-cam="orbit"] svg{color:#93a9b8}
-.pilot-panel-camera .camera-compact button[data-cam="top"] svg{color:var(--hud-accent-2,#7fd0ff)}
-.pilot-panel-camera .camera-compact button[data-cam="follow"] svg{color:#8fe0b0}
-.pilot-panel-camera .camera-compact button[data-cam="fpv"] svg{color:#a9d8ff}
-.pilot-panel-camera .camera-compact button[data-cam="cinematic"] svg{color:#b6a6ff}
-.pilot-panel-camera .camera-compact button.active{color:var(--hud-ink-2,#e6f7ff);border-color:var(--hud-accent,#8fd3e8);background:#0f2833a8}
-.pilot-panel-camera .camera-compact button.active svg{color:var(--hud-tint,#bdeaff);filter:drop-shadow(0 0 7px var(--hud-accent-2,#7fd0ff))}
-.pilot-panel-camera .camera-compact kbd{margin:0;font-size:9px;color:#7f94a4}
-.pilot-pause{padding:6px 10px;border:1px solid #405463;border-radius:5px;background:#13202a;color:#a9bfcd;font-size:10px;white-space:nowrap;flex:1}
-.pilot-pause:hover{border-color:var(--hud-accent,#8fd3e8);color:var(--hud-tint,#cfeaff)}
-.pilot-hints-title{display:flex;align-items:center;gap:6px;margin-top:2px;font-size:10px;letter-spacing:1.4px;color:var(--hud-accent,#8fd3e8)}
-.pilot-hints-title::before{content:"";width:14px;height:1px;background:var(--hud-accent,#8fd3e8)}
-.pilot-hints-title::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--hud-accent,#8fd3e8),transparent)}
-.pilot-hints{margin:0;font-size:10px;line-height:1.6;color:#8599a8}
-.pilot-hints b{color:#bacddb;font-weight:600}
+/* The HUD follows the size of the field a little; its text never drops below 12 px. */
+.pilot-reticle,.pilot-vitals,.pilot-status,.pilot-feed,.pilot-keys,.pilot-overheat-note,.pilot-scope-label{zoom:clamp(.86,calc(var(--hud-zoom,1)*.8),1.1)}
+/* Ink under the strip, so bone reads over a bright floor without a box behind it. */
+.viewport:has(.pilot-vitals)::after{content:'';position:absolute;inset:auto 0 0;z-index:1;height:min(230px,45%);pointer-events:none;background:linear-gradient(0deg,rgba(8,9,11,.82),rgba(8,9,11,.5) 46%,transparent)}
 
-/* First-person HUD: vitals bottom-left, the four-quadrant ring in the middle of the view with the
-   ammunition to its right. The ring is four times the old radius (384 px across) with a hairline
-   stroke, so it frames the crosshair instead of hiding it. */
-.pilot-reticle,.pilot-readout,.pilot-status{--ring:384px}
-/* HUD zoom: the overlay follows the battle viewport. `zoom` scales sizes, fonts and the anchored
-   offsets together, so edges, centres and the readout's ring offset all stay proportional. */
-.pilot-reticle,.pilot-heatring,.pilot-cross,.pilot-readout,.pilot-vitals,.pilot-status,.pilot-grab,.pilot-notice,.pilot-work,.pilot-overheat-note{zoom:var(--hud-zoom,1)}
-.pilot-reticle{position:absolute;left:50%;top:50%;z-index:8;transform:translate(-50%,-50%);width:var(--ring);height:var(--ring);max-width:min(var(--ring),86vw);max-height:min(var(--ring),86vh);aspect-ratio:1;opacity:.4;pointer-events:none;font-variant-numeric:tabular-nums;filter:drop-shadow(0 0 6px #000)}
-.pilot-reticle svg{width:100%;height:100%;overflow:visible}
-/* Barrel heat: a thin ring hugging the aim point, with the chassis heading as a 60° wedge just
-   outside it. Grey at rest, warming to red at the limit and deep red once the gun locks. */
-.pilot-heatring{position:absolute;left:50%;top:50%;z-index:9;width:96px;height:96px;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 0 5px #000a)}
-.pilot-heatring svg{width:100%;height:100%;overflow:visible}
-.pilot-heatring.locked{animation:pilot-heatring-lock 1.3s ease-in-out infinite}
-.pilot-heatring.guard{animation:pilot-heatring-guard 1.6s ease-in-out infinite}
-@keyframes pilot-heatring-lock{0%,100%{opacity:.82}50%{opacity:1}}
-@keyframes pilot-heatring-guard{0%,100%{opacity:.72}50%{opacity:1}}
+/* ---- crosshair */
+.pilot-reticle{position:absolute;left:50%;top:50%;z-index:9;width:132px;height:132px;transform:translate(-50%,-50%);pointer-events:none}
+.pilot-reticle svg{display:block;width:100%;height:100%;overflow:visible;stroke-linecap:butt}
+.ret-cross{stroke:var(--bone);stroke-width:2}
+.ret-shadow{stroke:rgba(8,9,11,.6);stroke-width:4}
+.ret-hull{stroke:var(--bone);stroke-width:2;opacity:.6}
+.ret-heat path{stroke-width:3}
+.ret-heat .ret-track{stroke:rgba(8,9,11,.5)}
+.ret-heat.locked,.ret-heat.guard{animation:pilot-pulse 1.3s ease-in-out infinite}
+@keyframes pilot-pulse{50%{opacity:.55}}
+/* A held target lights the two bars of its armour plate. */
+.pilot-reticle::before,.pilot-reticle::after{content:'';position:absolute;top:50%;width:4px;height:0;translate:0 -50%;background:var(--red);transition:height var(--fast) var(--ease)}
+.pilot-reticle::before{left:4px}.pilot-reticle::after{right:4px}
+.pilot-reticle.blue::before,.pilot-reticle.blue::after{background:var(--blue)}
+.pilot-reticle.locked::before,.pilot-reticle.locked::after{height:44px}
+
+/* What the machine is doing right now, under the crosshair and out of its way. */
+.pilot-status{position:absolute;left:50%;top:calc(50% + 92px);z-index:9;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
+.pilot-status>div{display:flex;align-items:baseline;gap:7px;padding:3px 10px;font-size:14px;line-height:1.5;white-space:nowrap;color:var(--text);background:var(--scrim)}
+.pilot-status b{font-size:17px;font-weight:700;line-height:1;color:var(--bone)}
+.pilot-status .pilot-heatlock{color:var(--warn)}
+
+/* ---- lower left: which machine, health, gun, energy */
+.pilot-vitals{position:absolute;left:24px;bottom:20px;z-index:9;display:flex;align-items:flex-end;gap:20px;max-width:calc(100% - 48px);color:var(--text);pointer-events:none;text-shadow:0 1px 3px rgba(8,9,11,.8)}
+.viewport:fullscreen .pilot-vitals,.viewport.page-fullscreen .pilot-vitals{left:32px;bottom:28px}
+.vitals-slot{--c:var(--red);flex:none;min-width:64px;padding:0 15px;text-align:center;font-size:56px;font-weight:700;line-height:76px;color:var(--bone);background:linear-gradient(var(--c),var(--c)) left/5px 100% no-repeat,linear-gradient(var(--c),var(--c)) right/5px 100% no-repeat}
+.team-blue .vitals-slot{--c:var(--blue)}
+.vitals-main{display:grid;grid-template-columns:232px 138px;gap:0 28px}
+.vitals-tags{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:2px 14px;min-height:22px;margin-bottom:2px;font-size:14px;line-height:22px}
+.vitals-level{display:inline-flex;align-items:center;gap:7px;font-size:15px;font-weight:700}
+.vitals-level .meter{width:34px}
+.pilot-vitals .meter{height:3px;background-color:rgba(255,255,255,.2)}
+.pilot-vitals .buff-chips{gap:12px}
+.pilot-vitals .buff-chip{gap:5px;height:22px;padding:0;background:none}
+.pilot-vitals .buff-chip>svg{width:14px;height:14px;padding:0}
+.pilot-vitals .buff-chip>em{font-size:14px}
+.vitals-disengage{color:var(--text-2)}.vitals-disengage b{font-size:15px;color:var(--text)}
+.vitals-fault{font-weight:600;color:var(--bad)}
+.vitals-hp,.vitals-gun{position:relative;padding-bottom:11px;white-space:nowrap}
+.vitals-hp strong,.vitals-gun strong{font-size:46px;font-weight:700;line-height:46px;color:var(--bone)}
+.vitals-hp small,.vitals-gun small{margin-left:6px;font-size:16px;color:var(--text-2)}
+.vitals-gun small{font-size:14px}
+.vitals-hp>i,.vitals-gun>i{--c:var(--red);position:absolute;inset:auto 0 0;height:6px;background:linear-gradient(var(--c),var(--c)) left/calc(var(--v)*100%) 100% no-repeat,rgba(255,255,255,.2);transition:background-size .14s linear}
+.team-blue .vitals-hp>i{--c:var(--blue)}
+.vitals-gun>i{--c:var(--bone)}
+.vitals-hp.low strong,.vitals-gun strong.out,.vitals-gun.hot strong{color:var(--bad)}
+.vitals-gun.warm>i{--c:var(--warn)}.vitals-gun.hot>i{--c:var(--bad)}
+.vitals-air{padding:6px 0 10px;font-size:22px;font-weight:600;color:var(--bone)}
+.vitals-energy{display:grid;grid-column:1;grid-template-columns:1fr 1.25fr;gap:18px;margin-top:7px}
+.vitals-gauge,.vitals-heat{font-size:14px;line-height:20px;color:var(--text-2);white-space:nowrap}
+.vitals-gauge b,.vitals-heat b{margin-left:6px;font-size:15px;color:var(--text)}
+.vitals-gauge small{margin-left:3px;font-size:14px;font-family:var(--plate)}
+.vitals-gauge .meter{margin-top:2px}
+.vitals-heat{grid-column:2;margin-top:7px}
+.vitals-gun.warm~.vitals-heat b{color:var(--warn)}.vitals-gun.hot~.vitals-heat,.vitals-gun.hot~.vitals-heat b{color:var(--bad)}
+.is-dead .vitals-gun,.is-dead .vitals-energy,.is-dead .vitals-heat{opacity:.45}
+/* The strip stays readable next to the open menu where there is room for both. */
+@media(min-height:900px){.viewport.pilot-panel-open .pilot-vitals{z-index:21}}
+
+/* A strategy warning shares this corner, so it moves up above the strip. */
+.viewport:has(.pilot-vitals) .runtime-notice{left:24px;bottom:186px}
+
+/* Keys: spelled out once, then one word. */
+.pilot-keys{position:absolute;left:24px;bottom:146px;z-index:9;display:flex;gap:18px;font-size:14px;line-height:22px;color:var(--text);pointer-events:none;text-shadow:0 1px 3px rgba(8,9,11,.8)}
+.viewport:fullscreen .pilot-keys,.viewport.page-fullscreen .pilot-keys{left:32px;bottom:154px}
+.pilot-keys span,.pilot-prompts span{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.pilot-keys kbd,.pilot-prompts kbd{font-size:13px;opacity:1}
+
+/* ---- lower centre: jobs, messages, what this place offers. It ends above the broadcast call-outs. */
+.pilot-feed{position:absolute;left:50%;bottom:15%;z-index:12;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;width:max-content;max-width:min(620px,calc(100% - 32px));pointer-events:none}
+.pilot-feed>div{font-size:15px;line-height:1.5;color:var(--text)}
+.pilot-doing,.pilot-notice,.pilot-grab,.pilot-prompts{padding:7px 16px;text-align:center;background:var(--scrim);animation:fade-in var(--fast)}
+.pilot-prompts{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 22px;color:var(--bone);font-weight:600}
+.pilot-grab,.pilot-doing{color:var(--text-2)}
+.pilot-work{width:300px;padding:10px 16px 12px;background:var(--scrim)}
+.pilot-work-head{display:flex;align-items:baseline;justify-content:space-between;font-weight:600}
+.pilot-work-head em{font-size:20px;font-weight:700;font-style:normal;line-height:1.2;color:var(--bone)}
+.pilot-work .meter{height:5px;margin:4px 0 7px;transition:background-size .12s linear}
+.pilot-work small{font-size:14px;color:var(--text-2)}
+
+/* ---- damage, a locked barrel, death */
+.pilot-hit{position:absolute;inset:0;z-index:8;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 58%,rgba(255,77,64,.62) 100%);animation:pilot-hit .45s ease-out}
+@keyframes pilot-hit{from{opacity:.95}to{opacity:0}}
 /* Barrel lock blacks out the field, not the HUD: the veil sits under the broadcast bar and the
    cockpit readouts, and the warning rides above them. */
-.pilot-overheat-veil{position:absolute;inset:0;z-index:3;background:#000;pointer-events:none;animation:pilot-overheat-in .16s ease-out both}
-@keyframes pilot-overheat-in{from{opacity:0}to{opacity:1}}
-.pilot-overheat-note{position:absolute;left:50%;top:calc(50% + 112px);z-index:13;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;pointer-events:none;text-shadow:0 2px 12px #000}
-.pilot-overheat-note b{color:#ff5f4d;font-size:19px;letter-spacing:6px;text-shadow:0 0 18px #ff2d1f88,0 2px 8px #000}
-.pilot-overheat-note small{color:#c9a29b;font-size:10px;letter-spacing:.5px}
-/* The crosshair is its own fixed-size mark: the ring scales with the window, the aim point must
-   not. Kept at the same 40 % transparency as the arcs. */
-.pilot-cross{position:absolute;left:50%;top:50%;z-index:9;width:32px;height:32px;transform:translate(-50%,-50%);opacity:.4;pointer-events:none;filter:drop-shadow(0 0 4px #000)}
-/* Readout: sits just outside the ring on the right, dark chip so the number survives a bright
-   floor, still lighter than the ring. */
-.pilot-readout{position:absolute;left:calc(50% + var(--ring)/2 + 18px);top:50%;z-index:9;transform:translateY(-50%);display:flex;flex-direction:column;align-items:flex-start;gap:3px;pointer-events:none;opacity:.4;font-variant-numeric:tabular-nums}
-.pilot-readout .pilot-ammo{display:flex;align-items:baseline;gap:3px;font-size:34px;font-weight:600;line-height:1;color:var(--hud-ink-2,#f2fbff);text-shadow:0 1px 6px #000c,0 0 2px #000}
-.pilot-readout .pilot-ammo i{font-style:normal;font-size:10px;letter-spacing:1px;color:#9fb4c3}
-.pilot-readout small{padding:1px 7px;border-radius:99px;background:#050a10b8;font-size:9px;color:#b9cbd8;white-space:nowrap}
-.pilot-readout.overheated .pilot-ammo,.pilot-readout.overheated small{color:#ff9d8b}
-/* First-person vitals strip, laid out like the referee client: the experience arc sits left of the
-   chassis badge, the health bar takes the team colour, and the module lamps sit underneath. The strip
-   floats straight over the field with no panel behind it, so only the type and the bars are drawn. */
-.pilot-vitals{zoom:calc(var(--hud-zoom,1) * .8);position:absolute;left:14px;bottom:14px;z-index:9;display:flex;flex-direction:column;gap:8px;width:min(420px,calc(100% - 14px));padding:0;pointer-events:none;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000c,0 0 10px #0009}
-.pilot-vitals .vitals-top{display:flex;align-items:flex-end;gap:9px;min-width:0}
-.pilot-vitals .vitals-badge{position:relative;flex:0 0 auto;display:flex;align-items:flex-end;gap:6px;height:86px;padding:24px 0 4px 8px}
-.pilot-vitals .vitals-level{position:absolute;left:4px;top:0;display:grid;place-items:center;width:26px;height:26px;border:2px solid #e9f1f4cc;border-radius:50%;background:#0b1319;color:#fff;font-size:8px;font-weight:800;letter-spacing:.3px;box-shadow:0 0 0 2px #05080b,0 2px 6px #000a}
-.pilot-vitals .vitals-exp{position:relative;display:block;width:8px;height:58px;overflow:hidden;border-radius:5px;background:#ffffff2b;box-shadow:inset 0 0 0 1px #ffffff14}
-.pilot-vitals .vitals-exp>em{position:absolute;left:0;right:0;bottom:0;display:block;border-radius:5px;background:linear-gradient(0deg,#e8bf1f,#f7e580);box-shadow:0 0 8px #f2d43c66;transition:height .25s ease}
-.pilot-vitals .vitals-face{position:relative;display:block;width:64px;height:64px}
-.pilot-vitals .vitals-face-art{display:grid;place-items:center;width:100%;height:100%;overflow:hidden;border:2px solid #cfdadfa8;border-radius:50%;background:radial-gradient(circle at 58% 40%,#4a545b,#0a0f13 74%);box-shadow:inset 0 0 14px #000c,0 0 0 1px #05080b}
-.pilot-vitals .vitals-face-art img{width:100%;height:100%;object-fit:cover;object-position:50% 42%;transform:scale(1.12)}
-.pilot-vitals .vitals-face-art em{color:#e8f1f4;font-size:9px;font-style:normal;letter-spacing:.5px}
-.pilot-vitals .vitals-slot{position:absolute;left:-6px;bottom:-3px;display:grid;place-items:center;width:24px;height:24px;border:1px solid #e7eef2b3;border-radius:50%;background:#04080b;color:#fff;font-size:12px;font-weight:800;box-shadow:0 1px 5px #000b,inset 0 0 0 1px #ffffff12}
-.pilot-vitals .vitals-bars{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;padding-bottom:6px}
-/* Buffs and the sentry stance share one row directly above the health bar, so the pilot reads
-   what the engine is applying without leaving the strip. */
-.pilot-vitals .vitals-tags{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
-.pilot-vitals .vitals-buffs{margin-left:auto;justify-content:flex-end;gap:6px}
-.pilot-vitals .vitals-buffs .buff-chip{align-self:center}
-.pilot-vitals .vitals-buffs .buff-chip>svg{width:11px;height:11px;padding:2px}
-.pilot-vitals .vitals-posture{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;padding:1px 7px 1px 6px;border:1px solid #8fd3e855;border-radius:3px;background:#0610198c;color:#d8eef7;font-size:9px;letter-spacing:.5px;text-shadow:none}
-.pilot-vitals .vitals-posture.enhanced{border-color:#f3d63f88;color:#f8eaa6}
-.pilot-vitals .vitals-hp-row{display:flex;align-items:center;gap:9px;min-width:0}
-.pilot-vitals .vitals-hp{position:relative;flex:1;height:28px;overflow:hidden;background:#33090d;clip-path:polygon(11px 0,100% 0,calc(100% - 13px) 100%,0 100%);box-shadow:inset 0 0 0 1px #ffffff26}
-.pilot-vitals .vitals-hp>i{position:absolute;left:0;top:0;bottom:0;display:block;background:linear-gradient(180deg,#ff7a63,#ee3f33 50%,#a90f18);box-shadow:inset -2px 0 #ffffffc9;transition:width .14s ease}
-.pilot-vitals.team-blue .vitals-hp{background:#07203a}
-.pilot-vitals.team-blue .vitals-hp>i{background:linear-gradient(180deg,#7ce8ff,#1d9be8 50%,#0f4ba8)}
-.pilot-vitals .vitals-hp>span{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:16px;font-weight:800;letter-spacing:.8px;text-shadow:0 1px 5px #000b}
-.pilot-vitals .vitals-disengage{flex:0 0 auto;display:flex;align-items:baseline;gap:3px;color:#dfe9ef;font-size:12px;font-weight:700;white-space:nowrap}
-/* The slot is always laid out so the health bar keeps one length whether or not the disengage
-   countdown is showing. */
-.pilot-vitals .vitals-disengage.is-idle{visibility:hidden}
-.pilot-vitals .vitals-disengage svg{align-self:center;color:#cdd9e0;fill:none}
-.pilot-vitals .vitals-disengage small{color:#a9bcc8;font-size:8px;font-weight:400}
-.pilot-vitals .vitals-buffer-row{position:relative;display:flex;align-items:center;gap:8px;min-width:0}
-.pilot-vitals .vitals-buffer-label{flex:0 0 auto;color:#c2d0d8;font-size:8px;letter-spacing:.2px;white-space:nowrap}
-.pilot-vitals .vitals-buffer{position:relative;flex:1;min-width:0;height:10px;margin-right:54px;overflow:hidden;border-radius:2px;background:#0a252c;box-shadow:inset 0 0 0 1px #ffffff1a}
-.pilot-vitals .vitals-buffer>i{position:absolute;left:0;top:0;bottom:0;display:block;background:linear-gradient(180deg,#f6fafc,#e2e9ed 55%,#aab9c1);transition:width .14s ease}
-/* Over-power cut: the drive lost its buffer, so the chassis is offline while the hull still holds
-   charge. Sits in the gap right of the buffer bar. */
-.pilot-vitals .vitals-overload{position:absolute;right:0;top:50%;transform:translateY(-50%);color:#ff5346;font-size:9px;font-weight:800;letter-spacing:.5px;white-space:nowrap;text-shadow:0 0 10px #ff2d1f66,0 1px 3px #000}
-.pilot-vitals .vitals-modules{display:grid;grid-template-columns:repeat(3,max-content);gap:5px 26px;justify-items:start;padding-left:14px}
-.pilot-vitals .vitals-module{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;color:#eef4f6;font-size:10px;line-height:1.2;white-space:nowrap;text-overflow:ellipsis;transition:color .3s ease}
-.pilot-vitals .vitals-module i{flex:0 0 6px;width:6px;height:12px;transform:skewX(-26deg);border-radius:1px;transition:background .3s ease,box-shadow .3s ease}
-.pilot-vitals .vitals-module.is-on i{background:#8fe452;box-shadow:0 0 7px #8fe45280}
-.pilot-vitals .vitals-module.is-off{color:#ffd2ca}
-.pilot-vitals .vitals-module.is-off i{background:#ff4a3c;box-shadow:0 0 8px #ff4a3c99}
-/* Dead chassis: the whole strip reads red until the rules revive it. */
-.pilot-vitals.is-dead .vitals-level{border-color:#ff5a4c;color:#ffc2ba}
-.pilot-vitals.is-dead .vitals-exp>em{background:linear-gradient(0deg,#b81d16,#ff7d68);box-shadow:0 0 8px #ff5a4c66}
-.pilot-vitals.is-dead .vitals-face-art{border-color:#ff5a4c;background:radial-gradient(circle at 58% 40%,#4a1b1e,#0d0507 74%);filter:saturate(.45) brightness(.85)}
-.pilot-vitals.is-dead .vitals-slot{border-color:#ff5a4c;color:#ffc2ba}
-.pilot-vitals.is-dead .vitals-hp{background:#33090d}
-.pilot-vitals.is-dead .vitals-hp>i{background:linear-gradient(180deg,#ff7a63,#ee3f33 50%,#a90f18)}
-.pilot-vitals.is-dead .vitals-buffer{background:#2a0a0c}
-.pilot-vitals.is-dead .vitals-buffer>i{background:linear-gradient(180deg,#ffc4ba,#ff5f4c 55%,#b81d16)}
-.pilot-vitals.is-dead .vitals-disengage{color:#ff9184}
-.pilot-vitals.is-dead .vitals-module{color:#ffd2ca}
-.pilot-vitals.is-dead .vitals-module i{background:#ff4a3c;box-shadow:0 0 8px #ff4a3c99}
-.pilot-lock{display:flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid #ff7a6647;border-radius:99px;background:#1a0b0ba6;color:#ffd9d0;font-size:10px;font-variant-numeric:tabular-nums;pointer-events:none}
-.pilot-lock .bracket{width:8px;height:8px;border:1.5px solid #ff7a66;border-radius:1px}
-.pilot-lock em{font-style:normal;color:#ffb0a0}
-/* Pointer-lock state: a pilot must be able to tell whether the mouse is captured. */
-.pilot-grab{position:absolute;left:50%;top:12px;z-index:12;transform:translateX(-50%);padding:4px 10px;border:1px solid var(--hud-ink,#cfe6ff);border-radius:99px;background:#050a10b8;backdrop-filter:blur(10px);color:#dbe7ee;font-size:10px;white-space:nowrap;pointer-events:none}
-.pilot-notice{position:absolute;left:50%;bottom:82px;z-index:12;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:5px 11px;border:1px solid var(--hud-ink,#cfe6ff);border-radius:99px;background:#050a10b8;backdrop-filter:blur(10px);color:#dbe7ee;font-size:10px;white-space:nowrap;pointer-events:none}
-.pilot-notice i{width:5px;height:5px;border-radius:50%;background:var(--hud-accent,#8fd3e8)}
-/* Long jobs with the arm — grabbing a unit, bolting the 42 mm on — get a real progress bar above the
-   one-line hint: they take a second or two of standing still, and a pilot has to be able to tell a
-   job that is running from one the rules refused. */
-.pilot-work{position:absolute;left:50%;bottom:118px;z-index:12;transform:translateX(-50%);display:flex;flex-direction:column;gap:4px;width:236px;padding:7px 11px 8px;border:1px solid #8fd3e855;border-radius:8px;background:#050a10c9;backdrop-filter:blur(10px);color:#dbe7ee;pointer-events:none}
-.pilot-work.pick{border-color:#8fe45266}
-.pilot-work.install{border-color:#f2c35b66}
-.pilot-work-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-variant-numeric:tabular-nums}
-.pilot-work-head b{font-size:10px;font-weight:700;letter-spacing:.4px}
-.pilot-work-head em{font-style:normal;font-size:11px;font-weight:800;color:#eaf4f9}
-.pilot-work-track{position:relative;height:5px;overflow:hidden;border-radius:3px;background:#ffffff1f;box-shadow:inset 0 0 0 1px #ffffff14}
-.pilot-work-track>i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#6fd3f0,#9fe86a);transition:width .12s linear}
-.pilot-work.install .pilot-work-track>i{background:linear-gradient(90deg,#f2c35b,#ffe9a8)}
-.pilot-work small{color:#a8bcc8;font-size:9px;line-height:1.3}
-/* Target lock, spin, supercap, jump and heat status stack under the ring, so a tall ring never
-   pushes one of them off screen on its own. */
-.pilot-status{position:absolute;left:50%;top:calc(50% + var(--ring)/2 + 10px);z-index:9;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
-/* 小陀螺 indicator: the hull is spinning under a gimbal that keeps the aim. */
-.pilot-spin{display:flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--hud-accent,#8fd3e8);border-radius:99px;background:#04121aa8;color:#bfe8f5;font-size:10px;font-variant-numeric:tabular-nums;pointer-events:none;white-space:nowrap}
-.pilot-spin i{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--hud-accent,#8fd3e8);border-top-color:transparent;animation:pilot-spin .5s linear infinite}
-@keyframes pilot-spin{to{transform:rotate(360deg)}}
-/* Supercapacitor dump and barrel heat lock sit right under the crosshair, like the reference HUD. */
-.pilot-boost{display:flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--hud-accent,#8fd3e8);border-radius:99px;background:#04121ad9;color:#d6f2fb;font-size:10px;font-variant-numeric:tabular-nums;pointer-events:none;white-space:nowrap}
-.pilot-boost i{width:7px;height:7px;border-radius:50%;background:var(--hud-accent,#8fd3e8);box-shadow:0 0 8px var(--hud-accent,#8fd3e8)}
-/* Wheel-legged jump: the same three phases the engine plays out under the hull. */
-.pilot-jump{display:flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--hud-accent-2,#7fd0ff);border-radius:99px;background:#081822c7;color:#bfe4f6;font-size:10px;font-variant-numeric:tabular-nums;pointer-events:none;white-space:nowrap}
-.pilot-jump i{width:7px;height:7px;border-radius:2px;background:var(--hud-accent-2,#7fd0ff)}
-.pilot-heatlock{padding:3px 10px;border:1px solid #ff7a667a;border-radius:99px;background:#1a0b0bd9;color:#ffc9bf;font-size:10px;pointer-events:none;white-space:nowrap}
-/* Damage feedback: a short red vignette over the first-person view. */
-.pilot-hit{position:absolute;inset:0;z-index:8;pointer-events:none;border-radius:2px;background:radial-gradient(ellipse at center,#0000 42%,#ff2d1f8c 100%);animation:pilot-hit .45s ease-out forwards}
-@keyframes pilot-hit{from{opacity:.95}to{opacity:0}}
-/* A pilot keeps the normal broadcast top bar. The only difference is that an enemy robot's health
-   bar, ammunition and level are not rendered at all (see `RobotCard`), so nothing is greyed out and
-   the rest of the plate looks exactly like the spectator view. */
-/* A pilot gets no enemy readouts: the roster cards, minimap and inspector are broadcast UI. */
-.arena-layout.pilot-locked .telemetry-panel,.arena-layout.pilot-locked .robot-inspector{display:none}
-.arena-layout.pilot-locked{grid-template-columns:272px minmax(600px,1fr)}
-@media(max-width:1280px){.arena-layout.pilot-locked{grid-template-columns:220px minmax(380px,1fr)}}
-@media(max-width:1000px){.arena-layout.pilot-locked{grid-template-columns:200px minmax(350px,1fr)}}
-/* A hidden cursor makes delta aiming feel captured even where pointer lock is blocked, and
+.pilot-overheat-veil{position:absolute;inset:0;z-index:3;background:#000;pointer-events:none;animation:fade-in .16s ease-out both}
+.pilot-overheat-note{position:absolute;left:50%;top:calc(50% + 86px);z-index:13;transform:translateX(-50%);display:grid;justify-items:center;gap:10px;pointer-events:none}
+.pilot-overheat-note b{font-size:26px;font-weight:600;line-height:1.2;color:var(--bad)}
+.pilot-overheat-note small{font-size:14px;color:var(--text-2)}
+.pilot-overheat-note .meter{--c:var(--bad);width:240px;height:5px}
+/* Death holds the pose and greys the field; the HUD keeps its colours, like the referee view. */
+.viewport.pilot-dead canvas{filter:grayscale(1) brightness(.6) contrast(1.06)}
+.viewport.pilot-dead .pilot-reticle{display:none}
+.pilot-respawn{--c:var(--red);position:absolute;left:50%;top:54%;z-index:19;transform:translate(-50%,-50%);width:min(500px,calc(100% - 24px));max-height:calc(92% - 24px);overflow:auto;padding:20px 24px 22px;color:var(--text);background:rgba(15,16,19,.95);box-shadow:var(--shadow);animation:fade-in var(--mid)}
+.pilot-respawn.team-blue{--c:var(--blue)}
+.respawn-head{display:flex;align-items:center;gap:12px}
+.respawn-ring{flex:none;width:18px;height:18px;border-radius:50%;background:conic-gradient(var(--bone) var(--respawn-progress,0deg),var(--rule-2) 0)}
+.penalised .respawn-ring{display:none}
+.respawn-head strong{font-size:var(--t-xl);font-weight:600;color:var(--bone)}
+.respawn-head em{margin-left:auto;font-size:40px;font-weight:700;font-style:normal;line-height:48px;color:var(--bone)}
+.penalised .respawn-head em{font-size:22px;color:var(--bad)}
+.respawn-bar{height:5px;margin:10px 0 18px;background:var(--rule-2);overflow:hidden}
+.respawn-bar>i{display:block;height:100%;background:var(--c);transition:width .2s linear}
+.respawn-choice{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.respawn-choice button{display:grid;justify-content:start;justify-items:start;gap:4px;padding:14px 18px;text-align:left}
+.respawn-choice span{display:inline-flex;align-items:center;gap:8px}
+.respawn-choice b{font-size:var(--t-lg);font-weight:600}
+.respawn-choice small{font-size:var(--t-xs);font-weight:400;color:var(--text-2)}
+.respawn-buy:not(:disabled) svg{color:var(--coin)}
+.respawn-free.picked{background-color:var(--veil-2)}
+.team-red .respawn-free{--bar-r:var(--red)}.team-blue .respawn-free{--bar-l:var(--blue)}
+.respawn-tips{margin-top:16px;font-size:var(--t-sm);line-height:1.7;color:var(--text-2)}
+.respawn-tips p+p{margin-top:4px}
+.respawn-tips summary,.pilot-rules summary{cursor:pointer;color:var(--text-2)}
+.respawn-tips summary:hover,.pilot-rules summary:hover{color:var(--bone)}
+.respawn-tips[open] summary,.pilot-rules[open] summary{margin-bottom:6px}
+
+/* ---- lobbed-fire sight. The tube is modelled in 3D and magnified by the lens pass; the cross is UI, so its hairline
+   stays one pixel wide. Its box is 58 % of the viewport height, exactly the lens aperture in `sight.tsx`
+   (radius 0.289 of the half height), so the arms stop on the tube's bore. */
+.pilot-scope{position:absolute;inset:0;z-index:9;pointer-events:none}
+.pilot-lob-cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:58%;aspect-ratio:1}
+.pilot-lob-cross svg{width:100%;height:100%;display:block;overflow:visible}
+.lob-shadow line{stroke:rgba(8,9,11,.65);stroke-width:3}
+.lob-line line{stroke:var(--bone);stroke-width:1}
+.lob-dot{fill:var(--bone)}
+.pilot-scope~.pilot-reticle :is(.ret-cross,.ret-shadow){display:none}
+/* Range beside the tube, never over the aperture. */
+.pilot-scope-label{position:absolute;left:100%;top:50%;transform:translateY(-50%);margin-left:14px;padding:8px 14px;font:500 16px/1.3 var(--plate);color:var(--text-2);background:var(--scrim);white-space:nowrap}
+.pilot-scope-label b{font-size:38px;font-weight:700;line-height:1;color:var(--bone)}
+.pilot-scope-label small{display:block;margin-top:2px;font:400 14px/1.5 var(--font);color:var(--text-2)}
+.pilot-scope-label.out b,.pilot-scope-label.out small{color:var(--warn)}
+
+/* ---- panels over the field */
+.pilot-backdrop{position:absolute;inset:0;z-index:20;background:rgba(4,5,6,.62);backdrop-filter:blur(6px);animation:fade-in var(--fast)}
+.pilot-panel{position:absolute;left:50%;top:50%;z-index:22;width:440px;max-width:calc(100% - 24px);max-height:calc(100% - 24px);transform:translate(-50%,-50%)}
+.pilot-panel .sheet-head{padding-bottom:16px}
+.pilot-panel .sheet-head>.icon-button{margin-left:auto}
+.pilot-panel h3{margin-bottom:10px;font-size:var(--t-sm);font-weight:500;color:var(--text-3)}
+.pilot-panel .note{margin-bottom:10px}
+.pilot-hints{font-size:var(--t-sm);line-height:1.75;color:var(--text-2)}
+.coin{color:var(--coin)}
+/* P, before driving */
+.pilot-setup{display:grid;gap:14px}
+.pilot-setup .pilot-hints{margin-bottom:12px}
+.pilot-setup-act{min-height:44px;font-size:var(--t-md)}
+/* P, while driving */
+.pilot-menu{--c:var(--red);top:45%;width:660px;max-height:calc(90% - 24px)}.pilot-menu.blue{--c:var(--blue)}
+.pilot-plate{flex:none;min-width:52px;padding:0 13px;text-align:center;font-size:42px;font-weight:700;line-height:54px;color:var(--bone);background:linear-gradient(var(--c),var(--c)) left/4px 100% no-repeat,linear-gradient(var(--c),var(--c)) right/4px 100% no-repeat}
+.pilot-portrait{align-self:center;width:96px;height:54px;margin:0 8px 0 auto;object-fit:contain;scale:1.5}
+.pilot-portrait+.icon-button{margin-left:0!important}
+.pilot-actions{display:flex;gap:8px}
+.pilot-actions button{min-height:46px;padding:0 18px;font-size:var(--t-md)}
+.pilot-act-resume{flex:1}
+.pilot-readouts{display:flex;flex-wrap:wrap;gap:10px 32px;margin:20px 0;padding:16px 0;border-block:1px solid var(--rule);font-size:var(--t-sm)}
+.pilot-readouts dt{color:var(--text-3)}
+.pilot-readouts dd{margin:0;line-height:24px;color:var(--text-2);white-space:nowrap}
+.pilot-readouts b{font-size:19px;color:var(--bone)}.pilot-readouts .coin b{color:var(--coin)}
+.pilot-modules{flex-basis:100%;display:flex;align-items:center;gap:20px}
+.pilot-modules dd{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--text)}
+.pilot-modules dd>span::before{content:'';display:inline-block;width:3px;height:11px;margin-right:7px;vertical-align:-1px;background:var(--ok)}
+.pilot-modules .is-off{color:var(--bad)}.pilot-modules .is-off::before{background:var(--bad)}
+.pilot-keylist{columns:2;column-gap:36px;margin:0;font-size:var(--t-sm)}
+.pilot-keylist>div{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:baseline;padding:6px 0;break-inside:avoid}
+.pilot-keylist dt{display:flex;min-width:58px}
+.pilot-keylist kbd{font-size:12px;opacity:1}
+.pilot-keylist dd{margin:0;color:var(--text-2)}
+/* the sentry's stance */
+.pilot-posture{width:480px}
+.pilot-posture-options{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pilot-posture-options button{display:grid;justify-items:center;gap:4px;padding:20px 8px 16px;background-color:var(--veil)}
+.pilot-posture-options svg{margin-bottom:6px;color:var(--text-2)}
+.pilot-posture-options b{font-size:var(--t-lg);font-weight:600}
+.pilot-posture-options small{font-size:var(--t-xs);color:var(--text-2)}
+.pilot-posture-options button[aria-pressed=true]{background-color:var(--ink-4)}
+.pilot-posture-options [aria-pressed=true] svg{color:var(--bone)}
+.pilot-posture.red .bars{--bar-r:var(--red)}.pilot-posture.blue .bars{--bar-l:var(--blue)}
+/* buying */
+.pilot-store{width:520px}
+.pilot-store .seg{display:grid;grid-template-columns:1fr 1fr;margin-bottom:20px}
+.pilot-store .seg button{min-height:42px;font-size:var(--t-md)}
+.pilot-ammo-stepper{display:grid;grid-template-columns:repeat(4,1fr) 104px repeat(4,1fr);gap:2px;align-items:stretch}
+.pilot-ammo-stepper button{padding:0;min-height:64px;font-size:17px;font-weight:600}
+.pilot-ammo-stepper output{display:grid;place-items:center;font-size:44px;font-weight:700;line-height:1;color:var(--bone)}
+.pilot-bill{margin:18px 0 0;font-size:var(--t-md)}
+.pilot-bill>div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid var(--rule)}
+.pilot-bill dt{color:var(--text-2)}
+.pilot-bill dd{margin:0;color:var(--text-2)}
+.pilot-bill b{font-size:17px;color:var(--bone)}.pilot-bill b.coin{color:var(--coin)}
+.pilot-bill~.note,.pilot-bill~.pilot-hints{margin:14px 0 0}
+/* assembling */
+.pilot-assembly{width:600px}
+.pilot-assembly-levels button{display:grid;grid-template-columns:44px 1fr;align-items:start;gap:14px;width:100%;padding:14px 12px;text-align:left;background:transparent;border-radius:0;line-height:1.6}
+.pilot-assembly-levels button:hover:not(:disabled){background:var(--veil)}
+.pilot-assembly-levels button:disabled{opacity:1}
+.pilot-assembly-levels button>b{font-size:34px;font-weight:700;line-height:40px;text-align:center;color:var(--bone)}
+.pilot-assembly-levels button>span{align-self:center}
+.pilot-assembly-levels strong{display:block;font-size:var(--t-md);font-weight:600;color:var(--text)}
+.pilot-assembly-levels .ready strong{color:var(--ok)}
+.pilot-assembly-levels small{display:block;font-size:var(--t-sm);color:var(--text-2)}
+.pilot-assembly-levels button:disabled :is(b,strong){color:var(--text-3)}
+.pilot-rules{margin-top:14px;font-size:var(--t-sm);line-height:1.75;color:var(--text-2)}
+
+/* ---- picking a robot from above: the panel stays at the right edge and the field takes the clicks */
+.viewport.link-scan{cursor:crosshair}
+.pilot-panel.pilot-link{left:auto;right:0;width:300px;transform:translateY(-50%)}
+.pilot-link .sheet-head{padding:20px 12px 14px 20px}
+.pilot-link .sheet-head h2{font-size:var(--t-xl)}
+.pilot-link .sheet-head p{font-size:var(--t-sm)}
+.pilot-link .sheet-body{display:grid;gap:12px;padding:0 20px 20px}
+.pilot-team-switch{display:grid;grid-template-columns:1fr 1fr}
+.pilot-roster-row{display:grid;grid-template-columns:30px 1fr auto;align-items:center;gap:2px 10px;width:100%;padding:11px 8px;text-align:left;background:transparent;border-radius:0;font-size:var(--t-md)}
+.pilot-roster-row b{grid-row:1/3;font-size:28px;font-weight:700;line-height:1;text-align:center;color:var(--red-2)}
+.pilot-roster.blue b{color:var(--blue-2)}
+.pilot-roster-row em{font-size:16px;font-weight:600;font-style:normal;color:var(--text)}
+.pilot-roster-row .meter{--c:var(--red);grid-column:2/4;height:4px}.pilot-roster.blue .meter{--c:var(--blue)}
+.pilot-roster-row.dead{opacity:.5}
+.link-back{min-height:42px}
+/* The machine under the pointer, docked where it cannot cover it. */
+.pilot-link-hover{position:fixed;left:0;top:0;z-index:23;pointer-events:none;will-change:transform;animation:fade-in .16s ease-out both}
+.viewport:has(.pilot-link-hover) .runtime-notice{visibility:hidden}
+.pilot-link-hover .pilot-pick-card{width:360px;max-width:calc(100vw - 24px);padding:18px 20px;background:rgba(15,16,19,.95)}
+.pilot-pick-card{--c:var(--red);color:var(--text)}
+.pilot-pick-card.blue{--c:var(--blue)}
+.ppc-head{display:flex;align-items:center;gap:16px}
+.ppc-head>b{flex:none;min-width:48px;padding:0 12px;text-align:center;font-size:36px;font-weight:700;line-height:48px;color:var(--bone);background:linear-gradient(var(--c),var(--c)) left/4px 100% no-repeat,linear-gradient(var(--c),var(--c)) right/4px 100% no-repeat}
+.ppc-head>div{flex:1;min-width:0}
+.ppc-head h3{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--t-lg);font-weight:600;color:var(--bone)}
+.ppc-head small{font-size:var(--t-sm);color:var(--text-2)}
+.ppc-art{flex:none;width:84px;height:56px;object-fit:contain;scale:1.4}
+.ppc-focus{margin-top:14px;font-size:var(--t-sm);line-height:1.6;color:var(--text-2)}
+.ppc-stats{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;margin:12px 0 0;font-size:var(--t-sm)}
+.ppc-stats>div{display:flex;align-items:baseline;justify-content:space-between;padding:6px 0;border-top:1px solid var(--rule)}
+.ppc-stats dt{color:var(--text-2)}
+.ppc-stats dd{margin:0;white-space:nowrap}
+.ppc-stats b{font-size:16px;color:var(--bone)}
+.ppc-stats small{margin-left:4px;font-size:var(--t-xs);color:var(--text-2)}
+.ppc-chips{padding-top:8px;border-top:1px solid var(--rule);font-size:var(--t-sm);color:var(--text-2)}
+.ppc-hint{margin-top:12px;font-size:var(--t-sm);font-weight:600;color:var(--bone)}
+.link-confirm{position:absolute;inset:0;z-index:26;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(4,5,6,.7);backdrop-filter:blur(8px);animation:fade-in var(--mid) both}
+.link-confirm-panel{width:480px;max-height:100%}
+
+/* ---- before the match: choosing a side on the field. The half under the pointer is lit in 3D; its name lights the
+   two bars of its own plate. */
+.half-brief{--c:var(--red);display:grid;justify-items:center;gap:2px;width:max-content;max-width:min(300px,42vw);padding:12px 26px 14px;text-align:center;white-space:nowrap;color:var(--text);pointer-events:none;background:linear-gradient(var(--c),var(--c)) left/4px var(--lit,34%) no-repeat,linear-gradient(var(--c),var(--c)) right/4px var(--lit,34%) no-repeat,var(--scrim);transition:background-size var(--mid) var(--ease)}
+.half-brief.blue{--c:var(--blue)}
+.viewport.pick-half-red .half-brief.red,.viewport.pick-half-blue .half-brief.blue{--lit:100%;background-color:rgba(8,9,11,.92)}
+.hb-side{font-size:var(--t-sm);color:var(--text-2)}
+.half-brief>b{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:20px;font-weight:600;line-height:1.4;color:var(--bone)}
+.hb-rows{display:flex;gap:16px;font-size:var(--t-xs);color:var(--text-2)}
+.hb-rows em{margin:0 3px;font-size:15px;font-weight:600;font-style:normal;color:var(--text)}
+/* The instruction and the way out sit in one bar at the bottom, on both steps. */
+.half-seat,.pilot-pick{position:absolute;left:50%;bottom:28px;z-index:14;transform:translateX(-50%);display:flex;align-items:center;gap:20px;max-width:calc(100% - 24px);padding:10px 10px 10px 22px;color:var(--text);background:rgba(8,9,11,.9);pointer-events:auto}
+.half-seat-hint,.pilot-pick-head b{font-size:var(--t-lg);font-weight:600;color:var(--bone)}
+.half-seat button,.pilot-pick-actions button{min-height:44px;padding:0 18px;white-space:nowrap;font-size:var(--t-md)}
+.pilot-pick-head{white-space:nowrap}
+.pilot-pick-actions{order:3;display:flex;gap:8px}
+.pilot-pick-hint{font-size:var(--t-sm);color:var(--text-2);text-wrap:pretty}
+/* Fullscreen puts the transport strip along the bottom of the viewport, so the pick bars step over it. */
+.viewport:is(:fullscreen,.page-fullscreen) :is(.half-seat,.pilot-pick){bottom:92px}
+/* The picker is a standalone screen: the field is the control. While it is one, the pre-match overlay
+   must not swallow the clicks; its own skip button stays clickable. */
+.viewport.pilot-picking{cursor:crosshair}
+.viewport.pilot-pick-active .bc-stage{pointer-events:none}
+.viewport.pilot-pick-active .bc-stage .cer-skip{pointer-events:auto}
+.viewport.prematch .fullscreen-toggle{z-index:27}
+.viewport.prematch:is(:fullscreen,.page-fullscreen) .fullscreen-toggle:not(:focus-visible){opacity:0;pointer-events:none}
+
+/* ---- cursor. A hidden cursor makes delta aiming feel captured even where pointer lock is blocked, and
    dropping canvas pointer events skips the per-move scene raycast R3F would otherwise run. */
 .viewport.pilot-aiming canvas{cursor:none;pointer-events:none}
 /* Embedded browsers refuse pointer lock outright; hiding the cursor across the page keeps the
    view feeling captured because it follows movement deltas wherever the pointer goes. */
-body.pilot-cursor-hidden,body.pilot-cursor-hidden *{cursor:none !important}
-/* Death holds the pose and greys the field; the HUD keeps its colours, like the referee view. */
-.viewport.pilot-dead canvas{filter:grayscale(1) brightness(.72) contrast(1.06)}
-.viewport.pilot-dead .pilot-reticle,.viewport.pilot-dead .pilot-vitals{opacity:.45}
-/* The status strip owns the bottom edge while piloting, so the drag/zoom hint that normally sits
-   under it (and says nothing a pilot can use) steps aside. */
-.viewport.pilot-active .viewport-bottom{display:none}
-/* Death card: the referee client's respawn panel — a title with the countdown, the free-revive bar,
-   and the two ways back side by side (pay now, or take the free revive when the bar fills). */
-.pilot-respawn{position:absolute;left:50%;top:50%;z-index:19;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:stretch;gap:9px;width:430px;max-width:calc(100% - 40px);padding:15px 20px 14px;border:1px solid var(--hud-ink,#cfe6ff);border-radius:12px;background:radial-gradient(120% 150% at 50% 0%,#0d1a17e0,#060b11dd 70%);backdrop-filter:blur(14px) saturate(120%);box-shadow:0 18px 50px #00000073,inset 0 1px 0 #ffffff14;color:#d7e3ec;pointer-events:auto}
-.pilot-respawn.team-red{--respawn-accent:#ff5b4d;--respawn-soft:#ffb4a8}
-.pilot-respawn.team-blue{--respawn-accent:#4f9dff;--respawn-soft:#a8cbff}
-.pilot-respawn .respawn-head{display:flex;align-items:center;gap:10px}
-.pilot-respawn .respawn-ring{width:16px;height:16px;border-radius:50%;background:conic-gradient(var(--respawn-accent,#8fd3e8) var(--respawn-progress,0deg),#16232a 0);border:2px solid #1d2a30;box-shadow:inset 0 0 6px #000c,0 0 8px #0008}
-.pilot-respawn .respawn-head strong{font-size:20px;font-weight:700;letter-spacing:3px;color:#eef6f2;text-shadow:0 2px 8px #000}
-.pilot-respawn .respawn-head em{margin-left:auto;font-style:normal;font-size:20px;font-weight:700;letter-spacing:1px;color:var(--respawn-accent,#8fd3e8);font-variant-numeric:tabular-nums;text-shadow:0 0 12px #000}
-.pilot-respawn .respawn-bar{position:relative;width:100%;height:7px;border-radius:99px;background:#0f1a1c;border:1px solid #ffffff1f;overflow:hidden}
-.pilot-respawn .respawn-bar>i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,color-mix(in srgb,var(--respawn-accent,#8fd3e8) 45%,#0c1b17),var(--respawn-accent,#8fd3e8));box-shadow:0 0 10px var(--respawn-accent,#8fd3e8);transition:width .2s linear}
-.pilot-respawn .respawn-bar.chosen{border-color:var(--respawn-accent,#8fd3e8)}
-.pilot-respawn .respawn-choice{display:flex;align-items:stretch;gap:0;margin-top:2px;border:1px solid #ffffff1a;border-radius:8px;overflow:hidden;background:#08101499}
-.pilot-respawn .respawn-choice button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 8px;border:0;border-radius:0;background:none;color:#e2ecf2;font-size:13px;line-height:1;transition:background .15s,color .15s}
-.pilot-respawn .respawn-choice button:hover:not(:disabled){background:#ffffff10}
-.pilot-respawn .respawn-split{width:1px;background:#ffffff1f;flex:none}
-.pilot-respawn .respawn-buy b{font-weight:600;font-variant-numeric:tabular-nums}
-.pilot-respawn .respawn-buy:disabled{color:#78878f;cursor:not-allowed}
-.pilot-respawn .respawn-buy:disabled svg{opacity:.55}
-.pilot-respawn .respawn-free{color:#dff3e8}
-.pilot-respawn .respawn-free kbd{margin-left:2px;padding:1px 5px;border:1px solid #ffffff33;border-radius:4px;background:#ffffff12;font-size:10px;font-family:inherit;color:#cfdae1}
-.pilot-respawn .respawn-free.picked{background:color-mix(in srgb,var(--respawn-accent,#8fd3e8) 18%,transparent);color:#f2fbf6;box-shadow:inset 0 0 0 1px var(--respawn-accent,#8fd3e8)}
-.pilot-respawn .respawn-tips{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:7px;background:#06120dd9;border-left:2px solid #e8a33d}
-.pilot-respawn .respawn-tips>b{flex:none;padding:1px 6px;border-radius:4px;background:#e8a33d;color:#1a1206;font-size:9px;letter-spacing:.5px;font-weight:700;line-height:1.6}
-.pilot-respawn .respawn-tips p{margin:0;font-size:10.5px;line-height:1.55;color:#c6d4cd}
-.pilot-respawn .respawn-tips p+p{margin-top:1px}
-.pilot-respawn .respawn-note{font-size:9px;line-height:1.5;color:#7f96a5;text-align:center}
-/* Purchase dialogs: quantity row with the total in the middle, like the referee terminal. */
-.pilot-store{width:424px;max-height:calc(100% - 24px);overflow:auto}
-/* Ammo exchange board: a framed readout, a stepper with the chosen count in the middle and one
-   confirm button, shared by both calibres and both channels. */
-.pilot-ammo-board{width:min(384px,calc(100% - 24px));gap:9px}
-.pilot-ammo-slot{display:flex;flex-direction:column;align-items:center;gap:9px;padding:14px 16px 16px;border:1px solid #4b5f6d;border-radius:6px;background:#0b1319}
-.pilot-ammo-caption{color:#a6b6c1;font-size:11px;letter-spacing:.6px}
-.pilot-ammo-ratio{color:#f2f7fa;font-size:22px;font-weight:750;letter-spacing:1.4px;line-height:1;font-variant-numeric:tabular-nums}
-.pilot-ammo-stepper{display:flex;align-items:stretch;width:100%;overflow:hidden;border:1px solid #2f3f4a;border-radius:4px;background:#070d12}
-.pilot-ammo-stepper button{flex:1 1 0;min-width:0;padding:9px 0;border:0;border-left:1px solid #2f3f4a;border-radius:0;background:transparent;color:#d7e2e8;font-size:13px;font-weight:600}
-.pilot-ammo-stepper button:first-child{border-left:0}
-.pilot-ammo-stepper button:hover:not(:disabled){background:#172530;color:#fff}
-.pilot-ammo-stepper button:disabled{color:#54636c;background:transparent}
-.pilot-ammo-stepper output{flex:0 0 62px;display:grid;place-items:center;border-left:1px solid #2f3f4a;border-right:1px solid #2f3f4a;background:#050b10;color:#fff;font-size:16px;font-weight:750;font-variant-numeric:tabular-nums}
-.pilot-ammo-meta{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;color:#93a7b3;font-size:10px;text-align:center}
-.pilot-ammo-meta b{color:#e6f0f5;font-size:12px}
-.pilot-ammo-confirm{align-self:center;min-width:140px;justify-content:center;padding:8px 26px;border:1px solid #6f8ea3;background:#0d1a23;color:#dff0f8;font-size:12px;letter-spacing:1px}
-.pilot-ammo-confirm:not(:disabled){border-color:#8fd3e8;color:#eaf8ff}
-.pilot-ammo-confirm:not(:disabled):hover{background:#162a37}
-/* Sentry stance board: three compact cards, the current stance lit, sized to sit over the field. */
-.pilot-posture{width:min(320px,calc(100% - 24px));gap:9px}
-.pilot-posture-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-.pilot-posture-options button{flex-direction:column;gap:2px;padding:11px 4px 9px;border:1px solid #33475a;border-radius:9px;background:#0b1620;color:#cfe0ea;font-size:12px;line-height:1.15}
-.pilot-posture-options button svg{color:#9fb6c4;margin-bottom:1px}
-.pilot-posture-options button b{font-size:12.5px;font-weight:650}
-.pilot-posture-options button:hover{background:#13222e;border-color:#4d6a80}
-.pilot-posture-options button.active{border-color:#8fe452;background:linear-gradient(180deg,#16281a,#0e1a13);color:#e8f8dc;box-shadow:inset 0 0 0 1px #8fe45233}
-.pilot-posture-options button.active svg{color:#a9ef72}
-.pilot-posture-options small{font-size:9px;font-weight:400;color:#8fa4b3;white-space:nowrap}
-.pilot-posture-options button.active small{color:#b7d9a0}
-.pilot-posture-foot{margin:0;color:#7f95a3;font-size:9px;letter-spacing:.4px;text-align:center}
-.pilot-posture .pilot-hints{font-size:10px}
-.pilot-store-info{display:flex;justify-content:space-between;align-items:baseline;gap:8px;row-gap:2px;flex-wrap:wrap;font-size:11px;color:#c6d6e1}
-.pilot-store-info b{color:var(--hud-ink,#cfe6ff);font-size:13px}
-.pilot-store-info span{font-size:10px;color:#8ea3b2}
-.pilot-qty{display:flex;align-items:center;gap:3px;padding:4px 0;flex-wrap:nowrap}
-.pilot-qty button{flex:1 1 0;min-width:0;padding:7px 0;border:1px solid #405463;border-radius:5px;background:#13202a;color:#c6d6e1;font-size:11px;line-height:1.15;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
-.pilot-qty button:hover{border-color:var(--hud-accent,#8fd3e8);color:var(--hud-tint,#cfeaff)}
-.pilot-qty output{flex:0 0 78px;text-align:center;font-size:18px;font-weight:600;color:var(--hud-ink-2,#f2fbff);font-variant-numeric:tabular-nums}
-.pilot-store-note{margin:0;font-size:10px;line-height:1.5;color:#9fb4c3}
-.pilot-store-warn{margin:0;font-size:10px;line-height:1.5;color:#ffb454}
-/* A failed assembly attempt: the rulebook ended it, so the line is red and cannot be missed. */
-.pilot-store-fail{margin:0;padding:5px 8px;border-left:2px solid #ff5a5a;background:rgba(255,90,90,.12);font-size:10px;line-height:1.5;color:#ffb3b3}
-/* Heavy-robot assembly order: one row per ore level, locked rows stay readable but greyed. */
-.pilot-assembly{width:472px;max-height:calc(100% - 24px);overflow:auto}
-.pilot-assembly-levels{display:grid;gap:6px}
-.pilot-assembly-levels button{display:grid;gap:2px;padding:8px 10px;border:1px solid #354757;border-left:2px solid #4a5f70;border-radius:7px;background:#0d1720;color:#c6d6e1;text-align:left}
-.pilot-assembly-levels button b{font-size:13px;color:var(--hud-ink,#cfe6ff)}
-.pilot-assembly-levels button small{font-size:10px;color:#8ea3b2}
-.pilot-assembly-levels button i{font-style:normal;font-size:10px;line-height:1.5;color:#7d909f}
-.pilot-assembly-levels button.ready{border-left-color:#7fe08a;background:#0f1d19}
-.pilot-assembly-levels button.ready:hover{border-color:#7fe08a88;color:#ffffff}
-.pilot-assembly-levels button:disabled{opacity:.55;cursor:not-allowed}
-/* Pre-match 3D picker: one line of instruction over the live field. No dialog and no backdrop, so
-   the field, the hover ring and the chassis models carry the whole interaction. */
-/* Pre-match side prompt: a two-row briefing card rather than a one-line pill, so the red and blue
-   fronts can carry their own call signs while the hovered half lights up. */
-.pilot-pick{position:absolute;left:50%;top:12px;z-index:14;transform:translateX(-50%);display:flex;align-items:center;flex-wrap:wrap;gap:7px 10px;padding:8px 12px;border:1px solid #b1c6d54d;border-radius:12px;background:linear-gradient(180deg,#08131de8,#050a10e8);backdrop-filter:blur(10px);box-shadow:0 12px 34px #0008,inset 0 0 0 1px #ffffff08;color:#dbe7ee;font-size:11px;pointer-events:auto;max-width:calc(100% - 24px)}
-.pilot-pick-head{display:flex;align-items:baseline;gap:7px;white-space:nowrap}
-.pilot-pick-head>span{font-size:8px;letter-spacing:1.6px;color:var(--hud-accent,#8fd3e8)}
-.pilot-pick-head>b{letter-spacing:2px;color:var(--hud-ink,#cfe6ff);font-size:12px}
-.pilot-pick-head>small{font-size:8px;letter-spacing:1.4px;color:#7f96a5}
-/* Team brief anchored over each half of the field. */
-.half-brief{display:flex;flex-direction:column;align-items:center;gap:2px;width:min(206px,36vw);color:#eaf4fa;font-size:11px;text-align:center;white-space:nowrap;pointer-events:none;opacity:.78;transform:translateY(-3px) scale(.98);transition:opacity .22s ease,transform .22s cubic-bezier(.2,.9,.22,1);text-shadow:0 1px 2px #000f,0 1px 6px #000e,0 0 20px #000c}
-.half-brief.red{--team:#ff5b52}
-.half-brief.blue{--team:#4f96ff}
-/* Whichever region the pointer is over brightens its own label — the answer is already in the field. */
-.viewport.pick-half-red .half-brief.red,
-.viewport.pick-half-blue .half-brief.blue{opacity:1;transform:none}
-.viewport.pick-half-red .half-brief.red>b,
-.viewport.pick-half-blue .half-brief.blue>b{color:#fff;text-shadow:0 1px 3px #000e,0 0 20px var(--team)}
-.viewport.pick-half-red .half-brief.red .hb-side i,
-.viewport.pick-half-blue .half-brief.blue .hb-side i{transform:scale(1.45);box-shadow:0 0 16px var(--team)}
-.half-brief .hb-side{display:inline-flex;align-items:center;gap:6px;font-size:9px;letter-spacing:1.9px;color:#a6bac7}
-.half-brief .hb-side i{width:6px;height:6px;border-radius:50%;background:var(--team);box-shadow:0 0 10px var(--team);transition:transform .18s ease,box-shadow .18s ease}
-.half-brief>b{font-size:15px;letter-spacing:.6px;color:var(--hud-ink-2,#f5fcff);max-width:100%;overflow:hidden;text-overflow:ellipsis;transition:color .18s ease,text-shadow .18s ease}
-.half-brief .hb-rows{display:grid;grid-template-columns:repeat(2,auto);justify-content:center;gap:0 12px;padding-top:1px}
-.half-brief .hb-rows span{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap;font-size:9px;letter-spacing:.4px;color:#a3b7c4}
-.half-brief .hb-rows em{font-style:normal;font-size:11px;font-variant-numeric:tabular-nums;color:#eaf3f9;letter-spacing:0}
-.half-brief .hb-rows em small{font-size:8px;color:#8ea4b2;margin-left:1px}
-.half-brief>small{font-size:9px;letter-spacing:.5px;color:var(--team);opacity:.92}
-/* Spectator seat: bottom centre, out of the two halves. */
-.half-seat{position:absolute;left:50%;bottom:58px;z-index:14;transform:translateX(-50%);display:flex;align-items:center;gap:9px;padding:6px 8px 6px 13px;border:1px solid var(--hud-ink,#cfe6ff);border-radius:99px;background:#050a10b8;backdrop-filter:blur(12px);box-shadow:0 10px 30px #00000073;color:#9fb4c3;font-size:10px;white-space:nowrap;pointer-events:auto}
-.half-seat-hint{letter-spacing:.3px}
-.half-seat button{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border:1px solid var(--hud-ink,#cfe6ff);border-radius:99px;background:#0d1a24b8;color:#dbe7ee;font-size:10px;letter-spacing:.6px;transition:border-color .16s ease,color .16s ease,background-color .16s ease}
-.half-seat button:hover{border-color:var(--hud-accent,#8fd3e8);color:#eaf6ff;background:#12222fb8}
-@media(max-width:760px){.half-brief>b{font-size:13px}.half-brief .hb-rows{gap:0 10px}.half-seat{bottom:50px;font-size:9px}}
-.pilot-pick>button,.pilot-pick-actions button{padding:4px 9px;border:1px solid #405463;border-radius:99px;background:#13202a;color:#a9bfcd;font-size:10px;white-space:nowrap;transition:border-color .16s ease,color .16s ease}
-.pilot-pick>button:hover,.pilot-pick-actions button:hover{border-color:var(--hud-accent,#8fd3e8);color:var(--hud-tint,#cfeaff)}
-.pilot-pick>button{margin-left:auto}
-.pilot-pick-actions{margin-left:auto;display:flex;gap:6px}
-.pilot-pick-hint{flex-basis:100%;margin:0;font-size:9px;letter-spacing:.3px;color:#8fa5b3;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pilot-pick-hint::before{content:'';flex:none;width:4px;height:4px;border-radius:50%;background:var(--hud-ink,#cfe6ff);box-shadow:0 0 8px var(--hud-ink,#cfe6ff)}
-@media(max-width:760px){.pilot-pick{gap:5px 7px;padding:7px 9px}.pilot-pick-head>small{display:none}.pilot-pick-hint{font-size:8px}}
-/* Chassis choice reuses the lineup intro's robot shot, which owns the top of the frame: the picker
-   strip docks to the bottom there instead of covering the number and the title of the shot. */
-.pilot-pick.pick-robot{top:auto;bottom:10px}
-.pilot-pick.pick-robot .pilot-pick-hint{flex-basis:auto}
-/* Fullscreen puts the transport strip along the bottom of the viewport, so the pick HUDs step over it
-   (its top edge sits ~68 px up) instead of being read through it. */
-.viewport:fullscreen .half-seat,.viewport.page-fullscreen .half-seat,
-.viewport:fullscreen .pilot-pick.pick-robot,.viewport.page-fullscreen .pilot-pick.pick-robot{bottom:92px}
-/* On a phone the strip wraps to two rows and there is no room for both: the picker wins. */
-@media(max-width:680px){.viewport.pilot-picking .fullscreen-controls{display:none}}
-/* Side choice is made on the halves of the field itself and it is drawn in three.js: the half under
-   the pointer lights up, a scan band sweeps it and pylons rise on its corners. */
-/* Hovered chassis card: the same numbers as its lineup shot, read while the pointer is on it. */
-.pilot-pick-card{position:absolute;left:14px;bottom:52px;z-index:13;width:338px;display:flex;flex-direction:column;gap:8px;padding:11px 13px;border:1px solid transparent;border-radius:12px;background:linear-gradient(180deg,#0a1520d4,#050a10e0) padding-box,linear-gradient(155deg,var(--hud-ink,#cfe6ff),#ffffff08 42%,color-mix(in srgb,var(--team,var(--hud-accent-2,#7fd0ff)) 38%,transparent)) border-box;backdrop-filter:blur(22px) saturate(125%);box-shadow:0 18px 46px #00000080,inset 0 1px 0 #ffffff14,inset 3px 0 16px -9px var(--team);color:#e6eef5;pointer-events:none}
-.pilot-pick-card.red{--team:#ff4d45}
-.pilot-pick-card.blue{--team:#3f8dff}
-.ppc-head{display:flex;align-items:flex-start;gap:10px}
-.ppc-head b{font:600 26px/1 ui-monospace,monospace;color:var(--team)}
-.ppc-head span{font-size:10px;letter-spacing:2px;color:#9fb4c3}
-.ppc-head h3{margin:1px 0 2px;font-size:14px;letter-spacing:.5px}
-.ppc-head small{display:block;font-size:10px;line-height:1.35;color:#8ea3b2}
-.ppc-stats{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}
-.ppc-stats span{display:flex;justify-content:space-between;gap:8px;padding-bottom:2px;border-bottom:1px solid #ffffff12;font-size:10px;color:#8ea3b2}
-.ppc-stats b{font-size:11px;font-weight:600;color:#e9f1f7}
-.ppc-chips{display:flex;flex-wrap:wrap;gap:4px}
-.ppc-chips span{padding:2px 7px;border:1px solid #ffffff1f;border-radius:99px;background:#ffffff0d;font-size:9px;letter-spacing:.5px;color:#c2d3df}
-.ppc-hint{font-size:9px;letter-spacing:1px;color:#7f95a6}
-/* The join prompt is a page-level question asked before the match starts. */
-.join-ask-backdrop{position:fixed;inset:0;z-index:61;background:#04080ca8}
-.join-ask{position:fixed;left:50%;top:50%;z-index:62;width:378px;transform:translate(-50%,-50%)}
-.join-ask .pilot-heading b{font-size:13px;letter-spacing:2px;color:var(--hud-ink,#cfe6ff)}
-.join-ask .join-ask-yes{border-color:#3f7d93;background:linear-gradient(180deg,#17323f,#0c1a22);color:var(--hud-tint,#cfeaff)}
-/* The picker is a standalone screen: broadcast chrome steps aside so only the field, the halves and
-   the chassis remain. */
-.viewport.pilot-picking{cursor:crosshair}
-.viewport.pilot-picking .viewport-bottom{display:none}
-/* While the field is the picker, the pre-match intro overlay must not swallow the clicks: the
-   chassis itself is the button. Its own skip control stays clickable. */
-.viewport.pilot-pick-active .bc-stage{pointer-events:none}
-.viewport.pilot-pick-active .bc-stage .cer-skip{pointer-events:auto}
-/* Keep a clickable fullscreen hint on the letterbox during the walk-on. */
-.viewport.prematch .viewport-bottom{display:none}
-.viewport .fullscreen-toggle kbd{font:700 11px/1.1 system-ui;color:#ffda91;border:1px solid #d6bd86aa;background:#28251f;border-radius:3px;padding:1px 4px}
-.viewport.prematch .fullscreen-toggle{z-index:27;top:6px;right:9px;padding:4px 8px}
-.viewport.prematch:fullscreen .fullscreen-toggle,.viewport.prematch.page-fullscreen .fullscreen-toggle{opacity:0;pointer-events:none}
-.viewport.prematch:fullscreen .fullscreen-toggle:focus-visible,.viewport.prematch.page-fullscreen .fullscreen-toggle:focus-visible{opacity:1;pointer-events:auto}
-/* While piloting, the field belongs to the pilot: the bottom bar and the fullscreen transport only
-   exist inside the P panel, exactly like the rest of the cockpit UI. */
-.viewport.pilot-active:not(.pilot-panel-open) .viewport-bottom,
-.viewport.pilot-active:not(.pilot-panel-open) .fullscreen-controls{display:none}
-.viewport.pilot-panel-open .pilot-vitals{z-index:22}
-.viewport:fullscreen .pilot-vitals,.viewport.page-fullscreen .pilot-vitals{bottom:16px;left:22px}
-@media(max-width:680px){.pilot-vitals{left:10px;bottom:12px;width:176px}.pilot-panel{width:calc(100% - 24px);padding:11px}.pilot-store{width:calc(100% - 24px)}.pilot-qty{gap:2px}.pilot-qty button{font-size:10px;padding:6px 0}.pilot-qty output{flex-basis:54px;font-size:15px}}
-/* A short window shrinks the whole HUD through `--hud-zoom`, so no ring override is needed. */
+body.pilot-cursor-hidden,body.pilot-cursor-hidden *{cursor:none!important}
+/* While piloting, the field belongs to the pilot: the fullscreen transport only exists inside the P panel. */
+.viewport.pilot-active:not(.pilot-panel-open) :is(.fullscreen-controls,.fullscreen-tab,.fullscreen-toggle){display:none}
 
-/* Lobbed-fire sight (R on a heavy with its 42 mm on): the lens is narrowed to a 3x field, the world
-   outside the tube is darkened, and the reticle marks the point the shell will land on. */
-/* The sight itself is modelled in 3D and magnified by the lens pass; the cockpit only owns the
-   readout, which sits under the tube so it never covers the aperture. */
-.pilot-scope{position:absolute;inset:0;z-index:9;pointer-events:none;display:grid;place-items:center}
-/* The crosshair of the lobbed-fire sight: UI, not a texture, so the hairline stays one pixel wide.
-   Its box is 58 % of the viewport height, which is exactly the lens aperture in `sight.tsx`
-   (radius 0.289 of the half height), so the arms stop on the tube's bore. */
-.pilot-lob-cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:58%;aspect-ratio:1;pointer-events:none}
-.pilot-lob-cross svg{width:100%;height:100%;display:block;overflow:visible}
-.pilot-lob-cross .lob-shadow line{stroke:#000000a6;stroke-width:3;stroke-linecap:butt}
-.pilot-lob-cross .lob-line line{stroke:#eef6ff;stroke-width:1;stroke-linecap:butt;opacity:.92}
-.pilot-lob-cross .lob-dot{fill:#eef6ff;opacity:.92}
-.pilot-scope-label{position:absolute;bottom:5vh;left:50%;transform:translateX(-50%);padding:3px 10px;border:1px solid #6ea8c9;border-radius:5px;background:#0a1622cc;color:var(--hud-ink,#cfe6ff);font-size:11px;letter-spacing:.6px;white-space:nowrap}
-.pilot-lob{display:flex;align-items:center;gap:6px;color:var(--hud-ink,#cfe6ff)}
-.pilot-lob i{width:6px;height:6px;border-radius:50%;background:var(--hud-accent-2,#7fd0ff);box-shadow:0 0 8px var(--hud-accent-2,#7fd0ff)}
-
-/* ---- Link Start ----------------------------------------------------------------------------
-   The cockpit stops being a centred dialog and becomes a rail on the right edge while the field
-   under it turns into the picker: the panel slides out of the way, the field stays clickable and
-   the pilot scans chassis in the overhead view. */
-.viewport.link-scan{cursor:crosshair}
-.pilot-panel.pilot-link{left:auto;right:14px;top:50%;width:clamp(184px,min(22vw,30vh),300px);transform:translateY(-50%);animation:pilot-link-dock .44s cubic-bezier(.2,.9,.22,1) both}
-/* The rail borrows the side it is listing: red chassis tint the whole rail red, blue ones blue, so a
-   pilot can tell at a glance which team they are browsing before they read a single row. */
-.pilot-panel.pilot-link.team-red{--hud-accent:#ff7f6d;--hud-tint:#ffd2cb;--hud-accent-2:#ffa596;--hud-ink:#e8b3aa}
-.pilot-panel.pilot-link.team-blue{--hud-accent:#6fbcff;--hud-tint:#d1e8ff;--hud-accent-2:#9ccaff;--hud-ink:#a9c3d6}
-@keyframes pilot-link-dock{from{right:14px;opacity:0;transform:translate(70px,-50%)}to{opacity:1;transform:translate(0,-50%)}}
-.pilot-link-start{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;overflow:hidden;padding:16px 12px 14px;border:1px solid var(--hud-accent,#8fd3e8);border-radius:11px;background:linear-gradient(180deg,#123039,#0a1a20 65%,#060f14);color:var(--hud-ink-2,#e6f7ff);cursor:pointer;box-shadow:0 10px 30px #0009,inset 0 0 0 1px var(--hud-ink-2,#e6f7ff),inset 0 -14px 26px var(--hud-accent,#8fd3e8);animation:pilot-link-breathe 3.2s ease-in-out infinite}
-.pilot-link-start:hover{border-color:var(--hud-tint,#bdeaff);color:var(--hud-ink-2,#f2fbff);box-shadow:0 14px 34px #000b,inset 0 0 0 1px var(--hud-ink-2,#e6f7ff),0 0 26px var(--hud-accent,#8fd3e8)}
-.pilot-link-start b{font:700 17px/1.2 "DIN Alternate","Bahnschrift",ui-monospace,monospace;letter-spacing:4px;text-shadow:0 0 14px var(--hud-tint,#bdeaff)}
-.pilot-link-start small{font-size:10px;letter-spacing:1.4px;color:#8fb6c6}
-.pilot-link-start svg{color:var(--hud-tint,#bdeaff);filter:drop-shadow(0 0 8px var(--hud-accent-2,#7fd0ff))}
-.pilot-link-start b{background:linear-gradient(180deg,var(--hud-ink-2,#f2fbff),var(--hud-accent,#8fd3e8));-webkit-background-clip:text;background-clip:text;color:transparent}
-/* A slow sheen crossing the plate: the only animation on the panel, so it reads as a live link. */
-.pilot-link-start .pls-glow{position:absolute;inset:0;background:linear-gradient(105deg,transparent 32%,var(--hud-ink-2,#e6f7ff) 46%,var(--hud-ink-2,#e6f7ff) 50%,var(--hud-ink-2,#e6f7ff) 54%,transparent 68%);transform:translateX(-120%);animation:pilot-link-sheen 3.4s cubic-bezier(.4,0,.2,1) infinite;pointer-events:none}
-@keyframes pilot-link-sheen{0%{transform:translateX(-120%)}55%,100%{transform:translateX(120%)}}
-@keyframes pilot-link-breathe{0%,100%{box-shadow:0 10px 30px #0009,inset 0 0 0 1px var(--hud-ink-2,#e6f7ff),inset 0 -14px 26px var(--hud-accent,#8fd3e8)}50%{box-shadow:0 10px 30px #0009,inset 0 0 0 1px var(--hud-ink-2,#e6f7ff),inset 0 -14px 30px var(--hud-accent,#8fd3e8)}}
-.pilot-roster-wrap{display:flex;flex-direction:column;gap:7px}
-.pilot-roster{display:flex;flex-direction:column;gap:4px}
-.pilot-roster-row{display:grid;grid-template-columns:26px 1fr 56px 32px;align-items:center;gap:6px;padding:6px 7px;border:1px solid var(--hud-ink,#cfe6ff);border-radius:6px;background:#0b1520a8;color:#c6d6e1;font-size:11px;text-align:left;transition:border-color .14s ease,background-color .14s ease,transform .14s ease}
-.pilot-roster-row:hover{border-color:var(--hud-accent,#8fd3e8);background:#16222cb8;transform:translateX(-2px)}
-.pilot-roster-row b{font:700 13px/1 ui-monospace,monospace;color:var(--hud-accent,#8fd3e8)}
-.pilot-roster-row i{position:relative;display:block;height:4px;border-radius:2px;background:#1d2a35;overflow:hidden}
-.pilot-roster-row i s{display:block;height:100%;border-radius:2px;background:linear-gradient(90deg,#7fe0a8,#4fc98a)}
-.pilot-roster-row em{font-style:normal;font-size:10px;text-align:right;color:#9fb4c3;font-variant-numeric:tabular-nums}
-.pilot-roster-row.dead{opacity:.5}
-.pilot-roster-row.dead i s{background:#5c6b78}
-.pilot-link-tip{margin:0;font-size:10px;line-height:1.6;color:#8599a8}
-.link-back,.link-go{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 10px;border-radius:6px;font-size:11px;letter-spacing:.6px}
-.link-back{border:1px solid #405463;background:#13202a;color:#a9bfcd}
-.link-back:hover{border-color:#8fa6b6;color:#e3eef6}
-.link-go{border:1px solid var(--hud-accent,#8fd3e8);background:linear-gradient(180deg,#17323f,#0c1a22);color:var(--hud-ink-2,#e6f7ff);font-weight:600}
-.link-go:hover{border-color:var(--hud-tint,#bdeaff);color:var(--hud-ink-2,#f2fbff)}
-/* A narrow rail (small window or short field) tightens its own rhythm instead of scaling the text
-   with a transform: the rows stay legible while the rail stops eating a third of the field. */
-@media(max-width:1180px),(max-height:760px){
-  .pilot-panel.pilot-link{gap:6px;padding:10px 11px}
-  .pilot-panel.pilot-link .pilot-heading{gap:4px;font-size:10px;letter-spacing:.2px}
-  .pilot-panel.pilot-link .pilot-heading em{font-size:9px}
-  .pilot-link-start{padding:12px 10px 11px}
-  .pilot-link-start b{font-size:15px;letter-spacing:3px}
-  .pilot-roster-row{grid-template-columns:22px 1fr 42px 28px;gap:5px;padding:5px 6px;font-size:10px}
-  .pilot-roster-row b{font-size:12px}
-  .pilot-link-tip{font-size:9px;line-height:1.5}
+/* In a small window the centre column clears the strip and the key line instead of sitting beside them. */
+@media(max-width:1180px),(max-height:700px){.pilot-feed{bottom:184px}}
+@media(max-width:680px){
+  .pilot-vitals{left:12px;bottom:10px;gap:12px}
+  .vitals-slot{min-width:44px;padding:0 10px;font-size:36px;line-height:50px}
+  .vitals-main{grid-template-columns:minmax(0,150px) minmax(0,84px);gap:0 16px}
+  .vitals-hp strong,.vitals-gun strong{font-size:32px;line-height:34px}
+  .vitals-energy,.vitals-heat{display:none}
+  .viewport:has(.pilot-vitals) .runtime-notice{left:8px;bottom:76px}
+  .pilot-keylist{columns:1}
+  .pilot-actions{flex-wrap:wrap}.pilot-act-resume{flex-basis:100%}
+  .pilot-panel .sheet-body,.pilot-panel .sheet-foot{padding-inline:20px}
+  .pilot-ammo-stepper{grid-template-columns:repeat(4,1fr)}.pilot-ammo-stepper output{grid-column:1/-1;grid-row:1;padding:8px 0}
+  .pilot-panel.pilot-link{width:200px}
+  .pilot-respawn{top:50%;padding:12px 16px 14px}.respawn-bar{margin:4px 0 10px}.respawn-choice button{padding:12px}
+  .pilot-feed{bottom:92px}
+  .half-seat,.pilot-pick{flex-wrap:wrap;justify-content:center;gap:6px 14px;bottom:10px;width:calc(100% - 20px);padding:10px}
+  .half-seat-hint,.pilot-pick-head b{font-size:var(--t-md);text-align:center}
+  .pilot-pick-hint{display:none}
+  .half-brief{padding:6px 12px;max-width:38vw}.half-brief>b{font-size:14px}.hb-rows{display:none}
+  /* On a phone there is no room for both strips: the picker wins. */
+  .viewport.pilot-picking .fullscreen-controls{display:none}
 }
-@media(max-width:900px),(max-height:600px){
-  .pilot-panel.pilot-link{gap:5px;padding:8px 9px}
-  .pilot-panel.pilot-link .pilot-heading em{display:none}
-  .pilot-roster-row{grid-template-columns:20px 1fr 34px 24px;gap:4px;padding:4px 5px}
-  .pilot-link-tip{display:none}
-}
-/* The card that follows the pointer over the battlefield. */
-.pilot-link-hover{position:fixed;left:0;top:0;z-index:23;pointer-events:none;will-change:transform;animation:pilot-link-fade .16s ease-out both}
-@keyframes pilot-link-fade{from{opacity:0}to{opacity:1}}
-.pilot-link-hover .pilot-pick-card{position:relative;left:auto;bottom:auto;width:338px;box-shadow:0 18px 44px #0000008f,inset 0 1px 0 #ffffff16,inset 3px 0 16px -9px var(--team)}
-.ppc-art{width:54px;height:54px;object-fit:contain;margin-left:auto;filter:drop-shadow(0 4px 10px #000a)}
-/* The confirmation plate. */
-.link-confirm{position:absolute;inset:0;z-index:26;display:grid;place-items:center;background:radial-gradient(circle at 50% 45%,#0817269e,#02060aa8 72%);backdrop-filter:blur(9px) saturate(115%);animation:pilot-link-fade .18s ease-out both}
-.link-confirm-ring{position:absolute;width:min(560px,86%);aspect-ratio:1;border:1px solid var(--hud-accent,#8fd3e8);border-radius:50%;animation:link-ring 3.6s linear infinite;pointer-events:none}
-.link-confirm-ring::after{content:"";position:absolute;inset:14%;border:1px dashed var(--hud-accent-2,#7fd0ff);border-radius:50%}
-@keyframes link-ring{0%{transform:rotate(0) scale(.96);opacity:.5}50%{transform:rotate(180deg) scale(1.02);opacity:.9}100%{transform:rotate(360deg) scale(.96);opacity:.5}}
-.link-confirm-panel{position:relative;z-index:2;width:380px;max-width:calc(100% - 28px);display:flex;flex-direction:column;gap:9px;padding:16px 17px 15px;border:1px solid transparent;border-radius:13px;background:linear-gradient(180deg,#08131fae,#04080ec2) padding-box,linear-gradient(160deg,color-mix(in srgb,var(--team,var(--hud-accent,#8fd3e8)) 55%,transparent),#ffffff0a 42%,var(--hud-accent-2,#7fd0ff)) border-box;backdrop-filter:blur(24px) saturate(125%);box-shadow:0 26px 72px #000000a6,inset 0 1px 0 #ffffff1a;color:#c6d6e1;animation:link-plate .32s cubic-bezier(.2,.9,.22,1) both}
-.link-confirm-panel.red{--team:#ff6a5a}
-.link-confirm-panel.blue{--team:#5fa8ff}
-@keyframes link-plate{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
-.link-confirm-eyebrow{display:inline-flex;align-items:center;gap:6px;font:600 10px/1 ui-monospace,monospace;letter-spacing:3px;color:var(--hud-accent,#8fd3e8)}
-.link-confirm-panel h2{margin:0;font-size:19px;letter-spacing:1.5px;color:#f4f8fb}
-.link-confirm-lead{margin:0;font-size:11px;line-height:1.6;color:#8fa4b3}
-.link-confirm-panel .pilot-pick-card{position:relative;left:auto;bottom:auto;width:100%;box-sizing:border-box}
-.link-confirm-actions{display:flex;gap:7px}
-.link-confirm-actions button{flex:1}
-
-/* ---- team-tinted cockpit
-   Driving is the one place where "which side am I on" has to read at a glance, so the whole cockpit
-   accent follows the chassis the pilot took over: red instruments for the red team, blue for the
-   blue. Everything outside a driving session (lineup briefs, chassis picker, broadcast cards) has no
-   team class and keeps falling back to the neutral instrument cyan. */
-.viewport.pilot-team-red{--hud-accent:#ff5b4d;--hud-accent-2:#ff8f7c;--hud-ink:#ffd7d1;--hud-ink-2:#ffeae7;--hud-tint:#ffb2a6;--hud-cross:#fff0ed}
-.viewport.pilot-team-blue{--hud-accent:#4f9dff;--hud-accent-2:#8bc0ff;--hud-ink:#d5e8ff;--hud-ink-2:#eaf3ff;--hud-tint:#a8cbff;--hud-cross:#ecf4ff}
-/* A very light wash in the same direction, so the edges of the frame carry the side as well without
-   touching what the camera sees. */
-.viewport.pilot-team-red::after,.viewport.pilot-team-blue::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
-  background:radial-gradient(120% 90% at 50% 50%,transparent 62%,color-mix(in srgb,var(--hud-accent) 16%,transparent) 100%)}

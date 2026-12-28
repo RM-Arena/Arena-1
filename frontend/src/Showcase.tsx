@@ -53,9 +53,9 @@ export function introCamera(shot:IntroShot,u:number,frame:Frame,camera:THREE.Cam
     // (left for red, right for blue) and above the phase strip.
     const side=s.team==='red'?1:-1,rise=ease(Math.min(1,u/TACTIC_APPROACH)),drift=Math.max(0,u-TACTIC_APPROACH);
     lens=36;
-    const aspect=Math.max(.6,cam.aspect||16/9),stage=1920/aspect;
+    const aspect=Math.max(.6,cam.aspect||16/9),wide=Math.max(1920,1080*aspect),stage=wide/aspect;
     const scale=Math.max(24,Math.min(40,(stage-360)/14.2));
-    const distance=1920/scale/(2*Math.tan(THREE.MathUtils.degToRad(lens/2))*aspect)*(1-.02*drift);
+    const distance=wide/scale/(2*Math.tan(THREE.MathUtils.degToRad(lens/2))*aspect)*(1-.02*drift);
     const cx=-side*268/scale,cz=1.35,pitch=THREE.MathUtils.degToRad(66);
     camera.position.set(-7.6*side,2,-2.05*side).lerp(top.set(cx,distance*Math.sin(pitch),cz+distance*Math.cos(pitch)),rise);
     look.set(-10.6*side,.66,-side).lerp(top.set(cx,0,cz),Math.min(1,rise*1.25));
@@ -141,17 +141,14 @@ const floorFragment=`
  float band(float d,float w){return 1.-smoothstep(w,w+max(.002,fwidth(d)),abs(d));}
  void main(){
   float r=length(coord),a=atan(coord.y,coord.x),angle=a/6.283185+.5;
-  float cut=step(.16,fract(angle*3.+phase*.08));
-  float fine=step(.62,fract(angle*84.-phase*.4));
-  float marks=step(.87,fract(angle*12.+phase*.22));
-  float edge=band(r-.706,.006)*cut+.55*band(r-.68,.002);
-  float line=.5*band(r-.75,.018)*fine+band(r-.776,.014)*marks;
+  float cut=step(.5,abs(fract(angle*2.+phase*.05)-.5)*2.+.12);
+  float edge=band(r-.706,.007)*cut+.3*band(r-.706,.0025);
   float beam=pow(max(0.,cos(a-phase*2.2)),15.)*smoothstep(.21,.7,r)*step(r,.707);
   float glow=.21*exp(-21.*abs(r-.704))+.15*(1.-smoothstep(.08,.7,r));
   float shock=band(r-.31-.62*burst,.011)*(1.-burst);
   float gate=smoothstep(.35,.8,cos(a*2.+phase));
-  float value=(edge+line+.18*beam+glow)*scan+shock;
-  gl_FragColor=vec4(mix(tint,vec3(1.),gate*.28+marks*.13),value*.92);
+  float value=(edge+.12*beam+glow)*scan+.7*shock;
+  gl_FragColor=vec4(mix(tint,vec3(1.),gate*.2),value*.92);
  }
 `;
 const veilFragment=`
@@ -163,14 +160,13 @@ const veilFragment=`
   float ring=1.-smoothstep(.003,.02,abs(y-scan));
   float rim=pow(abs(sin(x*3.14159+phase)),10.);
   float trail=exp(-abs(y-scan)*8.)*step(y,scan);
-  float comb=step(.83,fract(y*57.+phase*.18));
-  float a=(.3*ring+trail*(.035+.18*rim+.06*comb))*smoothstep(0.,.1,scan)*(1.-smoothstep(.88,1.,scan));
+  float a=(.16*ring+trail*(.03+.1*rim))*smoothstep(0.,.1,scan)*(1.-smoothstep(.88,1.,scan));
   gl_FragColor=vec4(tint,a);
  }
 `;
 
 const MAX_SPARKS=54;
-const amber=new THREE.Color('#ffdba3');
+const bone=new THREE.Color('#f4f2ed');
 const red=new THREE.Color('#ff3626'),blue=new THREE.Color('#168aff');
 const dummy=new THREE.Object3D();
 
@@ -219,7 +215,7 @@ function Projection({robot:r,frame,shot}:{robot:Robot;frame:Frame;shot:IntroShot
     wall.uniforms.phase.value=phase;wall.uniforms.scan.value=sweep;
     const power=(1-burst)**2;
     fill.current.position.set(Math.cos(phase)*width*.8,height*.97,Math.sin(phase)*width*.8);
-    fill.current.color.copy(color).lerp(amber,power*.67);
+    fill.current.color.copy(color).lerp(bone,power*.67);
     fill.current.intensity=(.62+power*1.24)*strength*width;
     for(let i=0;i<MAX_SPARKS;i++){
       const life=(phase*(.41+(i%13)*.031)+i*.618)%1;
@@ -242,7 +238,7 @@ function Projection({robot:r,frame,shot}:{robot:Robot;frame:Frame;shot:IntroShot
     </mesh>
     <instancedMesh ref={particles} args={[undefined,undefined,MAX_SPARKS]} frustumCulled={false}>
       <boxGeometry args={[1,1,1]}/>
-      <meshBasicMaterial color={color} transparent opacity={.9} blending={THREE.AdditiveBlending} toneMapped={false} depthWrite={false}/>
+      <meshBasicMaterial color={color} transparent opacity={.55} blending={THREE.AdditiveBlending} toneMapped={false} depthWrite={false}/>
     </instancedMesh>
     <pointLight ref={fill} distance={2.2} decay={2}/>
   </group>;
@@ -254,7 +250,7 @@ export function ToolProjection({shot,target,reach,grip,team}:{
   shot:IntroShot;target:THREE.Object3D;reach:number;grip:boolean;team:Robot['team'];
 }){
   const fixture=useRef<THREE.Group>(null),ring=useRef<THREE.Group>(null);
-  const tint=team==='red'?'#ff764e':'#63ddff';
+  const tint=team==='red'?'#ff4a3d':'#2f8dff';
   useFrame(()=>{
     const group=fixture.current;
     if(!group?.parent||!ring.current)return;
@@ -273,7 +269,7 @@ export function ToolProjection({shot,target,reach,grip,team}:{
       {grip?<group ref={ring} position-x={.025}>
         <mesh>
           <octahedronGeometry args={[.065]}/>
-          <meshBasicMaterial color="#ffd987" wireframe transparent opacity={.89} toneMapped={false} depthWrite={false}/>
+          <meshBasicMaterial color="#f4f2ed" wireframe transparent opacity={.89} toneMapped={false} depthWrite={false}/>
         </mesh>
         <mesh rotation-y={PI/2}>
           <ringGeometry args={[.072,.074,48]}/>
@@ -291,7 +287,7 @@ export function ToolProjection({shot,target,reach,grip,team}:{
           </mesh>)}
           <mesh>
             <ringGeometry args={[.029,.032,36]}/>
-            <meshBasicMaterial color="#fff8d5" transparent opacity={.86} side={THREE.DoubleSide} toneMapped={false} depthWrite={false}/>
+            <meshBasicMaterial color="#f4f2ed" transparent opacity={.86} side={THREE.DoubleSide} toneMapped={false} depthWrite={false}/>
           </mesh>
         </group>
       </group>}

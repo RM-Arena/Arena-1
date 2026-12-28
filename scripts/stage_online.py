@@ -24,7 +24,8 @@ def public_resources():
     assets = {arena['asset'], *arena['structure_assets'].values(), '/assets/energy-unit-ch4.glb',
               '/assets/outpost-2027.glb', '/assets/rune-2027.glb',
               '/assets/court-pvc-2027.png','/assets/court-concrete-2027.png',
-              '/assets/audio/match-foley.wav','/brand/arena-1.png','/favicon.svg'}
+              '/assets/audio/match-foley.wav','/brand/arena-1.png','/favicon.svg',
+              '/assets/fonts/arena-plate-400.woff2','/assets/fonts/arena-plate-700.woff2'}
     for role in ['hero','engineer','infantry','aerial']:
         assets.add(f'/assets/robot-{role}.glb')
     for model in config['robot_designs'].values():

@@ -66,7 +66,7 @@ export function AgentBadge({provider,size=40,ring,className='',title}:{provider:
   return <svg className={`agent-badge ${className}`.trim()} width={size} height={size} viewBox="0 0 100 100" role="img" aria-label={labelOf(provider,title)} style={{color:'#fff',flex:'none'}}>
     {title?<title>{title}</title>:null}
     <defs>
-      <radialGradient id={`${id}d`} cx="50%" cy="34%" r="66%"><stop stopColor="#1d2633"/><stop offset=".62" stopColor="#0d1218"/><stop offset="1" stopColor="#06080b"/></radialGradient>
+      <radialGradient id={`${id}d`} cx="50%" cy="34%" r="66%"><stop stopColor="#24262a"/><stop offset=".62" stopColor="#131417"/><stop offset="1" stopColor="#0b0c0e"/></radialGradient>
       <radialGradient id={`${id}t`} cx="50%" cy="50%" r="50%"><stop offset=".68" style={{stopColor:tint,stopOpacity:0}}/><stop offset="1" style={{stopColor:tint,stopOpacity:.2}}/></radialGradient>
       <linearGradient id={`${id}r`} x1="0" y1="0" x2="1" y2="1">{MIXED_COLORS.map((color,i)=><stop key={i} offset={i/(MIXED_COLORS.length-1)} stopColor={color}/>)}</linearGradient>
     </defs>

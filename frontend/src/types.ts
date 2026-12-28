@@ -84,6 +84,6 @@ export interface RenderFeed{
   pace?:number;phaseStart?:number;
 }
 export const ROLE_NAMES:Record<Role,string>={hero:'英雄',engineer:'工程',infantry:'步兵',sentry:'哨兵',scout:'侦察',aerial:'空中',heavy:'重型'};
-export const TEAM_COLORS={red:'#e27c6d',blue:'#77bce2'};
+export const TEAM_COLORS={red:'#ff4d40',blue:'#3b93ff'};
 
 export interface MatchLog {format?:string;match_id:string;status:string;metadata:Metadata;result:Replay["result"]|null;error:string|null;summary:{policy_errors:number;policy_lags:number;runtime_warnings:number};entries:MatchEvent[]}

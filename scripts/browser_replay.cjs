@@ -8,8 +8,10 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  const page=await browser.newPage({viewport:{width:1600,height:1000}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  try{
+  await require('./qa_frontend.cjs')(page);
   await page.goto(process.env.RMUC_QA_URL||'http://127.0.0.1:8765');
   await page.waitForFunction(()=>window.arenaDiagnostics?.().connected);
+  await page.getByRole('navigation',{name:'主导航'}).getByRole('button',{name:'RM 对战',exact:true}).click();
   await page.setInputFiles('#replay-file',replay);
   await page.waitForFunction(()=>window.arenaDiagnostics().mode==='replay',{},{timeout:90000});
   const seek=async tick=>{
@@ -23,7 +25,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   await page.waitForFunction(()=>window.arenaDiagnostics().tick>6010);
   await seek(8400);
   assert.equal(await page.evaluate(()=>window.arenaDiagnostics().robots),12);
-  assert.equal(await page.locator('#clock').innerText(),'00:00');
+  assert.equal(await page.locator('#clock').innerText(),'07:00');
   assert.deepEqual(errors,[]);
   const report={fileBytes:fs.statSync(replay).size,verifiedLastTick:8400,robots:12,seekAndSpeed:true,browserErrors:errors};
   fs.writeFileSync(path.join(output,'full-replay-check.json'),JSON.stringify(report,null,2));

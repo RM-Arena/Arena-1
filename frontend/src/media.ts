@@ -1,6 +1,6 @@
 import {ArenaFoley} from './arenaFoley';
 import {RecordingLayers} from './recordingLayers';
-import type {Frame,Metadata,MatchEvent} from './types';
+import type {Frame,Metadata,MatchEvent,TeamId} from './types';
 import {strategyDisplayName} from './strategyIdentity';
 import {MUSIC,type BgmCue} from './audioPlaylist';
 import {KILL_CUES,type KillCue,type KillAnnouncement,type KillHighlight} from './killAnnouncements';
@@ -374,6 +374,10 @@ export type RecorderOverlay={kind:'countdown';n:number}|{kind:'title';title:stri
 const RECORD_FPS=30,RECORD_INTERVAL=1000/RECORD_FPS;
 const VIDEO_WIDTH=1920,VIDEO_HEIGHT=1080,FIELD_TOP=90,FIELD_HEIGHT=940;
 type CaptureOutput={blob:Blob;duration:number;error:string|null};
+// The on-screen palette and faces (theme.css, hud.css), for the frames that are painted by hand.
+const INK='#08090b',PLATE_INK='rgba(8,9,11,.86)',BONE='#f4f2ed',DIM='#b4b5b9',FAINT='#8a8d94',SIDE={red:'#ff4a3d',blue:'#2f8dff'},DEEP={red:'#7d1712',blue:'#0d3d80'};
+const TEXT_FACE='"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei UI","Noto Sans CJK SC",system-ui,sans-serif',PLATE_FACE='"Arena Plate","DIN Alternate","Bahnschrift",'+TEXT_FACE;
+const plate=(size:number,weight=700)=>`${weight} ${size}px ${PLATE_FACE}`,text=(size:number,weight=400)=>`${weight} ${size}px ${TEXT_FACE}`;
 
 export class BroadcastRecorder {
   canvas=document.createElement('canvas');
@@ -435,6 +439,7 @@ export class BroadcastRecorder {
         if(this.enabling!==token)throw new Error('录像准备已取消');
       }finally{if(this.enabling===token)this.enabling=null;}
     }
+    void document.fonts?.load('700 40px "Arena Plate"');
     try{
       this.canvas.width=VIDEO_WIDTH;
       this.canvas.height=VIDEO_HEIGHT;
@@ -483,7 +488,7 @@ export class BroadcastRecorder {
       this.started=performance.now();
       recorder.start(1000);
       // Seed even a paused scene with a video frame alongside the audio.
-      this.ctx.fillStyle='#10191f';
+      this.ctx.fillStyle=INK;
       this.ctx.fillRect(0,0,VIDEO_WIDTH,VIDEO_HEIGHT);
       this.videoTrack?.requestFrame();
     }catch(error){
@@ -544,39 +549,60 @@ export class BroadcastRecorder {
     }
     const scale=Math.min(VIDEO_WIDTH/source.width,FIELD_HEIGHT/source.height);
     const w=source.width*scale,h=source.height*scale;
-    c.fillStyle='#10191f';
+    c.fillStyle=INK;
     c.fillRect(0,FIELD_TOP,VIDEO_WIDTH,FIELD_HEIGHT);
     c.drawImage(source,(VIDEO_WIDTH-w)/2,FIELD_TOP+(FIELD_HEIGHT-h)/2,w,h);
     let red=0,blue=0;
-    c.textBaseline='middle';c.textAlign='left';c.font='13px sans-serif';
+    c.textBaseline='middle';
     for(const r of frame.robots){
       const away=r.team==='blue';
-      const x=away?1800:18,y=138+(away?blue++:red++)*47;
-      if(y+37>FIELD_TOP+FIELD_HEIGHT)continue;
-      c.fillStyle='#0f181ece';c.fillRect(x,y,102,37);
-      c.fillStyle=away?'#83c5e9':'#e78e7e';
-      c.fillText(`${away?'B':'R'}${r.slot}  ${r.role==='aerial'?(r.support_active?'AIR':'PAD'):r.alive?Math.ceil(r.hp):'OUT'}`,x+8,y+12);
-      c.fillRect(x+8,y+25,86*(r.max_hp>0?r.hp/r.max_hp:r.support_active?1:0),3);
-      c.fillStyle='#ddba76';c.fillRect(x+8,y+31,86*(r.max_heat>0?r.heat/r.max_heat:0),2);
+      const x=away?1786:18,y=124+(away?blue++:red++)*54;
+      if(y+48>FIELD_TOP+FIELD_HEIGHT)continue;
+      const out=r.role!=='aerial'&&!r.alive;
+      c.fillStyle=PLATE_INK;c.fillRect(x,y,116,46);
+      c.textAlign='left';c.font=plate(30);c.fillStyle=out?FAINT:BONE;c.fillText(String(r.slot),x+10,y+21);
+      c.textAlign='right';c.font=plate(20);c.fillStyle=DIM;
+      c.fillText(r.role==='aerial'?(r.support_active?'空援':'待命'):out?'阵亡':String(Math.ceil(r.hp)),x+106,y+21);
+      c.fillStyle=SIDE[r.team];c.fillRect(x,y+40,116*(r.max_hp>0?r.hp/r.max_hp:r.support_active?1:0),6);
+      c.fillStyle=BONE;c.fillRect(x,y+37,116*(r.max_heat>0?Math.min(1,r.heat/r.max_heat):0),2);
     }
     this.drawScoreboard(frame,metadata,red,blue);
     if(this.announcement&&!this.overlay)this.drawAnnouncement(this.announcement,frame);
-    const o=this.overlay;if(o){c.save();c.textAlign='center';c.textBaseline='middle';
-      if(o.kind==='countdown'){c.fillStyle='rgba(0,0,0,.35)';c.fillRect(0,90,1920,940);c.font='italic 900 360px sans-serif';c.shadowColor='#a77bff';c.shadowBlur=60;c.fillStyle='#fff';c.fillText(o.n>0?String(o.n):'比赛开始',960,540);}
-      else if(o.kind==='title'){const g=c.createRadialGradient(960,540,80,960,540,900);g.addColorStop(0,o.color+'aa');g.addColorStop(1,'rgba(0,0,0,.75)');c.fillStyle=g;c.fillRect(0,90,1920,940);c.font='italic 900 150px sans-serif';c.shadowColor=o.color;c.shadowBlur=40;c.fillStyle='#fff';c.fillText(o.title,960,500);c.shadowBlur=0;c.font='bold 44px sans-serif';c.fillText(o.sub,960,640);}
-      else if(o.kind==='intro'){
-        c.fillStyle='#07111cce';c.fillRect(160,690,1600,300);c.fillStyle='#e9bd78';c.font='bold 48px sans-serif';c.fillText(o.title,960,745);c.fillStyle='#e5edf4';c.font='28px sans-serif';c.fillText(o.sub,960,800);
-        c.font='22px sans-serif';o.lines.slice(0,3).forEach((line,i)=>c.fillText(line,960,855+i*38));
-      }else if(o.kind==='results'){
-        c.fillStyle='#08131bf5';c.fillRect(130,115,1660,890);c.fillStyle='#e9bd78';c.font='bold 46px sans-serif';c.fillText('赛后数据面板',960,170);c.fillStyle='#dbe7f0';c.font='25px sans-serif';c.fillText(o.headline,960,222);
-        o.rows.forEach((row,i)=>{const y=285+i*58;c.fillStyle=i%2?'#142330':'#10202b';c.fillRect(200,y-24,1520,50);c.textAlign='center';c.font='23px sans-serif';c.fillStyle='#adbfcd';c.fillText(row.label,960,y);c.fillStyle='#f4a294';c.fillText(row.red,480,y);c.fillStyle='#8ecff2';c.fillText(row.blue,1440,y);});
-      }else if(o.kind==='mvp'){
-        c.fillStyle='#08131bf2';c.fillRect(160,150,1600,820);c.fillStyle='#e9bd78';c.font='italic bold 90px sans-serif';c.fillText('MVP',960,255);c.fillStyle='#e6eff5';c.font='bold 42px sans-serif';c.fillText(o.name,960,355);c.font='28px sans-serif';c.fillText(o.team,960,415);
-        if(o.image){let img=this.overlayImages.get(o.image);if(!img){img=new Image();img.src=o.image;this.overlayImages.set(o.image,img);}if(img.complete&&img.naturalWidth)c.drawImage(img,210,420,560,500);}
-        c.font='32px sans-serif';o.lines.forEach((line,i)=>c.fillText(line,o.image?1210:960,540+i*72));
-      }
-      c.restore();}
+    if(this.overlay){c.save();this.drawOverlay(this.overlay);c.restore();}
     this.videoTrack?.requestFrame();
+  }
+
+  // Ceremonies, for surfaces whose DOM cannot be captured: the same plates as on screen (broadcast.css), without motion.
+  private drawOverlay(o:NonNullable<RecorderOverlay>){
+    const c=this.ctx,bars=(x:number,y:number,w:number,h:number,left:string,right:string,size=14)=>{c.fillStyle=left;c.fillRect(x,y,size,h);c.fillStyle=right;c.fillRect(x+w-size,y,size,h);};
+    const say=(value:string,x:number,y:number,font:string,colour=BONE,width?:number)=>{c.font=font;c.fillStyle=colour;c.fillText(value,x,y,width);};
+    c.textAlign='center';c.textBaseline='middle';
+    if(o.kind==='countdown'){
+      c.fillStyle='rgba(8,9,11,.56)';c.fillRect(0,90,1920,940);
+      if(o.n>0){bars(620,300,680,500,SIDE.red,SIDE.blue,16);say(String(o.n),960,560,plate(480));}
+      else{bars(300,300,1320,500,SIDE.red,SIDE.blue,16);say('比赛开始',960,560,text(180,600));}
+    }else if(o.kind==='title'){
+      c.fillStyle='rgba(8,9,11,.76)';c.fillRect(0,90,1920,940);
+      bars(290,220,1340,680,o.color,o.color,20);say(o.title,960,520,text(200,600),BONE,1200);say(o.sub,960,690,text(38,500),DIM,1200);
+    }else if(o.kind==='intro'){
+      const team=o.title.startsWith('红')?SIDE.red:o.title.startsWith('蓝')?SIDE.blue:BONE;
+      c.fillStyle=PLATE_INK;c.fillRect(64,740,1792,240);c.fillStyle=team;c.fillRect(64,740,10,240);c.textAlign='left';
+      say(o.title,110,792,text(44,600));say(o.sub,110,848,text(26),DIM,1700);
+      o.lines.slice(0,3).forEach((line,i)=>say(line,110,892+i*34,text(22),BONE,1700));
+    }else if(o.kind==='results'){
+      c.fillStyle=INK;c.fillRect(0,90,1920,940);bars(56,150,1808,820,SIDE.red,SIDE.blue);
+      say('赛后数据面板',960,140,text(22),DIM);say(o.headline,960,186,text(34,600),BONE,1600);
+      o.rows.forEach((row,i)=>{const y=262+i*62;
+        c.textAlign='center';say(row.label,960,y,text(22),DIM);
+        c.textAlign='right';say(row.red,790,y,plate(36));c.textAlign='left';say(row.blue,1130,y,plate(36));});
+    }else{
+      c.fillStyle=INK;c.fillRect(0,90,1920,940);
+      const team=o.team.startsWith('红')?SIDE.red:SIDE.blue;bars(150,170,860,780,team,team,18);
+      if(o.image){let img=this.overlayImages.get(o.image);if(!img){img=new Image();img.src=o.image;this.overlayImages.set(o.image,img);}if(img.complete&&img.naturalWidth)c.drawImage(img,240,250,680,620);}
+      c.textAlign='left';
+      say(o.team,1090,240,text(26),DIM,740);say('MVP',1090,360,plate(170));say(o.name,1090,494,text(46,600),BONE,740);
+      o.lines.forEach((line,i)=>{const y=580+i*76;c.fillStyle='rgba(255,255,255,.2)';c.fillRect(1090,y-38,740,1);say(line,1090,y,plate(36),BONE,740);});
+    }
   }
 
   // The scoreboard and footer sit outside the moving field. Cache their
@@ -593,41 +619,44 @@ export class BroadcastRecorder {
     if(this.scoreboard===key)return;
     this.scoreboard=key;
     const c=this.ctx;
-    c.fillStyle='#10191f';c.fillRect(0,0,1920,90);c.fillRect(0,1030,1920,50);
-    c.fillStyle='#0f181ee8';c.fillRect(0,0,1920,90);c.fillRect(0,1030,1920,50);
-    c.textBaseline='middle';c.textAlign='left';
-    c.fillStyle='#e6b66c';c.font='bold 25px sans-serif';c.fillText('RMUC / STRATEGY LEAGUE',28,44);
-    c.fillStyle='#e78e7e';c.font='bold 26px sans-serif';c.fillText(`${strategyDisplayName(red)||'红方'}  ${rs}`,470,44);
-    c.textAlign='right';c.fillStyle='#83c5e9';c.fillText(`${bs}  ${strategyDisplayName(blue)||'蓝方'}`,1490,44);
-    c.textAlign='center';c.fillStyle='#edf2f5';c.font='32px monospace';c.fillText(clock(frame.remaining),960,44);
-    c.font='16px sans-serif';c.fillStyle='#9cabb6';
+    c.fillStyle=INK;c.fillRect(0,0,1920,90);c.fillRect(0,1030,1920,50);
+    c.textBaseline='middle';
+    // From the middle out, as on screen: the clock between its two bars, then each side's name, base and outpost.
+    c.fillStyle=SIDE.red;c.fillRect(844,8,6,54);c.fillStyle=SIDE.blue;c.fillRect(1070,8,6,54);
+    c.textAlign='center';c.fillStyle=BONE;c.font=plate(52);c.fillText(clock(frame.remaining),960,37);
+    const half=(team:TeamId,name:string,damage:number,base:Frame['bases']['red'],outpost?:{hp:number;max_hp:number}|null)=>{
+      const out=team==='red'?-1:1,x=(v:number)=>960+out*v,box=(from:number,size:number,y:number,h:number)=>c.fillRect(out<0?960-from-size:960+from,y,size,h);
+      const near=out<0?'right':'left',far=out<0?'left':'right';
+      c.textAlign=near;c.fillStyle=BONE;c.font=text(23,600);c.fillText(name,x(140),20,420);
+      c.textAlign=far;c.fillStyle=DIM;c.font=plate(19);c.fillText(`伤害 ${damage}`,x(690),20);
+      c.fillStyle='#1f2227';box(140,440,38,28);c.fillStyle=SIDE[team];box(140,440*Math.max(0,Math.min(1,base.hp/base.max_hp)),38,28);
+      c.textAlign=near;c.fillStyle=BONE;c.font=plate(24);c.fillText(String(Math.ceil(base.hp)),x(150),53);
+      c.fillStyle=(outpost?.hp??0)>0?DEEP[team]:'#1f2227';box(590,100,38,28);
+      c.fillStyle=(outpost?.hp??0)>0?BONE:FAINT;c.fillText(String(Math.ceil(outpost?.hp||0)),x(600),53);
+      c.fillStyle=DIM;c.font=text(14);c.fillText(`基地 / ${base.max_hp}`,x(140),79);c.fillText(`前哨站 / ${outpost?.max_hp||1500}`,x(590),79);
+    };
+    half('red',strategyDisplayName(red)||'红方',rs,rb,ro);half('blue',strategyDisplayName(blue)||'蓝方',bs,bb,bo);
+    c.textAlign='center';c.font=plate(17,400);c.fillStyle=FAINT;
     const detail=frame.status==='finished'?(frame.winner?.toUpperCase()||'DRAW')+' / MATCH COMPLETE':`${redCount}v${blueCount} / RMUC ${season}`;
-    c.fillText(`RUST ENGINE · SEED ${frame.seed} · ${frame.arena.name.toUpperCase()} · ${detail}`,960,1056);
-    c.font='15px sans-serif';c.textAlign='left';c.fillStyle='#ca9f96';
-    c.fillText(`基地 ${Math.ceil(rb.hp)} / ${rb.max_hp}   前哨 ${Math.ceil(ro?.hp||0)} / ${ro?.max_hp||1500}`,470,74);
-    c.textAlign='right';c.fillStyle='#8ebacf';
-    c.fillText(`基地 ${Math.ceil(bb.hp)} / ${bb.max_hp}   前哨 ${Math.ceil(bo?.hp||0)} / ${bo?.max_hp||1500}`,1490,74);
+    c.fillText(`SEED ${frame.seed} · ${detail}`,960,1056);
     if(season==='2027'){
-      c.textAlign='center';c.fillStyle='#9cabb6';c.fillText('控制度',960,74);
-      c.font='bold 18px sans-serif';c.textAlign='right';c.fillStyle='#e78e7e';c.fillText(String(rc),922,74);
-      c.textAlign='left';c.fillStyle='#83c5e9';c.fillText(String(bc),998,74);
+      c.textAlign='center';c.fillStyle=DIM;c.font=text(15);c.fillText('控制度',960,77);
+      c.font=plate(20);c.fillStyle=BONE;c.textAlign='right';c.fillText(String(rc),922,77);c.textAlign='left';c.fillText(String(bc),998,77);
     }
   }
   private drawAnnouncement(h:KillHighlight,frame:Frame){
-    const c=this.ctx,cue=KILL_CUES[h.cue],color=h.cue==='aced'?'#ffe2a0':h.team==='red'?'#ff7064':'#69bfff';
-    const enter=Math.min(1,h.age/220),leave=Math.min(1,(h.life-h.age)/300),r=frame.robots.find(robot=>robot.id===h.killer);
+    const c=this.ctx,cue=KILL_CUES[h.cue],enter=Math.min(1,h.age/220),leave=Math.min(1,(h.life-h.age)/300),r=frame.robots.find(robot=>robot.id===h.killer);
+    c.save();c.globalAlpha=Math.max(0,Math.min(enter,leave));c.textBaseline='middle';
     if(h.cue!=='aced'){
-      c.save();c.globalAlpha=Math.max(0,Math.min(enter,leave));c.translate(1560+5*(1-enter),102);c.fillStyle='#08111ade';c.fillRect(0,0,330,32);c.fillStyle=color;c.fillRect(0,0,3,32);
-      c.textAlign='left';c.textBaseline='middle';c.font='700 20px sans-serif';c.fillText(cue.title,12,16);c.textAlign='right';c.fillStyle='#bdcbd8';c.font='16px sans-serif';c.fillText(`${h.team==='red'?'红':'蓝'}方 ${r?.slot??'?'}号`,318,16);c.restore();return;
+      c.translate(1480+24*(1-enter),112);c.fillStyle=PLATE_INK;c.fillRect(0,0,280,48);c.fillStyle=SIDE[h.team];c.fillRect(274,0,6,48);
+      if(r){c.fillStyle=DEEP[h.team];c.fillRect(6,6,56,36);c.textAlign='center';c.fillStyle=BONE;c.font=plate(28);c.fillText(String(r.slot),34,25);}
+      c.textAlign='left';c.fillStyle=BONE;c.font=text(26,600);c.fillText(cue.title,80,25);c.restore();return;
     }
-    c.save();c.globalAlpha=Math.max(0,Math.min(enter,leave));c.translate(960,410);c.scale(.83+.17*(1-Math.pow(1-enter,3)),.83+.17*(1-Math.pow(1-enter,3)));
-    const glow=c.createRadialGradient(0,0,30,0,0,380);glow.addColorStop(0,color+'55');glow.addColorStop(1,color+'00');c.fillStyle=glow;c.fillRect(-400,-190,800,380);
-    c.fillStyle='#08111aee';c.fillRect(-320,-98,640,196);c.strokeStyle=color;c.lineWidth=2;c.beginPath();c.moveTo(-320,-98);c.lineTo(320,-98);c.moveTo(-320,98);c.lineTo(320,98);c.stroke();
-    c.shadowColor=color;c.shadowBlur=24;c.fillStyle=color;c.textAlign='center';c.textBaseline='middle';c.font='800 22px sans-serif';c.fillText(cue.subtitle,0,-62);
-    c.fillStyle='#fff';c.font='italic 900 76px sans-serif';c.fillText(cue.title,0,-5);c.shadowBlur=0;c.fillStyle='#cbd8e5';c.font='22px sans-serif';
-    c.fillText(h.cue==='aced'?`${h.team==='red'?'蓝':'红'}方地面机器人全部阵亡`:`${h.team==='red'?'红':'蓝'}方 ${r?.slot??'?'}号 · ${r?.design_name||r?.role||''}`,0,62);
-    c.fillStyle=color;c.fillRect(-320,98,640*Math.max(0,1-h.age/h.life),3);
-    if(h.age<850){c.globalAlpha*=1-h.age/850;for(let i=0;i<12;i++){const angle=i*Math.PI/6,distance=100+h.age*.2;c.save();c.rotate(angle);c.fillRect(-2,-distance,4,16);c.restore();}}
+    const open=1-Math.pow(1-Math.min(1,h.age/700),3),half=70+240*open;
+    c.translate(960,410);c.fillStyle=PLATE_INK;c.fillRect(-half,-95,half*2,190);
+    c.fillStyle=SIDE[h.team];c.fillRect(-half,-95,8,190);c.fillRect(half-8,-95,8,190);
+    c.globalAlpha*=open;c.textAlign='center';c.fillStyle=BONE;c.font=text(92,600);c.fillText(cue.title,0,-14);
+    c.fillStyle=DIM;c.font=text(20);c.fillText(`${h.team==='red'?'蓝':'红'}方地面机器人全部阵亡`,0,62);
     c.restore();
   }
 }

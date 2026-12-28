@@ -1,16 +1,18 @@
-.joint-telemetry{grid-column:1/-1;border-top:1px solid var(--line);padding-top:12px;font-size:11px;color:#b5c9d7;font-variant-numeric:tabular-nums}
-.joint-telemetry summary{cursor:pointer}
-.joint-telemetry summary span,.joint-telemetry th span{float:right}
-.joint-telemetry summary .blue{color:#79bcff}
-.joint-telemetry summary .red{color:#ff887d}
-.joint-telemetry table{width:100%;margin-top:9px;border-collapse:collapse;font-size:10px;line-height:1.5;white-space:nowrap}
-.joint-telemetry td,.joint-telemetry th{padding:4px 1px;text-align:right;font-weight:450}
-.joint-telemetry th:first-child{text-align:left}
-.joint-telemetry tr{border-bottom:1px solid #293a46}
-.joint-telemetry thead{color:#84a0b3}
-.joint-telemetry tbody tr:first-child{color:var(--gold);background:#ffffff06}
-.joint-telemetry tbody tr:first-child th{padding:5px}
-.oa-field .joint-telemetry{position:absolute;left:14px;bottom:58px;z-index:12;max-height:calc(100% - 130px);overflow:auto;overscroll-behavior:contain;padding:9px 11px;border:1px solid #c3d7ec69;border-radius:5px;background:#09141fee}
-.oa-field .joint-telemetry summary{position:sticky;top:-9px;background:#09141f;color:#f0f5fb;line-height:20px}
-.oa-field .joint-telemetry summary span{margin-left:16px}
-.oa-field .joint-telemetry[open]{width:min(292px,calc(100% - 28px))}
+/* Actuator readings of the selected robot: a disclosure in the data panel, and a slab over the field in online rooms. */
+.joint-telemetry{font-size:var(--t-xs);color:var(--text-2);font-variant-numeric:tabular-nums}
+.joint-telemetry summary{cursor:pointer;font-size:var(--t-sm)}
+.joint-telemetry summary:hover{color:var(--bone)}
+.joint-telemetry summary span{float:right;font-size:var(--t-xs);line-height:1.8}
+.joint-telemetry summary .blue{color:var(--blue-2)}
+.joint-telemetry summary .red{color:var(--red-2)}
+.joint-telemetry table{width:100%;margin-top:8px;border-collapse:collapse;line-height:1.5;white-space:nowrap}
+.joint-telemetry :is(td,th){padding:5px 0 5px 8px;text-align:right;font-weight:400;border-top:1px solid var(--rule)}
+.joint-telemetry th:first-child{padding-left:0;text-align:left}
+.joint-telemetry td{color:var(--text)}
+.joint-telemetry thead th{border:0;color:var(--text-3)}
+.joint-telemetry tbody tr:first-child th{padding-top:14px;font-weight:600;color:var(--bone);border:0}
+.joint-telemetry tbody tr:first-child span{float:right;font-weight:400;color:var(--text-2)}
+.oa-field .joint-telemetry{position:absolute;left:14px;bottom:58px;z-index:12;max-height:calc(100% - 130px);overflow:auto;overscroll-behavior:contain;padding:0 14px;background:rgba(15,16,19,.94)}
+.oa-field .joint-telemetry summary{position:sticky;top:0;padding:10px 0;background:var(--ink-1)}
+.oa-field .joint-telemetry summary span{margin-left:20px}
+.oa-field .joint-telemetry[open]{width:min(330px,calc(100% - 28px));padding-bottom:10px}

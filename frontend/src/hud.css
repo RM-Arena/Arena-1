@@ -1,0 +1,126 @@
+/* The broadcast scoreboard, laid out on a 1920-wide canvas (Stage) and scaled into the viewport. Read from the middle
+   out: time, who is ahead, the two bases, then each robot as its own armour plate. */
+.bc-stage{--r:#ff4a3d;--r2:#7d1712;--b:#2f8dff;--b2:#0d3d80;--panel:rgba(8,9,11,.84);--edge:rgba(255,255,255,.14);--gold:var(--coin);--num:var(--plate);position:absolute;left:0;top:0;transform-origin:0 0;z-index:4;pointer-events:none;overflow:hidden;color:var(--bone);font-family:var(--font)}
+.bc-stage.cer-countdown,.bc-stage.cer-start,.bc-stage.cer-victory,.bc-stage.cer-results,.bc-stage.cer-mvp{z-index:6}
+.bc-stage button{pointer-events:auto}
+.bc-stage b,.bc-stage strong,.bc-stage em{font-family:var(--num)}
+.bc-top{position:absolute;inset:0 0 auto;height:250px;background:linear-gradient(180deg,rgba(8,9,11,.72),rgba(8,9,11,.3) 60%,transparent)}
+/* middle: the clock is a plate with one bar per side */
+.bc-clock{position:absolute;left:50%;top:14px;translate:-50% 0;width:268px;display:flex;flex-direction:column;align-items:center}
+.bc-time{width:268px;height:84px;display:grid;place-items:center;font-size:74px;font-weight:700;line-height:1;letter-spacing:.02em;background:linear-gradient(var(--r),var(--r)) left center/7px 100% no-repeat,linear-gradient(var(--b),var(--b)) right center/7px 100% no-repeat,var(--panel)}
+.bc-adv{position:relative;width:268px;height:6px;margin:6px 0 8px;background:var(--b)}
+.bc-adv>i{position:absolute;inset:0 auto 0 0;background:var(--r);transition:width .3s}
+.bc-adv>em{position:absolute;top:-4px;width:4px;height:14px;margin-left:-2px;background:var(--bone)}
+.bc-tally{display:grid;grid-template-columns:1fr 62px 1fr;align-items:baseline;width:300px;font-size:21px;line-height:27px;text-shadow:0 1px 4px #000}
+.bc-tally>span{font:700 24px/27px var(--num)}.bc-tally>span:first-child{text-align:right}
+.bc-tally small{font-size:16px;font-weight:400;color:var(--text-2)}
+.bc-tally>b{text-align:center;font:400 15px/27px var(--font);color:var(--text-2)}
+.bc-tally.coins>span{color:var(--gold)}
+/* each side: crest, name, base, outpost */
+.bc-side{position:absolute;top:14px;display:flex;align-items:flex-start;gap:18px}
+.bc-side.red{right:calc(50% + 160px)}.bc-side.blue{left:calc(50% + 160px);flex-direction:row-reverse}
+.bc-emblem{flex:none}
+.bc-team-main{width:468px;display:flex;flex-direction:column;gap:6px}
+.bc-team-name{display:flex;align-items:baseline;gap:14px;font-size:27px;font-weight:600;line-height:36px;text-shadow:0 1px 6px #000}
+.red .bc-team-name{flex-direction:row-reverse}.blue .bc-team-name{flex-direction:row}
+.bc-team-name>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bc-team-name small{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:15px;font-weight:400;color:var(--text-2);white-space:nowrap}
+.bc-basebar{position:relative;height:36px;background:rgba(8,9,11,.8)}
+.bc-basebar>.fill{position:absolute;top:0;bottom:0;right:0;background:var(--r);transition:width .25s}
+.blue .bc-basebar>.fill{right:auto;left:0;background:var(--b)}
+.bc-basebar>b{position:absolute;right:14px;top:0;font-size:32px;font-weight:700;line-height:37px;text-shadow:0 1px 5px rgba(0,0,0,.7)}
+.blue .bc-basebar>b{right:auto;left:14px}
+.bc-team-sub{display:flex;gap:14px;min-height:24px;font-size:16px;color:var(--text-2);text-shadow:0 1px 4px #000}
+.red .bc-team-sub{flex-direction:row-reverse}
+.bc-invuln{color:var(--bone)}.bc-armor{color:var(--red-2)}.blue .bc-armor{color:var(--blue-2)}
+.bc-outpost{width:118px;margin-top:42px;display:flex;flex-direction:column}
+.bc-side.red .bc-outpost{align-items:flex-end}.bc-side.blue .bc-outpost{align-items:flex-start}
+.bc-outpost>span{order:2;margin-top:6px;font-size:16px;line-height:24px;color:var(--text-2);text-shadow:0 1px 4px #000}
+.bc-outpost>b{width:118px;height:36px;padding:0 12px;font-size:28px;line-height:37px;text-align:right;background:var(--r2)}
+.bc-side.blue .bc-outpost>b{text-align:left;background:var(--b2)}
+.bc-side.red .bc-outpost>b.held-blue{background:var(--b2)}.bc-side.blue .bc-outpost>b.held-red{background:var(--r2)}
+.bc-outpost>b.down{color:var(--text-3)!important;background:rgba(8,9,11,.8)!important}
+.bc-outpost>small{order:3;font-size:15px;line-height:20px;color:var(--text-2);text-shadow:0 1px 4px #000}
+.bc-position.red{color:var(--red-2)}.bc-position.blue{color:var(--blue-2)}
+.bc-fortress{display:inline-flex;align-items:center;gap:6px;align-self:center;--fort:var(--r)}
+.bc-fortress.blue{--fort:var(--b)}
+.bc-fortress>svg{display:block}
+.bc-fortress-track{fill:rgba(8,9,11,.7);stroke:rgba(255,255,255,.22);stroke-width:2.4}
+.bc-fortress-arc{fill:none;stroke:var(--fort);stroke-width:2.8;transform:rotate(-90deg);transform-origin:14px 14px;transition:stroke-dashoffset .12s linear}
+.bc-fortress-hex{fill:var(--fort);fill-opacity:.35;stroke:var(--fort);stroke-width:1.2}
+.bc-fortress>b{font-size:17px;line-height:1;color:var(--bone)}.bc-fortress>b small{font-size:12px;margin-left:1px;color:var(--text-2)}
+/* robots */
+.bc-cards{position:absolute;top:142px;display:flex;gap:6px}
+/* Six or more a side share the room between the clock and the edge instead of running off it. */
+.bc-cards.red{left:16px;right:calc(50% + 248px);justify-content:flex-end}.bc-cards.blue{left:calc(50% + 248px);right:16px}
+.bc-card{--c:var(--r);position:relative;display:block;flex:0 1 112px;min-width:0;height:76px;padding:0;border:0;background:rgba(8,9,11,.7);text-align:left;color:inherit;overflow:visible}
+.bc-card.blue{--c:var(--b)}
+.bc-card:hover:not(:disabled){background:rgba(38,41,47,.86)}
+.bc-card-art{position:absolute;inset:0;overflow:hidden}
+.bc-card-art img{position:absolute;right:-6px;top:50%;width:88%;translate:0 -52%}
+.bc-card-ph{display:none}
+.bc-card-id{position:absolute;left:9px;right:6px;top:0;bottom:8px;display:flex;flex-direction:column;justify-content:space-between;padding:7px 0 6px}
+.bc-card-id em{font-size:36px;font-weight:700;font-style:normal;line-height:28px;text-shadow:0 0 6px rgba(0,0,0,.9)}
+.bc-card-id>span:not(.bc-chev){max-width:100%;overflow:hidden;font-size:15px;line-height:18px;font-weight:500;white-space:nowrap;text-shadow:0 0 5px #000,0 0 3px #000}
+.bc-card-hp{position:absolute;left:0;right:0;bottom:0;height:8px;background:rgba(255,255,255,.16);overflow:hidden}
+.bc-card-hp>i{position:absolute;inset:0 auto 0 0;background:var(--c);transition:width .2s}
+.bc-card-hp>s{position:absolute;top:0;bottom:0;width:2px;background:rgba(8,9,11,.8)}
+.bc-card-hp.muted>i{background:#6c7077}
+.bc-card-meta{position:absolute;left:1px;right:1px;top:81px;display:flex;justify-content:space-between;gap:4px;white-space:nowrap;font:600 17px/20px var(--num);color:var(--text);text-shadow:0 1px 3px #000}
+.bc-card-meta>span{flex:none}.bc-card-meta small{min-width:0;overflow:hidden;font:400 13px/20px var(--font);color:var(--text-2)}
+.bc-card-meta.muted{color:var(--text-3)}
+.bc-stars i{font-style:normal;font-size:13px;color:rgba(255,255,255,.28)}.bc-stars i.on{color:var(--gold)}
+.bc-chev{position:absolute;right:0;bottom:8px;display:flex;flex-direction:column-reverse;gap:1px}
+.bc-chev i{display:block;width:13px;height:5px;background:var(--bone);clip-path:polygon(0 100%,50% 0,100% 100%,80% 100%,50% 40%,20% 100%)}
+.bc-chev.max i{background:var(--gold)}
+.bc-card.dead .bc-card-art img{filter:grayscale(1) brightness(.4)}
+.bc-card.dead .bc-card-id{opacity:.55}
+.bc-mode{position:absolute;right:5px;top:5px;font-size:13px;font-style:normal;color:var(--text-2)}
+.bc-respawn{position:absolute;inset:14px 0 auto 34px;text-align:center;font-size:27px;font-weight:700;text-shadow:0 0 6px #000}
+/* The followed robot lights its bars. */
+.bc-card::before,.bc-card::after{content:'';position:absolute;z-index:1;top:50%;width:5px;height:0;background:var(--bone);transition:height var(--mid) var(--ease),top var(--mid) var(--ease)}
+.bc-card::before{left:-1px}.bc-card::after{right:-1px}
+.bc-card.selected{background:rgba(46,50,57,.92)}
+.bc-card.selected::before,.bc-card.selected::after{top:0;height:100%}
+.bc-card-agent{position:absolute;right:5px;top:5px;z-index:2;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:var(--ink-0)}
+.bc-card.dead .bc-card-agent{opacity:.5}
+.bc-card-agent.pilot{width:auto;height:22px;padding:0 7px;border-radius:0;font:700 16px/22px var(--num);color:var(--on-bone);background:var(--bone)}
+.bc-card-buffs{position:absolute;left:0;top:104px;flex-wrap:nowrap!important}
+.bc-card-buffs .buff-chip{height:20px}
+.bc-card-buffs .buff-chip>svg{width:10px;height:10px;padding:2px}
+.bc-card-buffs .buff-chip>em{font:600 13px/1 var(--num)}
+/* running effects, banners, kills, call-outs */
+.bc-tickers{position:absolute;top:288px;display:flex;flex-direction:column;gap:6px}
+.bc-tickers.red{left:24px}.bc-tickers.blue{right:24px;align-items:flex-end}
+.bc-ticker{display:flex;align-items:center;gap:12px;min-width:340px;height:36px;padding:0 14px;font-size:17px;background:linear-gradient(var(--r),var(--r)) left/5px 100% no-repeat,var(--panel);animation:bc-slide-l .35s var(--ease)}
+.blue .bc-ticker{flex-direction:row-reverse;background:linear-gradient(var(--b),var(--b)) right/5px 100% no-repeat,var(--panel);animation-name:bc-slide-r}
+.bc-ticker>span:nth-child(2){flex:1}.blue .bc-ticker>span:nth-child(2){text-align:right}
+.bc-ticker b{font-size:22px}.bc-ticker-icon{color:var(--text-2);font-size:18px}
+.bc-banner{position:absolute;top:290px;left:50%;translate:-50% 0;padding:9px 40px;font-size:27px;font-weight:600;white-space:nowrap;background:linear-gradient(var(--r),var(--r)) left/7px 100% no-repeat,linear-gradient(var(--r),var(--r)) right/7px 100% no-repeat,var(--panel);animation:bc-banner 2.6s var(--ease) both}
+.bc-banner.blue{background:linear-gradient(var(--b),var(--b)) left/7px 100% no-repeat,linear-gradient(var(--b),var(--b)) right/7px 100% no-repeat,var(--panel)}
+.bc-killfeed{position:absolute;right:24px;top:330px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.bc-kill{display:flex;align-items:center;gap:12px;padding:6px;background:var(--panel);animation:bc-slide-r .3s var(--ease)}
+.bc-kill>b{font:500 15px var(--font);color:var(--text-2)}
+.bc-kill-bot{position:relative;width:72px;height:44px;overflow:hidden;background:var(--r2)}.bc-kill-bot.blue{background:var(--b2)}
+.bc-kill-bot img{position:absolute;right:-6px;top:50%;width:90%;translate:0 -50%}
+.bc-kill-bot em{position:absolute;left:6px;top:50%;translate:0 -50%;font-size:30px;font-style:normal;line-height:1;font-weight:700;text-shadow:0 0 5px #000}
+.bc-toast{position:absolute;bottom:44px;left:50%;translate:-50% 0;display:flex;align-items:center;gap:20px;min-width:480px;padding:14px 34px 14px 26px;background:linear-gradient(var(--r),var(--r)) left/7px 100% no-repeat,var(--panel);animation:bc-toast 4.2s var(--ease) both}
+.bc-toast.blue{background:linear-gradient(var(--b),var(--b)) left/7px 100% no-repeat,var(--panel)}
+.bc-toast-icon svg{display:block;width:44px;height:44px;fill:var(--bone)}
+.bc-toast strong{display:block;font:600 25px/1.35 var(--font)}
+.bc-chips{display:flex;gap:18px}.bc-chips span{font:500 18px/1.4 var(--font);color:var(--text-2)}
+.bc-mini{position:absolute;right:24px;bottom:24px;width:380px;height:204px;background:rgba(8,9,11,.8)}
+.bc-minimap{display:block;width:100%;height:100%}
+.mm-base{stroke:none}.mm-base.red{fill:var(--r2)}.mm-base.blue{fill:var(--b2)}
+.mm-outpost.red{fill:var(--r)}.mm-outpost.blue{fill:var(--b)}.mm-outpost.down{fill:#3b4048}
+.mm-bot.red circle{fill:var(--r)}.mm-bot.blue circle{fill:var(--b)}
+.mm-bot.sel circle{stroke:var(--bone);stroke-width:2.6}
+.mm-bot text{font:700 12px var(--num);fill:#fff}
+/* Narrow windows: the outposts go to the data panel, the robots stay. */
+.compact .bc-outpost{display:none}.compact .bc-team-name small{display:none}.compact .bc-team-main{width:330px}
+.compact .bc-side.red,.compact .bc-cards.red{right:calc(50% + 156px)}.compact .bc-side.blue,.compact .bc-cards.blue{left:calc(50% + 156px)}
+.compact .bc-card{flex-basis:98px}.compact .bc-cards{gap:5px;top:142px}
+.compact .bc-tickers{top:276px}.compact .bc-killfeed{top:290px}.compact .bc-mini{width:270px;height:145px;right:18px;bottom:18px}.compact .bc-toast{bottom:24px}
+@keyframes bc-slide-l{from{transform:translateX(-30px);opacity:0}}@keyframes bc-slide-r{from{transform:translateX(30px);opacity:0}}
+@keyframes bc-banner{0%{opacity:0;clip-path:inset(0 50%)}14%{opacity:1;clip-path:inset(0)}85%{opacity:1}100%{opacity:0}}
+@keyframes bc-toast{0%{opacity:0;transform:translateY(20px)}8%{opacity:1;transform:none}90%{opacity:1}100%{opacity:0}}

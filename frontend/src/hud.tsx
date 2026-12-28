@@ -1,29 +1,32 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type MutableRefObject} from 'react';
 import {useFrame} from '@react-three/fiber';
-import {Html} from '@react-three/drei';
+import {CanvasHtml} from './CanvasLoading';
 import * as THREE from 'three';
 import type {MatchEvent,RenderFeed,TeamId} from './types';
 import {baseProtected,outpostHolder} from './types';
 import {feedAlpha,robotWorld,screenFit,toWorld} from './world';
 import {mechanismProgress,type MechanismKind} from './mechanismProgress';
-import {LED_COLORS} from './teamMaterials';
+import {PLATE_FONT,usePlateFont} from './plateFont';
 import {buybacks,BUYBACK_SECONDS} from './buyback';
+import './marks.css';
 
-const quad=new THREE.PlaneGeometry(1,1),anchor=new THREE.Vector3();
+const quad=new THREE.PlaneGeometry(1,1);
 const PLATE_W=1.12,PLATE_H=.16,ASPECT=(PLATE_W/PLATE_H).toFixed(3),LABEL_H=.13;
-const TINT={red:new THREE.Color('#f4b3a6'),blue:new THREE.Color('#b4dcf6')},WHITE=new THREE.Color('#ffffff'),DEAD=new THREE.Color('#7d8a93');
-const FONT='"SF Pro Display","PingFang SC","Microsoft YaHei",system-ui,sans-serif';
+// The scoreboard's own palette (hud.css), so a robot reads the same in the strip and in the field.
+const FLAT:Record<TeamId,string>={red:'#ff4a3d',blue:'#2f8dff'},BONE='#f4f2ed',INK='rgba(8,9,11,.9)',COIN='#f6bd45',BAD='#ff7a6b';
+const WHITE=new THREE.Color(BONE),DEAD=new THREE.Color('#8a8d94');
 
-function textTexture(text:string,{weight=760,size=84,italic=false,fill='#fff',stroke='rgba(7,12,17,.82)',width=14,pad=40}:{weight?:number;size?:number;italic?:boolean;fill?:string;stroke?:string;width?:number;pad?:number}={}){
-  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')!,font=`${italic?'italic ':''}${weight} ${size}px ${FONT}`;
-  ctx.font=font;canvas.width=Math.ceil(ctx.measureText(text).width)+pad;canvas.height=Math.ceil(size*1.34);
-  ctx.font=font;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
-  if(width){ctx.lineWidth=width;ctx.strokeStyle=stroke;ctx.strokeText(text,canvas.width/2,canvas.height*.52);}
-  ctx.fillStyle=fill;ctx.fillText(text,canvas.width/2,canvas.height*.52);
+// Text is centred on its own ink, not on the em box: Arena Plate and the Chinese fallback sit at different heights.
+function textTexture(text:string,{weight=700,size=84,fill=BONE,stroke=INK,width=14,pad=40}:{weight?:number;size?:number;fill?:string;stroke?:string;width?:number;pad?:number}={}){
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')!,font=`${weight} ${size}px ${PLATE_FONT}`;
+  ctx.font=font;const box=ctx.measureText(text);canvas.width=Math.ceil(box.width)+pad;canvas.height=Math.ceil(size*1.34);
+  ctx.font=font;ctx.textAlign='center';ctx.lineJoin='round';
+  const y=(canvas.height+box.actualBoundingBoxAscent-box.actualBoundingBoxDescent)/2;
+  if(width){ctx.lineWidth=width;ctx.strokeStyle=stroke;ctx.strokeText(text,canvas.width/2,y);}
+  ctx.fillStyle=fill;ctx.fillText(text,canvas.width/2,y);
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;
   return {texture,aspect:canvas.width/canvas.height,canvas};
 }
-const labelMaterial=(texture:THREE.Texture,team:TeamId)=>new THREE.MeshBasicMaterial({map:texture,color:TINT[team],transparent:true,depthTest:false,depthWrite:false,toneMapped:false,fog:false});
 const overlayMaterial=(texture?:THREE.Texture)=>new THREE.MeshBasicMaterial({...(texture?{map:texture}:{}),transparent:true,depthTest:false,depthWrite:false,toneMapped:false,fog:false});
 
 // Plates and floating labels are billboards, and they are squared up in the pass that draws the
@@ -57,37 +60,33 @@ const fitFloater:PlateFit=(node,camera,viewport)=>{
 };
 
 const barVertex='varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
-// Broadcast robot plate: [number box][segmented health][rank chevrons], after the rulebook overlay.
+// Broadcast robot plate: [number][segmented health][rank chevrons], flat on ink like the cards of the scoreboard.
 const plateFragment=`uniform vec3 uColor;uniform float uHp,uTrail,uSegments,uFlash,uRespawn,uDead,uFocus,uTime,uLevel;varying vec2 vUv;
 float chevron(vec2 q,float y0){float d=abs(q.x-.5);float yc=y0+.2*(1.-d/.34);return step(d,.34)*(1.-smoothstep(.055,.085,abs(q.y-yc)));}
 void main(){
-  float A=${ASPECT};vec2 p=vUv*vec2(A,1.);float e=.07;
-  vec3 c=vec3(.035,.05,.065);float a=.86;
-  bool edge=p.x<e||p.y<e||p.x>A-e||p.y>1.-e;
-  if(p.x<1.){c=uDead>.5?vec3(.12,.13,.14):vec3(.07,.09,.11);if(p.x>1.-e*.6)c=vec3(.2,.24,.27);}
-  else if(p.x>A-1.){vec2 q=vec2(p.x-(A-1.),p.y);float n=uLevel>=10.?3.:ceil(uLevel/3.);float g=0.;for(int i=0;i<3;i++){if(float(i)<n)g=max(g,chevron(q,.16+float(i)*.22));}
-    c=mix(vec3(.06,.07,.08),uLevel>=10.?vec3(1.,.86,.42):vec3(.95,.72,.3),g);}
-  else{float x=(p.x-1.-e)/(A-2.-2.*e),y=(p.y-e*2.)/(1.-e*4.);
-    if(y<0.||y>1.)c=vec3(.03,.04,.05);
-    else{c=vec3(.1,.12,.14);
-      if(uDead>.5){if(x<uRespawn)c=mix(vec3(.4,.34,.22),vec3(.8,.66,.42),y);}
-      else{if(x<uTrail)c=vec3(1.,.93,.8);if(x<uHp){c=uColor*(.72+.45*y);if(uHp<.3)c*=.8+.3*sin(uTime*10.);c=mix(c,vec3(1.),uFlash*.75);}}
-      float s=x*uSegments,d=abs(fract(s+.5)-.5)/uSegments*(A-2.);if(s>.5&&s<uSegments-.5)c*=mix(.18,1.,smoothstep(.03,.03+fwidth(p.x)*1.5,d));}}
-  if(edge)c=mix(vec3(.2,.25,.29),vec3(1.,.83,.48),uFocus);
+  float A=${ASPECT};vec2 p=vUv*vec2(A,1.);const vec3 bone=vec3(.957,.949,.929);
+  vec3 c=mix(vec3(.031,.035,.043),vec3(.18,.196,.224),uFocus);float a=.88;
+  if(p.x>A-1.){vec2 q=vec2(p.x-(A-1.),p.y);float n=uLevel>=10.?3.:ceil(uLevel/3.);float g=0.;for(int i=0;i<3;i++){if(float(i)<n)g=max(g,chevron(q,.16+float(i)*.22));}
+    c=mix(c,uLevel>=10.?vec3(.965,.741,.271):bone,g);}
+  else if(p.x>1.05){float x=(p.x-1.05)/(A-2.1),y=(p.y-.2)/.6;
+    if(y>=0.&&y<=1.&&x<=1.){c=vec3(.2,.212,.235);
+      if(uDead>.5){if(x<uRespawn)c=vec3(.56,.57,.59);}
+      else{if(x<uTrail)c=bone;if(x<uHp){c=uColor;if(uHp<.3)c*=.84+.22*sin(uTime*10.);c=mix(c,vec3(1.),uFlash*.75);}}
+      float s=x*uSegments,d=abs(fract(s+.5)-.5)/uSegments*(A-2.1);if(s>.5&&s<uSegments-.5)c*=mix(.12,1.,smoothstep(.03,.03+fwidth(p.x)*1.5,d));}}
   gl_FragColor=vec4(c,a);
 }`;
-const structureFragment=`uniform vec3 uColor;uniform float uHp,uTrail,uFlash,uTime,uAspect;varying vec2 vUv;
-void main(){vec2 p=vUv*vec2(uAspect,1.);float e=.12;
-  if(p.x<e||p.y<e||p.x>uAspect-e||p.y>1.-e){gl_FragColor=vec4(.02,.03,.04,.9);return;}
-  float x=(p.x-e)/(uAspect-2.*e),y=(p.y-e)/(1.-2.*e);vec3 c=vec3(.13,.03,.035);if(uColor.b>uColor.r)c=vec3(.02,.06,.12);
-  if(x<uTrail)c=vec3(1.,.92,.78);if(x<uHp){c=uColor*(.7+.5*y);c=mix(c,vec3(1.),uFlash*.7);}
-  c*=.9+.1*step(.5,fract(p.x*7.));gl_FragColor=vec4(c,.94);}`;
+const structureFragment=`uniform vec3 uColor;uniform float uHp,uTrail,uFlash,uAspect;varying vec2 vUv;
+void main(){vec2 p=vUv*vec2(uAspect,1.);float e=.14;
+  if(p.x<e||p.y<e||p.x>uAspect-e||p.y>1.-e){gl_FragColor=vec4(.031,.035,.043,.88);return;}
+  float x=(p.x-e)/(uAspect-2.*e);vec3 c=vec3(.16,.17,.19);
+  if(x<uTrail)c=vec3(.957,.949,.929);if(x<uHp)c=mix(uColor,vec3(1.),uFlash*.7);
+  gl_FragColor=vec4(c,.94);}`;
 
 type BarState={hp:number;trail:number;hold:number;flash:number};
-// Gold buff glyphs over a robot plate, as on the broadcast: attack, defence, cooling, invulnerable, weakened.
+// Buff glyphs over a robot plate: attack, defence, cooling, invulnerable, weakened. Only the last one hurts.
 type Buff='attack'|'defense'|'cooling'|'invulnerable'|'weak';
 function drawBuffs(ctx:CanvasRenderingContext2D,buffs:Buff[]){
-  ctx.clearRect(0,0,320,64);buffs.forEach((b,i)=>{const x=i*64+32,y=32;ctx.save();ctx.translate(x,y);ctx.lineWidth=5;ctx.strokeStyle='rgba(5,8,12,.85)';ctx.fillStyle=b==='invulnerable'?'#9ff1ff':b==='weak'?'#ff6a5a':'#ffcf4a';ctx.beginPath();
+  ctx.clearRect(0,0,320,64);buffs.forEach((b,i)=>{const x=i*64+32,y=32;ctx.save();ctx.translate(x,y);ctx.lineWidth=5;ctx.strokeStyle=INK;ctx.fillStyle=b==='weak'?BAD:BONE;ctx.beginPath();
     if(b==='attack'){ctx.moveTo(-7,20);ctx.lineTo(-7,-6);ctx.quadraticCurveTo(0,-26,7,-6);ctx.lineTo(7,20);ctx.closePath();}
     else if(b==='defense'||b==='invulnerable'){ctx.moveTo(0,-22);ctx.lineTo(18,-14);ctx.quadraticCurveTo(16,12,0,22);ctx.quadraticCurveTo(-16,12,-18,-14);ctx.closePath();}
     else if(b==='cooling'){ctx.rect(-14,-18,9,36);ctx.rect(5,-18,9,36);}
@@ -100,35 +99,38 @@ function buybackBadge(team:TeamId,cost?:number){
   const canvas=document.createElement('canvas');
   canvas.width=432;canvas.height=108;
   const ctx=canvas.getContext('2d')!;
-  ctx.fillStyle='#0a121cf5';ctx.fillRect(0,0,432,108);
-  ctx.strokeStyle='#ffcc63';ctx.lineWidth=6;ctx.strokeRect(3,3,426,102);
-  ctx.fillStyle=LED_COLORS[team];ctx.fillRect(6,6,14,96);
-  ctx.fillStyle='#ffe09c';ctx.font='900 69px '+FONT;ctx.textBaseline='middle';
+  ctx.fillStyle=INK;ctx.fillRect(0,0,432,108);
+  ctx.fillStyle=FLAT[team];ctx.fillRect(0,0,14,108);ctx.fillRect(418,0,14,108);
+  ctx.fillStyle=BONE;ctx.font='600 62px '+PLATE_FONT;ctx.textBaseline='middle';
   const paid=cost!==undefined&&cost>0;
-  ctx.fillText('买活',paid?35:146,55);
+  ctx.fillText('买活',paid?40:154,57);
   if(paid){
-    ctx.fillStyle='#ffca53';ctx.beginPath();ctx.arc(216,54,25,0,2*Math.PI);ctx.fill();
-    ctx.fillStyle='#8e5414';ctx.fillRect(209,47,14,14);
-    ctx.fillStyle='#ffffff';ctx.font='800 62px '+FONT;
-    ctx.fillText('−'+cost,252,55,159);
+    ctx.fillStyle=COIN;ctx.beginPath();ctx.arc(214,54,21,0,2*Math.PI);ctx.fill();
+    ctx.fillStyle='#0c0d0f';ctx.fillRect(208,48,12,12);
+    ctx.fillStyle=COIN;ctx.font='700 74px '+PLATE_FONT;ctx.textBaseline='alphabetic';
+    ctx.fillText('-'+cost,246,81,164);
   }
   const texture=new THREE.CanvasTexture(canvas);
   texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;
   return texture;
 }
 
+// The followed robot lights its bars, as its card does.
+const focusMaterial=new THREE.MeshBasicMaterial({color:BONE,transparent:true,depthTest:false,depthWrite:false,toneMapped:false,fog:false});
 export function RobotHud({id,team,feed,focus,onSelect}:{id:string;team:TeamId;feed:MutableRefObject<RenderFeed>;focus:boolean;onSelect:(id:string)=>void}){
-  const marker=useRef<THREE.Mesh>(null),badge=useMemo(()=>overlayMaterial(),[team]);
+  const font=usePlateFont(),marker=useRef<THREE.Mesh>(null),badge=useMemo(()=>overlayMaterial(),[team,font]);
   useEffect(()=>()=>{badge.map?.dispose();badge.dispose();},[badge]);
   const root=useRef<THREE.Group>(null),state=useRef<BarState>({hp:-1,trail:1,hold:0,flash:0}),ammoRef=useRef<THREE.Mesh>(null),buffRef=useRef<THREE.Mesh>(null),shown=useRef({text:'',at:0,buffs:''});
   useBillboard(root,fitPlate);
   const buffs=useMemo(()=>{const canvas=document.createElement('canvas');canvas.width=320;canvas.height=64;const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return {canvas,texture,material:overlayMaterial(texture)};},[]);
-  const digit=useMemo(()=>textTexture(id.split('-')[1],{weight:900,size:96,italic:true,width:0,pad:16}),[id]);
+  const digit=useMemo(()=>textTexture(id.split('-')[1],{size:96,width:0,pad:12,fill:'#fff'}),[id,font]);
   const digitMaterial=useMemo(()=>overlayMaterial(digit.texture),[digit]);
   const ammo=useMemo(()=>{const canvas=document.createElement('canvas');canvas.width=256;canvas.height=64;const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return {canvas,texture,material:overlayMaterial(texture)};},[]);
   const plate=useMemo(()=>new THREE.ShaderMaterial({vertexShader:barVertex,fragmentShader:plateFragment,transparent:true,depthTest:false,depthWrite:false,
-    uniforms:{uColor:{value:new THREE.Color(LED_COLORS[team]).convertLinearToSRGB()},uHp:{value:1},uTrail:{value:1},uSegments:{value:3},uFlash:{value:0},uRespawn:{value:0},uDead:{value:0},uFocus:{value:0},uTime:{value:0},uLevel:{value:1}}}),[team]);
+    uniforms:{uColor:{value:new THREE.Color(FLAT[team]).convertLinearToSRGB()},uHp:{value:1},uTrail:{value:1},uSegments:{value:3},uFlash:{value:0},uRespawn:{value:0},uDead:{value:0},uFocus:{value:0},uTime:{value:0},uLevel:{value:1}}}),[team]);
   useEffect(()=>()=>{digit.texture.dispose();digitMaterial.dispose();ammo.texture.dispose();ammo.material.dispose();buffs.texture.dispose();buffs.material.dispose();plate.dispose();},[digit,digitMaterial,ammo,buffs,plate]);
+  // Redraw the ammunition line in the plate face once it is there.
+  useEffect(()=>{shown.current.text='';shown.current.at=0;},[font]);
   useFrame(({clock},dt)=>{
     const f=feed.current.frame,r=f?.robots.find(r=>r.id===id),g=root.current;if(!g)return;g.visible=!!r;if(!r)return;
     robotWorld(feed.current,r,feedAlpha(feed.current),g.position).y+=r.role==='aerial'?.62:1.0;
@@ -152,44 +154,45 @@ export function RobotHud({id,team,feed,focus,onSelect}:{id:string;team:TeamId;fe
     digitMaterial.color.copy(r.alive||!hasHp?WHITE:DEAD);
     const units=(r.carried_units||0)+(r.unit_pickup?.stage==='carrying'?1:0);
     const text=r.role==='engineer'?(units?`◆ ${units}`:''):r.role==='heavy'&&r.launcher!=='fitted'&&r.launcher!=='installed'?(units?`◆ ${units}`:r.launcher==='installing'?`装配 ${Math.round((r.launcher_progress||0)*100)}%`:''):r.drones?`✈ ${r.drones.filter(d=>d.state==='flying').length}/${r.drones.filter(d=>d.state!=='disabled').length}`:`≡ ${r.ammo}`,now=clock.elapsedTime;
-    if(text!==shown.current.text&&now-shown.current.at>.25){shown.current={...shown.current,text,at:now};const ctx=ammo.canvas.getContext('2d')!;ctx.clearRect(0,0,256,64);if(text){ctx.font=`700 40px ${FONT}`;ctx.textBaseline='middle';ctx.lineJoin='round';ctx.lineWidth=8;ctx.strokeStyle='rgba(5,9,13,.85)';ctx.strokeText(text,10,34);ctx.fillStyle='#d3dde4';ctx.fillText(text,10,34);}ammo.texture.needsUpdate=true;}
+    if(text!==shown.current.text&&now-shown.current.at>.25){shown.current={...shown.current,text,at:now};const ctx=ammo.canvas.getContext('2d')!;ctx.clearRect(0,0,256,64);if(text){ctx.font=`700 46px ${PLATE_FONT}`;ctx.textBaseline='middle';ctx.lineJoin='round';ctx.lineWidth=9;ctx.strokeStyle=INK;ctx.strokeText(text,10,34);ctx.fillStyle=BONE;ctx.fillText(text,10,34);}ammo.texture.needsUpdate=true;}
     if(ammoRef.current)ammoRef.current.visible=!!shown.current.text;
     const x=r as typeof r&{attack_multiplier?:number;defense_buff?:number;crossing_defense?:number;cooling_multiplier?:number};
     const list:Buff[]=r.alive?[...((x.attack_multiplier??1)>1?['attack' as const]:[]),...((x.defense_buff??0)>0||(x.crossing_defense??0)>0?['defense' as const]:[]),...((x.cooling_multiplier??1)>1?['cooling' as const]:[]),...(r.invulnerable?['invulnerable' as const]:[]),...(r.weak?['weak' as const]:[])]:[];
     const key=list.join();if(key!==shown.current.buffs){shown.current.buffs=key;drawBuffs(buffs.canvas.getContext('2d')!,list);buffs.texture.needsUpdate=true;}
     if(buffRef.current)buffRef.current.visible=list.length>0;
   });
-  const numberH=PLATE_H*.86;
+  const numberH=PLATE_H*1.36,barX=PLATE_W/2+.03;
   return <group ref={root} onClick={e=>{e.stopPropagation();onSelect(id);}}>
     <mesh geometry={quad} material={plate} position={[0,PLATE_H/2,0]} scale={[PLATE_W,PLATE_H,1]} renderOrder={30}/>
     <mesh geometry={quad} material={digitMaterial} position={[-PLATE_W/2+PLATE_H/2,PLATE_H/2,0]} scale={[numberH*digit.aspect,numberH,1]} renderOrder={31}/>
+    {focus&&[-barX,barX].map(x=><mesh key={x} geometry={quad} material={focusMaterial} position={[x,PLATE_H/2,0]} scale={[.036,PLATE_H*1.75,1]} renderOrder={31}/>)}
     <mesh ref={ammoRef} geometry={quad} material={ammo.material} position={[-PLATE_W/2+PLATE_H*1.15+.32,-LABEL_H*.62,0]} scale={[LABEL_H*4,LABEL_H,1]} renderOrder={31}/>
     <mesh ref={buffRef} geometry={quad} material={buffs.material} position={[-PLATE_W/2+PLATE_H*1.1+.36,PLATE_H+LABEL_H*.68,0]} scale={[LABEL_H*5,LABEL_H,1]} renderOrder={31} visible={false}/>
     <mesh name={'buyback:'+id} ref={marker} geometry={quad} material={badge} position={[0,.59,0]} renderOrder={39} visible={false}/>
   </group>;
 }
 
-// Floating structure plate: "前哨站 OUTPOST" / "基地 BASE" with a wide health bar, as on the broadcast.
+// Floating structure plate: 「前哨站」 or 「基地」 over a wide health bar.
 // A 2027 outpost rebuilt by the other team takes that team's colour and says who holds it.
 export function StructureHud({team,kind,feed}:{team:TeamId;kind:'base'|'outpost';feed:MutableRefObject<RenderFeed>}){
   const root=useRef<THREE.Group>(null),state=useRef<BarState>({hp:-1,trail:1,hold:0,flash:0}),shieldRef=useRef<THREE.Mesh>(null),labelRef=useRef<THREE.Mesh>(null),holder=useRef<TeamId>(team);
   useBillboard(root,fitStructure);
-  const labels=useMemo(()=>{const style={weight:700,size:72,width:12};return {own:textTexture(kind==='base'?'基地 BASE':'前哨站 OUTPOST',style),
-    red:textTexture('前哨站 · 红方占领',style),blue:textTexture('前哨站 · 蓝方占领',style)};},[kind]);
+  const labels=useMemo(()=>{const style={weight:600,size:72,width:12};return {own:textTexture(kind==='base'?'基地':'前哨站',style),
+    red:textTexture('前哨站，红方占领',style),blue:textTexture('前哨站，蓝方占领',style)};},[kind]);
   const shield=useMemo(()=>textTexture('⛨',{weight:700,size:72,width:10,pad:12}),[]);
-  const materials=useMemo(()=>({label:labelMaterial(labels.own.texture,team),shield:overlayMaterial(shield.texture),bar:new THREE.ShaderMaterial({vertexShader:barVertex,fragmentShader:structureFragment,transparent:true,depthTest:false,depthWrite:false,
-    uniforms:{uColor:{value:new THREE.Color(LED_COLORS[team]).convertLinearToSRGB()},uHp:{value:1},uTrail:{value:1},uFlash:{value:0},uTime:{value:0},uAspect:{value:9}}})}),[labels,shield,team]);
+  const materials=useMemo(()=>({label:overlayMaterial(labels.own.texture),shield:overlayMaterial(shield.texture),bar:new THREE.ShaderMaterial({vertexShader:barVertex,fragmentShader:structureFragment,transparent:true,depthTest:false,depthWrite:false,
+    uniforms:{uColor:{value:new THREE.Color(FLAT[team]).convertLinearToSRGB()},uHp:{value:1},uTrail:{value:1},uFlash:{value:0},uAspect:{value:9}}})}),[labels,shield,team]);
   useEffect(()=>()=>{Object.values(labels).forEach(l=>l.texture.dispose());shield.texture.dispose();Object.values(materials).forEach(m=>m.dispose());},[labels,shield,materials]);
   useEffect(()=>{holder.current=team;},[team,materials]);
   const h=.16,w=h*9,lh=.15;
-  useFrame(({clock},dt)=>{
+  useFrame((_state,dt)=>{
     const f=feed.current.frame,g=root.current,s=(kind==='base'?f?.bases:f?.outposts)?.[team];if(!f||!g||!s)return;
     toWorld(f.arena,s.x,s.y,(s.z||0)+(kind==='base'?1.75:1.85),g.position);
-    damp(state.current,THREE.MathUtils.clamp(s.hp/s.max_hp,0,1),dt);const u=materials.bar.uniforms;u.uHp.value=state.current.hp;u.uTrail.value=state.current.trail;u.uFlash.value=state.current.flash;u.uTime.value=clock.elapsedTime;
+    damp(state.current,THREE.MathUtils.clamp(s.hp/s.max_hp,0,1),dt);const u=materials.bar.uniforms;u.uHp.value=state.current.hp;u.uTrail.value=state.current.trail;u.uFlash.value=state.current.flash;
     const held=kind==='outpost'?outpostHolder(f,team):team;
     if(held!==holder.current){
       holder.current=held;const label=held===team?labels.own:labels[held];
-      u.uColor.value.set(LED_COLORS[held]).convertLinearToSRGB();materials.label.color.copy(TINT[held]);materials.label.map=label.texture;materials.label.needsUpdate=true;
+      u.uColor.value.set(FLAT[held]).convertLinearToSRGB();materials.label.map=label.texture;materials.label.needsUpdate=true;
       labelRef.current?.scale.set(lh*label.aspect,lh,1);
     }
     if(shieldRef.current)shieldRef.current.visible=kind==='base'&&s.hp>0&&baseProtected(f,team);
@@ -202,15 +205,15 @@ export function StructureHud({team,kind,feed}:{team:TeamId;kind:'base'|'outpost'
   </group>;
 }
 
-// Pooled "-20" damage numbers and "LEVEL UP" call-outs that rise from whatever was hit.
+// Pooled "-20" damage numbers and 「升级」 call-outs that rise from whatever was hit.
 type Floater={mesh:THREE.Mesh;material:THREE.MeshBasicMaterial;age:number;life:number;origin:THREE.Vector3;drift:number;size:number;rise:number;active:boolean};
 const FLOATERS=48;
 export function CombatText({feed}:{feed:MutableRefObject<RenderFeed>}){
   const group=useRef<THREE.Group>(null),seen=useRef(new Set<string>()),generation=useRef(''),stack=useRef(new Map<string,{at:number;n:number}>());
-  const textures=useMemo(()=>new Map<string,{texture:THREE.Texture;aspect:number}>(),[]);
+  const font=usePlateFont(),textures=useMemo(()=>new Map<string,{texture:THREE.Texture;aspect:number}>(),[font]);
   const pool=useMemo<Floater[]>(()=>Array.from({length:FLOATERS},()=>{const material=overlayMaterial();const mesh=new THREE.Mesh(quad,material);mesh.visible=false;mesh.renderOrder=40;return {mesh,material,age:0,life:1,origin:new THREE.Vector3(),drift:0,size:.3,rise:.6,active:false};}),[]);
   useEffect(()=>{const g=group.current;pool.forEach(p=>{g?.add(p.mesh);BILLBOARDS.set(p.mesh,fitFloater);});return()=>{pool.forEach(p=>{p.material.dispose();g?.remove(p.mesh);BILLBOARDS.delete(p.mesh);});textures.forEach(t=>t.texture.dispose());};},[pool,textures]);
-  const texture=(text:string,style:'damage'|'level')=>{const key=style+text;let t=textures.get(key);if(!t){t=style==='damage'?textTexture(text,{weight:900,size:88,italic:true,fill:'#ff4b42',stroke:'rgba(255,240,235,.92)',width:9,pad:24}):textTexture(text,{weight:900,size:80,italic:true,fill:'#ffd56a',stroke:'rgba(40,24,6,.9)',width:12});textures.set(key,t);if(textures.size>96){const first=textures.keys().next().value!;textures.get(first)!.texture.dispose();textures.delete(first);}}return t;};
+  const texture=(text:string,style:'damage'|'level')=>{const key=style+text;let t=textures.get(key);if(!t){t=textTexture(text,style==='damage'?{size:92,width:13,pad:26}:{weight:600,size:74,width:13});textures.set(key,t);if(textures.size>96){const first=textures.keys().next().value!;textures.get(first)!.texture.dispose();textures.delete(first);}}return t;};
   const spawn=(text:string,style:'damage'|'level',at:THREE.Vector3,key:string)=>{
     const slot=pool.find(p=>!p.active)||pool.reduce((a,b)=>a.age/a.life>b.age/b.life?a:b),t=texture(text,style),now=performance.now(),s=stack.current.get(key);
     const n=s&&now-s.at<450?(s.n+1)%3:0;stack.current.set(key,{at:now,n});
@@ -223,7 +226,7 @@ export function CombatText({feed}:{feed:MutableRefObject<RenderFeed>}){
     const alpha=feedAlpha(current),p=new THREE.Vector3();
     for(const e of current.events){
       const key=e.id||`${e.tick}:${e.type}:${e.robot}:${e.x}`;if(seen.current.has(key))continue;seen.current.add(key);
-      if((e.type==='hit'||e.type==='level_up')&&e.robot){const r=f.robots.find(r=>r.id===e.robot);if(!r)continue;robotWorld(current,r,alpha,p).y+=r.role==='aerial'?.95:1.36;spawn(e.type==='hit'?`-${Math.round(e.damage||0)}`:'LEVEL UP',e.type==='hit'?'damage':'level',p,e.robot);}
+      if((e.type==='hit'||e.type==='level_up')&&e.robot){const r=f.robots.find(r=>r.id===e.robot);if(!r)continue;robotWorld(current,r,alpha,p).y+=r.role==='aerial'?.95:1.36;spawn(e.type==='hit'?`-${Math.round(e.damage||0)}`:'升级',e.type==='hit'?'damage':'level',p,e.robot);}
       else if((e.type==='base_hit'||e.type==='outpost_hit')&&e.target_team){const s=(e.type==='base_hit'?f.bases:f.outposts)?.[e.target_team];if(!s)continue;toWorld(f.arena,s.x,s.y,(s.z||0)+(e.type==='base_hit'?2.35:2.45),p);spawn(`-${Math.round(e.damage||0)}`,'damage',p,e.type+e.target_team);}
     }
     if(seen.current.size>6000)seen.current.clear();
@@ -243,9 +246,9 @@ export function RuneBoard({feed}:{feed:MutableRefObject<RenderFeed>}){
     for(const team of ['red','blue'] as const){const s=f.runes[team],on=s?.status==='activating',el=cells.current[team];if(!el)continue;el.style.display=on?'flex':'none';if(!on)continue;
       el.querySelector('b')!.textContent=`${Math.round(s.ring_sum||0)}环`;el.querySelector('small')!.textContent=`${s.hit_count||0}臂`;el.querySelector('i')!.textContent=`${Math.max(0,Math.ceil((s.hit_deadline||0)-f.time))}s`;}
   });
-  return <group ref={group}><Html zIndexRange={[3,1]} center style={{pointerEvents:'none'}}><div ref={root} className="rune-board" style={{display:'none'}}>
+  return <group ref={group}><CanvasHtml zIndexRange={[3,1]} center style={{pointerEvents:'none'}}><div ref={root} className="rune-board" style={{display:'none'}}>
     {(['red','blue'] as const).map(team=><div key={team} className={`rune-board-side ${team}`} ref={e=>{cells.current[team]=e;}}><b/><small/><i/></div>)}
-  </div></Html></group>;
+  </div></CanvasHtml></group>;
 }
 
 // One-shot activation emblem over the rune, with the average ring score for the large rune.
@@ -257,35 +260,24 @@ export function RuneBurst({feed}:{feed:MutableRefObject<RenderFeed>}){
       const large=(e as MatchEvent&{mode?:string}).mode==='large',old=feed.current.previous?.runes?.[e.team],count=old?.hit_count||f.runes?.[e.team]?.hit_count||0,sum=old?.ring_sum||f.runes?.[e.team]?.ring_sum||0;
       const burst={key,team:e.team,large,rings:large&&count?sum/count:null};setBursts(list=>[...list.slice(-1),burst]);window.setTimeout(()=>setBursts(list=>list.filter(b=>b.key!==key)),3200);}
   });
-  return <group ref={group}>{bursts.map(b=><Html key={b.key} zIndexRange={[3,1]} center style={{pointerEvents:'none'}}><div className={`rune-burst ${b.team}`}>
-    <svg viewBox="-100 -100 200 200" aria-hidden><g>{[0,1,2,3,4].map(i=><g key={i} transform={`rotate(${i*72})`}><path d="M-13 -24 L-17 -86 L17 -86 L13 -24 Z" className="arm"/><rect x="-12" y="-80" width="24" height="16" rx="3" className="lamp"/></g>)}<circle r="24" className="hub"/><circle r="11" className="core"/></g></svg>
-    {b.rings!==null&&<b>{b.rings.toFixed(1)}</b>}<span>{b.team==='red'?'红方':'蓝方'}激活{b.large?'大':'小'}能量机关！</span>
-  </div></Html>)}</group>;
+  return <group ref={group}>{bursts.map(b=><CanvasHtml key={b.key} zIndexRange={[3,1]} center style={{pointerEvents:'none'}}><div className={`rune-burst ${b.team}`}>
+    <svg viewBox="-100 -100 200 200" aria-hidden>{[0,1,2,3,4].map(i=><g key={i} transform={`rotate(${i*72})`}><path d="M-13 -24 L-17 -86 L17 -86 L13 -24 Z" className="arm"/><rect x="-12" y="-80" width="24" height="16" className="lamp"/></g>)}<circle r="24" className="hub"/><circle r="11" className="core"/></svg>
+    <div>{b.team==='red'?'红方':'蓝方'}激活{b.large?'大':'小'}能量机关{b.rings!==null&&<b><small>平均</small>{b.rings.toFixed(1)}<small>环</small></b>}</div>
+  </div></CanvasHtml>)}</group>;
 }
 
-// Camera-facing text for structures; the parent group must stay unrotated.
 export function PickupHud({id,feed}:{id:string;feed:MutableRefObject<RenderFeed>}){
-  const root=useRef<HTMLDivElement>(null),text=useRef<HTMLSpanElement>(null),bar=useRef<HTMLElement>(null);
+  const root=useRef<HTMLDivElement>(null),text=useRef<HTMLSpanElement>(null),time=useRef<HTMLElement>(null),bar=useRef<HTMLElement>(null);
   useFrame(()=>{const r=feed.current.frame?.robots.find(r=>r.id===id),s=r?.unit_pickup;if(!root.current)return;
     root.current.style.display=s?'block':'none';if(!s)return;
-    const names:Record<string,string>={approaching:'对准能量单元',gripping:'夹爪闭合',lifting:'夹取抬升',stowing:'收臂入仓'};
-    if(text.current)text.current.textContent=`${names[s.stage]||s.stage} · ${s.elapsed.toFixed(1)}s`;
+    const names:Record<string,string>={approaching:'对准能量单元',gripping:'夹爪闭合',lifting:'夹取抬升',stowing:'收臂入仓',carrying:'携带能量单元'};
+    if(text.current)text.current.textContent=names[s.stage]||s.stage;
+    if(time.current)time.current.textContent=`${s.elapsed.toFixed(1)} s`;
     if(bar.current)bar.current.style.transform=`scaleX(${s.progress})`;
   });
-  return <Html zIndexRange={[3,1]} center position={[0,1.5,0]} style={{pointerEvents:'none'}}><div ref={root} className="mechanism-hud" data-mechanism={id+'-pickup'} style={{display:'none'}}>
-    <span ref={text}/><div className="mechanism-progress-track"><i ref={bar}/></div>
-  </div></Html>;
-}
-
-export function Label({text,team,position}:{text:string;team:TeamId;position:[number,number,number]}){
-  const mesh=useRef<THREE.Mesh>(null),tag=useMemo(()=>textTexture(text),[text]),material=useMemo(()=>labelMaterial(tag.texture,team),[tag,team]);
-  useEffect(()=>()=>{tag.texture.dispose();material.dispose();},[tag,material]);
-  const fit=useMemo<PlateFit>(()=>(node,camera,viewport)=>{
-    const s=screenFit(node.getWorldPosition(anchor),camera,viewport,.3,.02,.042);
-    node.scale.set(.3*tag.aspect*s,.3*s,1);
-  },[tag]);
-  useBillboard(mesh,fit);
-  return <mesh ref={mesh} geometry={quad} material={material} position={position} renderOrder={29}/>;
+  return <CanvasHtml zIndexRange={[3,1]} center position={[0,1.5,0]} style={{pointerEvents:'none'}}><div ref={root} className="mechanism-hud" data-mechanism={id+'-pickup'} style={{display:'none'}}>
+    <div><span ref={text}/><b ref={time}/></div><div className="mechanism-progress-track"><i ref={bar}/></div>
+  </div></CanvasHtml>;
 }
 
 export function MechanismHud({team,kind,feed}:{team:TeamId;kind:MechanismKind;feed:MutableRefObject<RenderFeed>}){
@@ -305,10 +297,10 @@ export function MechanismHud({team,kind,feed}:{team:TeamId;kind:MechanismKind;fe
     if(bar.current)bar.current.style.transform=`scaleX(${display.progress})`;
     track.current?.setAttribute('aria-valuenow',String(Math.round(display.progress*100)));
   });
-  return <group ref={group}><Html zIndexRange={[3,1]} center style={{pointerEvents:'none'}}><div ref={root} className={`mechanism-hud ${kind} ${team}`} data-mechanism={`${team}-${kind}`} style={{display:'none'}}>
+  return <group ref={group}><CanvasHtml zIndexRange={[3,1]} center style={{pointerEvents:'none'}}><div ref={root} className={`mechanism-hud ${kind} ${team}`} data-mechanism={`${team}-${kind}`} style={{display:'none'}}>
     <div>{kind==='outpost'&&<span ref={label}/>}<b ref={value}/></div>
     <div ref={track} className="mechanism-progress-track" role="progressbar" aria-label={kind==='outpost'?'前哨站重建进度':'工程兑矿进度'} aria-valuemin={0} aria-valuemax={100}><i ref={bar}/></div>
     {kind==='outpost'&&<small ref={detail}/>}
-  </div></Html></group>;
+  </div></CanvasHtml></group>;
 }
 

@@ -4,6 +4,7 @@ import {useFrame} from '@react-three/fiber';
 import type {Frame,TeamId} from './types';
 import type {IntroShot} from './ArenaScene';
 import {shotProgress} from './Showcase';
+import {PLATE_FONT,usePlateFont} from './plateFont';
 import {terrainHeight} from './terrain';
 import {UNIT_COLORS,routePath,separateLanes,spreadBadges,tacticBeat,toSide,type FieldPlan} from './tactics';
 
@@ -28,7 +29,7 @@ const routeFragment=`
   float gap=dashed>.5?step(.38,fract(s*1.15-time*.55)):1.;
   float flow=smoothstep(.82,1.,fract(s*.42-time*.62));
   float tip=exp(-(head-s)*3.2);
-  vec3 color=mix(vec3(.012,.02,.032),mix(tint,vec3(1.),.62*flow+.55*tip),core);
+  vec3 color=mix(vec3(.008,.009,.012),mix(tint,vec3(1.),.62*flow+.55*tip),core);
   float alpha=max(core*gap,casing*.72*mix(.45,1.,gap));
   gl_FragColor=vec4(color,alpha*level);
   #include <colorspace_fragment>
@@ -51,18 +52,19 @@ function ribbon(points:[number,number][],heights:number[],length:number,width:nu
   g.setAttribute('position',new THREE.BufferAttribute(position,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
   g.setAttribute('along',new THREE.BufferAttribute(along,1));g.setIndex(index);return g;
 }
-function badge(text:string,color:string,team:TeamId){
+// The same plate as in the caption list: the unit's number on ink between two bars of its route's colour.
+function badge(text:string,color:string){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=128;const c=canvas.getContext('2d')!;
-  c.beginPath();c.arc(64,64,58,0,Math.PI*2);c.fillStyle='#050a11';c.fill();
-  c.beginPath();c.arc(64,64,52,0,Math.PI*2);c.fillStyle=color;c.fill();
-  c.lineWidth=5;c.strokeStyle=team==='red'?'#ff5a4e':'#3aa0ff';c.beginPath();c.arc(64,64,58,0,Math.PI*2);c.stroke();
-  c.fillStyle='#071019';c.textAlign='center';c.textBaseline='middle';
-  c.font=`900 ${text.length>3?34:text.length>1?44:74}px "DIN Alternate","Bahnschrift",system-ui,sans-serif`;c.fillText(text,64,68);
+  c.fillStyle='#08090b';c.fillRect(4,16,120,96);
+  c.fillStyle=color;c.fillRect(4,16,13,96);c.fillRect(111,16,13,96);
+  c.fillStyle='#f4f2ed';c.textAlign='center';let px=88;const font=()=>`700 ${px}px ${PLATE_FONT}`;
+  c.font=font();px=Math.min(px,px*84/c.measureText(text).width);c.font=font();
+  const box=c.measureText(text);c.fillText(text,64,64+(box.actualBoundingBoxAscent-box.actualBoundingBoxDescent)/2);
   const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
 }
 
 export function TacticsField({frame,shot,plan,team}:{frame:Frame;shot:IntroShot;plan:FieldPlan;team:TeamId}){
-  const groups=useRef<(THREE.Group|null)[]>([]),pins=useRef<(THREE.Sprite|null)[]>([]),rings=useRef<(THREE.Mesh|null)[]>([]);
+  const font=usePlateFont(),groups=useRef<(THREE.Group|null)[]>([]),pins=useRef<(THREE.Sprite|null)[]>([]),rings=useRef<(THREE.Mesh|null)[]>([]);
   // The routes are laid out once per cut; only uniforms, scales and positions change per frame.
   const units=useMemo(()=>{
     const {width,height}=frame.arena;
@@ -77,7 +79,7 @@ export function TacticsField({frame,shot,plan,team}:{frame:Frame;shot:IntroShot;
       const anchor=unit.anchor?toSide(unit.anchor,team,width,height):points[points.length-1]??(matched[0]?[matched[0].x,matched[0].y] as [number,number]:null);
       const color=UNIT_COLORS[index%UNIT_COLORS.length];
       return {index,points,heights,length,anchor,air,y:anchor?lift(anchor):0,color,
-        texture:badge(unit.badge,color,team),
+        texture:badge(unit.badge,color),
         geometry:points.length>1?ribbon(points,heights,length,width,height):null,
         // Built here because a `uniforms` prop is copied on mount: later writes to it would never reach the GPU.
         material:new THREE.ShaderMaterial({vertexShader:routeVertex,fragmentShader:routeFragment,transparent:true,depthTest:false,depthWrite:false,side:THREE.DoubleSide,toneMapped:false,
@@ -85,7 +87,7 @@ export function TacticsField({frame,shot,plan,team}:{frame:Frame;shot:IntroShot;
     });
     const placed=list.filter(u=>u.anchor),spots=spreadBadges(placed.map(u=>u.anchor!),1.45);
     return placed.map((u,i)=>({...u,spot:spots[i]}));
-  },[frame.arena.name,plan,team]);// eslint-disable-line react-hooks/exhaustive-deps
+  },[frame.arena.name,plan,team,font]);// eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>()=>{for(const u of units){u.geometry?.dispose();u.material.dispose();u.texture.dispose();}},[units]);
   const {width,height}=frame.arena;
   useFrame(()=>{

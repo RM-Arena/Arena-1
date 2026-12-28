@@ -47,7 +47,7 @@ export function JointTelemetry({robot:r}:{robot?:Robot}){
   return <details className="joint-telemetry" onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary>关节遥测 <span className={r.team}>{r.team==='red'?'红':'蓝'}方 {r.slot} 号 · {r.model_slot??r.slot}</span></summary>
     {open&&<table aria-label="关节实测数据">
-      <thead><tr><th>关节</th><th>位置</th><th>速度</th><th>力矩 / 力</th></tr></thead>
+      <thead><tr><th>关节</th><th>位置</th><th>速度</th><th>力矩或力</th></tr></thead>
       {serial&&legs.map(([hip,knee],i)=>
         <Rows key={i} title={i?'左腿':'右腿'} names={legAxes}
           position={[hip,knee,wheels[i]]} speed={speeds[i]} effort={torques[i]}/>)}

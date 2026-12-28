@@ -5,37 +5,34 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
   <title>Arena-1 更新</title>
   <style>
-    :root { color-scheme: dark; --gold: #f2c35b; --muted: #aec1cf }
+    :root { color-scheme: dark; --bone: #f4f2ed; --muted: #b4b5b9 }
     * { box-sizing: border-box }
     body {
       margin: 0; padding: 24px 28px; height: 100vh; display: grid; align-content: space-between;
-      font: 14px/1.45 system-ui, sans-serif; font-variant-numeric: tabular-nums;
-      color: #edf4f7; background: radial-gradient(ellipse at 100% 0%, #203148, transparent 70%), #101c27;
-      user-select: none;
+      font: 14px/1.5 -apple-system, "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif; font-variant-numeric: tabular-nums;
+      color: #eceae5; background: #0f1013; user-select: none;
     }
     header, section, footer { display: flex; align-items: center; justify-content: space-between; gap: 12px }
     header { justify-content: start }
-    strong { font: 800 15px system-ui; color: var(--gold); letter-spacing: 1.4px }
+    /* The wordmark sits between a red and a blue light bar, as in the app. */
+    strong { padding: 3px 11px; font: 700 15px "DIN Alternate", "Bahnschrift", system-ui; letter-spacing: 1px; color: var(--bone); border: solid; border-width: 0 3px; border-left-color: #ff4d40; border-right-color: #3b93ff }
     #version { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-    h1 { font-size: 21px; font-weight: 600; margin: 0 }
-    #percent { color: var(--gold); font: 700 25px "DIN Alternate", "Bahnschrift", system-ui }
-    progress {
-      display: block; appearance: none; width: 100%; height: 7px; margin-top: 13px;
-      overflow: hidden; background: #324454; border: 0; border-radius: 4px;
-    }
+    h1 { font-size: 21px; font-weight: 600; margin: 0; color: var(--bone) }
+    #percent { color: var(--bone); font: 700 25px "DIN Alternate", "Bahnschrift", system-ui }
+    progress { display: block; appearance: none; width: 100%; height: 5px; margin-top: 13px; overflow: hidden; background: #2b2f36; border: 0 }
     progress::-webkit-progress-bar { background: transparent }
-    progress::-webkit-progress-value { background: var(--gold); border-radius: 4px }
+    progress::-webkit-progress-value { background: var(--bone) }
     progress:indeterminate {
-      background: linear-gradient(100deg, transparent 35%, var(--gold) 50%, transparent 65%) 0 / 300% 100%, #324454;
+      background: linear-gradient(100deg, transparent 35%, var(--bone) 50%, transparent 65%) 0 / 300% 100%, #2b2f36;
       animation: sweep 1.6s ease-in-out infinite;
     }
     @keyframes sweep { from { background-position: 100% 0 } to { background-position: 0 0 } }
-    @media (prefers-reduced-motion: reduce) { progress:indeterminate { animation: none; background: var(--gold) } }
+    @media (prefers-reduced-motion: reduce) { progress:indeterminate { animation: none; background: var(--bone) } }
     #size { font-weight: 550 }
     p { color: var(--muted); margin: 3px 0 0; font-size: 13px }
-    button { font: inherit; padding: 7px 16px; background: #1b2a36; color: #e2ebf1; border: 1px solid #475f70; border-radius: 5px }
-    button:hover { background: #293e50; cursor: pointer }
-    button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px }
+    button { font: inherit; padding: 8px 16px; background: #1f2227; color: #eceae5; border: 0; border-radius: 2px }
+    button:hover { background: #2b2f36; cursor: pointer }
+    button:focus-visible { outline: 2px solid var(--bone); outline-offset: 3px }
   </style>
 </head>
 <body>

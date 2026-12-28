@@ -1,20 +1,12 @@
-dialog.record-choice {
-  margin:auto; padding:0; width:min(416px,calc(100vw - 36px)); max-height:calc(100dvh - 32px);
-  color:#eff5fa; border:1px solid #415465; background:#111e2a; border-radius:12px;
-  box-shadow:0 20px 90px #000a; font-family:inherit; text-align:left;
-}
-.record-choice::backdrop{background:#040912bc;backdrop-filter:blur(5px)}
-.record-choice section{padding:22px 25px 24px}
-.record-choice header,.record-choice header span,.record-choice button,.record-choice .record-buttons,.record-location{display:flex;align-items:center;gap:9px}
-.record-choice header{justify-content:space-between;color:#f0c06a;font-size:14px;font-weight:650}
-.record-choice h2{margin:14px 0 10px;font-size:24px;line-height:1.3;font-weight:700}
-.record-choice p{color:#c2ced9;line-height:1.75;margin:0;font-size:15px}
-.record-choice .record-location{margin:15px 0 23px;color:#a6bacb;font-size:14px}
-.record-choice button{justify-content:center;cursor:pointer;padding:0 12px;min-height:44px;font:inherit;font-size:15px;font-weight:600;border-radius:6px;color:#e5eef5;background:#1d2e3f;border:1px solid #3f5569}
-.record-choice button:hover{filter:brightness(1.18)}
-.record-choice button:focus-visible{outline:2px solid #a2d9ff;outline-offset:3px}
-.record-choice #record-cancel{color:#aabcc9;background:none;border:0;padding:0;width:30px;min-height:30px}
-.record-choice #record-cancel:hover{color:#fff}
-.record-choice .record-buttons button{flex:1}
-.record-choice #record-yes{background:#efc16f;border-color:#efc16f;color:#111c26}
-@media(max-width:385px){.record-choice section{padding:16px}.record-choice button{padding:0 6px}}
+/* Two equal answers, each saying what it leaves behind. */
+dialog.record-choice{width:min(560px,calc(100vw - 32px))}
+.record-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:6px 30px 30px}
+.record-buttons button{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:6px;padding:22px 22px 24px;text-align:left;white-space:normal;background-color:var(--ink-3)}
+.record-buttons button:hover:not(:disabled){background-color:var(--ink-4)}
+.record-buttons button:focus-visible{outline-offset:-2px}
+.record-buttons button:is(:hover,:focus-visible){background-size:3px 58%,3px 58%}
+.record-buttons svg{margin-bottom:10px;color:var(--text-2)}
+.record-buttons button:is(:hover,:focus-visible) svg{color:var(--bone)}
+.record-buttons b{font-size:var(--t-xl);font-weight:600;color:var(--bone)}
+.record-buttons span{font-size:var(--t-sm);font-weight:400;line-height:1.7;color:var(--text-2);text-wrap:balance}
+@media(max-width:680px){dialog.record-choice{width:100vw}.record-buttons{padding:4px 20px 24px}.record-buttons button{padding:18px 16px 20px}.record-buttons b{font-size:18px}}

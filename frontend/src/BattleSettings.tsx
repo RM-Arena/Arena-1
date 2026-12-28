@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react';
-import {Camera, Check, Crosshair, Download, List, Move3D, Plane, RotateCcw, Save, Scan, SlidersHorizontal, Terminal, Undo2, Wrench} from 'lucide-react';
+import {Check, Download, RotateCcw, Undo2} from 'lucide-react';
 import {SEASON_LABELS, SEASON_MAPS, type RobotHardware, type Season} from './types';
 import {isValid, overrides, sliderStep, topicFor, type Field, type Settings, type Topic, type Values} from './battleTuning';
 import {BattlePreview, Range, SpreadGoal} from './BattlePreview';
@@ -7,9 +7,8 @@ import type {RangeChoice} from './ballistics';
 import './battleSettings.css';
 
 const topics = [
-  ['spread', '弹丸散布', Crosshair], ['vision', '相机视野', Camera], ['arm', '机械臂', Move3D],
-  ['assembly', '装配判定', Scan], ['launcher', '发射机构', Wrench], ['drone', '无人机', Plane],
-  ['all', '全部参数', List],
+  ['spread', '弹丸散布'], ['vision', '相机视野'], ['arm', '机械臂'], ['assembly', '装配判定'],
+  ['launcher', '发射机构'], ['drone', '无人机'], ['all', '全部参数'],
 ] as const;
 
 function Parameter({field, value, baseline, saved, disabled, onEdit}: {
@@ -31,15 +30,13 @@ function Parameter({field, value, baseline, saved, disabled, onEdit}: {
       </div>
     </div>
     <div className="bt-track">
-      <i style={{left:`calc(7px + (100% - 14px) * ${(baseline-min)/(max-min)})`}}/>
+      <i style={{left:`calc(4px + (100% - 8px) * ${(baseline-min)/(max-min)})`}}/>
       <Range {...bounds} label={label + '滑杆'} value={position} unit={unit} onChange={onEdit}/>
     </div>
     <div className="bt-scale" id={path + '-hint'}>
-      <span>{min}</span>
-      {!valid && <strong>请输入 {min}–{max} 之间的数值</strong>}
-      <button disabled={disabled || value === baseline} aria-label={`恢复${label}默认值`}
-        onClick={() => onEdit(baseline)}><RotateCcw size={11}/>默认 {baseline}{unit}</button>
-      <span>{max}</span>
+      <button disabled={disabled || value === baseline} aria-label={`恢复${label}默认值`} title={value === baseline ? undefined : '恢复默认值'}
+        onClick={() => onEdit(baseline)}>{value !== baseline && <RotateCcw size={12}/>}默认 {baseline}{/^[°×]?$/.test(unit) ? unit : ' ' + unit}</button>
+      {valid ? <span>{min} 到 {max}</span> : <strong>请输入 {min} 到 {max} 之间的数值</strong>}
     </div>
   </div>;
 }
@@ -129,30 +126,29 @@ export function BattleSettings({initialSeason='2027', models}: {initialSeason?:S
     if (subset.some(f => changed.includes(f))) return <i title="未保存"/>;
   }
 
-  return <section className="archive-page battle-settings-page">
-    <div className="archive-heading">
+  return <main className="page settings-page">
+    <div className="page-head">
       <div>
-        <span className="eyebrow">BATTLE SETTINGS</span>
-        <h1>战场调参</h1>
+        <h1>战场设置</h1>
         <p>保存后用于该赛季的新对局，红蓝双方共用。自定义参数的比赛不计 Elo，参数随回放保留。</p>
       </div>
-      <select aria-label="设置赛季" value={season} disabled={saving} onChange={e => {
+      <div className="page-actions"><select aria-label="设置赛季" value={season} disabled={saving} onChange={e => {
         if (e.target.value === season) return;
         setData(null);
         setSeason(e.target.value as Season);
         setError('');
         setMessage('');
       }}>
-        {(['2027','2026'] as const).map(s => <option key={s} value={s}>{SEASON_LABELS[s]}{s !== season && Object.keys(drafts[s] ?? {}).length ? ' · 未保存' : ''}</option>)}
-      </select>
+        {(['2027','2026'] as const).map(s => <option key={s} value={s}>{SEASON_LABELS[s]}{s !== season && Object.keys(drafts[s] ?? {}).length ? '（未保存）' : ''}</option>)}
+      </select></div>
     </div>
 
-    {!data && (error ? <p role="alert">{error}</p> : <p>载入设置…</p>)}
+    {!data && (error ? <p className="note bad" role="alert">{error}</p> : <div className="bt-loading" role="status">正在读取设置…</div>)}
     {data && <div className="bt-console">
-      <div className="bt-topics" role="group" aria-label="参数分组">
-        {available.map(([id, label, Icon]) =>
-          <button key={id} aria-label={label} aria-pressed={active === id} onClick={() => setTopic(id)}>
-            <Icon size={16}/>{label}{id !== 'all' && marker(fields.filter(f => topicFor(f.path) === id))}
+      <div className="tabs" role="group" aria-label="参数分组">
+        {available.map(([id, label]) =>
+          <button key={id} className="bars" aria-label={label} aria-pressed={active === id} onClick={() => setTopic(id)}>
+            {label}{id !== 'all' && marker(fields.filter(f => topicFor(f.path) === id))}
           </button>)}
       </div>
       {active === 'all' ?
@@ -162,23 +158,20 @@ export function BattleSettings({initialSeason='2027', models}: {initialSeason?:S
             <div>{fields.filter(f => f.group === name).map(renderField)}</div>
           </section>)}
         </div> :
-        <div className={'bt-workspace' + (active === 'spread' ? ' firing' : '')}>
-          <div className="bt-controls">
-            <div className="bt-heading">
-              <h2><SlidersHorizontal size={16}/>参数调整</h2>
-              {active === 'assembly' && <div className="bt-toggle" role="group" aria-label="装配等级">
-                {[0,1,2,3].map(i => <button key={i} aria-label={`${i+1} 级`} aria-pressed={level === i} onClick={() => setLevel(i)}>
-                  {i+1} 级{marker(group.filter(f => inLevel(f, i)))}
-                </button>)}
-              </div>}
-            </div>
+        <div className="bt-workspace">
+          <BattlePreview topic={active} season={season} values={values} defaults={data.defaults}
+            models={models} range={range} onRange={setRange} level={level} invalid={invalid.filter(f => group.includes(f))}/>
+          <div className="bt-controls" role="group" aria-label="参数调整">
+            {active === 'assembly' && <div className="seg" role="group" aria-label="装配等级">
+              {[0,1,2,3].map(i => <button key={i} className="bars" aria-label={`${i+1} 级`} aria-pressed={level === i} onClick={() => setLevel(i)}>
+                {i+1} 级{marker(group.filter(f => inLevel(f, i)))}
+              </button>)}
+            </div>}
             {visible.map(renderField)}
             {active === 'spread' && <SpreadGoal models={models} season={season} range={range} disabled={saving}
               max={Math.min(...visible.map(f => f.max))}
               onApply={angle => edit(Object.fromEntries(visible.map(f => [f.path,angle])))}/>}
           </div>
-          <BattlePreview topic={active} season={season} values={values} defaults={data.defaults}
-            models={models} range={range} onRange={setRange} level={level} invalid={invalid.filter(f => group.includes(f))}/>
         </div>}
 
       <div className="bt-actions">
@@ -187,19 +180,20 @@ export function BattleSettings({initialSeason='2027', models}: {initialSeason?:S
             <span role="status" className={changed.length ? 'dirty' : ''}>
               {changed.length ? `${changed.length} 项更改未保存` : <><Check size={15}/>{message || (Object.keys(custom).length ? `已使用 ${Object.keys(custom).length} 项自定义参数` : '使用默认参数')}</>}
             </span>}
-          {!!changed.length && <button disabled={saving} onClick={() => edit(null)}><Undo2 size={13}/>撤销更改</button>}
+          {!!changed.length && <button disabled={saving} onClick={() => edit(null)}><Undo2 size={15}/>撤销更改</button>}
         </div>
-        <button disabled={saving} title="立即恢复并保存本赛季的全部默认值" onClick={() => save({})}><RotateCcw size={14}/>恢复默认</button>
-        <button disabled={!canSave} onClick={() => exportSettings(season, custom)}><Download size={14}/>导出 CLI 参数</button>
-        <button className="primary" disabled={!canSave || !changed.length} onClick={() => save(custom)}><Save size={14}/>{saving ? '保存中…' : '保存设置'}</button>
+        <button className="ghost" disabled={!canSave} onClick={() => exportSettings(season, custom)}><Download size={16}/>导出 CLI 参数</button>
+        <button disabled={saving} title="立即恢复并保存本赛季的全部默认值" onClick={() => save({})}><RotateCcw size={16}/>恢复默认</button>
+        <button className="solid" disabled={!canSave || !changed.length} onClick={() => save(custom)}>{saving ? '保存中…' : '保存设置'}</button>
       </div>
     </div>}
 
     <details className="bt-command">
-      <summary><Terminal size={15}/>无界面运行</summary>
+      <summary>不开界面，用命令行批量跑</summary>
+      <p>先点「导出 CLI 参数」，把 JSON 放到项目根目录，再运行：</p>
       <code>uv run --locked python -m rmuc_arena headless --map {SEASON_MAPS[season]} --settings battle-settings-{season}.json --output replays/headless.json</code>
-      <p>将导出的 JSON 放在项目根目录后运行。可用 --red、--blue、--seed 和 --duration 指定对局。默认使用 Docker，运行自己的可信代码时可加 --trusted-local。</p>
-      <p>并行评测使用 run --games 32 --workers 4，外部训练器可使用 env --num-envs 4 的 JSONL reset/step 接口。完整广播 MP4 在观战页面勾选保存。</p>
+      <p>可用 --red、--blue、--seed 和 --duration 指定对局。默认使用 Docker，运行自己的可信代码时可加 --trusted-local。</p>
+      <p>并行评测使用 run --games 32 --workers 4，外部训练器可使用 env --num-envs 4 的 JSONL reset/step 接口。要保存完整广播 MP4，在界面里开赛时选「录制本局」。</p>
     </details>
-  </section>;
+  </main>;
 }

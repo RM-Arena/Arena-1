@@ -1,0 +1,31 @@
+/* Marks that live in the field itself (drei Html) and the buff chips shared by the scoreboard and the cockpit: small
+   ink plates, one team colour, figures in Arena Plate. */
+.rune-board{display:flex;gap:4px;pointer-events:none;transform:translateY(-40px)}
+.rune-board-side{--c:var(--red);display:flex;align-items:baseline;gap:8px;padding:6px 14px 5px 16px;white-space:nowrap;color:var(--bone);background:linear-gradient(var(--c),var(--c)) left/4px 100% no-repeat,rgba(8,9,11,.86)}
+.rune-board-side.blue{--c:var(--blue);flex-direction:row-reverse;padding:6px 16px 5px 14px;background:linear-gradient(var(--c),var(--c)) right/4px 100% no-repeat,rgba(8,9,11,.86)}
+.rune-board-side b{font:700 19px/1.1 var(--plate)}.rune-board-side small{font:400 13px/1.1 var(--plate);color:var(--text-2)}.rune-board-side i{font:600 15px/1.1 var(--plate);color:var(--text)}
+.rune-burst{--c:var(--red);display:grid;justify-items:center;pointer-events:none;transform:translateY(-60px);animation:rune-burst 3.2s var(--ease) both}
+.rune-burst.blue{--c:var(--blue)}
+.rune-burst svg{width:148px;height:148px;animation:rune-turn 3.2s var(--ease) both}
+.rune-burst .arm{fill:var(--bone)}.rune-burst .lamp,.rune-burst .core{fill:var(--c)}.rune-burst .hub{fill:var(--bone)}
+.rune-burst>div{display:flex;align-items:center;gap:14px;margin-top:6px;padding:7px 20px;white-space:nowrap;color:var(--bone);font-size:17px;font-weight:600;background:linear-gradient(var(--c),var(--c)) left/4px 100% no-repeat,linear-gradient(var(--c),var(--c)) right/4px 100% no-repeat,rgba(8,9,11,.86)}
+.rune-burst b{font:700 26px/1 var(--plate)}.rune-burst b small{margin:0 4px;font:400 13px var(--font);color:var(--text-2)}
+@keyframes rune-burst{0%{opacity:0;scale:.7}10%{opacity:1;scale:1}88%{opacity:1}100%{opacity:0}}
+@keyframes rune-turn{from{rotate:-72deg}to{rotate:0deg}}
+
+/* The running capture of a fortress, in the attacker's colour. */
+.fortress-countdown{--c:var(--red);display:flex;flex-direction:column;align-items:center;min-width:128px;padding:8px 18px 10px;white-space:nowrap;pointer-events:none;transform:translateY(-8px);color:var(--bone);background:linear-gradient(var(--c),var(--c)) left/4px 100% no-repeat,linear-gradient(var(--c),var(--c)) right/4px 100% no-repeat,rgba(8,9,11,.86)}
+.fortress-countdown.blue{--c:var(--blue)}
+.fortress-countdown>span{font-size:var(--t-xs);color:var(--text)}
+.fortress-countdown>div{display:flex;align-items:baseline;gap:6px}
+.fortress-countdown b{font:700 38px/1.15 var(--plate);font-variant-numeric:tabular-nums}
+.fortress-countdown small{font-size:var(--t-xs);color:var(--text-2)}
+.fortress-bar{display:block;width:100%;height:3px;margin-top:5px;background:var(--rule-2)}
+.fortress-bar>em{display:block;height:100%;width:0;background:var(--c);transition:width .1s linear}
+
+/* A buff is its glyph and the figure the engine uses. Neutral when it helps, warm when it hurts. */
+.buff-chips{display:inline-flex;flex-wrap:wrap;align-items:center;gap:3px;pointer-events:none}
+.buff-chip{display:inline-flex;align-items:center;gap:1px;height:18px;padding:0 5px 0 1px;white-space:nowrap;color:var(--text);background:rgba(8,9,11,.78)}
+.buff-chip>svg{flex:none;box-sizing:content-box;width:11px;height:11px;padding:2px}
+.buff-chip>em{font:600 12px/1 var(--plate);font-variant-numeric:tabular-nums}
+.buff-chip:is(.vulnerability,.weak,.lock){color:var(--bad)}.buff-chip.heat{color:var(--warn)}

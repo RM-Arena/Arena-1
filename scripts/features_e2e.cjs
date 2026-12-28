@@ -31,7 +31,7 @@ with socket.socket() as s:
   const url=await new Promise((resolve,reject)=>{let data='';const t=setTimeout(()=>reject(Error('Backend timed out: '+logs)),30000);backend.once('exit',()=>{clearTimeout(t);reject(Error('Backend exited: '+logs));});backend.stdout.on('data',s=>{data+=s;const line=data.split('\n')[0];try{const v=JSON.parse(line);if(v.url){clearTimeout(t);resolve(v.url);}}catch{}});});
   browser=await chromium.launch({headless:true,...(process.env.CHROME_EXECUTABLE?{executablePath:process.env.CHROME_EXECUTABLE}:{}),args:[...(process.platform==='darwin'?['--use-angle=metal']:['--use-angle=swiftshader','--enable-unsafe-swiftshader']),'--autoplay-policy=no-user-gesture-required']});
   const page=await browser.newPage({viewport:{width:1700,height:1100}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
-  console.log('Browser ready: '+url);await page.goto(url);await page.waitForFunction(()=>window.arenaDiagnostics?.().connected);
+  console.log('Browser ready: '+url);await require('./qa_frontend.cjs')(page);await page.goto(url);await page.waitForFunction(()=>window.arenaDiagnostics?.().connected);
   await page.getByRole('button',{name:'使用说明',exact:true}).click();
   await page.getByRole('button',{name:'复活与补给',exact:true}).click();
   await page.locator('#ug-content').filter({hasText:'金币买活'}).waitFor();
@@ -102,8 +102,8 @@ with socket.socket() as s:
   if(process.argv.includes('--settings-only')){assert.deepEqual(errors,[]);console.log('Settings passed',output);return;}
   console.log('Strategy matchmaker');await page.getByRole('button',{name:'RM 对战',exact:true}).click();await page.locator('#viewport canvas').waitFor();
   await require('./spectator_camera.cjs')(page);
-  await page.click('#strategy-matchmaker');
-  await page.getByRole('dialog',{name:'先看策略，再选对手。',exact:true}).waitFor();await page.getByRole('combobox',{name:'策略赛季',exact:true}).selectOption('all');
+  await page.getByRole('region',{name:'红方策略'}).getByRole('button',{name:'浏览策略',exact:true}).click();
+  await page.getByRole('dialog',{name:'选择双方策略',exact:true}).waitFor();await page.getByRole('combobox',{name:'策略赛季',exact:true}).selectOption('all');
   assert.ok(await page.locator('.matchmaker-list article').count()>=4);
   const catalog=await (await fetch(url+'/api/catalog')).json(),keys=Object.keys(catalog),a=keys.find(k=>k==='gpt63_astra_persistent'),different=keys.find(k=>catalog[k].season==='2026');
   assert.ok(a&&different);
@@ -123,8 +123,8 @@ with socket.socket() as s:
   await page.waitForFunction(()=>window.arenaDiagnostics().prematch==='self_check');
   await page.getByRole('button',{name:'仅观战',exact:true}).click();
   await page.getByRole('button',{name:'跳过',exact:true}).waitFor();
-  const toggle=page.locator('#viewport .fullscreen-toggle');
-  assert.match(await toggle.innerText(),/按\s*F\s*全屏/);
+  const toggle=page.getByRole('button',{name:'全屏观战',exact:true});
+  assert.match(await toggle.getAttribute('title'),/F/);
   await page.waitForFunction(()=>['native','svg'].includes(window.arenaDiagnostics().recordingLayers));
   await toggle.click();
   await page.waitForFunction(()=>window.arenaDiagnostics().fullscreen);
@@ -138,7 +138,7 @@ with socket.socket() as s:
   await page.getByRole('button',{name:'回到战场',exact:true}).click();
   await page.waitForFunction(()=>{
     const d=window.arenaDiagnostics();
-    return d.tick===0&&!d.post&&d.camera==='orbit'&&document.querySelector('#match-state')?.textContent==='等待开赛';
+    return d.tick===0&&!d.post&&d.camera==='orbit'&&!!document.querySelector('.match-dock')&&!document.querySelector('.transport');
   });
   assert.ok(await page.locator('#start').isEnabled());
   const video=await fetch(url+`/api/matches/${record.id}/video`),bytes=Buffer.from(await video.arrayBuffer());assert.equal(bytes.subarray(4,8).toString(),'ftyp');fs.writeFileSync(path.join(output,'full-match.mp4'),bytes);

@@ -1,0 +1,21 @@
+/* The 3D robot viewer: the picture fills its box, the tools sit in one quiet row at the bottom. */
+.hangar-preview{position:relative;overflow:hidden;min-height:260px;background:var(--ink-0);container-type:inline-size}
+.hangar-preview canvas{touch-action:none;cursor:grab}
+.hangar-preview canvas:active{cursor:grabbing}
+.hangar-model-loading{display:flex;align-items:center;gap:10px;font-size:var(--t-sm);color:var(--text-2);white-space:nowrap}
+.hangar-preview-failure{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;color:var(--text-2);font-size:var(--t-md)}
+.preview-foot{position:absolute;z-index:2;inset:auto 0 0;padding:44px 20px 14px;background:linear-gradient(0deg,rgba(8,9,11,.92) 20%,transparent);pointer-events:none}
+.preview-foot>*{pointer-events:auto}
+.preview-tools{display:flex;align-items:center;gap:4px}
+.preview-tools .icon-button.active{color:var(--bone);background:var(--veil-2)}
+.preview-hint{margin:0 auto 0 8px;font-size:var(--t-xs);color:var(--text-3);white-space:nowrap}
+.preview-team{display:flex;margin-left:-14px}
+.preview-team button{width:34px;height:40px;padding:0;background:transparent}
+.preview-team i{width:5px;height:18px;border-radius:1px;background:var(--red);opacity:.38;transition:height var(--mid) var(--ease),opacity var(--mid)}
+.preview-team .blue i{background:var(--blue)}
+.preview-team .active i{height:26px;opacity:1}
+.preview-team button:hover i{opacity:1}
+.preview-measure{position:absolute;z-index:2;top:16px;left:50%;translate:-50%;width:max-content;max-width:calc(100% - 32px);padding:9px 16px;font-size:var(--t-sm);color:var(--text-2);background:var(--scrim);pointer-events:none}
+.preview-measure b{font-size:16px;color:var(--bone)}
+@container (max-width:460px){.preview-hint{visibility:hidden}.preview-foot{padding-inline:14px}}
+@media(hover:none){.preview-hint{visibility:hidden}}

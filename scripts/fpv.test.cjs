@@ -38,11 +38,11 @@ test('a room pilot can release their seat and use fullscreen but cannot switch r
   assert.match(output,/红方 2 号/);
   assert.match(output,/交还策略托管/);
   assert.match(output,/pilot-act-fullscreen/);
-  assert.doesNotMatch(output,/pilot-act-pause|LINK START|选择机体|镜头模式|link-confirm/);
+  assert.doesNotMatch(output,/pilot-act-pause|驾驶一台机器人|选择机体|镜头模式|link-confirm/);
   assert.equal(cockpit({...online,active:null}), '');
   assert.equal(cockpit({...online,active:'unknown'}),'');
   assert.match(cockpit({}),/暂停比赛/);
-  assert.match(cockpit({active:null}),/LINK START/);
+  assert.match(cockpit({active:null}),/驾驶一台机器人/);
 });
 
 const {FxWorld,LIGHTS}=load('./effects');

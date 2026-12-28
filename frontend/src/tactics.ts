@@ -6,8 +6,10 @@ export type TacticPlan=Pick<Showcase,'title'|'tagline'|'phases'|'units'>;
 export type PlanUnit=TacticPlan['units'][number];
 // Shared by the gallery's tactics card and the intro, so a unit or a phase keeps its colour in both.
 export type Focus=Showcase['phases'][number]['focus'];
-export const FOCUS:Record<Focus,{label:string;color:string}>={attack:{label:'进攻',color:'#ff7a45'},defense:{label:'防守',color:'#4c9dff'},economy:{label:'经济',color:'#f2c35b'},objective:{label:'目标',color:'#b07cff'},support:{label:'支援',color:'#3fd0b8'}};
-export const UNIT_COLORS=['#f2c35b','#5fe0b6','#7fdcf0','#c792ff','#ff9d66','#ff7eb6','#b5e35a','#6fa8ff','#ffd98a','#4fd1c5','#e59cff','#ffb38a','#9be7ff','#d4f07a','#ff8f8f','#a3b8ff'];
+// Red and blue stay with the two sides. Phase colours keep apart from each other and from the team colours for
+// full-colour and red-green-blind readers.
+export const FOCUS:Record<Focus,{label:string;color:string}>={attack:{label:'进攻',color:'#e5a159'},defense:{label:'防守',color:'#6fc5a1'},economy:{label:'经济',color:'#eee7b1'},objective:{label:'目标',color:'#d1b7ee'},support:{label:'支援',color:'#83868d'}};
+export const UNIT_COLORS=['#f4f2ed','#6fb892','#a076b8','#e2c56e','#f0a8d4','#b07a42','#9fd3c7','#c9c2ff','#d9a58c','#8fa58a','#d8d0a8','#b892a0'];
 export const clock=(s:number)=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 type Deployed={id:string;slot:number;model_slot?:number;role:Role;team:TeamId};
 
