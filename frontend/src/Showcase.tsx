@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {useMemo,useRef} from 'react';
+import {useEffect,useMemo,useRef} from 'react';
 import {useFrame} from '@react-three/fiber';
 import type {Frame,Robot} from './types';
 import type {IntroShot} from './ArenaScene';
@@ -189,8 +189,17 @@ function Projection({robot:r,frame,shot}:{robot:Robot;frame:Frame;shot:IntroShot
   const hw=frame.robot_models?.[String(r.model_slot??r.slot)],kind=demoRig(r,hw);
   const dims=hw?.stowed_m??[.6,.6,.6],width=Math.max(.4,dims[0],dims[1]);
   const hangar=kind==='hangar',color=r.team==='red'?red:blue;
-  const ground=useMemo(()=>({tint:{value:color},phase:{value:0},scan:{value:0},burst:{value:1}}),[color]);
-  const wall=useMemo(()=>({tint:{value:color},phase:{value:0},scan:{value:0}}),[color]);
+  // Whole materials, not a `uniforms` prop: that is copied on mount, so later writes would never reach the GPU.
+  const {ground,wall}=useMemo(()=>{
+    const shared={vertexShader:vertex,transparent:true,depthWrite:false,toneMapped:false,blending:THREE.AdditiveBlending};
+    return {
+      ground:new THREE.ShaderMaterial({...shared,fragmentShader:floorFragment,
+        uniforms:{tint:{value:color},phase:{value:0},scan:{value:0},burst:{value:1}}}),
+      wall:new THREE.ShaderMaterial({...shared,fragmentShader:veilFragment,side:THREE.DoubleSide,
+        uniforms:{tint:{value:color},phase:{value:0},scan:{value:0}}}),
+    };
+  },[color]);
+  useEffect(()=>()=>{ground.dispose();wall.dispose();},[ground,wall]);
   const height=hangar ? .72:Math.max(.64,dims[2]+.22);
   useFrame(()=>{
     if(!root.current||!particles.current||!ring.current||!fill.current||!veil.current)return;
@@ -205,9 +214,9 @@ function Projection({robot:r,frame,shot}:{robot:Robot;frame:Frame;shot:IntroShot
     const y=r.z+(hangar ? .009:.005);
     root.current.position.set(r.x-frame.arena.width/2,y,r.y-frame.arena.height/2);
     ring.current.rotation.x=-PI/2+(r.y>frame.arena.height/2?slope:r.y<frame.arena.height/2?-slope:0);
-    ground.phase.value=phase;ground.scan.value=strength;
-    ground.burst.value=burst;
-    wall.phase.value=phase;wall.scan.value=sweep;
+    ground.uniforms.phase.value=phase;ground.uniforms.scan.value=strength;
+    ground.uniforms.burst.value=burst;
+    wall.uniforms.phase.value=phase;wall.uniforms.scan.value=sweep;
     const power=(1-burst)**2;
     fill.current.position.set(Math.cos(phase)*width*.8,height*.97,Math.sin(phase)*width*.8);
     fill.current.color.copy(color).lerp(amber,power*.67);
@@ -225,15 +234,11 @@ function Projection({robot:r,frame,shot}:{robot:Robot;frame:Frame;shot:IntroShot
     particles.current.instanceMatrix.needsUpdate=true;
   });
   return <group ref={root}>
-    <mesh ref={ring} renderOrder={3}>
+    <mesh ref={ring} material={ground} renderOrder={3}>
       <planeGeometry args={[width*2.06,width*2.06]}/>
-      <shaderMaterial uniforms={ground} vertexShader={vertex} fragmentShader={floorFragment}
-        transparent depthWrite={false} toneMapped={false} blending={THREE.AdditiveBlending}/>
     </mesh>
-    <mesh ref={veil} position-y={height/2}>
+    <mesh ref={veil} material={wall} position-y={height/2}>
       <cylinderGeometry args={[width*.78,width*.78,height,48,1,true]}/>
-      <shaderMaterial uniforms={wall} vertexShader={vertex} fragmentShader={veilFragment}
-        transparent side={THREE.DoubleSide} depthWrite={false} toneMapped={false} blending={THREE.AdditiveBlending}/>
     </mesh>
     <instancedMesh ref={particles} args={[undefined,undefined,MAX_SPARKS]} frustumCulled={false}>
       <boxGeometry args={[1,1,1]}/>
