@@ -76,7 +76,7 @@ The arena is 28 by 15 metres. Each side has a base, outpost, tech core and rune.
 | Item | Value |
 | --- | --- |
 | Design | I27-T Folding Mecanum Infantry |
-| Role | Folds under the 250 mm tunnel roofs for the tunnel cooling buff |
+| Role | Longer wheelbase for a level approach to low tunnels |
 | Mass kg | 24.35 |
 | Chassis m | 0.46 × 0.44 |
 | Ref. speed m/s | 3.9 |

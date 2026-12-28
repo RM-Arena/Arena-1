@@ -1,4 +1,7 @@
-"""RMUC 2027 robot hardware designs, built within the 2027 construction manual V1.0.0.
+"""Default lineup and legacy 2027 design recipes retained for migration checks.
+
+The live hardware definitions are in models/robots. Only DEFAULT_LINEUP_2027
+is imported by configure_rmuc2027.py.
 
 The 2027 season merges the hero and engineer into the heavy robot (重装机器人: arm for
 energy units plus a modular 42 mm launcher fitted at the workbench), adds the sentry and

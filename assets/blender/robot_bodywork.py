@@ -5,6 +5,9 @@ or lens. Coordinates are in each component's own rigid frame in metres.
 """
 
 
+exec((SOURCE/'ground_frames.py').read_text(), globals())
+
+
 def screw_strip(name, parent, a, b, n, up=(0,0,1), r=.0026):
     a,b=Vector(a),Vector(b)
     fasteners(name,[tuple(a.lerp(b,j/(n-1))) for j in range(n)],up,parent,r,r*.52)
@@ -51,14 +54,23 @@ def trunk_panels(d,body,hw,top,bottom):
         for s in (-1,1):
             box('SideStringer',(.325,.010,.011),(0,y,z+s*(half-.005)),ALLOY,body,.001)
             box('CableShield',(.195,.006,.009),(0,y+side*.008,z+s*(half-.005)),NYLON,body,.001)
-        for i in range(7):
-            x=(i-3)*span/3
-            a=(x,y,z+(-1)**i*(half-.011))
-            if i:
-                bar('TrunkDiagonal',previous,a,.010,.005,ROBOT_ALUMINUM,body,.0007)
-            previous=a
-        for x in (-.155,.155,-.066,.066):
-            box('WebBrace',(.012,.009,half*2),(x,y,z),ROBOT_ALUMINUM,body,.001)
+        # The serial hip hangs from a central socket. Five-bar pivots are
+        # out at the ends and need a wider middle inspection window.
+        split=.079 if d.get('leg_type')=='serial' else .050
+        for sx in (-1,1):
+            span=.163-split
+            def web(x,h):
+                return (sx*(split+x*span),z+h*half)
+            profile=[web(0,-.50),web(.20,-.88),web(.87,-.88),web(1,-.66),
+                     web(1,.42),web(.78,.89),web(.07,.89),web(0,.72)]
+            opening=[web(.16,-.28),web(.31,-.58),web(.75,-.58),web(.81,-.47),
+                     web(.81,.28),web(.66,.61),web(.22,.61),web(.16,.46)]
+            window_web('TrunkCasting',body,profile,opening,y,.008,
+                       ALLOY if d.get('leg_type')=='serial' else ROBOT_ALUMINUM)
+            bar('TrunkTie',(sx*(split+.31*span),y,z-.59*half),
+                (sx*(split+.60*span),y,z+.60*half),.008,.006,CARBON,body,.001)
+        if d.get('leg_type')!='serial':
+            box('HipSocket',(.102,.009,half*1.71),(0,y,z),NYLON,body,.002)
         fasteners('WebBolts',[(x,y+side*.005,z+s*(half-.006)) for x in (-.155,-.069,.069,.155) for s in (-1,1)],
                   (0,side,0),body,.0032,.0014)
         for s in (-1,1):
@@ -79,6 +91,12 @@ def trunk_panels(d,body,hw,top,bottom):
                 box('EndVent',(.002,.042,.004),(side*.154,j*.088,z+.011-i*.010),MATRIX,body,.0006)
             fasteners('EndFasteners',[(side*.153,j*.123,z+v) for v in (-.022,.022)],
                       (side,0,0),body,.0029,.0013)
+        # The folded rollover sill spans both upper corner hard points.
+        for sx in (-1,1):
+            chamfer=[(.163,.047),(.163,hw-.024),(.126,hw-.009),
+                     (.094,hw-.009),(.139,hw-.049),(.139,.062)]
+            c4_local_prism('TrunkShoulder',[(sx*x,side*v) for x,v in chamfer],
+                           .006,ROBOT_ALUMINUM,body,'z',top)
         screw_strip('DeckEdge',body,(-.145,side*(hw*.9-.008),top),(.145,side*(hw*.9-.008),top),7)
         # Keep low-axis gimbal clearance over the whole lid.
         recessed_cover('DriveLid',body,-.091,side*.084,top,.107,.071)
@@ -92,23 +110,9 @@ def wheel_deck_panels(d,body,deck,bottom,ix,iy):
     """Trussed torsion box and suspension access from both sides."""
     h=deck-bottom-.013
     h0=bottom+.006
+    wheel_cassettes(d,body,deck,bottom,ix,iy)
     for s in (-1,1):
-        # Narrow centre web in the cruciform. The angled corner cut-outs
-        # belong to the wheel, never to a cosmetic fairing.
         y=s*(iy-.009)
-        for sign in (-1,1):
-            x0=sign*(ix+.009)
-            x1=sign*min(.187,d['chassis_size_m'][0]*.5-.046)
-            if abs(x1-x0)>.029:
-                a,b=sorted((x0,x1))
-                face=c4_local_prism('SideGasket',clipped(b-a,h-.002,min(.009,h*.14)),.002,LOOM,body,'y',y-.001)
-                face.location=(.5*(a+b),0,h0+h/2)
-                for j in range(3):
-                    x=a+(j+.5)*(b-a)/3
-                    bar('SillRib',(x-.008,y+s*.004,h0),(x+.008,y+s*.004,h0+h),.006,.005,NYLON,body,.0007)
-                for level in (h0+.004,h0+h-.004):
-                    box('SillTrim',(b-a,.005,.006),((a+b)/2,y+s*.003,level),ALLOY,body,.0006)
-                fasteners('SillBolts',[(x,y+s*.006,h0+h-.004) for x in (a+.006,b-.006)],(0,s,0),body,.0026,.0012)
         for x in (-ix+.009,ix-.009):
             stem=s*(iy+.007)
             tip=s*(d['chassis_size_m'][1]*.5-.045)
@@ -173,41 +177,6 @@ def collar(parent, position, radius, axis, finish=0):
     band.emit('RaceSeal',MOTOR if finish else ALLOY,parent)
     fasteners('RaceBolt',[tuple(p+.0017*axis+radius*.83*u) for u in (a,b,-a,-b)],
               axis,parent,radius*.102,.001,MOTOR_CAP if finish else NYLON)
-
-
-def gimbal_truss(parent,deck,base,heavy=False):
-    """Deck-to-bearing load path, strain relief and split motor clamps."""
-    h=base-deck
-    if h<.062:return
-    low=deck+.007
-    high=base-.006
-    r=.040 if heavy else .043
-    for z in (low,high):
-        s27_ring_z('MastClamp',r-.009,r+.007,.006,z-.002,NYLON,parent,segments=28)
-        s27_ring_z('ClampLip',r+.002,r+.005,.002,z+.004,MOTOR_CAP,parent,segments=28)
-    for k in range(4):
-        t=math.pi*(k+.5)/2
-        x,y=r*math.cos(t),r*math.sin(t)
-        bar('MastStringer',(x,y,low+.004),(x,y,high),.008,.010,ALLOY,parent,.001)
-        for j in range(3):
-            lo=low+(high-low)*j/3
-            hi=low+(high-low)*(j+1)/3
-            x1,y1=-y,x
-            bar('MastWeb',(x,y,lo),(x1,y1,hi),.006,.005,NYLON,parent,.0008)
-        fasteners('ClampBolts',[(x,y,low+.005)],(0,0,1),parent,.003,.002)
-    # A paired vertical service run with a small, retained loop at the foot.
-    for s in (-1,1):
-        x=-.042
-        loom('GimbalBus',[(-.045,s*.018,deck+.002),(-.048,s*.015,deck+.016),
-                          (x,s*.006,deck+.032),(x,s*.006,high-.022),
-                          (-.035,s*.012,high-.012),(-.034,s*.017,high)],.004,parent)
-    for f in (.24,.64):
-        box('LoomClip',(.006,.026,.006),(-.045,0,deck+f*h),ROBOT_ALUMINUM,parent,.001)
-    for k in range(3):
-        a,b=k*math.pi*2/3,(k+1)*math.pi*2/3
-        x0,y0=.049*math.cos(a),.049*math.sin(a)
-        # Recessed dowel fasteners in the collar.
-        fasteners('MastScrew',[(x0,y0,low+.004)],(0,0,1),parent,.0028,.0012)
 
 
 def hopper(parent,centre,depth,width,height,level=0):
@@ -277,8 +246,22 @@ def head_hardware(d, turret, pitch, z, cheek, half, cx, width):
         for side in (-1,1):
             start=.061 if d['role']=='hero' else .044
             y=.017 if d['role']=='hero' else .012
-            bar('BarrelStay',(start,side*.034,half+.003),(end-.008,side*y,0),
-                .006,.004,NYLON,pitch,.0006)
+            # Hollow, tapered barrel cradle. Leave the bore, front face of
+            # the velocity sensor and both vision windows completely open.
+            outer=.030 if d['role']=='hero' else .016
+            fore=end-.010
+            if fore-start>.036:
+                def face(x,r,h):
+                    return [(x,side*(r+dy),zz*h) for dy,zz in
+                            [(0,-.82),(.004,-1),(.009,-.72),(.009,.51),(.005,1),(0,.92)]]
+                formed_skin('BarrelCradle',[face(start,outer+.011,half+.007),
+                         face(start+.017,outer+.008,half+.007),face(fore,outer,.012)],CARBON,pitch)
+                radius=.0265 if d['role']=='hero' else .012
+                if side>0:
+                    c4_ring('TubeClamp',radius,outer+.006,.010,ROBOT_ALUMINUM,pitch,fore-.010,24)
+            else:
+                bar('BarrelStay',(start,side*.034,half+.003),(end-.008,side*y,0),
+                    .006,.004,NYLON,pitch,.0006)
 
 
 def module_details(d,module,pitch,base,muzzle,top,back):
@@ -308,7 +291,7 @@ def module_details(d,module,pitch,base,muzzle,top,back):
 
 
 def heavy_frame(body, deck, dock):
-    gimbal_truss(body,deck,dock-.045,True)
+    folded_tower(body,deck+.012,dock-.050,True)
     for s in (-1,1):
         # The bridge stands on the rear deck, outside the energy unit cages.
         bar('BridgeStay',(-.200,s*.063,deck-.002),(-.201,s*.053,deck+.059),.012,.009,NYLON,body)

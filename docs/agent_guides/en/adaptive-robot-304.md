@@ -76,7 +76,7 @@ The arena is 28 by 15 metres. Each side has a base, outpost, tech core and rune.
 | Item | Value |
 | --- | --- |
 | Design | I-W Long-stroke Wheel-legged Infantry |
-| Role | Longer legs and stronger jumps; smaller battery |
+| Role | Long-travel legs with lighter rebound damping for successive steps |
 | Mass kg | 24.15 |
 | Chassis m | 0.42 × 0.36 |
 | Ref. speed m/s | 4.1 |

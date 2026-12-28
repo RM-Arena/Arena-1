@@ -1,15 +1,12 @@
 """Transcribe the user-provided 2026 V1.0.0 manual into auditable config.
 
 Normative rule numbers and explicit simulation hardware assumptions are kept
-separate. This script does not fetch a newer season manual.
+separate. This script does not fetch a newer season manual. It only builds the 2026
+part; configure_rmuc2027.py adds the 2027 season and writes config/rules.json.
 """
-import json
 import math
-from pathlib import Path
 from exchange_difficulties import ASSEMBLY_DIFFICULTIES
 from manual_sources import source_metadata
-
-ROOT = Path(__file__).resolve().parents[1]
 
 def tiers(hp,power,heat,cooling):
     return [{'level':i+1,'hp':h,'power_w':p,'max_heat':q,'cooling':c} for i,(h,p,q,c) in enumerate(zip(hp,power,heat,cooling))]
@@ -45,7 +42,7 @@ rulebook = {
        'fortress':{'active_after_own_outpost_first_death':True,'own_defense':.5,'cooling_bonus':'min(75,floor(base_missing_hp/40))','reserve_ammo':'min(500,100+2*floor(base_missing_hp/15))','enemy_activation_after_s':180,'enemy_requires_own_outpost_destroyed':True,'enemy_vulnerability':1,'enemy_occupation_to_open_base_s':20,'enemy_timer_retention_s':3},'source_pages':[99,101,102,103,104,106]},
     'aerial': {'initial_support_s':30,'support_increment_s':20,'support_schedule_s':[60,120,180,240,300,360],'initial_allowed_ammo':750,'can_receive_ammo':False,'damageable':False,'alive_iff_support_active':True,'tether_length_m':2.4,'wire_stop_from_own_edge_m':14,'lowest_point_min_altitude_m':1.5,'speed_module_max_altitude_m':2.4,'cannot_fire_on_pad':True,'source_pages':[28,61,62,106,129]},
     'deployment': {'profile':'ranged','transition_s':2,'own_half_only':True,'chassis_disabled':True,'own_fpv_disabled':True,'defense':.25,'muzzle_limit_mps':16.5,'base_attack_multiplier':1.5,'source_pages':[105,106]},
-    'assembly': {'unlock_times_s':[0,60,120,180],'required_previous_difficulty':True,'income_period_s':10,'first_income_per_period':[50,25,25,50],'repeat_income_per_period':[5,10,15,0],'team_defense_after_3':.25,'team_defense_after_4':.5,'base_heal_after_4':2000,'overflow_as_virtual_shield':True,'difficulty_4_once':True,'difficulty_4_time_limit_s':45,'difficulty_4_retry_lock_s':90,'difficulty_4_secondary_insert_window_s':3,'other_active_core_buffer_s':15,'interrupted_level_4_failure_permanent_lock':True,'interrupted_level_4_failure_income_penalty':25,
+    'assembly': {'unlock_times_s':[0,60,120,180],'required_previous_difficulty':True,'income_period_s':10,'first_income_per_period':[50,25,25,50],'repeat_income_per_period':[5,10,15,0],'team_defense_after_3':.25,'team_defense_after_4':.5,'base_heal_after_4':2000,'overflow_as_virtual_shield':True,'difficulty_4_once':True,'difficulty_4_time_limit_s':45,'difficulty_4_retry_lock_s':90,'difficulty_4_secondary_insert_window_s':3,'salvage_delay_s':3,'overload_alarm_s':1,'overload_clearance_m':.45,'other_active_core_buffer_s':15,'interrupted_level_4_failure_permanent_lock':True,'interrupted_level_4_failure_income_penalty':25,
        'insert_depth_m':.1,'translation_m':.1,'allowed_rotation_deg':90,'rotation_tolerance_deg':5,'initial_core_pose':[-.2,.2,.8,0,90,0],'pose_ranges':{'1':{'x':[-.1,0],'y':[-.1,.1],'z':[.8,.8],'theta':[0,0],'phi':[90,90],'alpha':[0,0]},'2-4':{'x':[-.1,0],'y':[-.1,.1],'z':[.7,.9],'theta':[-90,90],'phi':[0,90],'alpha':[-45,45]}},'source_pages':[79,80,82,83,84,85]},
     'rune': {'arms':5,'arm_radius_m':.7,'target_radius_m':.15,'center_above_mount_m':2.3,'small_until_s':180,'small_chances_s':[0,90],'large_chances_s':[180,255,330],'activation_timeout_s':20,'hit_timeout_s':2.5,'large_secondary_hit_s':1,'small_speed_rad_s':3.141592653589793/3,'large_a':[.780,1.045],'large_omega':[1.884,2],'large_b':'2.090-a','small_defense':.25,'small_duration_s':45,'small_xp_multiplier':2,'small_team_extra_xp_cap':1200,'large_shared_xp':750,'large_bands':[{'min':1,'max':3,'attack':1.5,'defense':.25,'cooling':1},{'min':3,'max':7,'attack':1.5,'defense':.25,'cooling':2},{'min':7,'max':8,'attack':2,'defense':.25,'cooling':2},{'min':8,'max':9,'attack':2,'defense':.25,'cooling':3},{'min':9,'max':10,'attack':3,'defense':.5,'cooling':5}],'duration_by_hits':{'5':30,'6':35,'7':40,'8':45,'9':50,'10':60},'source_pages':[56,57,94,95,96,97,98,99]},
     'winner': {'early_finish':'base_destroyed_only','timeout_order':['base_hp','outpost_never_destroyed','outpost_hp_if_both_never_destroyed','team_attack_damage','alive_ground_robot_hp_sum'],'all_robots_dead_is_not_victory':True,'source_page':113},
@@ -56,7 +53,7 @@ rulebook = {
 sim = {'note':'Only these robot hardware, sensor and geometric assumptions are not specified by this PDF.',
        'robot_radius_m':.28,'muzzle_height_m':.55,'aerial_muzzle_offset_m':.25,'aerial_initial_altitude_m':0,'aerial_flight_altitude_m':1.9,'gravity_mps2':9.81,'tether_wire_height_m':3.9,
        'max_move_speed_mps':{'hero':3.2,'engineer':3.0,'infantry':4.0,'aerial':3.0},'acceleration_mps2':{'hero':6,'engineer':6,'infantry':8,'aerial':5},'vision_range_m':{'hero':18,'engineer':15,'infantry':18,'aerial':24},'turret_yaw_rate_rad_s':6,'turret_pitch_rate_rad_s':2,'infantry_trigger_interval_s':.05,'hero_trigger_interval_s':.2,
-       'wireless_input_w':100,'max_carried_units':2,'resource_stock':'unlimited_virtual_dispenser','arm_insert_speed_mps':.2,'arm_translate_speed_mps':.2,'arm_rotate_speed_deg_s':90,
+       'wireless_input_w':100,'max_carried_units':2,'resource_stock':'unlimited_virtual_dispenser','arm_insert_speed_mps':.05,'arm_translate_speed_mps':.075,'arm_rotate_speed_deg_s':60,
        'manual_judging':'Illegal target and zone commands prevented; subjective human penalties and real hardware failures are not randomly simulated.',
        'map_fidelity':'28x15 and published dimensions enforced; unlabelled module footprints and interaction regions traced/approximated from figures4-4/4-5. CAD and robot construction manual not supplied.',
        'trapezoid_elevation_m':.3,'central_elevation_m':.4,'core_move_delay_s':2.0,'floor_slope_deg':1.5,'armor_model':'four rectangular robot armor faces; base/outpost armor discs, not full CAD collision meshes'}
@@ -67,12 +64,9 @@ sim['map_fidelity'] = 'Chapter 4 dimensioned module footprints and figure4-5 pla
 rulebook['penalties'] = {'offender_hp_ratio': 0.15, 'teammate_hp_ratio': 0.05, 'repeat_window_s': 30, 'offender_fpv_s': 5, 'teammate_fpv_s': 2, 'engineer_yellow_limit': 2, 'other_yellow_limit': 3, 'yellow_min_hp': 1, 'source_pages': [122, 123], 'card_authority': 'trusted_referee_only; subjective intent is not randomly judged'}
 rulebook['adaptations']['all_runes_variable_speed'] = True
 sim.update({
-    'arm_insert_speed_mps': .1,
-    'arm_translate_speed_mps': .15,
-    'arm_rotate_speed_deg_s': 120,
-    'assembly_repeat_reset_s': 20.,
+    'assembly_repeat_reset_s': 20,
     'assembly_difficulties': ASSEMBLY_DIFFICULTIES,
-    'projectile_spread_half_angle_deg': {'17mm': 1.8, '42mm': 1.3},
+    'projectile_spread_half_angle_deg': {'17mm': .3, '42mm': .3},
     'projectile_color': '#66ee55',
     'rune_motor': {
         'profile': 'seeded_smooth_aperiodic',
@@ -96,13 +90,12 @@ rulebook['terrain_geometry']['chapter4_dimensions'] = {'base_x_m':2.407,'fortres
 specs={}
 for role,hp,power,heat,cooling,ammo,damage,muzzle in [('hero',150,50,100,20,0,200,12),('engineer',250,120,0,0,0,0,0),('infantry',200,45,40,12,0,20,25),('aerial',0,0,100,20,750,20,25)]:
     specs[role]={'hp':hp,'power_w':power,'speed':sim['max_move_speed_mps'][role],'acceleration':sim['acceleration_mps2'][role],'damage':damage,'cooldown':sim['hero_trigger_interval_s'] if role=='hero' else sim['infantry_trigger_interval_s'],'ammo':ammo,'vision':sim['vision_range_m'][role],'range':40,'armor':0,'heat_per_shot':100 if role=='hero' else 0 if role=='engineer' else 10,'max_heat':heat,'cooling':cooling,'projectile_speed':muzzle,'asset':'/assets/robot-'+role+'.glb'}
-from robot_designs import construction_limits, make_designs, validate_designs
-construction=construction_limits();designs=make_designs();validate_designs(designs,construction)
+from robot_designs import construction_limits
+construction=construction_limits()
 rulebook['construction']=construction
 rulebook['power']['wireless_transfer_max_w']=120
 sim['physics_engine']='rapier3d-f64 0.36.1 enhanced-determinism, 120 Hz rigid bodies, articulated arms and wheel suspension'
 sim['physics_dt_s']=1/120
-sim['robot_hardware']='18 selectable symmetric hardware designs; default six-model lineup preserved; construction bounds enforced'
 sim['hardware_authority']='robot_designs is authoritative; family specs speed/acceleration are retained only for old SDK compatibility'
 sim['armor_model']='finite rectangular robot/base/outpost armor planes with separate solid body and opening-cover occlusion; approximate structure geometry is public'
 sim['air_density_kgpm3']=1.225
@@ -111,6 +104,8 @@ for old in ['robot_radius_m','muzzle_height_m','aerial_muzzle_offset_m','max_mov
     sim.pop(old,None)
 arena['charging_docks']={'red':{'transmitter':[*CHARGER,.16],'normal':CHARGER_NORMAL},
                          'blue':{'transmitter':[*mirrored(CHARGER),.16],'normal':[-v for v in CHARGER_NORMAL]}}
-rules={'version':'rmuc-2026-v1.0.0-arena-v3','dt':.05,'policy_interval':2,'rulebook':rulebook,'simulation_assumptions':sim,'robot_designs':designs,'roster':[{'slot':i,'role':r} for i,r in [(1,'hero'),(2,'engineer'),(3,'infantry'),(4,'infantry'),(6,'aerial'),(7,'infantry')]],'maps':{'rmuc2026':arena},'specs':specs}
-(ROOT/'config/rules.json').write_text(json.dumps(rules,ensure_ascii=False,indent=2)+'\n')
-print('Configured RMUC 2026 V1.0.0; rulebook values are page-referenced; 6v6 adaptation applied.')
+rules={'version':'rmuc-2026-v1.0.0-arena-v3','dt':.05,'policy_interval':2,'rulebook':rulebook,'simulation_assumptions':sim,'roster':[{'slot':i,'role':r} for i,r in [(1,'hero'),(2,'engineer'),(3,'infantry'),(4,'infantry'),(6,'aerial'),(7,'infantry')]],'maps':{'rmuc2026':arena},'specs':specs}
+if __name__=='__main__':
+    # Writing this part alone would drop the 2027 season.
+    from configure_rmuc2027 import main
+    main()

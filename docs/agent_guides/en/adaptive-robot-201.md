@@ -76,7 +76,7 @@ The arena is 28 by 15 metres. Each side has a base, outpost, tech core and rune.
 | Item | Value |
 | --- | --- |
 | Design | E-D Dual-arm Engineer |
-| Role | Two independent manipulators for pickup and rescue |
+| Role | Wide-stance twin arms with independent wrists |
 | Mass kg | 36.54 |
 | Chassis m | 0.55 × 0.55 |
 | Ref. speed m/s | 2.6 |

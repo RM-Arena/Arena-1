@@ -12,7 +12,7 @@ OUT = ROOT / 'build/online'
 MODULES = """__init__ action_protocol battle_settings communication decks diagnostics engine
 health models online online_battle online_server paths platform_support referee robot_presets
 runner sdk seasons showcase strategy_names strategy_sources submissions worker""".split()
-SIM = """main lib interlocks penalties hardware physics physics/serial_legs physics/arms robot
+SIM = """main lib interlocks penalties hardware robot_geometry physics physics/serial_legs physics/arms robot
 pickup rulebook season2027 structures training_scenario vision""".split()
 RUNTIME = """annotated-doc annotated-types anyio click fastapi h11 idna opentelemetry-api
 pydantic pydantic-core starlette typing-extensions typing-inspection uvicorn websockets""".split()
@@ -57,7 +57,7 @@ def stage(dest):
     for name in SIM:
         copy(f'simulation/src/{name}.rs')
     for f in ['config/rules.json','config/battle_settings.json','simulation/Cargo.toml',
-              'simulation/Cargo.lock','scripts/robot_policy_2027.py','LICENSE','THIRD_PARTY_NOTICES.md']:
+              'simulation/Cargo.lock','simulation/build.rs','scripts/robot_policy_2027.py','LICENSE','THIRD_PARTY_NOTICES.md']:
         copy(f)
     for name in ('strategy.py', 'manifest.json', 'profile.json'):
         copy(f'examples/2027/gpt63_astra_persistent/{name}')

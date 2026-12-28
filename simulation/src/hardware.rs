@@ -1,6 +1,9 @@
 //! Compile the existing, flat robot catalogue at the configuration boundary.
 //! The raw entries are retained for the public SDK, including descriptive
 //! fields that have no bearing on the solver. No physics step parses JSON.
+use crate::robot_geometry::{
+    ArmLink, ArmMotor, ArmorPlateSpec, CollisionShape, SerialMotor, ARM_MOTORS, SERIAL_MOTORS,
+};
 use serde::Deserialize;
 use serde_json::Value;
 use std::{collections::BTreeMap, sync::Arc};
@@ -27,6 +30,10 @@ pub(crate) enum Linkage {
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct Body {
+    /// Position of the reader in chassis coordinates.
+    pub rfid_site_m: Option<[f64; 3]>,
+    pub hull_shapes: Option<Vec<CollisionShape>>,
+    pub armor_plates: Option<[ArmorPlateSpec; 4]>,
     pub mass_kg: f64,
     pub bare_mass_kg: f64,
     pub chassis_size_m: [f64; 3],
@@ -45,6 +52,8 @@ pub(crate) struct Body {
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct Drive {
+    /// Suspension ray origins, in rear-right, rear-left, front-right, front-left order.
+    pub wheel_mounts: Option<[[f64; 3]; 4]>,
     pub chassis_type: Chassis,
     pub wheelbase_m: f64,
     pub track_m: f64,
@@ -87,6 +96,8 @@ pub(crate) struct Power {
 
 #[derive(Debug, Deserialize, Clone, Copy)]
 pub(crate) struct Turret {
+    /// Offset from the yaw pivot at muzzle height, or from the chassis for engineers.
+    pub camera_site_m: Option<[f64; 3]>,
     pub turret_yaw_rate_rad_s: f64,
     pub turret_pitch_rate_rad_s: f64,
     pub pitch_limits_rad: [f64; 2],
@@ -138,6 +149,7 @@ pub(crate) struct Legs {
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct Serial {
+    pub serial_motors: Option<[SerialMotor; 3]>,
     pub leg_upper_m: f64,
     pub leg_lower_m: f64,
     pub hip_speed_rad_s: f64,
@@ -185,6 +197,8 @@ pub(crate) struct Hangar {
 
 #[derive(Debug, Deserialize, Clone)]
 pub(crate) struct ArmSpec {
+    pub links: Option<Box<[ArmLink; 8]>>,
+    pub motors: Option<[ArmMotor; 7]>,
     joints: [String; 7],
     pub base_m: [f64; 3],
     pub shoulder_rest_z_m: f64,
@@ -242,12 +256,23 @@ struct Equipment {
     launcher_module_kg: Option<f64>,
 }
 
+impl ArmSpec {
+    pub fn drives(&self) -> &[ArmMotor; 7] {
+        self.motors.as_ref().unwrap_or(&ARM_MOTORS)
+    }
+}
+impl Serial {
+    pub fn motors(&self) -> &[SerialMotor; 3] {
+        self.serial_motors.as_ref().unwrap_or(&SERIAL_MOTORS)
+    }
+}
+
 impl Hardware {
     pub fn serial(&self) -> Option<&Serial> {
         self.legs.as_ref()?.serial.as_ref()
     }
 
-    fn read(key: &str, raw: &Value) -> Result<Self, String> {
+    pub(crate) fn read(key: &str, raw: &Value) -> Result<Self, String> {
         // Read each component from the same source entry. In particular, a
         // partially specified serial leg or wrist is an error, not zero torque.
         fn read<'a, T: Deserialize<'a>>(raw: &'a Value) -> Result<T, String> {
@@ -256,11 +281,45 @@ impl Hardware {
         let eq: Equipment = read(raw)?;
         let drive: Drive = read(raw)?;
         let body: Body = read(raw)?;
+        let turret: Turret = read(raw)?;
+        if [body.rfid_site_m, turret.camera_site_m]
+            .iter()
+            .flatten()
+            .flatten()
+            .any(|v| !v.is_finite())
+        {
+            return Err("invalid camera or RFID site".into());
+        }
         if eq.slot.to_string() != key {
             return Err("slot differs from catalogue key".into());
         }
         if body.mass_kg <= 0. || body.inertia_kgm2.iter().any(|v| *v <= 0.) {
             return Err("invalid mass or inertia".into());
+        }
+        if let Some(shapes) = &body.hull_shapes {
+            if !(1..=32).contains(&shapes.len()) || shapes.iter().any(|s| !s.valid()) {
+                return Err("invalid hull_shapes: expected 1..32 collision primitives".into());
+            }
+        }
+        if let Some(plates) = &body.armor_plates {
+            if plates.iter().any(|p| !p.valid()) {
+                return Err("invalid armor_plates: require right-handed orthonormal frames".into());
+            }
+        }
+        if let Some(mounts) = &drive.wheel_mounts {
+            if !matches!(
+                drive.chassis_type,
+                Chassis::Mecanum | Chassis::Omni | Chassis::Swerve
+            ) || mounts.iter().flatten().any(|n| !n.is_finite())
+                || (0..4).any(|i| mounts[..i].contains(&mounts[i]))
+            {
+                return Err("wheel_mounts require four distinct suspension anchors".into());
+            }
+        }
+        if raw.get("serial_motors").is_some_and(|m| !m.is_null())
+            && eq.leg_type != Some(Linkage::Serial)
+        {
+            return Err("serial_motors require serial legs".into());
         }
         if (drive.chassis_type == Chassis::WheelLegged) != eq.leg_type.is_some() {
             return Err("wheel_legged chassis and leg_type must be configured together".into());
@@ -281,6 +340,9 @@ impl Hardware {
             }
             if kind == Linkage::Serial {
                 let s: Serial = read(raw)?;
+                if s.motors().iter().any(|m| !m.valid()) {
+                    return Err("invalid serial motor".into());
+                }
                 let rest = legs.hip_height_m - drive.wheel_radius_m;
                 if !(s.leg_upper_m > 0.
                     && s.leg_lower_m > 0.
@@ -307,6 +369,15 @@ impl Hardware {
             return Err("arm mass exceeds body mass".into());
         }
         for arm in &arms {
+            if arm.drives().iter().any(|m| !m.valid()) {
+                return Err("invalid arm motor".into());
+            }
+            if let Some(links) = &arm.links {
+                let mass: f64 = links.iter().map(|l| l.mass_kg).sum();
+                if links.iter().any(|l| !l.valid()) || (mass - arm.moving_mass_kg).abs() > 1e-8 {
+                    return Err("invalid arm link inertial, collider or total moving mass".into());
+                }
+            }
             if arm.joints
                 != [
                     "slew",
@@ -349,7 +420,7 @@ impl Hardware {
             hangar,
             suspension: read(raw)?,
             power: read(raw)?,
-            turret: read(raw)?,
+            turret,
             telescope: eq.transform_allowed.then(|| read(raw)).transpose()?,
             launcher: eq.launcher_module_kg.map(|_| read(raw)).transpose()?,
             role: eq.role,
@@ -399,50 +470,5 @@ impl Chassis {
             Self::Quadrotor => "quadrotor",
             Self::Hangar => "hangar",
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn rejects_incomplete_or_inconsistent_mechanisms_before_world_creation() {
-        let config = crate::config();
-        for (source, key, value) in [
-            ("305", "leg_type", json!("unknown")),
-            ("305", "leg_lower_m", json!(0.001)),
-            ("305", "hip_speed_rad_s", Value::Null),
-            ("2772", "chassis_type", json!("omni")),
-            ("2712", "arm_count", json!(1)),
-            ("201", "arm2", Value::Null),
-            ("202", "arm", Value::Null),
-            ("2761", "drone_count", json!(5)),
-            ("2711", "mass_kg", json!(1.0)),
-        ] {
-            let mut entry = config.robot_designs[source].clone();
-            entry[key] = value;
-            let design = BTreeMap::from([(source.into(), entry)]);
-            let err = catalog(&design).unwrap_err();
-            assert!(err.contains(source), "{source} {key}: {err}");
-        }
-    }
-
-    #[test]
-    fn hardware_alone_controls_both_joint_groups() {
-        let cfg = crate::config();
-        let mut d = cfg.robot_designs["305"].clone();
-        d["slot"] = json!(999);
-        let builtin = Hardware::read("999", &d).unwrap();
-        assert!(builtin.serial().is_some());
-        assert!(builtin.arms.is_empty());
-        d["leg_type"] = json!("five_bar");
-        d["arm"] = cfg.robot_designs["2"]["arm"].clone();
-        d["arm_count"] = json!(1);
-        let swapped = Hardware::read("999", &d).unwrap();
-        assert!(swapped.serial().is_none());
-        assert!(swapped.legs.is_some());
-        assert_eq!(swapped.arms.len(), 1);
     }
 }

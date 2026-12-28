@@ -230,28 +230,7 @@ fn opponent(team: &str) -> &str {
 
 impl Engine {
     pub fn engine_hash(&self) -> String {
-        // The embedded sources never change at runtime; hashing them per frame cost ~10% of a step.
-        static HASH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-        HASH.get_or_init(|| {
-            let mut h = Sha256::new();
-            h.update(include_bytes!("lib.rs"));
-            h.update(include_bytes!("rulebook.rs"));
-            h.update(include_bytes!("physics.rs"));
-            h.update(include_bytes!("hardware.rs"));
-            h.update(include_bytes!("robot.rs"));
-            h.update(include_bytes!("physics/serial_legs.rs"));
-            h.update(include_bytes!("physics/arms.rs"));
-            h.update(include_bytes!("interlocks.rs"));
-            h.update(include_bytes!("penalties.rs"));
-            h.update(include_bytes!("structures.rs"));
-            h.update(include_bytes!("pickup.rs"));
-            h.update(include_bytes!("season2027.rs"));
-            h.update(include_bytes!("vision.rs"));
-            h.update(include_bytes!("training_scenario.rs"));
-            h.update(include_bytes!("../Cargo.lock"));
-            format!("{:x}", h.finalize())
-        })
-        .clone()
+        env!("RMUC_ENGINE_HASH").to_owned()
     }
     fn disengaged(&self, i: usize) -> bool {
         let r = &self.robots[i];
@@ -603,6 +582,12 @@ impl Engine {
     fn respawn(&mut self, i: usize, instant: bool) {
         let now = self.time();
         let cost=if instant {(now/60.0).ceil()*80.0+self.robots[i].progression.level as f64*20.0}else{0.0};
+        // The dispenser can also be inside the supply zone. An immediate
+        // revival there may clear weakness before advance_pickups runs.
+        // A grasp started by the previous chassis must never survive that tick.
+        if self.robots[i].arms.unit_pickup.take().is_some() {
+            self.event("unit_pickup_cancelled", json!({"robot":self.robots[i].id}));
+        }
         let r = &mut self.robots[i];
         r.alive = true;
         r.hp = if instant {

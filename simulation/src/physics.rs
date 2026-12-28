@@ -1,6 +1,7 @@
 //! Physical hardware: SI units, Z-up, six fixed 120 Hz substeps per game tick.
 use super::*;
 use crate::hardware::{ArmSpec, Catalog, Chassis, Hardware};
+use crate::robot_geometry::{self, CollisionShape, Primitive};
 use std::sync::Arc;
 pub(crate) mod serial_legs;
 use rapier3d::glamx::{EulerRot, Vec3Swizzles};
@@ -31,6 +32,174 @@ const CLIMB_UPRIGHT_DAMP: f64 = 1.0;
 /// Fraction of the supercapacitor's stored energy that never reaches the motors (DC-DC and
 /// wiring losses). The capacitor must therefore drain 1/(1-LOSS) of the useful boost.
 const SUPERCAP_LOSS: f64 = 0.40;
+
+/// The source formats use Z for a primitive's long axis. Rapier cylinders
+/// use Y. Capsules are expressed by endpoints to avoid another conversion.
+impl CollisionShape {
+    fn rapier(&self) -> (Pose, SharedShape) {
+        let [w, x, y, z] = self.quat;
+        let mut pose = Pose::from_parts(
+            Vector::from(self.pos),
+            Rotation::from_array([x, y, z, w]).normalize(),
+        );
+        let shape = match self.primitive {
+            Primitive::Cuboid {
+                half_extents: [a, b, c],
+            } => SharedShape::cuboid(a, b, c),
+            Primitive::RoundCuboid {
+                half_extents: [a, b, c],
+                radius,
+            } => SharedShape::round_cuboid(a, b, c, radius),
+            Primitive::Sphere { radius } => SharedShape::ball(radius),
+            Primitive::Cylinder {
+                half_length,
+                radius,
+            } => {
+                pose.rotation *= Rotation::from_axis_angle(Vector::X, std::f64::consts::FRAC_PI_2);
+                SharedShape::cylinder(half_length, radius)
+            }
+            Primitive::Capsule {
+                radius,
+                half_length: Some(h),
+                ..
+            } => SharedShape::capsule(-Vector::Z * h, Vector::Z * h, radius),
+            Primitive::Capsule {
+                radius,
+                from: Some(a),
+                to: Some(b),
+                ..
+            } => SharedShape::capsule(Vector::from(a), Vector::from(b), radius),
+            _ => unreachable!("hardware validated the capsule before world creation"),
+        };
+        (pose, shape)
+    }
+}
+
+/// Resolve static primitives once. Moving parts stay in the chassis compound.
+struct HullTemplate {
+    parts: Vec<(Pose, SharedShape)>,
+    gimbals: Vec<usize>,
+}
+
+impl HullTemplate {
+    fn new(d: &Hardware) -> Self {
+        use robot_geometry::BaseHull;
+        let fallback;
+        let specs = if let Some(specs) = &d.body.hull_shapes {
+            specs
+        } else {
+            let muzzle = d.turret.muzzle_z_m;
+            let base = if let Some(hangar) = &d.hangar {
+                BaseHull::Hangar {
+                    pad: hangar.dock_pad_m,
+                }
+            } else if let Some(flight) = &d.flight {
+                BaseHull::Flight {
+                    rotors: flight.rotor_count,
+                    guard: flight.guard_center_z_m,
+                    radius: flight.guard_radius_m,
+                    skid: flight.landing_skid_half_track_m,
+                }
+            } else if let Some(legs) = &d.legs {
+                BaseHull::Legs {
+                    hip: legs.hip_height_m,
+                    muzzle,
+                }
+            } else {
+                BaseHull::Wheels {
+                    clearance: d.body.ground_clearance_m
+                        + d.suspension.suspension_static_compression_m
+                        + 0.012,
+                    muzzle,
+                    telescope: d.telescope.is_some(),
+                    crouch: d.turret.crouched_muzzle_z_m.is_some(),
+                    engineer: d.role == "engineer",
+                }
+            };
+            let mut shapes = robot_geometry::legacy_hull(d.body.chassis_size_m, base);
+            shapes.extend(
+                d.arms
+                    .iter()
+                    .map(|arm| robot_geometry::mast(arm.base_m, arm.mast_half_size_m)),
+            );
+            fallback = shapes;
+            &fallback
+        };
+        Self {
+            parts: specs.iter().map(CollisionShape::rapier).collect(),
+            gimbals: specs
+                .iter()
+                .enumerate()
+                .filter_map(|(i, p)| p.follow_muzzle.then_some(i))
+                .collect(),
+        }
+    }
+
+    fn raised(&self, d: &Hardware, crouched: bool, muzzle: f64) -> ColliderBuilder {
+        let mut parts = self.parts.clone();
+        // Changing the height relative to the nominal pose preserves the
+        // exact legacy operand order for a gimbal at the default offset.
+        for &i in &self.gimbals {
+            let z = &mut parts[i].0.translation.z;
+            let nominal = d.turret.muzzle_z_m;
+            if d.telescope.is_some() {
+                *z = muzzle + 0.005 + (*z - (nominal + 0.005));
+            } else if crouched {
+                let h = d.turret.crouched_muzzle_z_m.unwrap_or(muzzle) + 0.02;
+                *z = h - 0.07 + (*z - (nominal.max(0.4) - 0.07));
+            }
+        }
+        // The 20 mm roof of the far tunnel can otherwise pass between the
+        // chassis and the raised gun. Model the central support tube and yaw
+        // bearing, not a full-width wall. The same geometry is used when
+        // testing a proposed extension under a roof.
+        if d.flight.is_none() && d.turret.muzzle_reach_m > 0.0 {
+            let deck = d.body.ground_clearance_m
+                + d.suspension.suspension_static_compression_m
+                + 0.012
+                + d.body.chassis_size_m[2];
+            let pivot = if crouched {
+                d.turret.crouched_muzzle_z_m.unwrap_or(muzzle)
+            } else {
+                muzzle
+            };
+            // The bearing overlaps the bottom of the gimbal box. At full
+            // retraction the column is completely inside the existing hull.
+            let top = pivot - 0.050;
+            if top > deck {
+                let half = (top - deck) * 0.5;
+                parts.push((
+                    Pose::translation(0.0, 0.0, deck + half),
+                    SharedShape::cuboid(0.024, 0.024, half),
+                ));
+            }
+        }
+        ColliderBuilder::compound(parts)
+    }
+
+    fn legged(&self, d: &Hardware, legs: [f64; 2], swings: [f64; 2]) -> ColliderBuilder {
+        let hip = d.legs().hip_height_m;
+        let mut shapes = Vec::with_capacity(self.parts.len() + 2);
+        shapes.extend(self.parts.iter().cloned());
+        // Leave room for the suspension to carry the tyre. Serial motors
+        // can advance the axle by 33 mm in one substep of a jump. Keep the
+        // collision sphere close to the tread to catch the edge early.
+        let radius = d.drive.wheel_radius_m * if d.serial().is_some() { 0.8 } else { 0.6 };
+        for (side, leg, swing) in [(-1.0, legs[0], swings[0]), (1.0, legs[1], swings[1])] {
+            let y = side * d.drive.track_m / 2.0;
+            shapes.push((
+                if swing == 0.0 {
+                    Pose::translation(0.0, y, hip - leg)
+                } else {
+                    Pose::translation(-leg * libm::sin(swing), y, hip - leg * libm::cos(swing))
+                },
+                SharedShape::ball(radius),
+            ));
+        }
+        ColliderBuilder::compound(shapes)
+    }
+}
+
 fn q(r: &Robot) -> Rotation {
     Rotation::from_array(r.quaternion).normalize()
 }
@@ -149,6 +318,7 @@ pub struct PhysicsWorld {
     base_covers: Vec<(String, ColliderHandle, usize)>,
     handles: Vec<RigidBodyHandle>,
     hulls: Vec<ColliderHandle>,
+    hull_templates: Vec<HullTemplate>,
     carriers: Vec<Option<RigidBodyHandle>>,
     designs: Vec<Arc<Hardware>>,
     last: Vec<[f64; 3]>,
@@ -335,6 +505,7 @@ impl PhysicsWorld {
             base_covers: Vec::new(),
             handles: Vec::new(),
             hulls: Vec::new(),
+            hull_templates: Vec::new(),
             carriers: Vec::new(),
             designs: Vec::new(),
             last: Vec::new(),
@@ -348,16 +519,13 @@ impl PhysicsWorld {
             season: arena.season.parse().unwrap_or(2026),
             drone_bodies: Vec::new(),
         };
-        // Each half of the court is a single continuous slope. A rolling
-        // wheel must not get caught against the back of a floor triangle
-        // when the leg swings through it during recovery.
+        // Each half of the court is a single continuous slope.
         for (a, b) in [(0.0, 7.5), (7.5, 15.0)] {
             world.prism(
                 &[[0.0, a], [28.0, a], [28.0, b], [0.0, b]],
                 &[0.0; 4],
                 -0.1,
                 arena,
-                TriMeshFlags::FIX_INTERNAL_EDGES,
             );
         }
         for t in &arena.terrain {
@@ -381,7 +549,6 @@ impl PhysicsWorld {
                     &vec![t.elevation; inner.len()],
                     t.base_elevation,
                     arena,
-                    TriMeshFlags::empty(),
                 );
                 for i in 0..points.len() {
                     let next = (i + 1) % points.len();
@@ -390,7 +557,6 @@ impl PhysicsWorld {
                         &[t.base_elevation, t.base_elevation, t.elevation, t.elevation],
                         t.base_elevation - 0.01,
                         arena,
-                        TriMeshFlags::empty(),
                     );
                 }
             } else {
@@ -398,10 +564,15 @@ impl PhysicsWorld {
                     .iter()
                     .map(|p| terrain_elevation(t, p[0], p[1]))
                     .collect();
-                world.prism(&points, &z, -0.02, arena, TriMeshFlags::empty());
+                world.prism(&points, &z, -0.02, arena);
             }
         }
         for w in &arena.obstacles {
+            // Navigation still exposes named edges. Their sloped collider is
+            // already in the terrain, including the mitres between runs.
+            if w.kind == "terrain_edge" {
+                continue;
+            }
             let collider = ColliderBuilder::cuboid(w.w / 2.0, w.h / 2.0, w.height / 2.0)
                 .translation(Vector::new(
                     w.x + w.w / 2.0,
@@ -464,6 +635,8 @@ impl PhysicsWorld {
         for r in robots {
             let d = Arc::clone(&designs[&r.design_slot()]);
             world.leg_controls.push(LegController::new(&d));
+            world.hull_templates.push(HullTemplate::new(&d));
+            let template = world.hull_templates.last().unwrap();
             let mass = d.body.mass_kg;
             let com = Vector::from(d.body.com_m);
             let inertia = Vector::from(d.body.inertia_kgm2);
@@ -475,31 +648,10 @@ impl PhysicsWorld {
                         .rotation(Vector::new(0.0, 0.0, r.heading))
                         .build(),
                 );
-                let size = Vector::from(d.body.chassis_size_m);
-                // The four rooftop cells are open. A solid 200 mm block would
-                // start every docked airframe inside the roof.
-                let pad = hangar.dock_pad_m;
-                let rim = (size.z - pad) * 0.5;
-                // The kinematic dock fixes the exact landing height. Keep
-                // the pad's contact surface just below it: coplanar cap/box
-                // contacts can create a spurious sideways impulse at release.
-                let bed = pad - 0.0005;
-                let mut shell = vec![(
-                    Pose::translation(0., 0., bed / 2.),
-                    SharedShape::cuboid(size.x / 2., size.y / 2., bed / 2.),
-                )];
-                for p in [-0.1485, 0., 0.1485] {
-                    shell.push((
-                        Pose::translation(p, 0., pad + rim),
-                        SharedShape::cuboid(0.0015, 0.147, rim),
-                    ));
-                    shell.push((
-                        Pose::translation(0., p, pad + rim),
-                        SharedShape::cuboid(0.15, 0.0015, rim),
-                    ));
-                }
                 let hull = world.colliders.insert_with_parent(
-                    ColliderBuilder::compound(shell).friction(0.6).build(),
+                    ColliderBuilder::compound(template.parts.clone())
+                        .friction(0.6)
+                        .build(),
                     handle,
                     &mut world.bodies,
                 );
@@ -567,8 +719,12 @@ impl PhysicsWorld {
                     [d.legs().leg_nominal_m; 2]
                 }
             });
+            let builder = match legs {
+                Some(legs) => template.legged(&d, legs, [0.; 2]),
+                None => template.raised(&d, r.chassis.crouched, r.weapon.muzzle_height_m),
+            };
             let hull = world.colliders.insert_with_parent(
-                Self::hull(&d, false, legs, d.turret.muzzle_z_m)
+                builder
                     .density(0.0)
                     .friction(0.55)
                     .restitution(d.body.contact_restitution)
@@ -636,139 +792,22 @@ impl PhysicsWorld {
         )
     }
 
-    /// Wheel-legged hull: balancing body at the hip axle, gimbal on top, wheels at the leg
-    /// ends, the legs turned `swing` about the hip axle (serial legs only).
-    fn leg_hull(d: &Hardware, legs: [f64; 2], swings: [f64; 2]) -> ColliderBuilder {
-        let size = Vector::from(d.body.chassis_size_m);
-        let hip = d.legs().hip_height_m;
-        let mut shapes = vec![
-            (
-                Pose::translation(0.0, 0.0, hip),
-                // Keep the coarse trunk behind the upper edge of its exposed armor.
-                SharedShape::round_cuboid(size.x * 0.45, size.y * 0.42, size.z / 2.0, 0.012),
-            ),
-            (
-                Pose::translation(0.0, 0.0, d.turret.muzzle_z_m - 0.07),
-                SharedShape::cuboid(0.09, 0.10, 0.06),
-            ),
-        ];
-        // Wheel spheres sit inside the tyre so the leg rays, not the spheres, carry it.
-        for (side, leg, swing) in [(-1.0, legs[0], swings[0]), (1.0, legs[1], swings[1])] {
-            let y = side * d.drive.track_m / 2.0;
-            shapes.push((
-                if swing == 0.0 {
-                    Pose::translation(0.0, y, hip - leg)
-                } else {
-                    Pose::translation(-leg * libm::sin(swing), y, hip - leg * libm::cos(swing))
-                },
-                SharedShape::ball(d.drive.wheel_radius_m * 0.6),
-            ));
-        }
-        ColliderBuilder::compound(shapes)
-    }
-    fn hull(d: &Hardware, crouched: bool, legs: Option<[f64; 2]>, muzzle: f64) -> ColliderBuilder {
-        if let Some(legs) = legs {
-            return Self::leg_hull(d, legs, [0.0; 2]);
-        }
-        let size = Vector::from(d.body.chassis_size_m);
-        let mut shapes = Vec::new();
-        // The chassis box's underside sits the design's ground clearance above the ground at
-        // static ride; the body origin rides the static sag below it.
-        let clearance =
-            d.body.ground_clearance_m + d.suspension.suspension_static_compression_m + 0.012;
-        shapes.push((
-            Pose::translation(0.0, 0.0, clearance + size.z / 2.0),
-            SharedShape::round_cuboid(size.x * 0.42, size.y * 0.42, size.z / 2.0, 0.012),
-        ));
-        if let Some(flight) = &d.flight {
-            let count = flight.rotor_count;
-            let centers = if count == 6 {
-                (0..6)
-                    .map(|k| {
-                        let a = k as f64 * std::f64::consts::TAU / 6.0;
-                        [0.46 * libm::cos(a), 0.46 * libm::sin(a)]
-                    })
-                    .collect::<Vec<_>>()
-            } else {
-                vec![[-0.33, -0.33], [-0.33, 0.33], [0.33, -0.33], [0.33, 0.33]]
-            };
-            shapes[0].0.translation.z = flight.guard_center_z_m;
-            for [x, y] in centers {
-                shapes.push((
-                    Pose::translation(x, y, flight.guard_center_z_m),
-                    SharedShape::cylinder(0.08, flight.guard_radius_m),
-                ));
-            }
-            // Cylinders in Rapier are Y-up; rotate the closed guard envelope to Z-up.
-            for item in shapes.iter_mut().skip(1) {
-                item.0.rotation = Rotation::from_axis_angle(Vector::X, std::f64::consts::FRAC_PI_2);
-            }
-            let half_track = flight.landing_skid_half_track_m;
-            for y in [-half_track, half_track] {
-                shapes.push((
-                    Pose::translation(0.0, y, 0.018),
-                    SharedShape::cuboid(0.14, 0.012, 0.018),
-                ));
-            }
-        } else {
-            let h = if d.telescope.is_some() {
-                muzzle
-            } else if crouched {
-                d.turret.crouched_muzzle_z_m.unwrap_or(muzzle) + 0.02
-            } else {
-                muzzle.max(0.40)
-            };
-            if d.role != "engineer" {
-                shapes.push((
-                    Pose::translation(
-                        0.0,
-                        0.0,
-                        if d.telescope.is_some() {
-                            h + 0.005
-                        } else {
-                            h - 0.07
-                        },
-                    ),
-                    SharedShape::cuboid(0.09, 0.10, 0.06),
-                ));
-            }
-            for x in [-size.x / 2.0, size.x / 2.0] {
-                for y in [-size.y / 2.0, size.y / 2.0] {
-                    shapes.push((
-                        Pose::translation(x, y, clearance + 0.03),
-                        SharedShape::ball(0.018),
-                    ));
-                }
-            }
-        }
-        // The fixed mast belongs to the chassis. Each articulated branch
-        // owns the moving stages, wrist and fingers.
-        for arm in &d.arms {
-            let base = Vector::from(arm.base_m);
-            let mast = Vector::from(arm.mast_half_size_m);
-            shapes.push((
-                Pose::translation(base.x, base.y, base.z + mast.z),
-                SharedShape::cuboid(mast.x, mast.y, mast.z),
-            ));
-        }
-        ColliderBuilder::compound(shapes)
-    }
-
-    fn prism(
-        &mut self,
-        points: &[[f64; 2]],
-        heights: &[f64],
-        bottom: f64,
-        arena: &Arena,
-        flags: TriMeshFlags,
-    ) {
+    fn prism(&mut self, points: &[[f64; 2]], heights: &[f64], bottom: f64, arena: &Arena) {
         let (vertices, indices) = terrain_slab(points, heights, bottom, arena);
+        // A joint can move the wheel centre through a face as the compound
+        // hull changes shape. Reject back-face contacts on ledges as well as
+        // the court, or the collision solver pins the wheel under the tread
+        // while the suspension is pushing it up.
         self.colliders.insert(
-            ColliderBuilder::trimesh_with_flags(vertices, indices, flags)
-                .expect("valid field mesh")
-                .friction(0.8)
-                .restitution(0.02)
-                .build(),
+            ColliderBuilder::trimesh_with_flags(
+                vertices,
+                indices,
+                TriMeshFlags::FIX_INTERNAL_EDGES,
+            )
+            .expect("valid field mesh")
+            .friction(0.8)
+            .restitution(0.02)
+            .build(),
         );
     }
 
@@ -1468,10 +1507,9 @@ impl PhysicsWorld {
             let mut contacts = Vec::new();
             let mut leg_power = 0.0;
             for (wheel, (x, y)) in wheels.iter().enumerate() {
-                let local = Vector::new(
-                    x * d.drive.wheelbase_m / 2.0,
-                    y * d.drive.track_m / 2.0,
-                    hip,
+                let local = d.drive.wheel_mounts.as_ref().map_or_else(
+                    || Vector::new(x * d.drive.wheelbase_m / 2., y * d.drive.track_m / 2., hip),
+                    |mounts| Vector::from(mounts[wheel]),
                 );
                 let anchor = pose * local;
                 // The tyre turns with its axle: steered on a swerve module, 45 degrees on omni.
@@ -1630,17 +1668,18 @@ impl PhysicsWorld {
             r.chassis.grounded = !contacts.is_empty() || straddling;
             if legged {
                 self.colliders[self.hulls[i]].set_shape(
-                    Self::leg_hull(
-                        d,
-                        r.wheel_legs.legs,
-                        self.leg_controls[i]
-                            .serial_drive
-                            .as_ref()
-                            .map_or([0.; 2], |state| state.legs.map(|l| l.swing)),
-                    )
-                    .build()
-                    .shared_shape()
-                    .clone(),
+                    self.hull_templates[i]
+                        .legged(
+                            d,
+                            r.wheel_legs.legs,
+                            self.leg_controls[i]
+                                .serial_drive
+                                .as_ref()
+                                .map_or([0.; 2], |state| state.legs.map(|l| l.swing)),
+                        )
+                        .build()
+                        .shared_shape()
+                        .clone(),
                 );
             }
             let mut limit = r.power.power_limit;
@@ -1751,11 +1790,16 @@ impl PhysicsWorld {
                     .iter()
                     .enumerate()
                 {
-                    let wheel = Vector::new(
-                        vx - yaw * sy * d.drive.track_m / 2.0,
-                        vy + yaw * sx * d.drive.wheelbase_m / 2.0,
-                        0.0,
-                    );
+                    let wheel = if let Some(mounts) = &d.drive.wheel_mounts {
+                        let [x, y, _] = mounts[k];
+                        Vector::new(vx - yaw * y, vy + yaw * x, 0.)
+                    } else {
+                        Vector::new(
+                            vx - yaw * sy * d.drive.track_m / 2.0,
+                            vy + yaw * sx * d.drive.wheelbase_m / 2.0,
+                            0.0,
+                        )
+                    };
                     if wheel.length() > 0.01 {
                         let mut target = libm::atan2(wheel.y, wheel.x);
                         if wrap(target - r.chassis.steering_angles[k]).abs()
@@ -1986,7 +2030,7 @@ impl PhysicsWorld {
                     hub_power += watts;
                     // Patch force acts on the aggregate body. Remove the
                     // angular momentum retained by the spinning wheel.
-                    let reaction = actuators.legs[wheel].hub_reaction(old_spin);
+                    let reaction = actuators.legs[wheel].hub_reaction(d, old_spin);
                     self.bodies[h].add_torque(pose.rotation * Vector::Y * reaction, true);
                     if let Some((point, normal, _)) = patch {
                         let force =
@@ -2113,7 +2157,7 @@ impl PhysicsWorld {
                             self.bodies[h].add_torque(pose.rotation * realised, true);
                             leg_power += realised.dot(local_w).max(0.) / 0.8;
                         }
-                        leg_power += actuators.joint_watts();
+                        leg_power += actuators.joint_watts(d);
                     }
                 } else if body_control != Vector::ZERO {
                     self.bodies[h].add_torque(pose.rotation * body_control, true);
@@ -2162,7 +2206,9 @@ impl PhysicsWorld {
                     .min(d.power.supercap_nominal_j);
             }
             if d.turret.crouched_muzzle_z_m.is_some() && r.chassis.crouched != a.crouch {
-                let proposed = Self::hull(d, a.crouch, None, d.turret.muzzle_z_m).build();
+                let proposed = self.hull_templates[i]
+                    .raised(d, a.crouch, d.turret.muzzle_z_m)
+                    .build();
                 let clear = a.crouch
                     || self
                         .queries(QueryFilter::default().exclude_rigid_body(h))
@@ -2197,20 +2243,23 @@ impl PhysicsWorld {
                     target,
                     PHYSICS_DT / telescope.transform_time_s.max(0.1),
                 );
-                let muzzle = d.turret.muzzle_z_m
-                    + (telescope.folded_muzzle_z_m - d.turret.muzzle_z_m) * progress;
-                let proposed = Self::hull(d, false, None, muzzle).build();
-                let clear = progress >= r.chassis.transform_progress
-                    || self
-                        .queries(QueryFilter::default().exclude_rigid_body(h))
-                        .intersect_shape(pose, proposed.shape())
-                        .next()
-                        .is_none();
-                if clear {
-                    r.chassis.transform_progress = progress;
-                    r.weapon.muzzle_height_m = muzzle;
-                    r.chassis.crouched = progress > 0.999;
-                    self.colliders[self.hulls[i]].set_shape(proposed.shared_shape().clone());
+                // Keep the same compound while parked at either travel stop.
+                if progress != r.chassis.transform_progress {
+                    let muzzle = d.turret.muzzle_z_m
+                        + (telescope.folded_muzzle_z_m - d.turret.muzzle_z_m) * progress;
+                    let proposed = self.hull_templates[i].raised(d, false, muzzle).build();
+                    let clear = progress > r.chassis.transform_progress
+                        || self
+                            .queries(QueryFilter::default().exclude_rigid_body(h))
+                            .intersect_shape(pose, proposed.shape())
+                            .next()
+                            .is_none();
+                    if clear {
+                        r.chassis.transform_progress = progress;
+                        r.weapon.muzzle_height_m = muzzle;
+                        r.chassis.crouched = progress > 0.999;
+                        self.colliders[self.hulls[i]].set_shape(proposed.shared_shape().clone());
+                    }
                 }
                 r.pitch = r.pitch.clamp(
                     -0.261799,
@@ -2236,11 +2285,12 @@ impl PhysicsWorld {
                 .iter()
                 .enumerate()
             {
-                let point = Vector::new(
-                    sx * d.drive.wheelbase_m / 2.0,
-                    sy * d.drive.track_m / 2.0,
-                    0.0,
-                );
+                let point = if let Some(mounts) = &d.drive.wheel_mounts {
+                    let [x, y, _] = mounts[wheel];
+                    Vector::new(x, y, 0.)
+                } else {
+                    Vector::new(sx * d.drive.wheelbase_m / 2., sy * d.drive.track_m / 2., 0.)
+                };
                 let v = local_velocity + local_angular.cross(point);
                 r.chassis.wheel_angular_velocity[wheel] = if d.drive.chassis_type == Chassis::Swerve
                 {
@@ -2890,9 +2940,8 @@ impl PhysicsWorld {
     }
 }
 
-/// The construction of the 2027 skirt is a perpendicular offset on every
-/// side (s27_inset). Scaling all points about the centroid only works for a
-/// tangential polygon: the octagonal assembly plinth has three inradii.
+/// Bevels in the 2027 field use perpendicular offsets (s27_inset).
+/// The assembly skirt has varying pitches and uses explicit ramp polygons.
 fn ramp_inset(points: &[[f64; 2]], distance: f64, offset_edges: bool) -> Vec<[f64; 2]> {
     if !offset_edges {
         // Preserve the 2026 geometry produced by chapter4.py.
@@ -2913,14 +2962,7 @@ fn ramp_inset(points: &[[f64; 2]], distance: f64, offset_edges: bool) -> Vec<[f6
             .collect();
     }
     let n = points.len();
-    let winding = (0..n)
-        .map(|i| {
-            let a = points[i];
-            let b = points[(i + 1) % n];
-            a[0] * b[1] - a[1] * b[0]
-        })
-        .sum::<f64>()
-        .signum();
+    let winding = polygon_winding(points);
     let inward = |i: usize| {
         let a = points[i];
         let b = points[(i + 1) % n];
@@ -2958,7 +3000,8 @@ fn terrain_slab(
     let mut z = heights.to_vec();
     let mut cuts = std::collections::BTreeMap::<(usize, usize), u32>::new();
     let mut cap = Vec::new();
-    for tri in triangulate(points) {
+    let clockwise = polygon_winding(points) < 0.;
+    for tri in triangulate(points, clockwise) {
         let below = tri.iter().any(|&i| points[i as usize][1] < ridge);
         let above = tri.iter().any(|&i| points[i as usize][1] > ridge);
         // Match s27_prism. The 2026 chapter-4 GLB uses c4_prism without
@@ -3007,7 +3050,10 @@ fn terrain_slab(
         cap.iter()
             .map(|t| [t[2] + count, t[1] + count, t[0] + count]),
     );
+    // The cap triangulator normalizes its winding. Orient the side
+    // walls outward too, including the split edges across the ridge.
     let mut wall = |a: u32, b: u32| {
+        let (a, b) = if clockwise { (b, a) } else { (a, b) };
         indices.push([a, a + count, b]);
         indices.push([b, a + count, b + count]);
     };
@@ -3028,16 +3074,13 @@ mod terrain_contact_tests {
     use super::*;
 
     #[test]
-    fn assembly_skirt_suspension_casts_land_on_the_visible_twelve_degree_slope() {
+    fn suspension_casts_land_on_each_assembly_slope_and_the_continuous_rim() {
         let engine = Engine::new(15, 30., "rmuc2027").unwrap();
         let world = engine.physics.as_ref().unwrap();
-        for (x, y) in [
-            (14.109, 6.229),
-            (14.044, 6.190),
-            (13.981, 6.192),
-            (13.9, 8.762),
-        ] {
-            let level = height_at(&engine.arena, x, y);
+        let check = |x, y, above_floor: f64| {
+            let floor = f64::min(y, 15. - y) * engine.arena.floor_slope_deg.to_radians().tan();
+            let level = floor + above_floor;
+            assert!((height_at(&engine.arena, x, y) - level).abs() < 1e-6);
             let drop = world
                 .solid_hit(0, [x, y, level + 0.04], [0., 0., -0.10])
                 .unwrap();
@@ -3045,6 +3088,32 @@ mod terrain_contact_tests {
                 (drop * 0.10 - 0.04).abs() < 1e-6,
                 "ground gap at {x}, {y}: {drop}"
             );
+        };
+        let ramps = engine
+            .arena
+            .terrain
+            .iter()
+            .filter(|t| t.id.starts_with("assembly_ramp_"));
+        assert_eq!(ramps.clone().count(), 8);
+        for ramp in ramps {
+            // Each quadrilateral runs from the crown edge to the toe.
+            let p = &ramp.polygon;
+            for f in [0.1, 0.5, 0.9] {
+                let at = |k: usize| ((p[0][k] + p[1][k]) * f + (p[2][k] + p[3][k]) * (1. - f)) / 2.;
+                check(at(0), at(1), 0.3 + 0.1 * f);
+            }
+        }
+        for (x, y) in [
+            (12.28, 2.33),
+            (10.06, 5.54),
+            (10.06, 7.5),
+            (10.06, 9.9),
+            (10.56, 11.4),
+            (10.64, 11.4),
+            (9.94, 12.65),
+        ] {
+            check(x, y, 0.4);
+            check(28. - x, 15. - y, 0.4);
         }
     }
 
@@ -3082,16 +3151,20 @@ mod terrain_contact_tests {
     }
 }
 
-fn triangulate(points: &[[f64; 2]]) -> Vec<[u32; 3]> {
-    let area = (0..points.len())
+fn polygon_winding(points: &[[f64; 2]]) -> f64 {
+    (0..points.len())
         .map(|i| {
             let a = points[i];
             let b = points[(i + 1) % points.len()];
             a[0] * b[1] - b[0] * a[1]
         })
-        .sum::<f64>();
+        .sum::<f64>()
+        .signum()
+}
+
+fn triangulate(points: &[[f64; 2]], clockwise: bool) -> Vec<[u32; 3]> {
     let mut ids: Vec<usize> = (0..points.len()).collect();
-    if area < 0.0 {
+    if clockwise {
         ids.reverse();
     }
     let mut triangles = Vec::new();
@@ -3139,30 +3212,32 @@ pub fn armor_hit(r: &Robot, origin: [f64; 3], delta: [f64; 3]) -> Option<(f64, u
     let p = inverse * Vector::new(origin[0] - r.x, origin[1] - r.y, origin[2] - r.z);
     let v = inverse * Vector::from(delta);
     let mut best = None;
-    let tilt = 15.0_f64.to_radians();
-    let width = if r.role == "hero" { 0.23 } else { 0.135 };
+    let plates = &r.armor_plates;
     for face in 0..4 {
-        let a = face as f64 * std::f64::consts::FRAC_PI_2;
-        let (nx, ny) = (libm::cos(a), libm::sin(a));
-        let normal = Vector::new(nx * libm::cos(tilt), ny * libm::cos(tilt), libm::sin(tilt));
-        let offset = if face % 2 == 1 {
-            r.armor_plates
-                .armor_side_mount_offset_m
-                .unwrap_or(r.armor_plates.armor_mount_offset_m)
-        } else {
-            r.armor_plates.armor_mount_offset_m
-        };
-        let distance =
-            r.chassis.chassis_size_m[face % 2] / 2.0 - r.armor_plates.armor_inset_m + offset;
-        let z = if face % 2 == 1 {
-            r.armor_plates
-                .armor_side_center_z_m
-                .unwrap_or(r.armor_plates.armor_center_z_m)
-        } else {
-            r.armor_plates.armor_center_z_m
-        };
-        let center = Vector::new(nx * distance, ny * distance, z)
-            + normal * r.armor_plates.armor_hit_face_offset_m;
+        let plate = plates.armor_planes.as_ref().map_or_else(
+            || {
+                let side = face % 2 == 1;
+                let mut z = plates.armor_center_z_m;
+                let mut offset = plates.armor_mount_offset_m;
+                if side {
+                    z = plates.armor_side_center_z_m.unwrap_or(z);
+                    offset = plates.armor_side_mount_offset_m.unwrap_or(offset);
+                }
+                let distance =
+                    r.chassis.chassis_size_m[face % 2] / 2. - plates.armor_inset_m + offset;
+                let width = if r.role == "hero" { 0.23 } else { 0.135 };
+                robot_geometry::plate(
+                    face,
+                    distance,
+                    z,
+                    plates.armor_hit_face_offset_m,
+                    width / 2.,
+                )
+            },
+            |specs| specs[face],
+        );
+        let center = Vector::from(plate.center);
+        let normal = Vector::from(plate.normal);
         let approach = v.dot(normal);
         if approach >= -1e-10 {
             continue;
@@ -3172,14 +3247,10 @@ pub fn armor_hit(r: &Robot, origin: [f64; 3], delta: [f64; 3]) -> Option<(f64, u
             continue;
         }
         let offset = p + v * t - center;
-        let horizontal = offset.dot(Vector::new(-ny, nx, 0.0));
-        let vertical = offset.dot(Vector::new(
-            -nx * libm::sin(tilt),
-            -ny * libm::sin(tilt),
-            libm::cos(tilt),
-        ));
-        if horizontal.abs() <= width / 2.0
-            && vertical.abs() <= 0.0625
+        let horizontal = offset.dot(Vector::from(plate.right));
+        let vertical = offset.dot(Vector::from(plate.up));
+        if horizontal.abs() <= plate.half_w
+            && vertical.abs() <= plate.half_h
             && best.map(|(time, _)| t < time).unwrap_or(true)
         {
             best = Some((t, face));
@@ -3189,6 +3260,9 @@ pub fn armor_hit(r: &Robot, origin: [f64; 3], delta: [f64; 3]) -> Option<(f64, u
 }
 
 pub fn armor_normal(r: &Robot, face: usize) -> Vector {
+    if let Some(planes) = &r.armor_plates.armor_planes {
+        return q(r) * Vector::from(planes[face].normal);
+    }
     let a = face as f64 * std::f64::consts::FRAC_PI_2;
     let tilt = 15.0_f64.to_radians();
     q(r) * Vector::new(
@@ -3199,6 +3273,22 @@ pub fn armor_normal(r: &Robot, face: usize) -> Vector {
 }
 pub fn face_at_point(r: &Robot, point: [f64; 3]) -> usize {
     let local = q(r).inverse() * Vector::new(point[0] - r.x, point[1] - r.y, point[2] - r.z);
+    if let Some(planes) = &r.armor_plates.armor_planes {
+        // Damage cooldowns and angle checks use the same physical face as
+        // the ray test, even for a plate mounted outside its former quadrant.
+        let mut nearest = (f64::INFINITY, 0);
+        for (i, plate) in planes.iter().enumerate() {
+            let p = local - Vector::from(plate.center);
+            let dx = (p.dot(Vector::from(plate.right)).abs() - plate.half_w).max(0.);
+            let dy = (p.dot(Vector::from(plate.up)).abs() - plate.half_h).max(0.);
+            let dz = p.dot(Vector::from(plate.normal));
+            let d2 = dx * dx + dy * dy + dz * dz;
+            if d2 < nearest.0 {
+                nearest = (d2, i);
+            }
+        }
+        return nearest.1;
+    }
     (libm::atan2(local.y, local.x).rem_euclid(std::f64::consts::TAU) / std::f64::consts::FRAC_PI_2)
         .round() as usize
         % 4

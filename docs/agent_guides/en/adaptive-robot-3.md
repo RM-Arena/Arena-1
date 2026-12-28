@@ -76,7 +76,7 @@ The arena is 28 by 15 metres. Each side has a base, outpost, tech core and rune.
 | Item | Value |
 | --- | --- |
 | Design | W3 Wheel-Legged Infantry |
-| Role | self-balancing, adjustable legs, jumps steps and fly-slopes, cannot strafe |
+| Role | Low twin packs for repeated step climbs and fast settling |
 | Mass kg | 21.65 |
 | Chassis m | 0.42 × 0.36 |
 | Ref. speed m/s | 4.6 |

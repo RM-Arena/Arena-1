@@ -56,7 +56,7 @@
 | ![2712 型双臂重型](docs/media/v0.8.0/heavy.jpg) | ![2763 型三机机库及其自动飞行器](docs/media/v0.8.0/drones.jpg) |
 | 1 号重型负责取件与装配，解锁后可安装 42 mm 发射机构。 | 6 号机库只占一个出战位置，多架飞行器可以协同撞击建筑装甲。 |
 
-[机器人模型检录](docs/ROBOT_INSPECTION_2027.md) · [控制点与规则图解](https://rm-arena.github.io/Arena-1/guide/rules-2027)
+[MJCF / URDF 车型编译](models/robots/README.md) · [机器人模型检录](docs/ROBOT_INSPECTION_2027.md) · [控制点与规则图解](https://rm-arena.github.io/Arena-1/guide/rules-2027)
 
 </details>
 

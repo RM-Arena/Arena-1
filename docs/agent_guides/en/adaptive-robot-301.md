@@ -76,7 +76,7 @@ The arena is 28 by 15 metres. Each side has a base, outpost, tech core and rune.
 | Item | Value |
 | --- | --- |
 | Design | I-T Transforming Tunnel Infantry |
-| Role | Telescoping turret for low side tunnels |
+| Role | Narrow wheel track and a retracting turret for tunnels |
 | Mass kg | 23.85 |
 | Chassis m | 0.46 × 0.44 |
 | Ref. speed m/s | 3.8 |

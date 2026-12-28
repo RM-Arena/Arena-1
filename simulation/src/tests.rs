@@ -451,7 +451,7 @@ fn aerial_remains_in_sustained_flight_and_obeys_the_tether() {
         r.quaternion[0],
         r.quaternion[1],
         r.quaternion[2],
-    )) * rapier3d::na::Vector3::new(0.0, 0.0, 0.65);
+    )) * rapier3d::na::Vector3::new(0.0, 0.0, m.hardware[&r.design_slot()].flight.as_ref().unwrap().mast_top_z_m);
     let distance = (r.y + mast.y - 1.85).hypot(r.z + mast.z - 3.9);
     assert!(distance < 2.43);
     assert!(r.x <= 14.1);

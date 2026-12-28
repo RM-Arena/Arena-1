@@ -76,7 +76,7 @@ The arena is 28 by 15 metres. Each side has a base, outpost, tech core and rune.
 | Item | Value |
 | --- | --- |
 | Design | H-O Omni Assault Hero |
-| Role | Light omnidirectional chassis and melee firepower |
+| Role | Compact omni chassis for close support |
 | Mass kg | 31.01 |
 | Chassis m | 0.64 × 0.6 |
 | Ref. speed m/s | 4.1 |

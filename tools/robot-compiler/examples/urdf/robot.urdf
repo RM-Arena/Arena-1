@@ -1,0 +1,333 @@
+<robot name="rmuc-4">
+  <link name="chassis">
+    <inertial>
+      <origin xyz="0.012167303529 0.0 0.188705984162" />
+      <mass value="16.123043" />
+      <inertia ixx="0.36099864107" iyy="0.36099864107" izz="0.692371190627" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+    <collision name="hull_0">
+      <origin xyz="0 0 0.1825" />
+      <geometry>
+        <box size="0.4536 0.4536 0.105" />
+      </geometry>
+    </collision>
+    <collision name="turret_hull">
+      <origin xyz="0 0 0.41" />
+      <geometry>
+        <box size="0.18 0.2 0.12" />
+      </geometry>
+    </collision>
+    <collision name="hull_2">
+      <origin xyz="-0.27 -0.27 0.16" />
+      <geometry>
+        <sphere radius="0.018" />
+      </geometry>
+    </collision>
+    <collision name="hull_3">
+      <origin xyz="-0.27 0.27 0.16" />
+      <geometry>
+        <sphere radius="0.018" />
+      </geometry>
+    </collision>
+    <collision name="hull_4">
+      <origin xyz="0.27 -0.27 0.16" />
+      <geometry>
+        <sphere radius="0.018" />
+      </geometry>
+    </collision>
+    <collision name="hull_5">
+      <origin xyz="0.27 0.27 0.16" />
+      <geometry>
+        <sphere radius="0.018" />
+      </geometry>
+    </collision>
+    <visual name="deck">
+      <origin xyz="0 0 0.1825" />
+      <geometry>
+        <box size="0.54 0.54 0.105" />
+      </geometry>
+    </visual>
+  </link>
+  <link name="site_chassis_box" />
+  <joint name="attach_chassis_box" type="fixed">
+    <parent link="chassis" />
+    <child link="site_chassis_box" />
+    <origin xyz="0 0 0.1525" />
+  </joint>
+  <link name="site_coil" />
+  <joint name="attach_coil" type="fixed">
+    <parent link="chassis" />
+    <child link="site_coil" />
+    <origin xyz="0.27 0 0.16" />
+  </joint>
+  <link name="site_rfid" />
+  <joint name="attach_rfid" type="fixed">
+    <parent link="chassis" />
+    <child link="site_rfid" />
+    <origin xyz="0 0 0.1" />
+  </joint>
+  <link name="site_armor_0" />
+  <joint name="attach_armor_0" type="fixed">
+    <parent link="chassis" />
+    <child link="site_armor_0" />
+    <origin xyz="0.27162518408917974 0 0.2878470094961277" rpy="0 -0.2617993877991494 0" />
+  </joint>
+  <link name="site_armor_1" />
+  <joint name="attach_armor_1" type="fixed">
+    <parent link="chassis" />
+    <child link="site_armor_1" />
+    <origin xyz="1.6632245613131228e-17 0.27162518408917974 0.2878470094961277" rpy="0 -0.2617993877991494 1.5707963267948966" />
+  </joint>
+  <link name="site_armor_2" />
+  <joint name="attach_armor_2" type="fixed">
+    <parent link="chassis" />
+    <child link="site_armor_2" />
+    <origin xyz="-0.27162518408917974 3.3264491226262456e-17 0.2878470094961277" rpy="0 -0.2617993877991494 3.141592653589793" />
+  </joint>
+  <link name="site_armor_3" />
+  <joint name="attach_armor_3" type="fixed">
+    <parent link="chassis" />
+    <child link="site_armor_3" />
+    <origin xyz="-4.989673683939368e-17 -0.27162518408917974 0.2878470094961277" rpy="0 -0.2617993877991494 4.71238898038469" />
+  </joint>
+  <link name="site_wheel_mount_rr" />
+  <joint name="attach_wheel_mount_rr" type="fixed">
+    <parent link="chassis" />
+    <child link="site_wheel_mount_rr" />
+    <origin xyz="-0.181 -0.218 0.17" />
+  </joint>
+  <link name="site_wheel_mount_rl" />
+  <joint name="attach_wheel_mount_rl" type="fixed">
+    <parent link="chassis" />
+    <child link="site_wheel_mount_rl" />
+    <origin xyz="-0.181 0.218 0.17" />
+  </joint>
+  <link name="site_wheel_mount_fr" />
+  <joint name="attach_wheel_mount_fr" type="fixed">
+    <parent link="chassis" />
+    <child link="site_wheel_mount_fr" />
+    <origin xyz="0.181 -0.218 0.17" />
+  </joint>
+  <link name="site_wheel_mount_fl" />
+  <joint name="attach_wheel_mount_fl" type="fixed">
+    <parent link="chassis" />
+    <child link="site_wheel_mount_fl" />
+    <origin xyz="0.181 0.218 0.17" />
+  </joint>
+  <link name="turret_yaw">
+    <inertial>
+      <origin xyz="0 0 0.378" />
+      <mass value="0.88" />
+      <inertia ixx="0.00264" iyy="0.00204864" izz="0.00416064" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+  </link>
+  <joint name="turret_yaw" type="continuous">
+    <parent link="chassis" />
+    <child link="turret_yaw" />
+    <origin xyz="0 0 0" />
+    <axis xyz="0 0 1" />
+    <limit effort="10" velocity="5.5" />
+  </joint>
+  <link name="gun_pitch">
+    <inertial>
+      <origin xyz="0 0 0" />
+      <mass value="0.91" />
+      <inertia ixx="0.002402703333" iyy="0.00155337" izz="0.003033333333" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+    <visual name="tube">
+      <origin xyz="0.14 0 0" />
+      <geometry>
+        <box size="0.28 0.05 0.05" />
+      </geometry>
+    </visual>
+  </link>
+  <joint name="gun_pitch" type="revolute">
+    <parent link="turret_yaw" />
+    <child link="gun_pitch" />
+    <origin xyz="0 0 0.48" />
+    <axis xyz="0 -1 0" />
+    <limit effort="10" velocity="2.5" lower="-0.2617993878" upper="0.7853981634" />
+  </joint>
+  <link name="site_muzzle" />
+  <joint name="attach_muzzle" type="fixed">
+    <parent link="gun_pitch" />
+    <child link="site_muzzle" />
+    <origin xyz="0.28 0 0" />
+  </joint>
+  <link name="site_camera" />
+  <joint name="attach_camera" type="fixed">
+    <parent link="gun_pitch" />
+    <child link="site_camera" />
+    <origin xyz="0 0 0.08" />
+  </joint>
+  <link name="suspension_rr">
+    <inertial>
+      <origin xyz="0 0 0.046" />
+      <mass value="0.22" />
+      <inertia ixx="0.000197431667" iyy="0.000197431667" izz="0.000110916667" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+  </link>
+  <joint name="suspension_rr" type="prismatic">
+    <parent link="chassis" />
+    <child link="suspension_rr" />
+    <origin xyz="-0.181 -0.218 0.08" />
+    <axis xyz="0 0 1" />
+    <limit effort="180" velocity="1" lower="-0.06" upper="0" />
+    <dynamics damping="97.878" />
+  </joint>
+  <link name="wheel_rr">
+    <inertial>
+      <origin xyz="0 0 0" />
+      <mass value="0.63" />
+      <inertia ixx="0.0010189725" iyy="0.00172032" izz="0.0010189725" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+    <collision name="wheel_rr">
+      <origin xyz="0 0 0" rpy="-1.5707963267948966 0 0" />
+      <geometry>
+        <cylinder radius="0.08" length="0.055" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="wheel_rr" type="continuous">
+    <parent link="suspension_rr" />
+    <child link="wheel_rr" />
+    <origin xyz="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="10" velocity="52.5" />
+  </joint>
+  <link name="suspension_rl">
+    <inertial>
+      <origin xyz="0 0 0.046" />
+      <mass value="0.22" />
+      <inertia ixx="0.000197431667" iyy="0.000197431667" izz="0.000110916667" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+  </link>
+  <joint name="suspension_rl" type="prismatic">
+    <parent link="chassis" />
+    <child link="suspension_rl" />
+    <origin xyz="-0.181 0.218 0.08" />
+    <axis xyz="0 0 1" />
+    <limit effort="180" velocity="1" lower="-0.06" upper="0" />
+    <dynamics damping="97.878" />
+  </joint>
+  <link name="wheel_rl">
+    <inertial>
+      <origin xyz="0 0 0" />
+      <mass value="0.63" />
+      <inertia ixx="0.0010189725" iyy="0.00172032" izz="0.0010189725" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+    <collision name="wheel_rl">
+      <origin xyz="0 0 0" rpy="-1.5707963267948966 0 0" />
+      <geometry>
+        <cylinder radius="0.08" length="0.055" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="wheel_rl" type="continuous">
+    <parent link="suspension_rl" />
+    <child link="wheel_rl" />
+    <origin xyz="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="10" velocity="52.5" />
+  </joint>
+  <link name="suspension_fr">
+    <inertial>
+      <origin xyz="0 0 0.046" />
+      <mass value="0.22" />
+      <inertia ixx="0.000197431667" iyy="0.000197431667" izz="0.000110916667" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+  </link>
+  <joint name="suspension_fr" type="prismatic">
+    <parent link="chassis" />
+    <child link="suspension_fr" />
+    <origin xyz="0.181 -0.218 0.08" />
+    <axis xyz="0 0 1" />
+    <limit effort="180" velocity="1" lower="-0.06" upper="0" />
+    <dynamics damping="97.878" />
+  </joint>
+  <link name="wheel_fr">
+    <inertial>
+      <origin xyz="0 0 0" />
+      <mass value="0.63" />
+      <inertia ixx="0.0010189725" iyy="0.00172032" izz="0.0010189725" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+    <collision name="wheel_fr">
+      <origin xyz="0 0 0" rpy="-1.5707963267948966 0 0" />
+      <geometry>
+        <cylinder radius="0.08" length="0.055" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="wheel_fr" type="continuous">
+    <parent link="suspension_fr" />
+    <child link="wheel_fr" />
+    <origin xyz="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="10" velocity="52.5" />
+  </joint>
+  <link name="suspension_fl">
+    <inertial>
+      <origin xyz="0 0 0.046" />
+      <mass value="0.22" />
+      <inertia ixx="0.000197431667" iyy="0.000197431667" izz="0.000110916667" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+  </link>
+  <joint name="suspension_fl" type="prismatic">
+    <parent link="chassis" />
+    <child link="suspension_fl" />
+    <origin xyz="0.181 0.218 0.08" />
+    <axis xyz="0 0 1" />
+    <limit effort="180" velocity="1" lower="-0.06" upper="0" />
+    <dynamics damping="97.878" />
+  </joint>
+  <link name="wheel_fl">
+    <inertial>
+      <origin xyz="0 0 0" />
+      <mass value="0.63" />
+      <inertia ixx="0.0010189725" iyy="0.00172032" izz="0.0010189725" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+    <collision name="wheel_fl">
+      <origin xyz="0 0 0" rpy="-1.5707963267948966 0 0" />
+      <geometry>
+        <cylinder radius="0.08" length="0.055" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="wheel_fl" type="continuous">
+    <parent link="suspension_fl" />
+    <child link="wheel_fl" />
+    <origin xyz="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit effort="10" velocity="52.5" />
+  </joint>
+  <link name="referee">
+    <inertial>
+      <origin xyz="0 0 0.215" />
+      <mass value="3.25" />
+      <inertia ixx="0.08196097560975611" iyy="0.08196097560975611" izz="0.15795000000000003" ixy="0" ixz="0" iyz="0" />
+    </inertial>
+  </link>
+  <joint name="attach_referee" type="fixed">
+    <parent link="chassis" />
+    <child link="referee" />
+    <origin xyz="0 0 0" />
+  </joint>
+  <link name="battery_0">
+    <inertial>
+      <origin xyz="0 0 0" />
+      <mass value="2.086957" />
+      <inertia ixy="0" ixz="0" iyz="0" ixx="0.005496349086" iyy="0.001448522071" izz="0.006004349202" />
+    </inertial>
+    <visual name="tray_0">
+      <origin xyz="0 0 0" />
+      <geometry>
+        <box size="0.075 0.17 0.052" />
+      </geometry>
+    </visual>
+  </link>
+  <joint name="attach_battery_0" type="fixed">
+    <parent link="chassis" />
+    <child link="battery_0" />
+    <origin xyz="-0.094 0 0.179" />
+  </joint>
+</robot>

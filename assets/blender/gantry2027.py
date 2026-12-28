@@ -35,61 +35,66 @@ def _deck_cut(poly, a, b):
     return [face for face in halves if len(face) >= 3]
 
 
-def _deck_outline(mark, gantry, inner):
-    """Fit fig. 4-29's five vertices to the built deck, at the survey width.
+def s27_highland_deck(arena, deck, root):
+    """Cut the flush apron out of the two sloping halves, avoiding coincident faces."""
+    apron = next(f['apron'] for f in arena['field_geometry']['fixtures'] if f['kind'] == 'rune_gantry')
 
-    The plan-view trace extends ~460 mm beyond the simulated slope toe.
-    Pin the stripe to the actual footings and crown instead. Retain its
-    asymmetric 383 mm corner cut, the 1,411 mm long side, and the half-turn
-    between teams. The ends vanish underneath the two castings.
-    """
-    center = Vector(gantry['point'])
-    axis = Vector((math.cos(gantry['yaw']), math.sin(gantry['yaw'])))
-    if mark['team'] == 'red':
-        axis.negate()
-    along = Vector((-axis.y, axis.x))
-    crown = [Vector(p)-center for p in inner]
-    across = max(axis.dot(q) for q in crown)
-    end = max(along.dot(q) for q in crown)
-    foot = gantry['foot_half_depth_m']-mark['width']
-    post = gantry['post_center_m']
-    tip = math.dist(mark['points'][2], mark['points'][3])/math.sqrt(2)
-    far = tip-end
-    near = far+math.dist(mark['points'][1], mark['points'][2])
-    profile = [(foot,post),(across,near),(across,far),(across-tip,-end),(foot,-post)]
-    return [center+axis*x+along*y for x, y in profile]
+    def arc(points, low):
+        clipped = [p for p, _ in s27_clip(points, [0]*len(points), low)]
+        # Rotate each contour so its two ends terminate on the centre ridge.
+        start = next(i for i, p in enumerate(clipped) if p[1] == clipped[i-1][1] == 7.5)
+        return clipped[start:]+clipped[:start]
+
+    for low in (True, False):
+        edge = arc(deck['polygon'], low)
+        cut = arc(apron, low)
+        if (edge[0][0] < edge[-1][0]) == (cut[0][0] < cut[-1][0]):
+            cut.reverse()
+        contour = edge+cut
+        c4_prism('HighlandDeck', contour, [floor_z(y)+deck['elevation'] for x, y in contour], ROAD, root)
 
 
 def s27_assembly_deck(arena, terrain, root):
-    """Follow both the plinth's 12-degree bevel and the field's centre ridge."""
-    outer = terrain['polygon']
-    inner = s27_inset(outer, terrain['edge_ramp_m'])
+    """Fig. 4-28/29. Use the collision polygons for all four slopes per team."""
+    inner = terrain['polygon']
     z0, z1 = terrain['base_elevation'], terrain['elevation']
-    s27_prism('AssemblyCrown', inner, [z1]*len(inner), KERB, root)
-    joints = [((0, 7.5), (28, 7.5))]
-    for i, point in enumerate(outer):
-        face = [outer[i-1], point, inner[i], inner[i-1]]
-        s27_prism('AssemblyRamp', face, [z0, z0, z1, z1], REF_GRAY, root)
-        joints.extend(((face[0], face[1]), (face[1], face[2]), (face[2], face[3])))
-
-    # The paint does not follow one planar quad: the outline goes across
-    # the ramp and flat deck, and the two edges of a line differ in height.
     layers = {}
 
-    def surface(mark, material, offset):
+    def panel(poly, heights, material):
+        """Split each top face exactly at the court's ridge, including decals."""
         vertices, faces = layers.setdefault(material, ([], []))
+        if min(p[1] for p in poly) < 7.5 < max(p[1] for p in poly):
+            parts = [s27_clip(poly, heights, low) for low in (True, False)]
+        else:
+            parts = [list(zip(poly, heights))]
+        for part in parts:
+            start = len(vertices)
+            vertices.extend((x-14, 7.5-y, floor_z(y)+h) for (x, y), h in part)
+            faces.append(tuple(range(start, len(vertices))))
+
+    panel(inner, [z1]*len(inner), KERB)
+    gantry = next(f for f in arena['field_geometry']['fixtures'] if f['kind'] == 'rune_gantry')
+    apron = gantry['apron']
+    ramps = {t['id']: t for t in arena['terrain'] if t['id'].startswith('assembly_ramp_')}
+    joints = []
+    for i, corner in enumerate(apron):
+        face = ramps[f'assembly_ramp_{i}']['polygon']
+        panel(face, [z1, z1, z0, z0], KERB)
+        # The drawing's perimeter projects past the toe of the specified
+        # slope. A flush skirt closes the outline without a raised lip.
+        skirt = [face[3], face[2], apron[(i+1) % len(apron)], corner]
+        panel(skirt, [z0]*4, KERB)
+        joints.extend(((face[0], face[1]), (face[0], face[3]), (face[2], face[3])))
+
+    # Fit the joints, fasteners and paint to the ridge and to each slope.
+    def surface(mark, material, offset):
         polygons = [mark]
         for a, b in joints:
             polygons = [q for poly in polygons for q in _deck_cut(poly, a, b)]
         for poly in polygons:
-            i = len(vertices)
-            for x, y in poly:
-                vertices.append((x-14, 7.5-y, c4_ground(arena, x, y)+offset))
-            # These are thin, open surfaces. Keep outward normals upwards.
             area = sum(p.x*q.y - p.y*q.x for p, q in zip(poly, poly[1:]+poly[:1]))
-            indices = tuple(range(i, len(vertices)))
             if abs(area) > 1e-9:
-                faces.append(indices if area < 0 else indices[::-1])
+                panel(poly, [c4_ground(arena, x, y)-floor_z(y)+offset for x, y in poly], material)
 
     def strip(a, b, width, material, offset):
         a, b = Vector(a), Vector(b)
@@ -97,35 +102,51 @@ def s27_assembly_deck(arena, terrain, root):
         n = Vector((-dy, dx))*(width/2)
         surface([a-n, a+n, b+n, b-n], material, offset)
 
-    for i, vertex in enumerate(outer):
-        # A steel nosing, recessed joint and screw heads delineate the
-        # eight removable metal panels without adding a tyre-height lip.
-        strip(vertex, inner[i], .008, RUBBER, .00045)
-        strip(inner[i-1], inner[i], .018, STEEL, .00055)
-        strip(outer[i-1], vertex, .017, DARK, .00038)
-        a, b = Vector(outer[i-1]), Vector(vertex)
+    for i, vertex in enumerate(apron):
+        toe = ramps[f'assembly_ramp_{i}']['polygon'][3]
+        strip(vertex, toe, .006, RUBBER, .0009)
+        strip(toe, inner[i], .006, RUBBER, .0009)
+        strip(apron[i-1], vertex, .012, DARK, .001)
+        a, b = Vector(apron[i-1]), Vector(vertex)
         dx, dy = (b-a).normalized()
         for f in (.12, .88):
-            centre = a.lerp(b, f) + .038*Vector((-dy, dx))
+            centre = a.lerp(b, f) + .026*Vector((dy, -dx))
             surface([centre+Vector((math.cos(k*math.pi/3), math.sin(k*math.pi/3)))*.008
-                     for k in range(6)], STEEL, .0006)
-    gantry = next(f for f in arena['field_geometry']['fixtures'] if f['kind'] == 'rune_gantry')
+                     for k in range(6)], STEEL, .0011)
+
     for mark in arena['field_geometry']['paint']:
         if not s27_assembly_outline(mark):
             continue
-        # Shared mitres avoid a notch (or two coplanar faces) at each turn.
-        points = _deck_outline(mark, gantry, inner)
-        normals = [Vector((-d.y, d.x)).normalized()
-                   for d in (q-p for p, q in zip(points, points[1:]))]
-        offsets = [normals[0]]
-        offsets.extend((a+b)/(1+a.dot(b)) for a, b in zip(normals, normals[1:]))
-        offsets.append(normals[-1])
-        links = [(p+n*mark['width']/2, p-n*mark['width']/2) for p, n in zip(points, offsets)]
+        # Both edges use the same mitres, including the diagonal end cuts.
+        # Leave the fifth edge open along the gantry.
+        inset = mark['width']/2
+        outside = list(map(Vector, s27_inset(mark['points'], -inset)))
+        inside = list(map(Vector, s27_inset(mark['points'], inset)))
         paint = RED_PAINT if mark['team'] == 'red' else BLUE_PAINT
-        for (a, b), (c, d) in zip(links, links[1:]):
-            surface([a, b, d, c], paint, .00096)
+        for i in range(4):
+            surface([outside[i], outside[i+1], inside[i+1], inside[i]], paint, .00096)
+
+        # Tapered heel plate under each tower, between the two team lines.
+        origin = Vector(gantry['point'])
+        along = (outside[0]-outside[-1]).normalized()
+        across = Vector((along.y, -along.x))
+        tip = origin + along*1.61
+        heel = [outside[0], tip+across*.15, tip-across*.15, 2*origin-outside[-1]]
+        surface(heel, STEEL, .0014)
+        for a, b in zip(heel, heel[1:]+heel[:1]):
+            strip(a, b, .009, DARK, .0018)
+
+        # The assembly card has a white barred circle just inside its long edge.
+        sign = -1 if mark['team'] == 'red' else 1
+        centre = origin + sign*Vector((1.25, .87))
+        directions = [Vector((math.cos(a*math.tau/28), math.sin(a*math.tau/28))) for a in range(28)]
+        for a, b in zip(directions, directions[1:]+directions[:1]):
+            surface([centre+a*.09, centre+b*.09, centre+b*.077, centre+a*.077], WHITE_PAINT, .00096)
+        stroke = Vector((.006, -.077))
+        strip(centre-stroke, centre+stroke, .014, WHITE_PAINT, .00096)
+
     for material, (vertices, faces) in layers.items():
-        obj = c4_mesh('AssemblyTrim', vertices, faces, material, root)
+        obj = c4_mesh('AssemblyDeck', vertices, faces, material, root)
         for face in obj.data.polygons:
             if face.normal.z < 0:
                 face.flip()

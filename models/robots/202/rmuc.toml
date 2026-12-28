@@ -1,0 +1,46 @@
+[rules]
+slot = 202
+role = "engineer"
+name = "E-S 舵轮救援工程"
+focus = "舵轮精确转向，侧向接近倒地队友"
+revision = "construction-2026-v5"
+asset = "/assets/robot-202-spec2026v5.glb"
+battery_wh = 280
+voltage_v = 24
+stowed_m = [0.59, 0.59, 0.59]
+extended_m = [1.18, 1.18, 1.06]
+chassis_type = "swerve"
+tire_friction = 1.35
+lateral_friction_ratio = 1.0
+drive_efficiency = 0.85
+rolling_resistance = 0.025
+drag_area_m2 = 0.18
+motor_force_max_n = 150
+brake_force_max_n = 170
+yaw_torque_max_nm = 7
+velocity_gain_per_s = 4
+yaw_gain_per_s = 5
+supercap_nominal_j = 0
+supercap_max_current_a = 0
+charge_receiver = false
+hero_profile = "ranged"
+chassis_profile = "hp"
+weapon_profile = "cooling"
+trigger_interval_s = 0.05
+finish_gloss_gs = 20
+contact_restitution = 0.08
+source_status = "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field."
+coast_friction = 0.22
+base_model = 2
+name_en = "E-S Swerve Rescue Engineer"
+focus_en = "Steered wheel pods for precise rescue approaches"
+deploy_allowed = false
+transform_allowed = false
+rotor_count = 0
+
+[rules.arm]
+boom_tail_m = 0.06
+grip_force_max_n = 320
+grasp_tolerance_m = 0.05
+rescue_upright_cos = 0.93
+source_status = "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field."

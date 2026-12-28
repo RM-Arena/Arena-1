@@ -190,3 +190,111 @@ def steering_gear(d,body,module,x,y,z):
         y0=side*(w*.525+.008)
         fasteners('ForkPin',[(0,y0,d['wheel_radius_m']*.48),(0,y0,d['wheel_radius_m']*.78)],
                   (0,side,0),module,.003,.002)
+
+
+def fork_carrier(module, radius, width):
+    """Open die-cast forks under a swerve kingpin. The sides stay outside
+    the tyre, and the bridge never reaches the sliding kingpin above it."""
+    r=radius
+    for side in (-1,1):
+        y=side*(width*.525+.006)
+        rim=[(-.017,-.014),(.017,-.014),(.023,.009),(.031,r*.70),
+             (.017,r+.004),(-.017,r+.004),(-.031,r*.70),(-.023,.009)]
+        slot=[(-.007,.022),(.007,.022),(.012,.030),(.017,r*.68),
+              (.008,r-.009),(-.008,r-.009),(-.017,r*.68),(-.012,.030)]
+        window_web('ForkCrown',module,rim,slot,y,.006,ALLOY)
+        rod('AxleBearing',(0,y-side*.0035,0),(0,y+side*.005,0),.016,MOTOR_CAP,module,18)
+        rod('AxleLock',(0,y+side*.005,0),(0,y+side*.007,0),.010,CARBON,module,18)
+        rod('WheelDriveNut',(0,y+side*.007,0),(0,y+side*.0085,0),.006,ORANGE,module,6)
+    c4_local_prism('ForkBridge',clipped(.046,width*1.05+.018,.008),.004,CARBON,module,'z',r+.001)
+    cyl('SwivelDisc',.024,.002,(0,0,r+.006),MOTOR_CAP,module,vertices=20)
+
+
+def roller_guard(d, carrier, sx, sy):
+    """Sprung debris guard with a rolled lip and a bearing web on its inboard
+    face. A 45° omni carrier uses a shorter hood to fit at the outboard corner."""
+    r,w=d['wheel_radius_m'],d['wheel_width_m']
+    omni=d['chassis_type']=='omni'
+    half=w/2+.004
+    angle=math.radians(59 if d['role']=='hero' else 50)
+    if omni:
+        outside=max(abs(carrier.location.x),abs(carrier.location.y))
+        limit=.396 if d['role']=='hero' else .292
+        reach=(limit-outside)*math.sqrt(2)-half
+        angle=min(angle,math.asin(max(.16,min(.96,reach/(r+.013)))))
+    # Leave 2 mm above the guard at full travel under the heavy's corner plate.
+    max_rise=.241-2*r-d['suspension_travel_m']-.002 if d['role']=='heavy' and sx>0 else .013
+    # The folded cross-section overhangs the tapered end of the rollers.
+    # Keep the lip 5 mm off the maximum rolling radius at every angle.
+    def arc(name,profile,mat):
+        rings=[]
+        for k in range(11):
+            a=angle*(k/5-1)
+            rings.append([((r+v*max_rise/.013)*math.sin(a),sy*u,(r+v*max_rise/.013)*math.cos(a)) for u,v in profile])
+        formed_skin(name,rings,mat,carrier)
+    arc('RollerGuard',[(-half,.005),(half,.005),(half,.008),(half-.006,.012),
+                       (-half+.007,.012),(-half,.008)],CARBON)
+    arc('FenderReturn',[(half-.006,.012),(half,.008),(half,.0095),(half-.005,.013)],
+        ALLOY if not omni else ROBOT_ALUMINUM)
+    # The moving plate sits on the drive side, beside the slider shoe.
+    y=-sy*(half+.001)
+    points=[(-.011,.014),(.011,.014),(.021,r*.49),(.025,r+.0035),
+            (0,r+.008),(-.025,r+.0035),(-.021,r*.49)]
+    slot=[(-.005,.029),(.005,.029),(.011,r*.53),(.014,r-.009),
+          (0,r-.006),(-.014,r-.009),(-.011,r*.53)]
+    window_web('GuardCarrier',carrier,points,slot,y,.004,ROBOT_ALUMINUM)
+
+
+def suspension_bridge(d, body, x, y, deck):
+    """Box-section outrigger from the wheel-well edge to the guide head.
+
+    All points are on the fixed chassis. The outboard section clears a
+    compressed roller hood or the entire steering sweep at full bump.
+    """
+    sx,sy=math.copysign(1,x),math.copysign(1,y)
+    kind=d['chassis_type']
+    r,w=d['wheel_radius_m'],d['wheel_width_m']
+    caster=kind=='swerve'
+    if lowers_muzzle(d) or (d['role']=='heavy' and x>0 and (d['arm_count']==2 or y>0)):
+        return  # Through-well trays and the corner slew bearing carry these guides.
+    iy=d['track_m']/2-(w/2+.028 if kind=='mecanum' else math.hypot(r,w/2+.006)+.006)
+    root=min(abs(x)-.027,d['chassis_size_m'][0]/2-.073)
+    full=2*r+d['suspension_travel_m']
+    level=full+(.009 if caster else .018)
+    terminal=abs(y)-(.018 if caster else .003)
+    def section(cx,cy,z,half,h):
+        points=[(-1,0),(.85,0),(1,h*.34),(1,h*.7),(.83,h),(-.79,h),(-1,h*.7)]
+        return [(sx*(cx+t*half),sy*cy,z+dz) for t,dz in points]
+    # The flat saddle extends over the deck. The outer half of the arm
+    # tapers inward and seats against the stationary drive mounting.
+    formed_skin('SuspensionShoulder',[
+        section(root,iy-.026,deck,.031,.012),
+        section(root,iy,deck,.040,.018),
+        section(abs(x)-.009,terminal-.020,level,.032,.016),
+        section(abs(x),terminal,level,.024,.011)],ROBOT_ALUMINUM,body)
+    if not caster:
+        formed_skin('DovetailHead',[
+            section(abs(x),terminal,level,.024,.011),
+            section(abs(x),terminal+.020,level,.015,.007)],CARBON,body)
+        if kind=='mecanum':
+            # Vertical return beside the tyre keys the fixed guide to the shoulder.
+            guide_y=abs(y)-w/2-.027
+            guide_x=abs(x)-.036
+            lower=r+d['suspension_travel_m']+.043
+            bar('SlideTower',(sx*guide_x,sy*guide_y,lower),
+                (sx*root,sy*iy,deck+.006),.025,.011,ALLOY,body,.001)
+    fasteners('BridgeRootBolts',[(sx*(root+dx),sy*(iy-.017),deck+.014)
+              for dx in (-.020,.020)],(0,0,1),body,.004,.002,MOTOR_CAP)
+    return level
+
+
+def kingpin_boot(post, travel):
+    """Telescoping outer sleeve. It scales with the same Kingpin node as its shaft."""
+    rim=HardwareBatch()
+    rim.section((0,0,0),(0,0,1),[(h*travel,r) for h,r in (
+        (-.49,.014),(-.44,.016),(-.17,.016),(-.15,.018),(.39,.018),(.43,.021),
+        (.49,.021),(.49,.009),(-.49,.009))],20)
+    rim.emit('SlidingBushing',CARBON,post)
+    seal=HardwareBatch()
+    seal.section((0,0,0),(0,0,1),[(-.009,.016),(-.009,.018),(-.005,.018),(-.005,.016)],20)
+    seal.emit('BushingSeal',ALLOY,post)

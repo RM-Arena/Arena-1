@@ -4,38 +4,8 @@
 //! Virtual work through the 2R Jacobian maps them to independent motor shafts.
 use super::{Hardware, Robot, Vector, PHYSICS_DT as DT};
 
-// Estimated output-side drive data, not measured motor catalogue values.
-// The peak torque is the current limit times the effective output torque
-// constant. Positive shaft work is also bounded by available electrical power.
-#[derive(Clone, Copy)]
-struct Motor {
-    inertia: f64,
-    stall: f64,
-    no_load: f64,
-    watts: f64,
-    efficiency: f64,
-}
-const HIP: Motor = Motor {
-    inertia: 0.024,
-    stall: 42.,
-    no_load: 30.,
-    watts: 720.,
-    efficiency: 0.8,
-};
-const KNEE: Motor = Motor {
-    inertia: 0.018,
-    stall: 88.,
-    no_load: 80.,
-    watts: 1650.,
-    efficiency: 0.8,
-};
-const HUB: Motor = Motor {
-    inertia: 0.006,
-    stall: 11.,
-    no_load: 60.,
-    watts: 150.,
-    efficiency: 0.8,
-};
+use crate::robot_geometry::SerialMotor as Motor;
+
 const AXLE_MASS: f64 = 0.65;
 /// Hip swing servo, N·m per rad/s of rate error.
 const SWING_GAIN: f64 = 5.;
@@ -176,6 +146,7 @@ impl Drive {
         righting: bool,
         hit: Option<(f64, f64)>,
     ) -> f64 {
+        let [hip_motor, knee_motor, _] = d.serial_spec().motors();
         let l = &mut self.legs[index];
         let [h, k] = self.geometry.jacobian(l.length);
         let min = d.legs().leg_min_m - 0.01;
@@ -187,7 +158,7 @@ impl Drive {
         );
         // Axial inertia at a fixed swing angle. The knee has to accelerate
         // the wheel and both reflected rotors as well as support the body.
-        let c = HIP.inertia * h * h + KNEE.inertia * k * k + AXLE_MASS;
+        let c = hip_motor.inertia * h * h + knee_motor.inertia * k * k + AXLE_MASS;
         let spring = d.legs().leg_stiffness_npm * (target - l.length)
             - d.legs().leg_damping_nspm * l.extension;
         let push = if thrust > 0. {
@@ -203,8 +174,8 @@ impl Drive {
         };
         // Project rotor inertias into the two independent coordinates. Invert
         // the symmetric 2x2 matrix B^T I B + diag(m L²,m) without allocations.
-        let a = HIP.inertia + AXLE_MASS * l.length * l.length;
-        let b = HIP.inertia * h;
+        let a = hip_motor.inertia + AXLE_MASS * l.length * l.length;
+        let b = hip_motor.inertia * h;
         let det = a * c - b * b;
         // A short leg leaves little inertia about the hip. Schedule the servo gain so one
         // step never overshoots the commanded rate: past that the torque flips sign every
@@ -213,7 +184,7 @@ impl Drive {
         let target_torque = gain * (rate - l.omega);
         let speeds = [l.omega + h * l.extension, k * l.extension];
         let hip = if powered {
-            HIP.limit(target_torque, speeds[0], HIP.watts)
+            hip_motor.limit(target_torque, speeds[0], hip_motor.watts)
         } else {
             0.
         };
@@ -230,7 +201,7 @@ impl Drive {
             requested
         };
         let knee = if powered {
-            KNEE.limit((requested - h * hip) / k, speeds[1], KNEE.watts)
+            knee_motor.limit((requested - h * hip) / k, speeds[1], knee_motor.watts)
         } else {
             0.
         };
@@ -240,7 +211,16 @@ impl Drive {
         } else {
             spring * d.legs().leg_passive_ratio
         };
-        let moment = hip - l.traction * l.length;
+        // A limp gearbox still dissipates swing energy. With no drag a
+        // loaded knee can spin the unpowered hip for the whole respawn
+        // interval, repeatedly driving the wheel collider into the ground.
+        // This passive moment draws no current and cannot reverse the shaft.
+        let swing_torque = if powered {
+            hip
+        } else {
+            -(SWING_GAIN * d.legs().leg_passive_ratio).min(gain) * l.omega
+        };
+        let moment = swing_torque - l.traction * l.length;
         let mut omega = l.omega + DT * (c * moment - b * axial) / det;
         let mut extension = l.extension + DT * (a * axial - b * moment) / det;
         let mut support = 0.;
@@ -267,9 +247,9 @@ impl Drive {
             omega += DT * b * applied / det;
         }
         // End stops dissipate energy and leave the joint free to reverse.
-        let knee_limit = KNEE
+        let knee_limit = knee_motor
             .no_load
-            .min(KNEE.watts * KNEE.efficiency / knee.abs().max(0.001));
+            .min(knee_motor.watts * knee_motor.efficiency / knee.abs().max(0.001));
         let rate_limit = (knee_limit / k).min(if thrust > 0. {
             4.0
         } else {
@@ -280,9 +260,9 @@ impl Drive {
         if l.length == min && l.extension < 0. || l.length == max && l.extension > 0. {
             l.extension = 0.;
         }
-        let hip_limit = HIP
+        let hip_limit = hip_motor
             .no_load
-            .min(HIP.watts * HIP.efficiency / hip.abs().max(0.001));
+            .min(hip_motor.watts * hip_motor.efficiency / hip.abs().max(0.001));
         l.omega = (omega + h * l.extension).clamp(-hip_limit, hip_limit) - h * l.extension;
         l.swing += DT * l.omega;
         l.shaft = [l.omega + h * l.extension, k * l.extension, 0.];
@@ -293,18 +273,19 @@ impl Drive {
     /// knee thrust (roll). Only shaft authority left after extension/swing is
     /// available to the balancing and self-righting controllers.
     pub fn stance(&mut self, d: &Hardware, roll: f64, pitch: f64) -> Vector {
+        let [hip_motor, knee_motor, _] = d.serial_spec().motors();
         let track = d.drive.track_m;
         let mut realised = Vector::ZERO;
         for (i, l) in self.legs.iter_mut().enumerate() {
             let side = if i == 0 { -1. } else { 1. };
             let [h, k] = self.geometry.jacobian(l.length);
             let old = l.torque;
-            let hip = HIP.limit(old[0] - pitch * 0.5, l.shaft[0], HIP.watts);
+            let hip = hip_motor.limit(old[0] - pitch * 0.5, l.shaft[0], hip_motor.watts);
             let hip_delta = hip - old[0];
-            let knee = KNEE.limit(
+            let knee = knee_motor.limit(
                 old[1] + (side * roll / track - h * hip_delta) / k,
                 l.shaft[1],
-                KNEE.watts,
+                knee_motor.watts,
             );
             l.torque[0] = hip;
             l.torque[1] = knee;
@@ -314,17 +295,21 @@ impl Drive {
         realised
     }
 
-    pub fn joint_watts(&self) -> f64 {
+    pub fn joint_watts(&self, d: &Hardware) -> f64 {
+        let [hip_motor, knee_motor, _] = d.serial_spec().motors();
         self.legs
             .iter()
-            .map(|l| HIP.draw(l.torque[0], l.shaft[0]) + KNEE.draw(l.torque[1], l.shaft[1]))
+            .map(|l| {
+                hip_motor.draw(l.torque[0], l.shaft[0]) + knee_motor.draw(l.torque[1], l.shaft[1])
+            })
             .sum()
     }
 }
 
 impl Leg {
-    pub fn hub_reaction(&self, previous_speed: f64) -> f64 {
-        -HUB.inertia * (self.spin - previous_speed) / DT
+    pub fn hub_reaction(&self, d: &Hardware, previous_speed: f64) -> f64 {
+        let hub = &d.serial_spec().motors()[2];
+        -hub.inertia * (self.spin - previous_speed) / DT
     }
     /// Implicit tyre impulse from hub slip. The same patch force that drives
     /// the body brakes the rotor. Reserve lateral grip on the friction circle.
@@ -339,13 +324,14 @@ impl Leg {
         budget: f64,
         brake: bool,
     ) -> (f64, f64, f64) {
+        let hub = &d.serial_spec().motors()[2];
         let radius = d.drive.wheel_radius_m;
         let old = self.spin;
         let drag = if powered {
             0.
         } else {
             -old.signum()
-                * (d.drive.coast_friction * load * radius).min(old.abs() * HUB.inertia / DT)
+                * (d.drive.coast_friction * load * radius).min(old.abs() * hub.inertia / DT)
         };
         let desired = if brake {
             request * radius - old * 0.06
@@ -354,38 +340,38 @@ impl Leg {
         };
         let torque = if !powered {
             0.
-        } else if desired * old < 0. && old.abs() * 2. * HUB.inertia >= desired.abs() * DT {
+        } else if desired * old < 0. && old.abs() * 2. * hub.inertia >= desired.abs() * DT {
             // Dynamic braking heats the windings and dump resistor, subject
             // to the drive's own current and dissipation limits. A reversal
             // that would do net positive work still uses the input budget.
-            HUB.limit(desired, old, HUB.watts)
+            hub.limit(desired, old, hub.watts)
         } else {
             // Reserve copper losses and the rotor's own acceleration. Bound
             // the midpoint work even on the first step from a stopped hub.
-            let copper = 0.04 * HUB.watts / (HUB.stall * HUB.stall);
-            let quadratic = copper + DT / (2. * HUB.inertia * HUB.efficiency);
-            let linear = (desired.signum() * old).max(0.) / HUB.efficiency;
+            let copper = 0.04 * hub.watts / (hub.stall * hub.stall);
+            let quadratic = copper + DT / (2. * hub.inertia * hub.efficiency);
+            let linear = (desired.signum() * old).max(0.) / hub.efficiency;
             let power_torque = 2. * budget
                 / (linear + libm::sqrt(linear * linear + 4. * quadratic * budget)).max(1e-10);
-            HUB.limit(desired, old, budget)
+            hub.limit(desired, old, budget)
                 .clamp(-power_torque, power_torque)
         };
-        let free = old + (torque + drag) * DT / HUB.inertia;
+        let free = old + (torque + drag) * DT / hub.inertia;
         let cap = d.drive.tire_friction * load;
         let side = lateral.clamp(-cap, cap);
         let forward = libm::sqrt((cap * cap - side * side).max(0.));
         let force = ((free * radius - speed)
-            / (DT * (radius * radius / HUB.inertia + 2. / d.body.mass_kg)))
+            / (DT * (radius * radius / hub.inertia + 2. / d.body.mass_kg)))
             .clamp(-forward, forward);
         self.traction = force;
-        let max_spin = HUB
+        let max_spin = hub
             .no_load
-            .min(HUB.watts * HUB.efficiency / torque.abs().max(0.001));
-        self.spin = (free - force * radius * DT / HUB.inertia).clamp(-max_spin, max_spin);
+            .min(hub.watts * hub.efficiency / torque.abs().max(0.001));
+        self.spin = (free - force * radius * DT / hub.inertia).clamp(-max_spin, max_spin);
         self.wheel += (old + self.spin) * DT * 0.5;
         self.shaft[2] = self.spin;
         self.torque[2] = torque;
-        (force, side, HUB.draw(torque, (old + self.spin) * 0.5))
+        (force, side, hub.draw(torque, (old + self.spin) * 0.5))
     }
 }
 
@@ -437,7 +423,7 @@ mod tests {
             .iter()
             .zip(robot.wheel_legs.serial_motor_speeds.unwrap())
         {
-            for (j, motor) in [HIP, KNEE, HUB].into_iter().enumerate() {
+            for (j, motor) in crate::robot_geometry::SERIAL_MOTORS.into_iter().enumerate() {
                 assert!(torques[j].abs() <= motor.stall + 1e-8);
                 assert!(speeds[j].abs() <= motor.no_load + 1e-8);
                 assert!(
@@ -467,7 +453,7 @@ mod tests {
         assert!(pair.legs[0].length < pair.legs[1].length);
         assert!(pair.legs[1].length < 0.245);
         assert!(pair.legs[1].shaft[1] > pair.legs[0].shaft[1]);
-        assert!(pair.joint_watts() > 0.);
+        assert!(pair.joint_watts(design) > 0.);
         pair.suspension(0, design, 0.12, 0., 0., false, false, Some((0.2, 0.)));
         assert_eq!(pair.legs[0].torque, [0.; 3]);
     }
@@ -490,7 +476,8 @@ mod tests {
         low.drive(design, 90., 0., 0., 0., true, 10., false);
         high.drive(design, 90., 0., 0., 0., true, 100., false);
         assert!(high.spin > low.spin);
-        assert_eq!(HUB.limit(HUB.stall, HUB.no_load, 100.), 0.);
+        let hub = &design.serial_spec().motors()[2];
+        assert_eq!(hub.limit(hub.stall, hub.no_load, 100.), 0.);
     }
 
     #[test]

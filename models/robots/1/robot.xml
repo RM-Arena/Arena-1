@@ -1,0 +1,104 @@
+<mujoco model="rmuc-1">
+  <compiler angle="radian" autolimits="true" />
+  <default>
+    <default class="collision" />
+    <default class="referee" />
+    <default class="visual">
+      <geom contype="0" conaffinity="0" group="2" />
+    </default>
+    <default class="wheel" />
+  </default>
+  <custom>
+    <numeric name="armor_hit_face_offset_m" data="0.011" />
+    <numeric name="armor_inset_m" data="0.032" />
+    <numeric name="suspension_static_compression_m" data="0.018" />
+    <numeric name="suspension_free_length_m" data="0.129" />
+    <numeric name="suspension_sag_m" data="0.057" />
+  </custom>
+  <worldbody>
+    <body name="chassis">
+      <inertial mass="21.113043" pos="0.009291600363 0.0 0.182563200245" diaginertia="0.632949675517 0.715059425773 1.274025479778" />
+      <freejoint name="base" />
+      <site name="chassis_box" type="box" size="0.32 0.3 0.0725" pos="0 0 0.1725" />
+      <geom name="hull_0" class="collision" type="box" size="0.2688 0.252 0.0725" pos="0.0 0.0 0.2025" margin="0.012" />
+      <geom name="turret_hull" class="collision" type="box" size="0.09 0.1 0.06" pos="0.0 0.0 0.53" />
+      <geom name="hull_2" class="collision" type="sphere" size="0.018" pos="-0.32 -0.3 0.16" />
+      <geom name="hull_3" class="collision" type="sphere" size="0.018" pos="-0.32 0.3 0.16" />
+      <geom name="hull_4" class="collision" type="sphere" size="0.018" pos="0.32 -0.3 0.16" />
+      <geom name="hull_5" class="collision" type="sphere" size="0.018" pos="0.32 0.3 0.16" />
+      <geom name="deck" class="visual" type="box" size="0.32 0.3 0.0725" pos="0.0 0.0 0.2025" />
+      <site name="coil" type="box" size="0.05 0.05 0.001" pos="0.32 0 0.16" />
+      <site name="rfid" type="sphere" size="0.001" pos="0 0 0.1" />
+      <site name="armor_0" type="box" size="0.001 0.115 0.0625" pos="0.29862518408917976 0.0 0.3228470094961277" quat="0.9914448613738104 0.0 -0.13052619222005157 0.0" />
+      <site name="armor_1" type="box" size="0.001 0.115 0.0625" pos="1.70608719928328e-17 0.27862518408917974 0.3228470094961277" quat="0.7010573846499779 0.09229595564125724 -0.09229595564125725 0.7010573846499778" />
+      <site name="armor_2" type="box" size="0.001 0.115 0.0625" pos="-0.29862518408917976 3.657103758396031e-17 0.3228470094961277" quat="6.070848880062641e-17 0.13052619222005157 -7.992424175358916e-18 0.9914448613738104" />
+      <site name="armor_3" type="box" size="0.001 0.115 0.0625" pos="-5.1182615978498406e-17 -0.27862518408917974 0.3228470094961277" quat="-0.7010573846499778 0.09229595564125725 0.09229595564125724 0.7010573846499779" />
+      <body name="turret_yaw" pos="0 0 0">
+        <inertial mass="1.35" pos="0 0 0.498" diaginertia="0.00405 0.0031428 0.0063828" />
+        <joint name="turret_yaw" type="hinge" axis="0 0 1" />
+        <body name="gun_pitch" pos="0 0 0.6">
+          <inertial mass="1.85" pos="0 0 0" diaginertia="0.004884616667 0.00315795 0.006166666667" />
+          <joint name="gun_pitch" type="hinge" axis="0 -1 0" range="-0.2617993878 0.7853981634" />
+          <geom name="tube" class="visual" type="box" size="0.19 0.025 0.025" pos="0.19 0 0" />
+          <site name="muzzle" type="sphere" size="0.001" pos="0.38 0 0" />
+          <site name="camera" type="sphere" size="0.001" pos="0 0 0.08" />
+        </body>
+      </body>
+      <site name="wheel_mount_rr" type="sphere" size="0.001" pos="-0.298 -0.268 0.18" />
+      <body name="suspension_rr" pos="-0.298 -0.268 0.09">
+        <inertial mass="0.22" pos="0 0 0.046" diaginertia="0.000197431667 0.000197431667 0.000110916667" />
+        <joint name="suspension_rr" type="slide" axis="0 0 1" range="-0.06 0" stiffness="1463.325" damping="102.62" />
+        <body name="wheel_rr" childclass="wheel" pos="0 0 0">
+          <inertial mass="0.63" pos="0 0 0" diaginertia="0.0012474525 0.00217728 0.0012474525" />
+          <joint name="wheel_rr" type="hinge" axis="0 1 0" />
+          <geom name="wheel_rr" class="wheel" type="cylinder" size="0.09 0.0275" quat="0.7071067811865476 -0.7071067811865476 0 0" />
+        </body>
+      </body>
+      <site name="wheel_mount_rl" type="sphere" size="0.001" pos="-0.298 0.268 0.18" />
+      <body name="suspension_rl" pos="-0.298 0.268 0.09">
+        <inertial mass="0.22" pos="0 0 0.046" diaginertia="0.000197431667 0.000197431667 0.000110916667" />
+        <joint name="suspension_rl" type="slide" axis="0 0 1" range="-0.06 0" stiffness="1463.325" damping="102.62" />
+        <body name="wheel_rl" childclass="wheel" pos="0 0 0">
+          <inertial mass="0.63" pos="0 0 0" diaginertia="0.0012474525 0.00217728 0.0012474525" />
+          <joint name="wheel_rl" type="hinge" axis="0 1 0" />
+          <geom name="wheel_rl" class="wheel" type="cylinder" size="0.09 0.0275" quat="0.7071067811865476 -0.7071067811865476 0 0" />
+        </body>
+      </body>
+      <site name="wheel_mount_fr" type="sphere" size="0.001" pos="0.298 -0.268 0.18" />
+      <body name="suspension_fr" pos="0.298 -0.268 0.09">
+        <inertial mass="0.22" pos="0 0 0.046" diaginertia="0.000197431667 0.000197431667 0.000110916667" />
+        <joint name="suspension_fr" type="slide" axis="0 0 1" range="-0.06 0" stiffness="1463.325" damping="102.62" />
+        <body name="wheel_fr" childclass="wheel" pos="0 0 0">
+          <inertial mass="0.63" pos="0 0 0" diaginertia="0.0012474525 0.00217728 0.0012474525" />
+          <joint name="wheel_fr" type="hinge" axis="0 1 0" />
+          <geom name="wheel_fr" class="wheel" type="cylinder" size="0.09 0.0275" quat="0.7071067811865476 -0.7071067811865476 0 0" />
+        </body>
+      </body>
+      <site name="wheel_mount_fl" type="sphere" size="0.001" pos="0.298 0.268 0.18" />
+      <body name="suspension_fl" pos="0.298 0.268 0.09">
+        <inertial mass="0.22" pos="0 0 0.046" diaginertia="0.000197431667 0.000197431667 0.000110916667" />
+        <joint name="suspension_fl" type="slide" axis="0 0 1" range="-0.06 0" stiffness="1463.325" damping="102.62" />
+        <body name="wheel_fl" childclass="wheel" pos="0 0 0">
+          <inertial mass="0.63" pos="0 0 0" diaginertia="0.0012474525 0.00217728 0.0012474525" />
+          <joint name="wheel_fl" type="hinge" axis="0 1 0" />
+          <geom name="wheel_fl" class="wheel" type="cylinder" size="0.09 0.0275" quat="0.7071067811865476 -0.7071067811865476 0 0" />
+        </body>
+      </body>
+      <body name="referee" childclass="referee">
+        <inertial mass="4.21" pos="0 0 0.235" diaginertia="0.13367647456630402 0.151077230226404 0.27000075566009996" />
+      </body>
+      <body name="battery_0" pos="-0.094 0 0.179">
+        <inertial mass="2.086957" pos="0 0 0" diaginertia="0.005496349086 0.001448522071 0.006004349202" />
+        <geom class="visual" name="tray_0" type="box" size="0.0375 0.085 0.026" />
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="turret_yaw" joint="turret_yaw" gear="1" user="5.0 0" />
+    <motor name="gun_pitch" joint="gun_pitch" gear="1" user="2.5 0" />
+    <motor name="wheel_rr" joint="wheel_rr" gear="1" user="40.0 0" />
+    <motor name="wheel_rl" joint="wheel_rl" gear="1" user="40.0 0" />
+    <motor name="wheel_fr" joint="wheel_fr" gear="1" user="40.0 0" />
+    <motor name="wheel_fl" joint="wheel_fl" gear="1" user="40.0 0" />
+  </actuator>
+</mujoco>

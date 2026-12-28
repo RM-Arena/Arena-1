@@ -88,7 +88,7 @@ def s27_stencils(arena, root):
               (-.119,.026),(-.124,-.108),(-.104,-.102),(-.002,-.105),(-.002,.11),
               (.069,.054),(.083,.012),(.083,-.082),(-.104,-.131)]
     stencil('SpawnShield',3.889,8.039,shield)
-    stencil('HighpointShield',2.073,3.358,shield,math.pi/2,.88)
+    stencil('HighpointShield',2.105,3.31,shield)
     # Field R, interlocking upper and lower strokes. Measured from the supplied 4-17 and 4-33 artwork.
     stroke1 = [(-.40,-.40),(.19,-.40),(.30,-.36),(.378,-.284),(.41,-.18),(.40,-.074),
                (.35,.011),(.25,.069),(.12,.082),(-.04,.082),(-.122,.367),(-.377,.367),
@@ -105,8 +105,8 @@ def s27_stencils(arena, root):
     for x,y,scale in [(2,13.99,.92),(11.80,4.84,.88),(11.70,11.4,.88)]:
         for tool in (wrench,driver):
             stencil('ServiceTools',x,y,tool,scale=scale)
-    # Position fiducials, figure 4-29. Inset from the outline and clear of the moving carriage.
-    for x,y in [(13.572,7.072),(14.428,7.928),(2.16,12.16),(25.84,2.84)]:
+    # Supply area fiducials. The assembly card pair is fitted to its deck in gantry2027.
+    for x,y in [(2.16,12.16),(25.84,2.84)]:
         ring = [(x+.065*math.cos(i*math.tau/24), y+.065*math.sin(i*math.tau/24)) for i in range(24)]
         s27_paint(arena,ring,WHITE_PAINT,root,.008,True)
         s27_paint(arena,[(x-.064,y),(x+.064,y)],WHITE_PAINT,root,.008)

@@ -482,3 +482,27 @@ test('supported acceleration corrects each wheel, but does not pin jumps, lifted
   }
   contacts.dispose();
 });
+
+test('the suspension stays attached at full stroke and throughout steering', async()=>{
+  for(const id of [1,4,302,2771]){
+    const d=designs[id];
+    const scene=batchRigidMeshes(await load(d.asset));
+    const w=rig.wheelRig(scene);
+    assert.equal(w.modules.length,4);
+    for(const [i,{pin,carrier}] of w.modules.entries()){
+      assert.ok(pin?.userData.hub_z_m>0, id+' damper '+i);
+      for(let step=0;step<=60;step++){
+        const stroke=d.suspension_travel_m*step/60;
+        rig.poseWheel(w,i,d.wheel_radius_m,stroke,step*Math.PI/30);
+        const p=point(pin),c=point(carrier);
+        const top=pin.userData.seat_z_m,bottom=c.y+pin.userData.hub_z_m;
+        const length=pin.scale.y*(top-pin.userData.hub_z_m-d.wheel_radius_m);
+        assert.ok(length>0);
+        close(p.x,c.x,'coaxial fore/aft');
+        close(p.z,c.z,'coaxial lateral');
+        close(p.y+length/2,top,'fixed suspension bridge');
+        close(p.y-length/2,bottom,'moving wheel seat');
+      }
+    }
+  }
+});

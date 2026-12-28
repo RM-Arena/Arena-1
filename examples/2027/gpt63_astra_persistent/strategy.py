@@ -843,13 +843,17 @@ _SERIAL_ROADMAPS = {team: SerialRoadmap(ARENAS_BY_SEASON["2027"], team) for team
 # Highland entry, return traffic and recovery
 
 
-def staged_jump(robot, ctx):
-    """Crouch before the run-up and launch before the first vertical edge.
+_RETURN_STAGE = (7.1, 9.15)
 
-    Late jumps collide with the first step, and .18 m legs do not tuck enough
-    to clear the rim reliably. The two infantry approach separate sides of
-    the fortress; the sentry follows in the middle after the first wave.
-    """
+
+def highland_takeoff(robot):
+    # Cross the 10 m kerb while the wheels are still tucked. Include half
+    # a decision period in the lead time and clamp to the clear run-up.
+    return max(7.7, min(8.75, 10.0 - 0.56 * abs(robot["vx"])))
+
+
+def staged_jump(robot, ctx):
+    """Use the long approach beside the fortress after visiting supply."""
     m = leg_memory(robot, ctx.obs, ctx.memory)
     x, y = local_point(ctx.team, (robot["x"], robot["y"]))
     # A paid respawn keeps the chassis where it fell. Already on the
@@ -865,45 +869,41 @@ def staged_jump(robot, ctx):
     if m.get("entry_done") or x > 10.75 or already_up:
         m["entry_done"] = True
         return None
-    q = m.setdefault("entry", {"phase": 0, "since": ctx.time, "began": ctx.time})
-    if ctx.time - q["began"] > 24:
+    q = m.setdefault("entry", {"phase": "approach", "since": ctx.time, "began": ctx.time})
+    if ctx.time - q["began"] > 12 or (q["phase"] == "run" and ctx.time - q["since"] > 3.5):
+        # Let the terrain router recover from contact and free the queue.
         m["entry_done"] = True
         return None
-    lane = {3: 6.9, 4: 8.1, 7: 7.5}[robot["slot"]]
-    row = q.setdefault("row", 9.15 if y > 8.6 else 6.05)
+    row = q.setdefault("row", _RETURN_STAGE[1] if y > 8.6 else 5.85)
     heading = 0 if ctx.team == "red" else math.pi
     if robot["slot"] == 7 and ctx.time < 2.2:
         return {"move": (0, 0), "brake": True, "leg_height": 0.12}
-    if robot["slot"] == 7 and q["phase"] == 0 and 6.5 < x < 8.4 and ctx.time < 10.0:
+    if robot["slot"] == 7 and q["phase"] == "approach" and 6.5 < x < 8.4 and ctx.time < 10.0:
         lead = ctx.allies[3 if row < 7.5 else 4]
         lx, ly = local_point(ctx.team, (lead["x"], lead["y"]))
         if lead["alive"] and 7.2 < lx < 9.15 and abs(ly - y) < 1.05:
             return {"move": (0, 0), "brake": True, "leg_height": 0.12}
-    if q["phase"] == 0:
+    if q["phase"] == "approach":
         if x < 4.2 and y > 10.5:
             fields = pointed_move(robot, world_point(ctx, (3.0, 10.0)), 1.8, ctx.obs, ctx.memory)
             fields.update(leg_height=0.245, brake=True)
             return fields
-        goal = (7.95, row)
-        if math.hypot(x - goal[0], y - goal[1]) < 0.22:
-            q.update(phase=1, since=ctx.time)
-    elif q["phase"] == 1:
-        goal = (8.0, lane)
+        goal = (_RETURN_STAGE[0], row)
         if math.hypot(x - goal[0], y - goal[1]) < 0.20:
-            q.update(phase=2, since=ctx.time)
-    elif q["phase"] == 2:
-        if ctx.time - q["since"] >= 0.58:
-            q.update(phase=3, since=ctx.time)
+            q.update(phase="align", since=ctx.time)
+    elif q["phase"] == "align":
+        if ctx.time - q["since"] >= 0.58 and abs(wrap(heading - robot["heading"])) < 0.11:
+            q.update(phase="run", since=ctx.time)
         return {"move": (0, 0), "heading": heading, "brake": True, "leg_height": 0.12}
     else:
-        goal = (11.55, lane)
+        goal = (11.55, row)
     fields = pointed_move(
-        robot, world_point(ctx, goal), 2.2 if q["phase"] == 3 else 2.45, ctx.obs, ctx.memory
+        robot, world_point(ctx, goal), 3.2 if q["phase"] == "run" else 2.45, ctx.obs, ctx.memory
     )
     fields.update(leg_height=0.12, power=180, brake=True)
-    if q["phase"] == 3:
+    if q["phase"] == "run":
         fields["heading"] = heading
-        if robot.get("grounded") and 8.65 < x < 10.65 and ctx.time - m["last_jump"] > 1.1:
+        if robot.get("grounded") and highland_takeoff(robot) <= x < 9.75 and ctx.time - m["last_jump"] > 1.1:
             fields["jump"] = 1.0
             m["last_jump"] = ctx.time
     return fields
@@ -930,7 +930,7 @@ def launch_corridor(robot, ctx):
     elif x < 9.18 and ctx.time > 4.0:
         return None
     sign = 1.0 if ctx.team == "red" else -1.0
-    pace = 1.0 if slot in (3, 7) else 0.62
+    pace = 1.0 if slot in (3, 7) else 0.70
     cmd = {
         "heading": 0.0 if sign == 1 else math.pi,
         "move": (sign * pace, 0.0),
@@ -940,11 +940,9 @@ def launch_corridor(robot, ctx):
     }
     if x > 10.35 and slot == 3:
         cmd["move"] = (sign * 0.93, 0.0)
-    if robot.get("grounded") and ctx.time - m["last_jump"] > 1.1 and x < 9.85:
-        at = 7.7 if abs(robot["vx"]) > 3.6 else 8.22
-        if x >= at:
-            cmd["jump"] = 1.0
-            m["last_jump"] = ctx.time
+    if robot.get("grounded") and ctx.time - m["last_jump"] > 1.1 and highland_takeoff(robot) <= x < 9.85:
+        cmd["jump"] = 1.0
+        m["last_jump"] = ctx.time
     return cmd
 
 
@@ -982,13 +980,13 @@ def highland_entry(robot, ctx):
     ]
     owner = next((r for r in eligible if r["slot"] == queue.get("owner")), None)
     if owner is None and ctx.time - queue["since"] >= 0.15:
-        owner = min(eligible, key=lambda r: distance(r, world_point(ctx, (7.95, 9.15))), default=None)
+        owner = min(eligible, key=lambda r: distance(r, world_point(ctx, _RETURN_STAGE)), default=None)
         if owner is not None:
             queue.update(owner=owner["slot"], owner_since=ctx.time)
     memory["entry_wait"] = True
     if owner is None or owner["slot"] != robot["slot"]:
         return {"move": (0, 0), "leg_height": 0.245, "brake": True}
-    if ctx.time - queue.get("owner_since", ctx.time) > 40.0:
+    if ctx.time - queue.get("owner_since", ctx.time) > 15.0:
         memory["entry_done"] = True
         memory.pop("entry_wait", None)
         queue["pending"].pop(str(robot["slot"]), None)
@@ -998,10 +996,10 @@ def highland_entry(robot, ctx):
         sx, sy = local_point(ctx.team, (robot["x"], robot["y"]))
         memory.update(sortie_ticket=queue.get("owner_since"), sortie_from_supply=sx < 4.2 and sy > 10.5)
     if not memory.get("entry") and not memory.get("sortie_from_supply"):
-        staging = world_point(ctx, (7.95, 9.15))
+        staging = world_point(ctx, _RETURN_STAGE)
         if distance(robot, staging) > 0.22:
             return drive(robot, staging, ctx.obs, ctx.memory, tolerance=0.15)
-        memory["entry"] = {"phase": 1, "since": ctx.time, "began": ctx.time, "row": 9.15}
+        memory["entry"] = {"phase": "align", "since": ctx.time, "began": ctx.time, "row": _RETURN_STAGE[1]}
     fields = staged_jump(robot, ctx)
     if fields is None:
         queue["pending"].pop(str(robot["slot"]), None)
@@ -1239,10 +1237,33 @@ def axial_backoff(robot, goal, obs, memory, tolerance=0.25):
 
 
 def drive(robot, goal, obs, memory, tolerance=0.25):
-    if not serial_leg(robot, obs) or robot.get("weak") or goal is None:
+    if not serial_leg(robot, obs) or goal is None:
         return axial_backoff(robot, goal, obs, memory, tolerance)
     m = leg_memory(robot, obs, memory)
     now = obs["time"]
+    release = m.get("rim_release")
+    if release:
+        if now < release["until"] and abs(robot["x"] - release["x"]) < 0.42:
+            order = dict(release["order"])
+            if now >= release["launch"] - 1e-8:
+                order["move"] = (release["pace"], 0.0)
+                if robot.get("grounded") and now - m["last_jump"] > 1.15:
+                    order["jump"] = release["strength"]
+                    m["last_jump"] = now
+            return order
+        m.pop("rim_release")
+    slide = m.get("kerb_slide")
+    if slide:
+        if now < slide["until"] and distance(robot, slide["start"]) < 0.9:
+            # On the continuous rim a weak chassis can hang on one wheel.
+            # Let it tuck first, then give the downhill slide a short hop.
+            order = dict(slide["order"])
+            if (robot.get("weak") and robot.get("grounded")
+                    and now - m["slide_last"] >= 0.2 and now - m["last_jump"] > 1.15):
+                order["jump"] = 0.6
+                m["last_jump"] = now
+            return order
+        m.pop("kerb_slide")
     jump = m.get("rim_hop")
     g = _SERIAL_ROADMAPS[robot["team"]]
     if jump and now - jump["since"] > 2.7:
@@ -1251,6 +1272,59 @@ def drive(robot, goal, obs, memory, tolerance=0.25):
     if not jump:
         fields = axial_backoff(robot, goal, obs, memory, tolerance)
         stall = memory.get("nav_stall", {}).get(str(robot["slot"]), {})
+        if stall.get("until", 0) <= now:
+            return fields
+        # With a wheel on either side of a kerb, a vertical jump can
+        # simply land astride it again. Tuck and run along the strip to
+        # the outside corner first, even after a weak respawn on the rim.
+        start = (robot["x"], robot["y"])
+        owner = "red" if start[0] < 14 else "blue"
+        x, y = local_point(owner, start)
+        if (
+            abs(x - 10.06) < 0.21
+            and (5.45 < y < 6.0 or 9.45 < y < 9.95)
+            and now - m.get("slide_last", -99) > 7
+        ):
+            sign = 1 if owner == "red" else -1
+            side = 1 if y > 7.5 else -1
+            heading = side * 2.0
+            if math.cos(heading - robot["heading"]) < 0:
+                heading += math.pi
+            order = {
+                "move": (-0.6 * sign, 0.8 * side * sign),
+                "heading": wrap(heading),
+                "leg_height": 0.12,
+                "brake": True,
+                "power": 200,
+            }
+            m.update(kerb_slide={"order": order, "start": start, "until": now + 2.4}, slide_last=now)
+            return order
+        if robot.get("weak"):
+            # A chassis astride the continuous middle rim has no lateral
+            # traction. Turn downhill, tuck and pulse the legs until clear.
+            previous = m.get("released", -99)
+            if abs(x - 10.06) < 0.21 and 6.0 <= y <= 9.45 and now - previous > 6:
+                # At the bend, give the wheels longer to settle and limit
+                # the second jump so a diagonal landing clears the edge.
+                bend = y > 9.0
+                order = {
+                    "heading": math.pi if owner == "red" else 0.0,
+                    "move": (0.0, 0.0),
+                    "leg_height": 0.12,
+                    "brake": True,
+                    "power": 200,
+                }
+                m["released"] = now
+                m["rim_release"] = {
+                    "x": robot["x"],
+                    "launch": now + (0.4 if bend else 0.2),
+                    "until": now + 3.7,
+                    "pace": -0.55 if owner == "red" else 0.55,
+                    "strength": 0.6 if now - previous > 15 else 0.9 if bend else 1.0,
+                    "order": order,
+                }
+                return order
+            return fields
         heights = [
             g.height(robot["x"] + dx, robot["y"] + dy)
             for dx, dy in ((0, 0), (0.3, 0), (-0.3, 0), (0, 0.3), (0, -0.3))
@@ -1277,10 +1351,8 @@ def drive(robot, goal, obs, memory, tolerance=0.25):
             and not robot.get("tipped")
             and sum(robot.get("wheel_loads_n", (1.0,))) < 1.0
         )
-        if (
-            stall.get("until", 0) > now
-            and now - m.get("rim_hop_last", -99) > 20
-            and (unloaded or near_side and max(heights) - min(heights) > 0.18)
+        if now - m.get("rim_hop_last", -99) > 20 and (
+            unloaded or near_side and max(heights) - min(heights) > 0.18
         ):
             m["rim_hop"] = jump = {"since": now, "goal": goal}
             m["rim_hop_last"] = now
@@ -1995,12 +2067,13 @@ def tech_route(robot, ctx, memo):
 
 
 def socket_position(robot, ctx):
-    # Approach along the fixture normal. The two-arm chassis must be
-    # close enough that the last centimetres of insertion stay in reach.
+    # The wider flat crown lets the chassis reach the commanded distance.
+    # Leave room for the 2712's arm to retract as well as extend into the socket.
+    stand_off = 0.37
     fixture = ctx.arena["assembly_frames"][ctx.team]
     x, y = fixture["origin"]
     nx, ny = fixture["x_axis"]
-    goal = (x + nx * 0.23, y + ny * 0.23)
+    goal = (x + nx * stand_off, y + ny * stand_off)
     dx, dy = goal[0] - robot["x"], goal[1] - robot["y"]
     gap = math.hypot(dx, dy)
     angle = wrap(dock_heading(ctx))

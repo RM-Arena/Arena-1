@@ -11,7 +11,7 @@ Darts, the radar base and electronic countermeasures are outside this arena.
 import math
 
 NAME = 'rmuc2027'
-REVISION = 'chapter4-2027-v3'
+REVISION = 'chapter4-2027-v4'
 
 # Shared datum: the field tilts 1.5 degrees toward both long sides (figure 4-6, 1~2 degrees).
 FLOOR_SLOPE_DEG = 1.5
@@ -27,25 +27,22 @@ DECK = .30
 BAND = .20
 RIM = .40
 PLINTH_TOP = .40
+# Fig. 4-29, rotated into the field axes of fig. 4-27. The outer edge of the
+# red stripe runs 1230, 1411, 383 and 927 mm between points 2199 mm apart
+# along the gantry. The 61° and 95° end angles are rounded on the drawing.
+# The final edge continues straight under the gantry to the blue half.
+ASSEMBLY_RED = [[14.354048, 6.368135], [13.169152, 6.038100], [12.088264, 6.945073],
+                [12.088264, 7.328073], [12.799120, 7.923063]]
+# Outside of the flush metal apron, measured on fig. 4-29 at 227 px/m.
+ASSEMBLY_APRON = [[14.82, 5.90], [12.916, 5.30], [11.95, 6.26], [11.974, 7.901]]
 # Figure 4-26: trapezoid highland 200 mm; figure 4-35 section A: road zone 200 mm.
 TRAPEZOID = .20
 ROAD = .20
-# Figure 4-17: the high point's octagonal floor is 800 mm above the field (three 200 mm
-# steps up from the trapezoid highland, 300 mm treads, 1200 mm wide). In the plan of figure 4-17
-# (192 px/m, located on the trapezoid's red line) the red floor octagon runs x 0.398..2.440,
-# y 1.798..3.840: the floor centre is (1.42, 2.82).
+# Figure 4-17: the first riser down starts 100 mm inside the 2400 mm octagon.
+# Keep the surveyed centre (fig. 4-8). The common landing takes up the 10 mm
+# difference between the nominal two 300 mm treads and the trapezoid at x=3.13.
 HIGH_POINT = .80
 HIGH_POINT_CENTER = [1.42, 2.82]
-HIGH_POINT_STAIR_Y = (2.22, 3.42)
-# Section B-B of figure 4-17: a second 1200 mm flight leaves the floor's south opening and
-# drops to the field in four 200 mm risers (300 mm treads), recessed into the block, which
-# ends at y 4.82 on both sides of it (plan of figure 4-17; figure 4-8 within 3 cm).
-HIGH_POINT_SOUTH_STEPS = [(3.92, 4.22, .60), (4.22, 4.52, .40), (4.52, 4.82, .20)]
-# Section A-A: from the floor's east opening a 600 mm tread, then the 400 mm second tread,
-# which is a ledge along the trapezoid's whole west edge from the field wall to y 4.72 (plans of
-# figures 4-17 and 4-8: x 2.82..3.13, its south end chamfered).
-HIGH_POINT_TREAD_X = (2.51, 2.82)
-HIGH_POINT_LEDGE = [[2.82, 0], [3.13, 0], [3.13, 4.57], [2.98, 4.72], [2.82, 4.72]]
 # Supply area (figure 5-23 [1], figure 7-1 [1]); the resource station and workbench stand
 # against the west wall (figures 4-8, 4-20..4-23).
 # Its white boundary (figures 4-5 and 4-8, which agree on the 30 degree leg within 3 cm and differ by 4 cm on the
@@ -124,18 +121,21 @@ FORTRESS_TOP_R = 1.131/math.sqrt(3)
 # Central highland outline, red half (figures 4-27 at 57 px/m and 4-35 at 100 px/m, both
 # matching figure 4-5): the 200 mm fortress-facing band's face spans y 6.631..8.080 at the
 # 9180 vertex; the deck's upper-left edge runs from its top end at 55 degrees down to it,
-# the lower-left edge at 66.4 degrees to the outpost, where the 150 mm kerb steps round the
-# outpost pedestal (vertical at x 10.455..10.605) and then runs back to the deck end at
-# -0.667 m/m. The 400 mm rim (x 9.99..10.14) is 2988 long (y 5.99..8.98); the deck end falls
-# to the road over 0.555 m (both figures; the text says 12 degrees, the drawings give 10).
+# the lower-left edge at 66.4 degrees to the outpost. The 150 mm kerb has a 400 mm
+# crown throughout, including the 2988 mm crossing strip. The deck end falls to the
+# road over 0.555 m (both figures; the text says 12 degrees, the drawings give 10).
 BAND_FACE = (9.182, 6.631, 8.080)
-UPPER_EDGE_SLOPE = 1.4333   # -dy/dx of the 55 degree edge
-LOWER_EDGE_RUN = .437        # dx/dy of the 66.4 degree edge
-STRIP_X = (9.99, 10.14)
-RIM_Y = (5.99, 8.98)
-NOTCH = ((10.455, 10.993), (10.455, 11.695))
-END_KERB_RUN = -.667         # dx/dy of the kerb behind the outpost
-DECK_END_Y = 12.906
+UPPER_EDGE_SLOPE = 1.4333
+LOWER_EDGE_RUN = .437
+RIM_WIDTH = .15
+STRIP_X = (28-7.740)/2-RIM_WIDTH
+RIM_Y = (5.99, 8.978)
+# Figures 4-27/34/35: straight back of the pedestal against the inside of the kerb.
+# Both outer corners are set back to allow for the mitres at the ends of that face.
+NOTCH = ((10.455, 11.031), (10.455, 11.762))
+DECK_END_Y = ROAD_SOUTH
+PORTAL_SIDE_X = ROAD_TUNNEL_X+.4+ROAD_TUNNEL_POST
+END_KERB_RUN = (PORTAL_SIDE_X-NOTCH[1][0])/(DECK_END_Y-NOTCH[1][1])
 END_SLOPE_RUN = .555
 
 
@@ -165,21 +165,46 @@ def octagon(x, y, width, chamfer):
     return [[x-c, y-h], [x+c, y-h], [x+h, y-c], [x+h, y+c], [x+c, y+h], [x-c, y+h], [x-h, y+c], [x-h, y-c]]
 
 
-def inset_convex(points, d):
-    """Convex polygon offset inward by d (counter- or clockwise input)."""
-    n = len(points); area = sum(points[i][0]*points[(i+1) % n][1]-points[(i+1) % n][0]*points[i][1] for i in range(n))
-    sign = 1 if area > 0 else -1
+def mitred_offset(points, distances, *, closed=True):
+    """Intersect adjacent offsets. Positive is inward for a polygon, right for an open path.
+
+    An open path returns just the interior corners. Its two ends are trimmed
+    independently where they meet the tunnel walls.
+    """
+    edges = list(zip(points, points[1:] + (points[:1] if closed else [])))
+    area = sum(a[0]*b[1]-b[0]*a[1] for a, b in edges)
+    sign = 1 if closed and area > 0 else -1
     lines = []
-    for i in range(n):
-        (x1, y1), (x2, y2) = points[i], points[(i+1) % n]; L = math.hypot(x2-x1, y2-y1)
-        nx, ny = -sign*(y2-y1)/L, sign*(x2-x1)/L  # inward normal
-        lines.append(((x1+nx*d, y1+ny*d), (x2-x1, y2-y1)))
+    for i, ((x1, y1), (x2, y2)) in enumerate(edges):
+        L = math.hypot(x2-x1, y2-y1)
+        nx, ny = -sign*(y2-y1)/L, sign*(x2-x1)/L
+        distance = distances[i] if isinstance(distances, list) else distances
+        lines.append(((x1+nx*distance, y1+ny*distance), (x2-x1, y2-y1)))
     out = []
-    for i in range(n):
+    for i in range(0 if closed else 1, len(lines)):
         (p1, d1), (p2, d2) = lines[i-1], lines[i]
         den = d1[0]*d2[1]-d1[1]*d2[0]; t = ((p2[0]-p1[0])*d2[1]-(p2[1]-p1[1])*d2[0])/den
         out.append([p1[0]+d1[0]*t, p1[1]+d1[1]*t])
     return out
+
+
+def assembly_terrain():
+    """Fig. 4-28. Adjacent slopes meet at the intersection of their toe lines."""
+    crown = ASSEMBLY_RED[:4] + list(map(mirrored, ASSEMBLY_RED[:4]))
+    yield polygon('assembly_plinth', crown, PLINTH_TOP, 52, base_elevation=DECK)
+    angles = [14, 12, 46, 12] * 2
+    runs = [(PLINTH_TOP-DECK)/math.tan(math.radians(a)) for a in angles]
+    toe = mitred_offset(crown, [-run for run in runs])
+    for i, degrees in enumerate(angles):
+        j = (i+1) % len(crown)
+        a, b = crown[i], crown[j]
+        length = math.dist(a, b)
+        # Clockwise crown. The left normal points down the ramp.
+        outward = ((a[1]-b[1])/length, (b[0]-a[0])/length)
+        slope = edge_ramp(f'assembly_ramp_{i}', a, b, outward, DECK, PLINTH_TOP, degrees, 51)
+        slope['polygon'] = [a, b, toe[j], toe[i]]
+        slope.update(bounds(slope['polygon']))
+        yield slope
 
 
 def markings(p):
@@ -201,10 +226,9 @@ def markings(p):
     # along the rim and round the outpost.
     team_lines.append([[12.597, 2.39], [10.355, 5.582], [10.355, 6.06]])
     team_lines.append([[10.355, 8.92], [10.355, 9.857], [10.763, 10.79]])
-    team_lines.append([[10.75, 11.90], [10.06, 12.906]])
-    # Assembly card outline round the red half of the plinth (figures 4-27/4-29: 1230, 1411,
-    # 383, 927).
-    team_lines.append([[14.392, 6.384], [13.21, 6.043], [12.129, 6.950], [12.129, 7.333], [12.841, 7.926]])
+    team_lines.append([[10.78, 11.96], [10.255, DECK_END_Y]])
+    # Stripe centreline, 15 mm inside the crown. Stop at the gantry on both ends.
+    team_lines.append(mitred_offset(ASSEMBLY_RED, .015))
     # High point floor octagon (figure 4-17): 0.385 m chamfers, broken by the east (0.74 m) and south (0.74 m)
     # stair openings.
     hx, hy = HIGH_POINT_CENTER; h, c = 1.021, .636
@@ -224,7 +248,7 @@ def markings(p):
     out += [dict(team='red', points=[[3.274, 7.5+k*.2], [4.185, 7.5+k*.2]], closed=False, width=.034) for k in (-1, 0, 1)]
     # Start zone (figure 4-9): centre line of the 52 mm outline, its flat sides broken where
     # the stripes pass (y 6.755..8.255 at x 770, 7.099..7.906 at x 4245).
-    z = inset_convex(START_ZONE, .026)
+    z = mitred_offset(START_ZONE, .026)
     white.append(([[z[5][0], 6.755], z[5], z[0], z[1], [z[1][0], 7.099]], .05))
     white.append(([[z[2][0], 7.906], z[2], z[3], z[4], [z[4][0], 8.255]], .05))
     # Deck (figure 4-27 rows, 57 px/m; figure 4-35 agrees): inner white line of the central card, the outpost card's
@@ -334,15 +358,38 @@ def make_arena():
     # ---- Central highland (figures 4-27/4-28): 7740 between the rims' inner faces, 10820
     # long, centrally (not mirror) symmetric; see BAND_FACE. Both ends fall onto the road zones.
     bx, by0, by1 = BAND_FACE
-    s0, s1 = STRIP_X
+    s0 = STRIP_X
     upper_x = lambda y: bx+(by0-y)/UPPER_EDGE_SLOPE
-    lower_x = lambda y: bx+(y-by1)*LOWER_EDGE_RUN
     end_x = lambda y: NOTCH[1][0]+(y-NOTCH[1][1])*END_KERB_RUN
     top = DECK_END_Y-END_SLOPE_RUN  # where the red end slope leaves the deck
     half = [[upper_x(15-top), 15-top], [s0, by0-(s0-bx)*UPPER_EDGE_SLOPE], [s0, by1+(s0-bx)/LOWER_EDGE_RUN],
             list(NOTCH[0]), list(NOTCH[1]), [end_x(top), top]]
     half = [[round(x, 4), round(y, 4)] for x, y in half]
     terrain.append(polygon('central_highland', half+list(map(mirrored, half)), DECK, 50))
+    # Follow both end slopes. Turn the upper tip along the near tunnel cheek. The
+    # other end widens into the triangular haunch against the road portal post.
+    rail_y = 15-NEAR_TUNNEL_Y[0]
+    tip = [28-FAR_TUNNEL_X[1], rail_y]
+    outer = [tip, [upper_x(rail_y), rail_y], *half[1:5], [end_x(DECK_END_Y), DECK_END_Y]]
+    corners = mitred_offset(outer, [NEAR_TUNNEL_RAIL]+[RIM_WIDTH]*(len(outer)-2), closed=False)
+    inner = [[tip[0], rail_y+NEAR_TUNNEL_RAIL], *corners,
+             [PORTAL_SIDE_X+RIM_WIDTH*math.hypot(1, END_KERB_RUN), DECK_END_Y]]
+    # Extend the near tunnel rail's return to the mitre, without doubling back.
+    tip[0] = inner[0][0] = max(tip[0], inner[1][0]+.05)
+    near_rail_end = round(28-tip[0], 6)
+    centres = [[(a[0]+b[0])/2, (a[1]+b[1])/2] for a, b in zip(outer, inner)]
+    cx = s0+RIM_WIDTH/2
+    guides = [('upper', centres[1], centres[2]), ('strip_0', centres[2], [cx, RIM_Y[0]]),
+              ('strip_1', [cx, RIM_Y[1]], centres[3]), ('lower', centres[3], centres[4]),
+              ('outpost', centres[4], centres[5]), ('end', centres[5], centres[6])]
+    ry = ROAD_TUNNEL_ROOF_Y[0]
+    outer[-1:-1] = [[end_x(ry), ry], [PORTAL_SIDE_X, ry]]
+    rim = [[round(x, 6), round(y, 6)] for x, y in outer+inner[::-1]]
+    # Figure 4-34: 650 mm from back to nose, both forward corners clipped at 45°.
+    back, y0 = inner[4]
+    nose, y1, cut = back+.65, inner[5][1], .235
+    pad = [[back, y0], [nose-cut, y0], [nose, y0+cut], [nose, y1-cut], [nose-cut, y1], [back, y1]]
+    pad = [[round(x, 6), round(y, 6)] for x, y in pad]
     for team, f in (('red', list), ('blue', mirrored)):
         # End slope over the whole deck end, from the kerb behind the outpost to the far edge.
         lo = DECK_END_Y
@@ -356,29 +403,16 @@ def make_arena():
         # terrain-crossing robots climb two risers, as in 2026.
         band = [[bx, by0], half[1], half[2], [bx, by1]]
         terrain.append(polygon(f'central_{team}_band', list(map(f, band)), BAND, 50))
-        rim = [[s0, RIM_Y[0]], [s1, RIM_Y[0]], [s1, RIM_Y[1]], [s0, RIM_Y[1]]]
         terrain.append(polygon(f'central_{team}_rim', list(map(f, rim)), RIM, 50))
-        # 150 mm kerbs (beige in figure 4-27) standing on the deck edge, centred 75 mm inside
-        # it: the upper edge, the strip beside the rim, the lower edge, round the outpost pedestal
-        # and back to the deck end. The end slopes have none: the road tunnel's portal flanks the
-        # red one's west edge and the near tunnel's rail closes its far part.
-        def edge_wall(name, a, b):
-            dx, dy = b[0]-a[0], b[1]-a[1]; length = math.hypot(dx, dy)
-            nx_, ny_ = dy/length, -dx/length
-            if nx_ < 0: nx_, ny_ = -nx_, -ny_
-            line_wall(f'central_{team}_{name}', f([a[0]+nx_*.075, a[1]+ny_*.075]), f([b[0]+nx_*.075, b[1]+ny_*.075]), .15, .15, 50, bottom=DECK)
-        edge_wall('kerb_upper', half[0], half[1])
-        kc = s0+.075
-        line_wall(f'central_{team}_kerb_strip_0', f([kc, half[1][1]+.075]), f([kc, RIM_Y[0]]), .15, .15, 50, bottom=DECK)
-        line_wall(f'central_{team}_kerb_strip_1', f([kc, RIM_Y[1]]), f([kc, half[2][1]-.075]), .15, .15, 50, bottom=DECK)
-        edge_wall('kerb_lower', half[2], half[3])
-        edge_wall('kerb_outpost', half[3], half[4])
-        edge_wall('kerb_end', half[4], half[5])
-    # Assembly plinth (figures 4-28/4-29): 100 mm above the deck, 12 degree sides.
+        # Keep the named rectangular guides for navigation. The exact terrain polygon
+        # above is the solid, including the mitres and the break at the floor ridge.
+        for name, a, b in guides:
+            line_wall(f'central_{team}_kerb_{name}', f(a), f(b), RIM_WIDTH, round(RIM-DECK, 4), 50,
+                      bottom=DECK, kind='terrain_edge')
+
+    # Assembly plinth and gantry (figures 4-28/4-29).
     angle = math.pi/4; nx, ny = math.cos(angle), math.sin(angle); tx, ty = -ny, nx
-    plinth = [[14+nx*a+tx*b, 7.5+ny*a+ty*b] for a, b in [(-1.25, -1.05), (-.9, -1.4), (.9, -1.4), (1.25, -1.05), (1.25, 1.05), (.9, 1.4), (-.9, 1.4), (-1.25, 1.05)]]
-    assembly = polygon('assembly_plinth', plinth, PLINTH_TOP, 51, base_elevation=DECK, edge_ramp_m=(PLINTH_TOP-DECK)/math.tan(math.radians(12)))
-    assembly['kind'] = 'bevel'; terrain.append(assembly)
+    terrain.extend(assembly_terrain())
 
     for team in ('red', 'blue'):
         flip = team == 'blue'; p = lambda v: mirrored(v) if flip else list(v)
@@ -405,29 +439,35 @@ def make_arena():
             r = polygon(team+name, [p([round(x, 4), round(y, 4)]) for x, y in quad], TRAPEZOID, 49)
             r.update(kind='ramp', ramp_start=p([round(v, 4) for v in low]), ramp_end=p([round(v, 4) for v in high]), slope_deg=23)
             terrain.append(r)
-        # ---- High point (figure 4-17): octagonal floor 800 mm high with a 300 mm parapet,
-        # reached by three 200 mm steps (300 mm treads, 1200 mm wide) from the trapezoid.
+        # ---- High point (figures 4-8, 4-17). Dimensions below are relative to the octagon.
         hp = HIGH_POINT_CENTER
-        sy = HIGH_POINT_STAIR_Y; sx = (hp[0]-.6, hp[0]+.6); tread = HIGH_POINT_TREAD_X
-        top, bottom = HIGH_POINT_SOUTH_STEPS[0][0], HIGH_POINT_SOUTH_STEPS[-1][1]
-        # Block (plans of figures 4-17 and 4-8): from y 1.45 to 4.82, its north-east corner chamfered toward the
-        # ledge, the east stair opening and the recessed south flight cut out, the south-west corner chamfered.
-        block = [[.05, 1.45], [2.26, 1.45], [2.71, 1.90], [2.71, sy[0]], [tread[0], sy[0]], [tread[0], sy[1]], [2.71, sy[1]],
-                 [2.71, 3.92], [2.633, 4.009], [2.633, bottom], [sx[1], bottom], [sx[1], top], [sx[0], top], [sx[0], bottom],
-                 [.40, bottom], [.05, 4.47]]
-        terrain.append(polygon(team+'_high_point', list(map(p, block)), HIGH_POINT, 41))
-        terrain.append(polygon(team+'_high_point_step_0', list(map(p, [[tread[0], sy[0]], [tread[1], sy[0]], [tread[1], sy[1]], [tread[0], sy[1]]])), .60, 41))
-        terrain.append(polygon(team+'_high_point_ledge', list(map(p, HIGH_POINT_LEDGE)), .40, 41))
-        for k, (ya, yb, z) in enumerate(HIGH_POINT_SOUTH_STEPS):
-            terrain.append(polygon(f'{team}_high_point_south_step_{k}', list(map(p, [[sx[0], ya], [sx[1], ya], [sx[1], yb], [sx[0], yb]])), z, 41))
-        # Parapet (300 mm) on the octagon round the floor, open on the east (trapezoid steps)
-        # and south (field flight) sides; its centre line is 1.1 m from the floor's centre.
-        floor = octagon(hp[0], hp[1], 2.2, .42)
-        for i in range(8):
-            a, b = floor[i], floor[(i+1) % 8]
-            if (a[0] > hp[0]+1.0 and b[0] > hp[0]+1.0) or (a[1] > hp[1]+1.0 and b[1] > hp[1]+1.0):
-                continue  # the two 1200 mm stair openings
-            line_wall(f'{team}_high_point_parapet_{i}', p(a), p(b), .10, .30, 41, bottom=HIGH_POINT)
+        def hp_point(v):
+            return p([round(hp[0]+v[0], 6), round(hp[1]+v[1], 6)])
+        def hp_platform(suffix, z, points):
+            terrain.append(polygon(team+'_high_point'+suffix, list(map(hp_point, points)), z, 41))
+        hp_platform('', HIGH_POINT, [
+            (-1,-1.4), (1,-1.4), (1.4,-1), (1.4,-.6), (1.1,-.6), (1.1,.6), (1.4,.6), (1.4,1),
+            (1,1.4), (.6,1.4), (.6,1.1), (-.6,1.1), (-.6,1.4), (-1,1.4), (-1.4,1), (-1.4,-1)])
+        hp_platform('_step_0', .60, [(1.1,-.6), (1.4,-.6), (1.4,.6), (1.1,.6)])
+        hp_platform('_south_step_0', .60, [(-.6,1.1), (.6,1.1), (.6,1.4), (-.6,1.4)])
+        # The 400 mm landing is one L-shaped slab serving both flights. Only the lowest
+        # tread is recessed into its front edge. The 800 mm block stops 600 mm short.
+        landing_edge = TRAPEZOID_X0-hp[0]
+        hp_platform('_ledge', .40, [
+            (1.4,-hp[1]), (landing_edge,-hp[1]), (landing_edge,1.75), (1.45,2), (.6,2), (.6,1.7), (-.6,1.7),
+            (-.6,2), (-1,2), (-1.4,1.6), (-1.4,1), (-1,1.4), (1,1.4), (1.4,1)])
+        hp_platform('_south_step_2', .20, [(-.6,1.7), (.6,1.7), (.6,2), (-.6,2)])
+        # Offset the 1394 mm inner flats to the wall centrelines. Low returns and the
+        # corner between the two 1200 mm entrances rise only 100 mm (section B-B).
+        ring = mitred_offset(octagon(0, 0, 2.4, 1.2-.697), -.10)
+        for i, (a, b) in enumerate(zip(ring, ring[1:]+ring[:1])):
+            name = f'{team}_high_point_parapet_{i}'
+            if i in (2, 4):
+                for j, end in enumerate((a, b)):
+                    edge = [math.copysign(.6, v) if abs(v)<1 else v for v in end]
+                    line_wall(f'{name}_{j}', hp_point(end), hp_point(edge), .20, .10, 41, bottom=HIGH_POINT)
+            else:
+                line_wall(name, hp_point(a), hp_point(b), .20, .10 if i == 3 else .30, 41, bottom=HIGH_POINT)
         add_zone(team+'_high_point', 'high_point', p(hp), 1.0, team, list(map(p, octagon(hp[0], hp[1], 2.0, .38))))
         # ---- Dart launch station (figure 4-14): scenery and a both-team no-go area.
         line_wall(team+'_dart_station', p([.08, .70]), p([2.20, .70]), 1.10, 1.30, 40)
@@ -479,7 +519,7 @@ def make_arena():
                   chamfer=[-1, 1], chamfer_m=.03)
         # North rail on the central highland's edge, ending with the shared rail where the
         # highland's edge turns away; the south side is the far tunnel's rail.
-        line_wall(team+'_near_tunnel_side', p([ACCESS_TOP_X, ny0-NEAR_TUNNEL_RAIL/2]), p([FAR_TUNNEL_X[1], ny0-NEAR_TUNNEL_RAIL/2]),
+        line_wall(team+'_near_tunnel_side', p([ACCESS_TOP_X, ny0-NEAR_TUNNEL_RAIL/2]), p([near_rail_end, ny0-NEAR_TUNNEL_RAIL/2]),
                   NEAR_TUNNEL_RAIL, .417, 57, chamfer=[-1], chamfer_m=.05)
         # Far-highland tunnel (figure 4-38): road-level passage between rails, plate at x 14.
         fx0, fx1 = FAR_TUNNEL_X
@@ -511,7 +551,7 @@ def make_arena():
         terrain.append(polygon(team+'_base_pedestal', list(map(p, bp)), .2, 37))
         # Outpost pedestal (figure 4-34): the outpost stands 400 mm above the field.
         op = p(OUTPOST)
-        terrain.append(polygon(team+'_outpost_pedestal', [[op[0]+.33*math.cos(a), op[1]+.33*math.sin(a)] for a in [k*math.tau/8 for k in range(8)]], .40, 56))
+        terrain.append(polygon(team+'_outpost_pedestal', list(map(p, pad)), DECK+OUTPOST_PLINTH, 56))
         # ---- Supply area: workbench and resource station against the west wall.
         wb = WORKBENCH
         line_wall(team+'_workbench', p([wb['x'][0], sum(wb['y'])/2]), p([wb['x'][1], sum(wb['y'])/2]), wb['y'][1]-wb['y'][0], wb['top'], 46)
@@ -572,7 +612,8 @@ def make_arena():
     line_wall('rune_crossbeam_roof', along(-inner), along(inner), g['crossbeam_depth_m'], g['crossbeam_height_m'], 54, bottom=hub_z-g['crossbeam_height_m']/2)
     box = g['gearbox_m']
     line_wall('rune_gearbox_roof', along(-box[0]/2), along(box[0]/2), box[1], box[2], 54, bottom=hub_z-box[2]/2)
-    fixtures.append(dict(kind='rune_gantry', team=None, point=[14, 7.5], yaw=angle, plinth_top_m=PLINTH_TOP, **g))
+    fixtures.append(dict(kind='rune_gantry', team=None, point=[14, 7.5], yaw=angle, plinth_top_m=PLINTH_TOP,
+                         apron=ASSEMBLY_APRON + list(map(mirrored, ASSEMBLY_APRON)), **g))
     hangars = {}
     platform_z = PLINTH_TOP+g['hangar_platform_above_plinth_m']
     for team, s in (('red', 1), ('blue', -1)):

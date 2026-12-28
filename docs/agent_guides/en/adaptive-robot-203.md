@@ -76,7 +76,7 @@ The arena is 28 by 15 metres. Each side has a base, outpost, tech core and rune.
 | Item | Value |
 | --- | --- |
 | Design | E-O Omni Assembly Engineer |
-| Role | Light omni drive and faster manipulator joints |
+| Role | Light omni chassis for lateral docking |
 | Mass kg | 30.64 |
 | Chassis m | 0.55 × 0.55 |
 | Ref. speed m/s | 3.8 |

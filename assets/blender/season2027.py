@@ -80,6 +80,7 @@ def s27_badge(parent, location, rot_z=0, text='27', width=.075, depth=.048):
 # ---------------------------------------------------------------------------- field
 
 exec((SOURCE/'field2027.py').read_text(), globals())
+exec((SOURCE/'highpoint2027.py').read_text(), globals())
 
 S27_FIXTURE_WALLS = ('_dart_station', '_workbench', '_resource_frame', '_hangar_platform_roof', '_road_guard_end', '_road_guard_taper')
 
@@ -163,22 +164,36 @@ def s27_dense(points, closed, step=.25):
 
 
 def s27_paint(arena, points, material, parent, width=.035, closed=False, step=.08):
-    """Field paint strip that follows the terrain along its length (slopes, humps) and stays
-    level across its width; on a terrain edge it sits on the higher side, like c4_paint."""
+    """Keep both edges of a marking on the deck as it breaks into an end slope."""
     pts = s27_dense(points, closed, step)
+    slopes = [t for t in arena['terrain'] if t['id'].endswith('_end_slope')]
     vertices, faces = [], []
     for a, b in zip(pts, pts[1:]):
         dx, dy = b[0]-a[0], b[1]-a[1]; length = math.hypot(dx, dy)
         if length < 1e-4:
             continue
         ox, oy = -dy/length*width/2, dx/length*width/2
-        za = max(c4_ground(arena, a[0]+ox, a[1]+oy), c4_ground(arena, a[0]-ox, a[1]-oy))+.008
-        zb = max(c4_ground(arena, b[0]+ox, b[1]+oy), c4_ground(arena, b[0]-ox, b[1]-oy))+.008
-        i = len(vertices)
-        vertices.extend([(a[0]+ox-14, 7.5-a[1]-oy, za), (b[0]+ox-14, 7.5-b[1]-oy, zb), (b[0]-ox-14, 7.5-b[1]+oy, zb), (a[0]-ox-14, 7.5-a[1]+oy, za)])
-        faces.append((i, i+3, i+2, i+1))
+        quad = [(x+s*ox, y+s*oy) for (x, y), s in ((a,1), (a,-1), (b,-1), (b,1))]
+        parts = None
+        for t in slopes:
+            if any(t['x'] <= x <= t['x']+t['w'] and t['y'] <= y <= t['y']+t['h'] for x, y in quad):
+                parts = [list(map(Vector, quad))]
+                for _, y in (t['ramp_start'], t['ramp_end']):
+                    parts = [q for p in parts for q in _deck_cut(p, (0, y), (1, y))]
+                break
+        for part in parts or [quad]:
+            i = len(vertices)
+            heights = [c4_ground(arena, x, y) for x, y in part]
+            if parts is None:
+                # Elsewhere, preserve level strips where one side borders a step.
+                heights = [max(heights[:2])]*2 + [max(heights[2:])]*2
+            vertices.extend((x-14, 7.5-y, h+.008) for (x, y), h in zip(part, heights))
+            faces.append(tuple(range(i, len(vertices))))
     if vertices:
-        c4_mesh('CourtPaint', vertices, faces, material, parent)
+        mesh = c4_mesh('CourtPaint', vertices, faces, material, parent).data
+        for face in mesh.polygons:
+            if face.normal.z < 0:
+                face.flip()
 
 
 def s27_local(root, name, point, yaw, z=None):
@@ -579,8 +594,20 @@ def chapter4_2027_arena(arena):
         pts = [[0, a], [28, a], [28, b], [0, b]]; c4_prism('TiltedField', pts, [floor_z(p[1]) for p in pts], FIELD, root, -.08)
     for t in arena['terrain']:
         pts = t['polygon']; material = KERB if 'pedestal' in t['id'] else ROAD
-        if t['id'].endswith('_base_pedestal'):
+        if t['id'].endswith('_high_point'):
+            s27_high_point(arena, t, root)
+        elif t['id'].endswith('_base_pedestal'):
             s27_base_plinth(arena,t,root)
+        elif t['id'].endswith('_rim'):
+            s27_highland_rim(arena, t, root)
+        elif t['id'].endswith('_outpost_pedestal') or t['id'].startswith('assembly_ramp_'):
+            continue  # Incorporated in the rim and assembly meshes respectively.
+        elif t['id'] == 'central_highland':
+            s27_highland_deck(arena, t, root)
+        elif t['id'].endswith('_end_slope'):
+            # The continuous rim provides the fascia down to the field. A second
+            # set of vertical faces here would flicker through the metal.
+            s27_prism(t['id'], pts, [c4_height(t, x, y) for x, y in pts], ROAD, root)
         elif t['kind'] == 'bumps':
             s27_bump_surface(t, root)
         elif t['id'] == 'assembly_plinth':
@@ -600,17 +627,16 @@ def chapter4_2027_arena(arena):
             c4_sides(t['id']+'Side', outline, [floor_z(p[1])+e for p, e in zip(outline, levels)], s27_support(arena, t), SIDE if material is ROAD else material, root)
     walls = {w['id']: w for w in arena['obstacles']}
     for w in arena['obstacles']:
-        if w['id'].startswith('rune_') or w['id'].endswith(S27_FIXTURE_WALLS):
+        if (w['kind'] == 'terrain_edge' or '_high_point_parapet_' in w['id']
+                or w['id'].startswith('rune_') or w['id'].endswith(S27_FIXTURE_WALLS)):
             continue
         if not s27_tunnel_wall(w, root):
             s27_wall(w, root)
     s27_fence(root)
-    # Fans on the ledges and on the polygonal road guard. Mirror fittings with the arena.
+    # Fan on the polygonal road guard.
     for flip in (False,True):
-        for x,y,yaw,z in [(3.055,4.645,math.pi/4,.205),(6.835,11.028,0,.177),
-                          (10.185,12.1,-2.553,.178)]:
-            pt=(28-x,15-y) if flip else (x,y)
-            s27_vent(root,pt,yaw+math.pi*flip,floor_z(pt[1])+z)
+        pt = (28-6.835, 15-11.028) if flip else (6.835, 11.028)
+        s27_vent(root, pt, math.pi*flip, floor_z(pt[1])+.177)
     s27_tunnel_finish(arena, root)
     s27_field_paint(arena, root)
     fixtures = arena['field_geometry']['fixtures']
@@ -753,13 +779,11 @@ def verify_2027(slot, d):
         raise ValueError(f'2027 model {slot} failed construction envelope inspection: {issues}')
 
 
-def s27_with_base_builder(build, decorate):
-    """Run a 2026 base builder unchanged, adding the 2027 parts just before its envelope
-    check; the check, flattening and export then use the 2027 versions."""
+def s27_with_base_builder(build):
+    """Use the shared chassis and role-specific feed cassette with 2027 inspection."""
     saved = globals()['verify_robot_envelope'], globals()['flatten_static']
 
     def verify(slot, d):
-        decorate(d)
         verify_2027(d['slot'], d)
     globals()['verify_robot_envelope'] = verify; globals()['flatten_static'] = s27_flatten
     try:
@@ -775,6 +799,43 @@ def s27_world(name):
 
 # ---- heavy robots
 
+def s27_heavy_cassette(d, pitch, top):
+    """A tapered throat keeps both wrist sweeps clear. The lighter omni
+    variant carries a narrower single hatch, the twin-arm chassis a split lid.
+    All points stay within the interlock's moving magazine volume.
+    """
+    twin = d['arm_count'] == 2
+    light = d['chassis_type'] == 'omni'
+    span = .160 if light else .188
+    cap = top - (.030 if light else .014)
+    def ring(x, length, width, cut, z):
+        return [(x+u, v, z) for u,v in clipped(length, width, cut)]
+    skirt = ring(-.018, .095, .125, .016, .071)
+    shoulder = ring(-.007, .142, span, .026, .105)
+    lip = ring(-.007, .142, span, .026, cap-.008)
+    formed_skin('CassetteShell', [skirt, shoulder, lip], ROBOT_MATTE, pitch)
+    formed_skin('CastRim', [lip, ring(-.007,.136,span-.006,.023,cap)], ALLOY, pitch)
+    # The side access windows sit between two rails, on the vertical part of the body.
+    for sign in (-1,1):
+        outer = sign*(span/2+.001)
+        box('InspectionSlot', (.062,.002,cap-.124), (-.007,outer,(cap+.093)/2), LENS, pitch, .0008)
+        for x in (-.044,.030):
+            box('KeeperRod',(.006,.004,cap-.113),(x,outer,(cap+.097)/2),ROBOT_ALUMINUM,pitch,.001)
+        for k in range(3):
+            box('LoadMark',(.003,.001,.008),(-.024+.017*k,outer+sign*.0014,.115),ALLOY,pitch,0)
+    for bank in ((-1,1) if twin else (0,)):
+        width = (span-.020)/2 if twin else span-.020
+        y = bank*(width/2+.002)
+        lid = c4_local_prism('ServiceLid',clipped(.125,width,.016),.004,CARBON,pitch,'z',cap,.0008)
+        lid.location.xy = (-.007,y)
+        # Captive barrel hinge and recessed grip face the rear service aisle.
+        rod('HatchHinge',(-.067,y-width*.27,cap+.004),(-.067,y+width*.27,cap+.004),
+            .0038,ROBOT_ALUMINUM,pitch,12)
+        box('HatchRecess',(.046,.024,.002),(.010,y,cap+.005),NYLON,pitch,.001)
+        box('LockTongue',(.023,.012,.004),(.034,y,cap+.007),ORANGE,pitch,.0015)
+        fasteners('LidPins',[(-.052,y+s*(width/2-.016),cap+.004) for s in (-1,1)],(0,0,1),pitch,.003,.002)
+
+
 def s27_launcher_module(d, turret, base_z):
     """Modular 42 mm launcher (rules: fitted at the workbench). Everything here lives under
     `LauncherModule` so the viewer can hide it until the module is fitted: cradle, trunnion
@@ -788,9 +849,16 @@ def s27_launcher_module(d, turret, base_z):
     box('ModuleCradlePlate', (.075-back, .26, .012), ((back+.075)/2, 0, base_z+.006), ROBOT_ALUMINUM, module, .003)
     box('ModuleLatchLever', (.03, .09, .014), (back+.016, 0, base_z+.019), ORANGE, module, .003)
     for side in (-1, 1):
-        y0 = .122 if side > 0 else -.134
-        cheek = c4_local_prism('ModuleCheek', [(-.07, 0), (.07, 0), (.045, muzzle-base_z+.045), (-.045, muzzle-base_z+.045)], .012, CARBON, module, 'y', y0)
-        cheek.location = (0, 0, base_z+.012)
+        # Open bearing web, keyed into the dovetail shoe. A 4 mm return lip
+        # carries the drive without extending into the cassette pitch sweep.
+        z = muzzle-base_z
+        frame = [(-.070,.012),(.070,.012),(.061,z-.018),(.035,z+.029),
+                 (.018,z+.045),(-.031,z+.045),(-.052,z+.019),(-.064,z-.026)]
+        hole = [(-.050,.023),(.044,.023),(.036,z-.032),(.024,z-.029),
+                (.012,z-.026),(-.021,z-.026),(-.039,z-.022),(-.048,z-.036)]
+        cheek = window_web('CradleWeb',module,frame,hole,side*.128,.012,ROBOT_ALUMINUM)
+        cheek.location.z = base_z
+        s27_cyl('BearingFlange',.031,.003,(0,side*.135,muzzle),CARBON,module,(math.pi/2,0,0),24,.0007)
         s27_cyl('PitchBearingCap', .022, .008, (0, side*.138, muzzle), ALLOY, module, (math.pi/2, 0, 0), 20, .001)
         box('CheekBrace', (.06, .002, .008), (0, side*.1345, base_z+.045), ALLOY, module, .0005)
     s27_cyl('ModulePitchDrive', .028, .012, (0, -.146, muzzle), MOTOR, module, (math.pi/2, 0, 0), 24, .002)
@@ -820,7 +888,7 @@ def s27_launcher_module(d, turret, base_z):
     rigid_launcher(pitch,reach,42)
     # 42 mm magazine on the head (pitches with it), lid at the module's top face.
     top = base_z+size[2]-muzzle
-    hopper(pitch,(back+.075,0,.071),.148,.19,top-.071-.013)
+    s27_heavy_cassette(d, pitch, top)
     module_details(d,module,pitch,base_z,muzzle,top,back)
     box('VisionCamera', (.034, .03, .03), (.1, .075, .086), ROBOT_MATTE, pitch, .003)
     cyl('VisionLens', .0105, .02, (.125, .075, .086), ROBOT_MATTE, pitch, (0, math.pi/2, 0), 16)
@@ -843,7 +911,7 @@ def spec_heavy_2027(d):
         if d.get(key):
             # Carbon plate under the top deck carrying the corner slew bearing past its edge.
             x, y, _ = arm_mount(d[key])
-            box('CornerMountPlate', (.16, .16, .004), (x, y, deck-.002), CARBON, body, .002)
+            arm_bridge(d, body, deck, x, y)
     dock = deck+.28
     # The dock stands on its own column at the chassis centre, clear of the arm(s).
     box('GimbalColumn', (.05, .05, dock-deck), (0, 0, (dock+deck)/2), ROBOT_ALUMINUM, body, .003)
@@ -898,25 +966,12 @@ def s27_base_design(d):
     return base, dict(d, base_model=base.get('base_model', d['base_model']))
 
 
-def s27_sentry_parts(d):
-    """Taller 700-round hopper for the sentry."""
-    mag = bpy.data.objects['Magazine']; turret = bpy.data.objects['Turret']
-    chamber = .12
-    lid = chamber*.3+.008
-    hopper(mag,(0,0,lid-.001),.081,chamber*1.22,.044)
-
-
-def s27_complete_infantry(d):
-    if d['role']=='sentry':
-        s27_sentry_parts(d)
-
-
 def spec_derived_2027(d):
     base, design = s27_base_design(d)
     if d.get('chassis_type') == 'wheel_legged':
-        s27_with_base_builder(lambda: spec_wheel_legged(design), s27_complete_infantry)
+        s27_with_base_builder(lambda: spec_wheel_legged(design))
     else:
-        s27_with_base_builder(lambda: spec_ground_robot(d['slot'], design), s27_complete_infantry)
+        s27_with_base_builder(lambda: spec_ground_robot(d['slot'], design))
     bpy.data.objects['Robot']['season'] = '2027'
 
 
@@ -946,24 +1001,12 @@ def spec_hangar_2027(d):
     # entire bay box with a solid block behind the inserts.
     for z,thick in ((.004,.009),(.040,.004),(.124,.011)):
         c4_local_prism('ServiceDeck',clipped(.297,.297,.013),thick,CARBON,hangar,'z',z,.001)
+    bay_case(hangar,n)
     for s in (-1,1):
         for t in (-1,1):
-            x,y = s*.135,t*.135
-            s27_cyl('RubberFoot',.0105,.005,(x,y,.0025),RUBBER,hangar,vertices=16,bevel=.001)
-            box('CornerPost',(.021,.021,.113),(x,y,.0685),ROBOT_ALUMINUM,hangar,.006)
-            for h in (.027,.111):
-                box('ShroudKey',(.025,.025,.012),(x,y,h),NYLON,hangar,.003)
-            fasteners('CoverBolts',[(s*.147,t*.135,h) for h in (.027,.111)],(s,0,0),hangar,.0029,.0015)
+            s27_cyl('RubberFoot',.0105,.005,(s*.135,t*.135,.0025),RUBBER,hangar,vertices=16,bevel=.001)
         box('PowerDrawer',(.112,.250,.025),(s*.060,0,.026),NYLON,hangar,.004)
         box('BatteryCleat',(.004,.069,.012),(s*.137,0,.026),LOOM,hangar,.002)
-        box('SideFairing',(.250,.006,.111),(0,s*.144,.0685),ROBOT_PANEL,hangar,.002)
-        box('LouvreGasket',(.104,.001,.060),(.051,s*.147,.077),MATRIX,hangar,0)
-        for j in range(7):
-            box('Louvre',(.096,.002,.004),(.051,s*.148,.052+j*.008),NYLON,hangar,.0005)
-        box('CarryRecess',(.082,.001,.019),(-.062,s*.147,.078),MATRIX,hangar,.001)
-        box('CarryLip',(.080,.002,.005),(-.062,s*.148,.086),ALLOY,hangar,.001)
-        for h in (.035,.108):
-            fasteners('PanelBolts',[(x,s*.147,h) for x in (-.113,-.007,.113)],(0,s,0),hangar,.0028,.0015)
         # Keep the rear 100 mm window clear for S109.
         for t in (-1,1):
             y = t*.087
@@ -989,26 +1032,17 @@ def spec_hangar_2027(d):
                        (s*.035,.061,.055)],.003,hangar)
     # A 141 mm vehicle leaves only 4.5 mm per side. Neither the cap nor
     # the divider protrudes into the landing envelope, even on the end bays.
-    wall = .003
-    for s in (-1,1):
-        for horizontal in (True, False):
-            width = .300 if horizontal else .294
-            size = (width,wall,.059) if horizontal else (wall,width,.059)
-            x,y = (0,s*.1485) if horizontal else (s*.1485,0)
-            box('BayWall',size,(x,y,.1645),ROBOT_PANEL,hangar,.0007)
-            box('RimCap',(size[0],size[1],.005),(x,y,.1965),ALLOY,hangar,.0006)
-        box('Catch',(.044,.002,.011),(0,s*.148,.167),NYLON,hangar,.0005)
-    box('BayDivider',(.294,.003,.049),(0,0,.1595),CARBON,hangar,.0006)
-    for s in (-1,1):
-        box('BayDivider',(.003,.145,.049),(0,s*.074,.1595),CARBON,hangar,.0006)
-    for k,(x,y) in enumerate(s27_bay_cells(4)):
+    bay_apron(hangar,n)
+    cells = s27_bay_cells(4)
+    if '_bay_xy' in d:
+        cells[:n] = d['_bay_xy']
+    for k,(x,y) in enumerate(cells):
         if k >= n:
-            box('BlankingTray',(.141,.141,.008),(x,y,.139),NYLON,hangar,.002)
-            c4_local_prism('AccessPanel',clipped(.128,.127,.014),.003,ROBOT_PANEL,hangar,'z',.143,.001).location.xy=(x,y)
-            for i in range(-4,5):
-                box('HeatSink',(.092,.004,.007),(x,y+i*.011,.149),ROBOT_ALUMINUM,hangar,.001)
+            service_cell(hangar,n,x,y,floor)
             continue
-        box('LandingTray',(.142,.142,pad-floor),(x,y,(floor+pad)/2),TYRE,hangar,.001)
+        tray = c4_local_prism('LandingTray',clipped(.142,.142,.008),pad-floor,TYRE,hangar,'z',floor,.0007)
+        tray.location.xy=(x,y)
+        s27_ring_z('LandingDatum',.036,.038,.0004,pad-.0003,ROBOT_ALUMINUM,hangar,(x,y),36)
         for s in (-1,1):
             box('ChargeContact',(.030,.006,.0006),(x,y+s*.019,pad-.0002),COUPLER,hangar,0)
             for t in (-1,1):
@@ -1030,65 +1064,25 @@ def spec_drone_2027(d):
     Animated nodes Rotor_0..3 (rear-right, rear-left, front-right, front-left)."""
     drone = d['drone']; S = drone['size_m']; half = S/2; rr = drone['rotor_radius_m']
     reset(); root = empty('Drone'); root['season'] = '2027'; root['size_m'] = S; root['system'] = d['slot']
-    wall, gap = .0018, .0015
-    ri = rr+gap; ro = ri+wall; c = half-ro
-    h = drone['height_m']; z0 = -h/2; hd = .55*h; zt = z0+hd; zr = z0+.55*hd
+    n = d['drone_count']
+    # Keep all three footprints inside the assigned cell even when docked.
+    # The reinforced twin is the densest, so leave a 1.2 mm seam between ducts.
+    ro = min(S/4-.0006, rr+.0045)
+    c = half-ro
+    h = drone['height_m']; z0 = -h/2; hd = .55*h; zt = z0+hd
     body = empty('DroneBody', root)
-    hole = drone['guard_hole_m']; bar = .00115
-    for i, (sx, sy) in enumerate(((-1, -1), (-1, 1), (1, -1), (1, 1))):
-        x, y = sx*c, sy*c
-        s27_ring_z('GuardDuct', ri, ro-.00045, hd-.0012, z0, ROBOT_PANEL, body, (x, y), 40)
-        s27_ring_z('SkidRim', ri, ro, .0017, z0, TYRE, body, (x,y), 40)
-        s27_ring_z('GuardSeam', ro-.0005, ro, .0014, z0+hd*.46, NYLON, body, (x,y), 40)
-        s27_ring_z('DuctLip', ri-.0008, ro, .0012, zt-.0012, ROBOT_ALUMINUM, body, (x, y), 40)
-        grille = []
-        for zz in (z0+bar/2, zt-bar/2):
-            m = math.floor(ri/hole)
-            for k in range(-m, m+1):
-                off = k*hole; span = math.sqrt(max(0, ri*ri-off*off))
-                grille.append(((x-span, y+off, zz), (x+span, y+off, zz)))
-                grille.append(((x+off, y-span, zz), (x+off, y+span, zz)))
-        guard = s27_bars('GuardGrille', grille, bar, NYLON, body)
-        guard['pitch_m'] = hole
-        guard['width_m'] = bar
-        guard['inner_radius_m'] = ri
-        guard['outer_radius_m'] = ro
-        # Clip-on pads run along the wall, clear of the rotor disc.
-        for k in range(4):
-            a = math.pi/4+k*math.pi/2
-            box('CageRib',(.0013,.003,hd-.002),(x+(ro-.0009)*math.cos(a),y+(ro-.0009)*math.sin(a),z0+hd*.5),ALLOY,body,.0003).rotation_euler.z=a
-        fasteners('DuctFix',[(x+ri*math.cos(a),y+ri*math.sin(a),zt) for a in (.65,2.74,4.83)],
-                  (0,0,1),body,.00125,.0005)
-        # Motor on three spokes from the duct ring, below the rotor plane.
-        s27_cyl('RotorMotor', rr*.24, .006, (x, y, zr-.0045), MOTOR, body, vertices=16)
-        s27_bars('MotorSpoke', [((x, y, zr-.007), (x+ri*math.cos(a), y+ri*math.sin(a), zr-.007)) for a in [k*math.tau/3+math.pi/6 for k in range(3)]], .0016, CARBON, body)
-        rotor = empty(f'Rotor_{i}', body); rotor.location = (x, y, zr)
-        rotor['spin_sign'] = sx*sy
-        for k in range(2):
-            outline=[(.06,-.065),(.51,-.15),(.88,-.094),(.966,-.012),(.88,.031),(.51,.06),(.18,.11)]
-            blade = c4_local_prism('PropellerBlade',[(a*rr,b*rr) for a,b in outline],.0007,CARBON,rotor,'z',-.00035)
-            blade.rotation_euler = (.22*sx*sy,0,k*math.pi)
-        s27_cyl('PropHub', .0032, .003, (0, 0, .0005), ALLOY, rotor, vertices=12)
-        # Arm from the duct to the central pod.
-        outer_joint = (x-sx*(ro-.0006)*.707, y-sy*(ro-.0006)*.707, zt-.002)
-        s27_bars('DuctArm', [((sx*.006,sy*.006,zt+.002),outer_joint)], .003, CARBON,body)
-        # The edge ties keep the four ducts in one rigid cage.
+    for i,(sx,sy) in enumerate(((-1,-1),(-1,1),(1,-1),(1,1))):
+        x,y = sx*c,sy*c
+        micro_duct(body,drone,i,x,y,z0,zt,ro,n)
+        # The structural spider grips the inner rim of all four guards.
+        corner = (x-sx*(ro-.001)*.707, y-sy*(ro-.001)*.707, zt-.0015)
+        s27_bars('DuctArm', [((sx*.006,sy*.006,zt+.0015),corner)], .0032, CARBON,body)
         if sx>0:
             box('Web',((c-ro)*2+.001,.006,.005),(0,y,z0+hd*.52),NYLON,body,.0006)
         if sy>0:
             box('Web',(.006,(c-ro)*2+.001,.005),(x,0,z0+hd*.52),NYLON,body,.0006)
-    # Central pod above the ducts: flight controller, battery, camera, nav light ring on top.
-    pod_top = h/2-.0035; px, py = .2*S, .15*S
-    c4_local_prism('DronePod', [(px, -py*.7), (px, py*.7), (px*.7, py), (-px, py), (-px, -py), (px*.7, -py)], pod_top-zt-.0005, ROBOT_PANEL, body, 'z', zt+.0005, .0015)
-    box('DroneBattery', (px*1.4, py*1.3, .004), (-px*.15, 0, zt+.0025), ROBOT_MATTE, body, .0008)
-    s27_cyl('FpvCamera', .0045, .006, (px+.002, 0, (zt+pod_top)/2), ROBOT_MATTE, body, (0, math.pi/2, 0), 14)
-    s27_cyl('FpvLens', .0032, .001, (px+.0052, 0, (zt+pod_top)/2), LENS, body, (0, math.pi/2, 0), 14)
-    for side in (-1,1):
-        box('BatteryLock',(.021,.001,.005),(-.003,side*py,zt+.004),ALLOY,body,.0003)
-        for k in range(4):
-            box('BoardVent',(.002,.001,.004),(-px+.004+k*.003,side*py,pod_top-.003),MATRIX,body,0)
-        if side==1:box('BatteryBand',(.003,py*2,.0008),(-px*.76,0,pod_top),LOOM,body,.0002)
-        s27_cyl('Collar',.003,.002,(-px*.74,side*py*.68,pod_top+.0005),ALLOY,body,vertices=10)
+    pod_top = h/2-.0035
+    micro_pod(body,S,pod_top,zt+.0005,n)
     # S80: all seven top-emitting packages share one steady, pure team colour.
     board = empty('NavigationBoard',body)
     board.location.z = pod_top
@@ -1106,8 +1100,10 @@ def spec_drone_2027(d):
     size = [b-a for a, b in zip(lo, hi)]
     S27_REPORT[f'drone-{d["slot"]}'] = {'size_m': size, 'target_m': S, 'height_m': h, 'centre': [(a+b)/2 for a, b in zip(lo, hi)]}
     print('S27 DRONE', d['slot'], [round(v, 4) for v in size], 'target', S, flush=True)
-    if abs(size[0]-S) > .002 or abs(size[1]-S) > .002:
-        raise ValueError(f'Drone dimensions {size} exceed planned {S}')
+    if any(abs(actual-target) > 1e-6 for actual,target in zip(size,(S,S,h))):
+        raise ValueError(f"Drone dimensions {size} differ from planned {(S,S,h)}")
+    if d['dock_pad_m']+h > d['chassis_size_m'][2]+1e-6:
+        raise ValueError(f"Loaded drone {d['slot']} protrudes above the bay")
     export('drone-'+Path(d['asset']).stem.split('-', 1)[1])
 
 

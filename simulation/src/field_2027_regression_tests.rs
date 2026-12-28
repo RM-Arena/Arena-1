@@ -170,6 +170,91 @@ fn tunnel_floor_contact_and_roof_crossing_give_different_buffs() {
     }
 }
 
+// The far tunnel has a 20 mm plate, thin enough to slide between two
+// disconnected collision proxies. Test real driving, not just RFID contacts.
+fn far_tunnel_run(model: u32, direction: f64) -> Engine {
+    let sides = ["red", "blue"]
+        .map(|team| (team.into(), vec![Deployment { slot: 4, model }]))
+        .into();
+    let mut m = Engine::new_with_lineups(42, 15., "rmuc2027", Some(sides)).unwrap();
+    let x = 14. - direction * 1.35;
+    let heading = if direction > 0. { 0. } else { std::f64::consts::PI };
+    m.apply_training_scenario(&json!({"robots": {
+        "red-4": {"x":x, "y":14.43, "heading":heading},
+        "blue-4": {"x":28.-x, "y":0.57, "heading":heading+std::f64::consts::PI}
+    }})).unwrap();
+    m
+}
+
+fn drive_far_tunnel(m: &mut Engine, speed: f64, folded: bool) {
+    let mut commands = json!({});
+    for r in &m.robots {
+        let (sign, y) = if r.team == "red" { (1., 14.43) } else { (-1., 0.57) };
+        let mut cmd = json!({"move":[sign*speed,(y-r.y)*1.5], "heading":r.heading,
+                             "power":120, "brake":true});
+        if r.chassis.transform_allowed {
+            cmd["transform"] = json!(folded);
+        }
+        commands[&r.team]["4"] = cmd;
+    }
+    m.advance(&commands);
+}
+
+#[test]
+fn raised_guns_cannot_straddle_the_far_tunnel_plate_or_claim_a_buff() {
+    for model in [4, 7, 301, 302, 303, 2732, 2771] {
+        let mut m = far_tunnel_run(model, 1.);
+        for _ in 0..24 {
+            drive_far_tunnel(&mut m, 0., false);
+        }
+        for _ in 0..100 {
+            drive_far_tunnel(&mut m, 1., false);
+            for r in &m.robots {
+                let x = if r.team == "red" { r.x } else { 28.-r.x };
+                assert!(x < 14., "model {model} {} passed the plate at {x}", r.id);
+                assert!(!r.buffs.crossing_buffs.contains_key("tunnel_through"));
+                assert!(!r.buffs.crossing_buffs.contains_key("tunnel_over"));
+            }
+        }
+        assert!(m.robots[robot(&m, "red-4")].x > 13.5, "model {model} never approached");
+    }
+}
+
+#[test]
+fn folded_guns_pass_the_far_tunnel_both_ways_and_extend_only_when_clear() {
+    for model in [301, 2732] {
+        for direction in [-1., 1.] {
+            let mut m = far_tunnel_run(model, direction);
+            for _ in 0..24 {
+                drive_far_tunnel(&mut m, 0., true);
+            }
+            for _ in 0..75 {
+                drive_far_tunnel(&mut m, direction*0.6, true);
+            }
+            for r in &m.robots {
+                let x = if r.team == "red" { r.x } else { 28.-r.x };
+                assert!((x-14.)*direction > 0.85, "model {model} {} stuck at {x}", r.id);
+                assert!(!r.chassis.tipped && r.buffs.crossing_buffs.contains_key("tunnel_through"));
+                assert!(!r.buffs.crossing_buffs.contains_key("tunnel_over"));
+            }
+            for _ in 0..24 {
+                drive_far_tunnel(&mut m, 0., false);
+            }
+            assert!(m.robots.iter().all(|r| r.chassis.transform_progress < 0.01));
+        }
+        let mut m = far_tunnel_run(model, 1.);
+        for tick in 0..110 {
+            let speed = if tick < 24 { 0. } else {
+                ((14.-m.robots[robot(&m, "red-4")].x)*1.5).clamp(-0.18, 0.52)
+            };
+            drive_far_tunnel(&mut m, speed, tick < 75);
+        }
+        for r in &m.robots {
+            assert!((r.x-14.).abs() < 0.10 && r.chassis.transform_progress > 0.85);
+        }
+    }
+}
+
 #[test]
 fn rfid_detection_uses_the_construction_manual_range() {
     let mut m = arena();

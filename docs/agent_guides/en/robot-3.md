@@ -87,7 +87,7 @@ Each team has six robots. Robots with the same slot number have identical hardwa
 | --- | --- | --- | --- | ---: | ---: |
 | 1 | hero | H42 Heavy Hero · heavy platform, 42mm long-range support | 42mm | 150 | 0 |
 | 2 | engineer | E35 Carrier Engineer · payload, lift-and-boom manipulator arm, righting tipped robots | none | 250 | 0 |
-| 3 | infantry | W3 Wheel-Legged Infantry · self-balancing, adjustable legs, jumps steps and fly-slopes, cannot strafe | 17mm | 150 | 0 |
+| 3 | infantry | W3 Wheel-Legged Infantry · Low twin packs for repeated step climbs and fast settling | 17mm | 150 | 0 |
 | 4 | infantry | I4 Assault Infantry · large magazine, short bursts of fire | 17mm | 150 | 0 |
 | 6 | aerial robot | A13 Guarded Quadrotor · electric flight, 17mm air support | 17mm | — | 750 |
 | 7 | infantry | I7 Steady Infantry · low center of mass, low armor, strong grip, lowerable turret | 17mm | 200 | 0 |
@@ -174,7 +174,7 @@ You are a self-balancing wheel-legged infantry: the body rides on two five-bar l
 | Item | Value |
 | --- | --- |
 | Design | W3 Wheel-Legged Infantry |
-| Role | self-balancing, adjustable legs, jumps steps and fly-slopes, cannot strafe |
+| Role | Low twin packs for repeated step climbs and fast settling |
 | Mass kg | 21.65 |
 | Chassis m | 0.42 × 0.36 |
 | Ref. speed m/s | 4.6 |

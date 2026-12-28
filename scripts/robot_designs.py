@@ -1,4 +1,7 @@
-"""Symmetric robot hardware designs within the supplied construction limits.
+"""2026 construction limits and the legacy catalogue used for migration checks.
+
+The live catalogue is compiled from models/robots by configure_rmuc2027.py.
+Keep the old make_designs recipe available for checking the migration.
 
 Compliance bounds come from the manual. Chosen hardware and material values
 are design inputs, not invented rulebook speed, friction or mass requirements.

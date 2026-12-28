@@ -93,13 +93,13 @@ def plate_bracket(parent):
                                (-.056,0,-.018),(-.054,0,-.031)], .0033, parent)
 
 
-def armor_module(d, mount):
+def armor_module(d, mount, orientation=None):
     """S117–S128. The simulator's plane and the polymer face coincide.
     The runtime writes the assigned number rather than the robot catalogue ID.
     """
     plate_bracket(mount)
     plate = empty('ArmorPlate', mount)
-    plate.rotation_euler[1] = -math.radians(15)
+    plate.rotation_euler = orientation if orientation is not None else (0, -math.radians(15), 0)
     w, h = d['armor_width_m'], d['armor_height_m']
     front = d['armor_hit_face_offset_m']
     plate['size_m'] = [w,h]
@@ -163,19 +163,29 @@ def equip_armor(d, body, deck):
     for face in range(4):
         flank = face%2
         angle = face*math.pi/2
-        offset = d['armor_mount_offset_m']
-        if flank:
-            offset = d.get('armor_side_mount_offset_m',offset)
-        distance = d['chassis_size_m'][flank]/2-d['armor_inset_m']+offset
-        z = d['armor_center_z_m']
-        if flank:
-            z = d.get('armor_side_center_z_m',z)
         mount = empty('ArmorMount_'+str(face),body)
-        mount.location = (distance*math.cos(angle), distance*math.sin(angle),z)
+        module = d
+        orientation = None
+        if d.get('armor_plates'):
+            # The rig numbers faces in Blender yaw order, opposite the simulator.
+            spec = d['armor_plates'][(-face)%4]
+            center, angle, orientation = plate_frame(spec, d['armor_hit_face_offset_m'])
+            mount.location = center
+            distance, z = math.hypot(center.x, center.y), center.z
+            module = dict(d, armor_width_m=2*spec['half_w'], armor_height_m=2*spec['half_h'])
+        else:
+            offset = d['armor_mount_offset_m']
+            if flank:
+                offset = d.get('armor_side_mount_offset_m',offset)
+            distance = d['chassis_size_m'][flank]/2-d['armor_inset_m']+offset
+            z = d['armor_center_z_m']
+            if flank:
+                z = d.get('armor_side_center_z_m',z)
+            mount.location = (distance*math.cos(angle), distance*math.sin(angle),z)
         mount.rotation_euler[2] = angle
         mount['axis_radius_m'] = distance
-        armor_module(d,mount)
-        rail_and_foot(mount,d['armor_width_m'])
+        armor_module(module, mount, orientation)
+        rail_and_foot(mount, module['armor_width_m'])
         if flank and travel:
             # This outrigger has only two datum positions, transport and
             # latched. Never track the suspension or move it during a match.
@@ -561,10 +571,18 @@ def chassis_modules(d,body,deck,well=False):
         else:
             heavy_post(body,deck)
     else:
-        battery('Battery',(-.094,.015,deck),body,math.pi/2)
+        # Deep chassis place the pack on a slide below the top rail. On the
+        # shallow omni deck the battery itself supports the controller tray.
+        internal = d['chassis_size_m'][2] >= .08
+        floor = .141 if internal else deck
+        battery('Battery',(-.094,0,floor),body,math.pi/2)
         power_controller(body,(.112,-.050,deck))
         cap_pack(body,(.110,.053,deck))
-        judge_controller(body,(-.094,.010,deck+.065),math.pi)
+        if internal:
+            for x in (-.146,-.042):
+                box('BatteryGuide',(.008,.192,.014),(x,0,floor+.007),ALLOY,body,.001)
+            box('RearTrayLock',(.044,.013,.014),(-.094,-.098,floor+.008),ORANGE,body,.002)
+        judge_controller(body,(-.094,.010,deck+(.002 if internal else .065)),math.pi)
     # Insulated receiver coil between the front rails. The skid stops before
     # this recess and there is no projecting plate at the bumper.
     box('WirelessReceiver',(.007,.102,.080),(.147,0,.167),NYLON,body,.002)

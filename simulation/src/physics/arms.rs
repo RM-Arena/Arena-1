@@ -2,6 +2,7 @@
 //! mechanism. Motors exchange force/torque with the parent link. No prescribed
 //! poses are sent to Rapier except at setup, respawn and mechanical stops.
 use super::*;
+use crate::robot_geometry::ArmMotor as Drive;
 use rapier3d::dynamics::MultibodyDofCoupling;
 
 const AXES: [JointAxis; 8] = [
@@ -33,38 +34,6 @@ const JAW_HALF_GAP: f64 = 0.028;
 const FINGERS: usize = 6;
 const GRAVITY: f64 = 9.81;
 
-// Engineering estimates, not competition specifications or measured motor data.
-// Transmission in motor rad / output rad (or rad / m), rotor inertia reflected
-// through the gear, output viscous damping, and speed-loop gain in SI units.
-// The gripper operates one symmetric slide pair. Force is for the pair.
-#[derive(Clone, Copy)]
-struct Drive {
-    ratio: f64,
-    rotor: f64,
-    drag: f64,
-    gain: f64,
-    amps: f64,
-}
-impl Drive {
-    const fn new(ratio: f64, rotor: f64, drag: f64, gain: f64, amps: f64) -> Self {
-        Self {
-            ratio,
-            rotor,
-            drag,
-            gain,
-            amps,
-        }
-    }
-}
-const MOTOR: [Drive; 7] = [
-    Drive::new(140., 4.0e-6, 0.10, 9.0, 3.5),
-    Drive::new(800., 2.2e-6, 4.00, 165., 5.0),
-    Drive::new(650., 2.2e-6, 3.00, 115., 4.0),
-    Drive::new(85., 1.6e-6, 0.01, 0.95, 2.0),
-    Drive::new(85., 1.6e-6, 0.01, 0.95, 2.5),
-    Drive::new(65., 1.1e-6, 0.005, 0.25, 1.5),
-    Drive::new(4000., 0.25e-6, 5.0, 255., 4.0),
-];
 const K_T: f64 = 0.025; // Nm/A and V/(rad/s)
 const RESISTANCE: f64 = 0.62; // ohms
 const EFFICIENCY: f64 = 0.8;
@@ -101,6 +70,8 @@ struct Chain {
     travel: f64,
     stowed: [f64; 7],
     wrist_mass: MassProperties,
+    wrist_shape: CollisionShape,
+    slide_shape: CollisionShape,
     loaded: bool,
     span: f64,
 }
@@ -198,33 +169,28 @@ impl Chain {
         let tool = design.tool_length_m;
         let travel = design.jaw_travel_m;
         let stowed = design.stowed;
-        let tail = design.boom_tail_m;
-        let moving = design.moving_mass_kg;
-        // Estimated split of the design's moving mass. The fixed mast stays
-        // with the chassis. Each telescopic stage has its own COM and inertia.
-        let parts = [
-            (0.16, Vector::ZERO, Vector::new(0.09, 0.09, 0.04)),
-            (0.49, Vector::X * 0.05, Vector::new(0.22, 0.04, 0.046)),
-            (0.46, -Vector::X * 0.085, Vector::new(0.18, 0.038, 0.038)),
-            (0.15, Vector::ZERO, Vector::splat(0.055)),
-            (0.14, Vector::ZERO, Vector::splat(0.051)),
-            (
-                0.22,
-                Vector::X * tool * 0.25,
-                Vector::new(tool * 0.5, 0.06, 0.04),
-            ),
-            (
-                0.09,
-                Vector::X * tool * 0.75,
-                Vector::new(tool * 0.5, 0.02, 0.025),
-            ),
-            (
-                0.09,
-                Vector::X * tool * 0.75,
-                Vector::new(tool * 0.5, 0.02, 0.025),
-            ),
-        ];
-        let props = parts.map(|(kg, c, size)| cuboid_mass(moving * kg / 1.8, c, size));
+        // The stowed aggregate includes the arms. Their local moments are
+        // subtracted below just as for a legacy chassis.
+        let fallback;
+        let parts = if let Some(explicit) = design.links.as_deref() {
+            explicit
+        } else {
+            fallback = robot_geometry::arm_links(
+                design.moving_mass_kg,
+                tool,
+                design.boom_tail_m,
+                stowed[2],
+            );
+            &fallback
+        };
+        let props = std::array::from_fn::<_, 8, _>(|k| {
+            let p = &parts[k];
+            MassProperties::new(
+                Vector::from(p.com_m),
+                p.mass_kg,
+                Vector::from(p.inertia_kgm2),
+            )
+        });
         let mut links = Vec::<Link>::with_capacity(8);
         let mut parent_in_chassis = Pose::IDENTITY;
         for (k, &joint_axis) in AXES.iter().enumerate() {
@@ -275,19 +241,11 @@ impl Chain {
             }
             let pose = *world.bodies[parent].position() * relative;
             world.bodies[body].set_position(pose, true);
-            let drive = MOTOR[k.min(FINGERS)];
+            let drive = design.drives()[k.min(FINGERS)];
             let share = if k >= FINGERS { 0.5 } else { 1. };
             mb.armature_mut()[dof] = drive.rotor * drive.ratio * drive.ratio * share;
             mb.damping_mut()[dof] = drive.drag * share;
-            let geom = match k {
-                0 => SharedShape::ball(0.035),
-                1 => SharedShape::capsule(-Vector::X * tail, Vector::X * 0.135, 0.022),
-                2 => Self::slider(stowed[2]),
-                3 => SharedShape::ball(0.026),
-                4 => SharedShape::ball(0.025),
-                5 => Self::wrist(tool, false),
-                _ => SharedShape::capsule(Vector::X * tool * 0.49, Vector::X * tool, 0.014),
-            };
+            let geom = Self::shape(parts[k].collider, None);
             let collider = world.colliders.insert_with_parent(
                 ColliderBuilder::new(geom)
                     .active_hooks(if k >= 5 {
@@ -330,30 +288,50 @@ impl Chain {
             travel,
             stowed,
             wrist_mass: props[5],
+            wrist_shape: parts[5].collider,
+            slide_shape: parts[2].collider,
             loaded: false,
             span: stowed[2],
         }
     }
 
-    fn wrist(tool: f64, loaded: bool) -> SharedShape {
-        let hand = SharedShape::capsule(Vector::ZERO, Vector::X * tool * 0.49, 0.025);
-        if !loaded {
-            return hand;
-        }
-        SharedShape::compound(vec![
-            (Pose::IDENTITY, hand),
-            (
-                Pose::from_parts(
-                    Vector::X * (tool + UNIT_LENGTH / 2.),
-                    Rotation::from_axis_angle(Vector::Z, std::f64::consts::FRAC_PI_2),
+    // A held unit shares the wrist collider. Keep both primitives in the
+    // same frame so loading never discards a non-identity wrist pose.
+    fn shape(spec: CollisionShape, held_at: Option<f64>) -> SharedShape {
+        let (pose, part) = spec.rapier();
+        if let Some(tool) = held_at {
+            SharedShape::compound(vec![
+                (pose, part),
+                (
+                    Pose::from_parts(
+                        Vector::X * (tool + UNIT_LENGTH / 2.),
+                        Rotation::from_axis_angle(Vector::Z, std::f64::consts::FRAC_PI_2),
+                    ),
+                    SharedShape::cylinder(UNIT_LENGTH / 2., UNIT_RADIUS),
                 ),
-                SharedShape::cylinder(UNIT_LENGTH / 2., UNIT_RADIUS),
-            ),
-        ])
+            ])
+        } else if pose == Pose::IDENTITY {
+            part
+        } else {
+            SharedShape::compound(vec![(pose, part)])
+        }
     }
 
-    fn slider(reach: f64) -> SharedShape {
-        SharedShape::capsule(Vector::X * (0.135 - reach), Vector::ZERO, 0.019)
+    /// The reach link's axial capsule runs from the fixed sleeve to the
+    /// moving wrist. Other shapes move rigidly with their link.
+    fn slider(&self, reach: f64) -> Option<SharedShape> {
+        let mut shape = self.slide_shape;
+        if let Primitive::Capsule {
+            from: Some(start), ..
+        } = &mut shape.primitive
+        {
+            let [w, x, y, z] = shape.quat;
+            let local = Rotation::from_array([x, y, z, w]).normalize().inverse() * Vector::X;
+            *start = (Vector::from(*start) + local * self.stowed[2] - local * reach).to_array();
+            Some(Self::shape(shape, None))
+        } else {
+            None
+        }
     }
 }
 
@@ -563,13 +541,16 @@ impl ArticulatedArms {
                 if loaded {
                     props += unit_mass(Vector::X * arm.tool, Vector::X);
                 }
-                colliders[arm.links[5].collider].set_shape(Chain::wrist(arm.tool, loaded));
+                colliders[arm.links[5].collider]
+                    .set_shape(Chain::shape(arm.wrist_shape, loaded.then_some(arm.tool)));
                 wrist.set_additional_mass_properties(props, true);
                 wrist.recompute_mass_properties_from_colliders(colliders);
                 arm.loaded = loaded;
             }
             if (arm.span - q[2]).abs() > 0.001 {
-                colliders[arm.links[2].collider].set_shape(Chain::slider(q[2]));
+                if let Some(slider) = arm.slider(q[2]) {
+                    colliders[arm.links[2].collider].set_shape(slider);
+                }
                 arm.span = q[2];
             }
             let mut power = 0.;
@@ -586,7 +567,7 @@ impl ArticulatedArms {
             // Both finger sliders share one rack-and-pinion actuator.
             for (k, link) in arm.links.iter().enumerate() {
                 let j = k.min(FINGERS);
-                let shaft = MOTOR[j];
+                let shaft = d.arms[side].drives()[j];
                 let direction = if k == 7 { -1. } else { 1. };
                 let weight = if k >= FINGERS { 0.5 } else { 1. };
                 let speed = mb.generalized_velocity()[link.dof];
@@ -894,7 +875,10 @@ mod tests {
         let arm = &m.physics.as_ref().unwrap().designs[0].arms[0];
         for k in 0..7 {
             assert!(peak[k] <= arm.rates[k]);
-            assert!(peak_effort[k] <= MOTOR[k].amps * K_T * MOTOR[k].ratio * EFFICIENCY + 1e-9);
+            assert!(
+                peak_effort[k]
+                    <= arm.drives()[k].amps * K_T * arm.drives()[k].ratio * EFFICIENCY + 1e-9
+            );
         }
         assert!(
             peak[6] > 1.,
@@ -912,7 +896,7 @@ mod tests {
 
     #[test]
     fn current_limit_and_back_emf_restrict_available_motor_effort() {
-        let actuator = MOTOR[0];
+        let actuator = robot_geometry::ARM_MOTORS[0];
         let (stall, power) = actuator.output(100., 0., 24.);
         assert!((stall - K_T * actuator.ratio * actuator.amps * EFFICIENCY).abs() < 1e-10);
         assert!(power > 0.);

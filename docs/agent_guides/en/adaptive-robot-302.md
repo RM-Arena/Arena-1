@@ -76,7 +76,7 @@ The arena is 28 by 15 metres. Each side has a base, outpost, tech core and rune.
 | Item | Value |
 | --- | --- |
 | Design | I-S Swerve Assault Infantry |
-| Role | High-traction swerve drive and burst launcher |
+| Role | Steerable wheel modules and a low-mounted battery |
 | Mass kg | 27.55 |
 | Chassis m | 0.54 × 0.54 |
 | Ref. speed m/s | 4.4 |

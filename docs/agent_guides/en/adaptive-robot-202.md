@@ -76,7 +76,7 @@ The arena is 28 by 15 metres. Each side has a base, outpost, tech core and rune.
 | Item | Value |
 | --- | --- |
 | Design | E-S Swerve Rescue Engineer |
-| Role | High-traction swerve drive and single-arm rescue |
+| Role | Steered wheel pods for precise rescue approaches |
 | Mass kg | 32.44 |
 | Chassis m | 0.55 × 0.55 |
 | Ref. speed m/s | 3.5 |

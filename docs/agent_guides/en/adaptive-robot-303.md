@@ -76,7 +76,7 @@ The arena is 28 by 15 metres. Each side has a base, outpost, tech core and rune.
 | Item | Value |
 | --- | --- |
 | Design | I-O Light Omni Infantry |
-| Role | Light omni drive and sustained cooling |
+| Role | Short-wheelbase omni chassis for rapid strafing |
 | Mass kg | 22.05 |
 | Chassis m | 0.55 × 0.55 |
 | Ref. speed m/s | 5 |

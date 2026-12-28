@@ -1651,9 +1651,9 @@
       "slot": 1,
       "role": "hero",
       "name": "H42 重型英雄",
-      "focus": "远程支援",
-      "revision": "construction-2026-v3",
-      "asset": "/assets/robot-1-spec2026v4.glb",
+      "focus": "长轴距麦轮底盘，越过起伏路后停车部署",
+      "revision": "construction-2026-v5",
+      "asset": "/assets/robot-1-spec2026v5.glb",
       "bare_mass_kg": 29.8,
       "referee_mass_kg": 4.21,
       "mass_kg": 34.01,
@@ -1678,10 +1678,10 @@
       "com_m": [
         0,
         0,
-        0.235
+        0.2159999999997147
       ],
-      "wheelbase_m": 0.6,
-      "track_m": 0.53,
+      "wheelbase_m": 0.596,
+      "track_m": 0.536,
       "wheel_radius_m": 0.09,
       "wheel_width_m": 0.055,
       "chassis_type": "mecanum",
@@ -1699,14 +1699,14 @@
       "suspension_rest_m": 0.09,
       "suspension_travel_m": 0.06,
       "suspension_static_compression_m": 0.018,
-      "suspension_sag_m": 0.035,
-      "suspension_free_length_m": 0.107,
-      "suspension_stiffness_npm": 2383.129,
-      "suspension_damping_nspm": 113.877,
+      "suspension_sag_m": 0.057,
+      "suspension_free_length_m": 0.129,
+      "suspension_stiffness_npm": 1463.325,
+      "suspension_damping_nspm": 102.62,
       "inertia_kgm2": [
-        1.07989,
-        1.22046,
-        2.18117
+        1.4848104220594196,
+        1.6593536663649096,
+        2.1344118500464897
       ],
       "supercap_nominal_j": 1800,
       "supercap_max_current_a": 12,
@@ -1742,7 +1742,7 @@
       "trigger_interval_s": 0.2,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen engineering parameters within construction limits; not rulebook speed or tire specification",
+      "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
       "coast_friction": 0.22,
       "deploy_allowed": true,
       "transform_allowed": false,
@@ -1780,9 +1780,9 @@
       "slot": 2,
       "role": "engineer",
       "name": "E35 搬运工程",
-      "focus": "载重与机械臂",
-      "revision": "construction-2026-v3",
-      "asset": "/assets/robot-2-spec2026v4.glb",
+      "focus": "单臂搬运，长轴距承托前伸载荷",
+      "revision": "construction-2026-v5",
+      "asset": "/assets/robot-2-spec2026v5.glb",
       "bare_mass_kg": 31.6,
       "referee_mass_kg": 3.04,
       "mass_kg": 34.64,
@@ -1807,10 +1807,10 @@
       "com_m": [
         0,
         0,
-        0.205
+        0.19799999999993856
       ],
-      "wheelbase_m": 0.36,
-      "track_m": 0.44,
+      "wheelbase_m": 0.384,
+      "track_m": 0.448,
       "wheel_radius_m": 0.085,
       "wheel_width_m": 0.055,
       "chassis_type": "mecanum",
@@ -1828,14 +1828,14 @@
       "suspension_rest_m": 0.09,
       "suspension_travel_m": 0.06,
       "suspension_static_compression_m": 0.018,
-      "suspension_sag_m": 0.035,
-      "suspension_free_length_m": 0.107,
-      "suspension_stiffness_npm": 2427.274,
-      "suspension_damping_nspm": 115.987,
+      "suspension_sag_m": 0.056,
+      "suspension_free_length_m": 0.128,
+      "suspension_stiffness_npm": 1517.046,
+      "suspension_damping_nspm": 160.467,
       "inertia_kgm2": [
-        0.91139,
-        0.91139,
-        1.74643
+        0.9932570432586405,
+        0.9757798483516051,
+        1.5246327335699035
       ],
       "supercap_nominal_j": 0,
       "supercap_max_current_a": 0,
@@ -1871,7 +1871,7 @@
       "trigger_interval_s": 0.05,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen engineering parameters within construction limits; not rulebook speed or tire specification",
+      "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
       "coast_friction": 0.22,
       "arm": {
         "joints": [
@@ -1894,8 +1894,8 @@
         "jaw_travel_m": 0.032,
         "limits": [
           [
-            -2.97,
-            2.97
+            -3.14,
+            3.14
           ],
           [
             0,
@@ -1949,7 +1949,7 @@
         "grip_force_max_n": 320,
         "grasp_tolerance_m": 0.05,
         "rescue_upright_cos": 0.93,
-        "source_status": "chosen lift/boom/wrist hardware inside the 600 mm stowed and 1200x1200x1100 mm extended envelopes"
+        "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field."
       },
       "deploy_allowed": false,
       "transform_allowed": false,
@@ -1987,9 +1987,10 @@
       "slot": 3,
       "role": "infantry",
       "name": "W3 双轮足步兵",
-      "focus": "越障与机动",
-      "revision": "construction-2026-v3",
-      "asset": "/assets/robot-3-spec2026v4.glb",
+      "focus": "低置双电池，连续登阶与快速回稳",
+      "focus_en": "Low twin packs for repeated step climbs and fast settling",
+      "revision": "construction-2026-v5",
+      "asset": "/assets/robot-3-spec2026v5.glb",
       "bare_mass_kg": 18.4,
       "referee_mass_kg": 3.25,
       "mass_kg": 21.65,
@@ -2014,7 +2015,7 @@
       "com_m": [
         0,
         0,
-        0.28
+        0.26
       ],
       "wheelbase_m": 0,
       "track_m": 0.44,
@@ -2076,7 +2077,7 @@
       "trigger_interval_s": 0.05,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen wheel-legged parameters within the infantry envelope; balance and leg control are simulation choices, not rulebook",
+      "source_status": "Paired low-mounted battery cassettes, separate hip drive masses and locked-frame moments. Engineering estimates within the construction envelope.",
       "leg_type": "five_bar",
       "hip_height_m": 0.3,
       "leg_min_m": 0.12,
@@ -2085,7 +2086,7 @@
       "leg_nominal_m": 0.24500000000000002,
       "leg_speed_mps": 1.2,
       "leg_stiffness_npm": 1517.0,
-      "leg_damping_nspm": 220,
+      "leg_damping_nspm": 210.0,
       "leg_passive_ratio": 0.2,
       "jump_duration_s": 0.16,
       "jump_thrust_gain": 1.7,
@@ -2228,9 +2229,9 @@
       "slot": 4,
       "role": "infantry",
       "name": "I4 突击步兵",
-      "focus": "短时爆发",
-      "revision": "construction-2026-v3",
-      "asset": "/assets/robot-4-spec2026v4.glb",
+      "focus": "低置电池与长行程悬挂，适合起伏路突击",
+      "revision": "construction-2026-v5",
+      "asset": "/assets/robot-4-spec2026v5.glb",
       "bare_mass_kg": 23.4,
       "referee_mass_kg": 3.25,
       "mass_kg": 26.65,
@@ -2255,10 +2256,10 @@
       "com_m": [
         0,
         0,
-        0.215
+        0.1950000000000468
       ],
-      "wheelbase_m": 0.36,
-      "track_m": 0.43,
+      "wheelbase_m": 0.362,
+      "track_m": 0.436,
       "wheel_radius_m": 0.08,
       "wheel_width_m": 0.055,
       "chassis_type": "mecanum",
@@ -2276,14 +2277,14 @@
       "suspension_rest_m": 0.09,
       "suspension_travel_m": 0.06,
       "suspension_static_compression_m": 0.018,
-      "suspension_sag_m": 0.035,
-      "suspension_free_length_m": 0.107,
-      "suspension_stiffness_npm": 1867.404,
-      "suspension_damping_nspm": 89.233,
+      "suspension_sag_m": 0.055,
+      "suspension_free_length_m": 0.127,
+      "suspension_stiffness_npm": 1188.348,
+      "suspension_damping_nspm": 97.878,
       "inertia_kgm2": [
-        0.67208,
-        0.67208,
-        1.29519
+        0.7633206052282399,
+        0.7312705350236153,
+        1.1618353299733757
       ],
       "supercap_nominal_j": 1800,
       "supercap_max_current_a": 12,
@@ -2319,7 +2320,7 @@
       "trigger_interval_s": 0.05,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen engineering parameters within construction limits; not rulebook speed or tire specification",
+      "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
       "coast_friction": 0.22,
       "deploy_allowed": false,
       "transform_allowed": false,
@@ -2448,9 +2449,9 @@
       "slot": 7,
       "role": "infantry",
       "name": "I7 稳健步兵",
-      "focus": "生存与持续压制",
-      "revision": "construction-2026-v3",
-      "asset": "/assets/robot-7-spec2026v4.glb",
+      "focus": "宽轮距，低姿态持续压制",
+      "revision": "construction-2026-v5",
+      "asset": "/assets/robot-7-spec2026v5.glb",
       "bare_mass_kg": 24.1,
       "referee_mass_kg": 3.25,
       "mass_kg": 27.35,
@@ -2475,10 +2476,10 @@
       "com_m": [
         0,
         0,
-        0.175
+        0.16800000000020132
       ],
-      "wheelbase_m": 0.36,
-      "track_m": 0.45,
+      "wheelbase_m": 0.364,
+      "track_m": 0.456,
       "wheel_radius_m": 0.085,
       "wheel_width_m": 0.055,
       "chassis_type": "mecanum",
@@ -2496,14 +2497,14 @@
       "suspension_rest_m": 0.09,
       "suspension_travel_m": 0.06,
       "suspension_static_compression_m": 0.018,
-      "suspension_sag_m": 0.035,
-      "suspension_free_length_m": 0.107,
-      "suspension_stiffness_npm": 1916.454,
-      "suspension_damping_nspm": 91.577,
+      "suspension_sag_m": 0.056,
+      "suspension_free_length_m": 0.128,
+      "suspension_stiffness_npm": 1197.783,
+      "suspension_damping_nspm": 141.177,
       "inertia_kgm2": [
-        0.69309,
-        0.69309,
-        1.3789
+        0.7766828768873593,
+        0.7159777287993593,
+        1.4066773781515904
       ],
       "supercap_nominal_j": 1800,
       "supercap_max_current_a": 12,
@@ -2540,7 +2541,7 @@
       "trigger_interval_s": 0.05,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen engineering parameters within construction limits; not rulebook speed or tire specification",
+      "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
       "coast_friction": 0.22,
       "deploy_allowed": false,
       "transform_allowed": false,
@@ -2670,8 +2671,8 @@
       "role": "aerial",
       "name": "A13 护罩四旋翼",
       "focus": "空中支援",
-      "revision": "construction-2026-v2",
-      "asset": "/assets/robot-6-spec2026v2.glb",
+      "revision": "construction-2026-v5",
+      "asset": "/assets/robot-6-spec2026v5.glb",
       "bare_mass_kg": 10.8,
       "referee_mass_kg": 0.66,
       "mass_kg": 11.46,
@@ -2763,8 +2764,8 @@
       "guard_radius_m": 0.275,
       "guard_height_m": 0.16,
       "guard_mesh_pitch_m": 0.025,
-      "rotor_plane_z_m": 0.3,
-      "mast_top_z_m": 0.65,
+      "rotor_plane_z_m": 0.432,
+      "mast_top_z_m": 0.782,
       "mast_offset_above_rotor_m": 0.35,
       "nav_light_length_m": 1.76,
       "nav_light_lux_at_40mm": 500,
@@ -2810,9 +2811,9 @@
       "slot": 101,
       "role": "hero",
       "name": "H-S 舵轮支援英雄",
-      "focus": "转向轮组、稳态精射",
-      "revision": "construction-2026-model-v2",
-      "asset": "/assets/robot-101-spec2026v4.glb",
+      "focus": "宽轮距舵轮底盘，转向后稳定架炮",
+      "revision": "construction-2026-v5",
+      "asset": "/assets/robot-101-spec2026v5.glb",
       "bare_mass_kg": 32.1,
       "referee_mass_kg": 4.21,
       "mass_kg": 36.31,
@@ -2837,10 +2838,10 @@
       "com_m": [
         0,
         0,
-        0.235
+        0.21999999999989953
       ],
-      "wheelbase_m": 0.6,
-      "track_m": 0.53,
+      "wheelbase_m": 0.564,
+      "track_m": 0.54,
       "wheel_radius_m": 0.09,
       "wheel_width_m": 0.055,
       "chassis_type": "swerve",
@@ -2858,14 +2859,14 @@
       "suspension_rest_m": 0.09,
       "suspension_travel_m": 0.06,
       "suspension_static_compression_m": 0.018,
-      "suspension_sag_m": 0.035,
-      "suspension_free_length_m": 0.107,
-      "suspension_stiffness_npm": 2544.294,
-      "suspension_damping_nspm": 121.578,
+      "suspension_sag_m": 0.057,
+      "suspension_free_length_m": 0.129,
+      "suspension_stiffness_npm": 1562.286,
+      "suspension_damping_nspm": 109.56,
       "inertia_kgm2": [
-        1.15292,
-        1.303,
-        2.32868
+        1.608658309434968,
+        1.7619319689371824,
+        2.3756120357102137
       ],
       "supercap_nominal_j": 1800,
       "supercap_max_current_a": 12,
@@ -2901,12 +2902,12 @@
       "trigger_interval_s": 0.2,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen engineering parameters within construction limits; not rulebook speed or tire specification",
+      "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
       "coast_friction": 0.22,
       "steer_rate_rad_s": 4.5,
       "base_model": 1,
       "name_en": "H-S Swerve Hero",
-      "focus_en": "High-traction swerve support platform",
+      "focus_en": "Wide-track independent steering for deployed fire",
       "deploy_allowed": true,
       "transform_allowed": false,
       "arm_count": 0,
@@ -2943,9 +2944,9 @@
       "slot": 102,
       "role": "hero",
       "name": "H-O 全向突击英雄",
-      "focus": "轻量全向底盘、近战火力",
-      "revision": "construction-2026-model-v2",
-      "asset": "/assets/robot-102-spec2026v4.glb",
+      "focus": "缩短前后轮距，适合全向切入和近战",
+      "revision": "construction-2026-v5",
+      "asset": "/assets/robot-102-spec2026v5.glb",
       "bare_mass_kg": 26.8,
       "referee_mass_kg": 4.21,
       "mass_kg": 31.01,
@@ -2970,10 +2971,10 @@
       "com_m": [
         0,
         0,
-        0.235
+        0.2049999999999431
       ],
-      "wheelbase_m": 0.6,
-      "track_m": 0.53,
+      "wheelbase_m": 0.568,
+      "track_m": 0.52,
       "wheel_radius_m": 0.09,
       "wheel_width_m": 0.055,
       "chassis_type": "omni",
@@ -2991,14 +2992,14 @@
       "suspension_rest_m": 0.09,
       "suspension_travel_m": 0.06,
       "suspension_static_compression_m": 0.018,
-      "suspension_sag_m": 0.035,
-      "suspension_free_length_m": 0.107,
-      "suspension_stiffness_npm": 2172.915,
-      "suspension_damping_nspm": 103.832,
+      "suspension_sag_m": 0.057,
+      "suspension_free_length_m": 0.129,
+      "suspension_stiffness_npm": 1334.246,
+      "suspension_damping_nspm": 93.568,
       "inertia_kgm2": [
-        0.98463,
-        1.11281,
-        1.98877
+        1.3623670203345022,
+        1.5030773546410099,
+        1.8038369472519349
       ],
       "supercap_nominal_j": 1800,
       "supercap_max_current_a": 12,
@@ -3034,11 +3035,11 @@
       "trigger_interval_s": 0.2,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen engineering parameters within construction limits; not rulebook speed or tire specification",
+      "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
       "coast_friction": 0.22,
       "base_model": 1,
       "name_en": "H-O Omni Assault Hero",
-      "focus_en": "Light omnidirectional chassis and melee firepower",
+      "focus_en": "Compact omni chassis for close support",
       "deploy_allowed": true,
       "transform_allowed": false,
       "arm_count": 0,
@@ -3075,9 +3076,9 @@
       "slot": 103,
       "role": "hero",
       "name": "H-W 双轮足英雄",
-      "focus": "飞坡与跨越、无部署机构",
-      "revision": "construction-2026-model-v2",
-      "asset": "/assets/robot-103-spec2026v4.glb",
+      "focus": "低置电池配平重炮，飞坡与跨越",
+      "revision": "construction-2026-v5",
+      "asset": "/assets/robot-103-spec2026v5.glb",
       "bare_mass_kg": 28.9,
       "referee_mass_kg": 4.21,
       "mass_kg": 33.11,
@@ -3102,7 +3103,7 @@
       "com_m": [
         0,
         0,
-        0.3
+        0.28500000000000003
       ],
       "wheelbase_m": 0,
       "track_m": 0.58,
@@ -3164,7 +3165,7 @@
       "trigger_interval_s": 0.2,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen engineering parameters within construction limits; not rulebook speed or tire specification",
+      "source_status": "Paired low-mounted battery cassettes, separate hip drive masses and locked-frame moments. Engineering estimates within the construction envelope.",
       "coast_friction": 0.1,
       "deploy_allowed": false,
       "base_model": 1,
@@ -3190,7 +3191,7 @@
       "leg_upper_m": 0.15,
       "leg_lower_m": 0.31,
       "name_en": "H-W Wheel-legged Hero",
-      "focus_en": "Wheel-legged jumps and fly-slopes; no deployment hardware",
+      "focus_en": "Low-slung packs balance the cannon on jumps and fly-slopes",
       "transform_allowed": false,
       "arm_count": 0,
       "rotor_count": 0,
@@ -3228,9 +3229,9 @@
       "slot": 201,
       "role": "engineer",
       "name": "E-D 双臂工程",
-      "focus": "两只独立机械臂、持物与救援配合",
-      "revision": "construction-2026-model-v2",
-      "asset": "/assets/robot-201-spec2026v4.glb",
+      "focus": "宽支撑双臂，可同时夹取和搬运",
+      "revision": "construction-2026-v5",
+      "asset": "/assets/robot-201-spec2026v5.glb",
       "bare_mass_kg": 33.5,
       "referee_mass_kg": 3.04,
       "mass_kg": 36.54,
@@ -3255,10 +3256,10 @@
       "com_m": [
         0,
         0,
-        0.205
+        0.20599999999979393
       ],
-      "wheelbase_m": 0.36,
-      "track_m": 0.44,
+      "wheelbase_m": 0.388,
+      "track_m": 0.45,
       "wheel_radius_m": 0.085,
       "wheel_width_m": 0.055,
       "chassis_type": "mecanum",
@@ -3276,14 +3277,14 @@
       "suspension_rest_m": 0.09,
       "suspension_travel_m": 0.06,
       "suspension_static_compression_m": 0.018,
-      "suspension_sag_m": 0.035,
-      "suspension_free_length_m": 0.107,
-      "suspension_stiffness_npm": 2560.41,
-      "suspension_damping_nspm": 122.349,
+      "suspension_sag_m": 0.055,
+      "suspension_free_length_m": 0.127,
+      "suspension_stiffness_npm": 1629.352,
+      "suspension_damping_nspm": 134.201,
       "inertia_kgm2": [
-        0.96138,
-        0.96138,
-        1.84223
+        1.0689235804080213,
+        1.0349523675212098,
+        1.6190245796344098
       ],
       "supercap_nominal_j": 0,
       "supercap_max_current_a": 0,
@@ -3319,7 +3320,7 @@
       "trigger_interval_s": 0.05,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen engineering parameters within construction limits; not rulebook speed or tire specification",
+      "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
       "coast_friction": 0.22,
       "arm": {
         "joints": [
@@ -3396,7 +3397,7 @@
         "grip_force_max_n": 320,
         "grasp_tolerance_m": 0.05,
         "rescue_upright_cos": 0.93,
-        "source_status": "chosen lift/boom/wrist hardware inside the 600 mm stowed and 1200x1200x1100 mm extended envelopes",
+        "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
         "workspace_half_m": 0.54,
         "moving_mass_kg": 1.8
       },
@@ -3477,12 +3478,12 @@
         "grip_force_max_n": 320,
         "grasp_tolerance_m": 0.05,
         "rescue_upright_cos": 0.93,
-        "source_status": "chosen lift/boom/wrist hardware inside the 600 mm stowed and 1200x1200x1100 mm extended envelopes",
+        "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
         "workspace_half_m": 0.54,
         "moving_mass_kg": 1.8
       },
       "name_en": "E-D Dual-arm Engineer",
-      "focus_en": "Two independent manipulators for pickup and rescue",
+      "focus_en": "Wide-stance twin arms with independent wrists",
       "deploy_allowed": false,
       "transform_allowed": false,
       "rotor_count": 0,
@@ -3518,9 +3519,9 @@
       "slot": 202,
       "role": "engineer",
       "name": "E-S 舵轮救援工程",
-      "focus": "高牵引力、快速转向与扶正",
-      "revision": "construction-2026-model-v2",
-      "asset": "/assets/robot-202-spec2026v4.glb",
+      "focus": "舵轮精确转向，侧向接近倒地队友",
+      "revision": "construction-2026-v5",
+      "asset": "/assets/robot-202-spec2026v5.glb",
       "bare_mass_kg": 29.4,
       "referee_mass_kg": 3.04,
       "mass_kg": 32.44,
@@ -3545,10 +3546,10 @@
       "com_m": [
         0,
         0,
-        0.205
+        0.19599999999996698
       ],
-      "wheelbase_m": 0.36,
-      "track_m": 0.44,
+      "wheelbase_m": 0.386,
+      "track_m": 0.432,
       "wheel_radius_m": 0.085,
       "wheel_width_m": 0.055,
       "chassis_type": "swerve",
@@ -3566,14 +3567,14 @@
       "suspension_rest_m": 0.09,
       "suspension_travel_m": 0.06,
       "suspension_static_compression_m": 0.018,
-      "suspension_sag_m": 0.035,
-      "suspension_free_length_m": 0.107,
-      "suspension_stiffness_npm": 2273.117,
-      "suspension_damping_nspm": 108.62,
+      "suspension_sag_m": 0.055,
+      "suspension_free_length_m": 0.127,
+      "suspension_stiffness_npm": 1446.529,
+      "suspension_damping_nspm": 119.142,
       "inertia_kgm2": [
-        0.85351,
-        0.85351,
-        1.63552
+        0.9531857992503958,
+        0.9409983052888597,
+        1.450312480367007
       ],
       "supercap_nominal_j": 0,
       "supercap_max_current_a": 0,
@@ -3609,7 +3610,7 @@
       "trigger_interval_s": 0.05,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen engineering parameters within construction limits; not rulebook speed or tire specification",
+      "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
       "coast_friction": 0.22,
       "arm": {
         "joints": [
@@ -3687,12 +3688,12 @@
         "grip_force_max_n": 320,
         "grasp_tolerance_m": 0.05,
         "rescue_upright_cos": 0.93,
-        "source_status": "chosen lift/boom/wrist hardware inside the 600 mm stowed and 1200x1200x1100 mm extended envelopes"
+        "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field."
       },
       "steer_rate_rad_s": 5.5,
       "base_model": 2,
       "name_en": "E-S Swerve Rescue Engineer",
-      "focus_en": "High-traction swerve drive and single-arm rescue",
+      "focus_en": "Steered wheel pods for precise rescue approaches",
       "deploy_allowed": false,
       "transform_allowed": false,
       "arm_count": 1,
@@ -3729,9 +3730,9 @@
       "slot": 203,
       "role": "engineer",
       "name": "E-O 全向装配工程",
-      "focus": "轻量全向底盘、快速腕部",
-      "revision": "construction-2026-model-v2",
-      "asset": "/assets/robot-203-spec2026v4.glb",
+      "focus": "轻量全向底盘，短距离横移对准装配口",
+      "revision": "construction-2026-v5",
+      "asset": "/assets/robot-203-spec2026v5.glb",
       "bare_mass_kg": 27.6,
       "referee_mass_kg": 3.04,
       "mass_kg": 30.64,
@@ -3756,10 +3757,10 @@
       "com_m": [
         0,
         0,
-        0.205
+        0.19199999999980188
       ],
-      "wheelbase_m": 0.36,
-      "track_m": 0.44,
+      "wheelbase_m": 0.376,
+      "track_m": 0.442,
       "wheel_radius_m": 0.085,
       "wheel_width_m": 0.055,
       "chassis_type": "omni",
@@ -3777,14 +3778,14 @@
       "suspension_rest_m": 0.09,
       "suspension_travel_m": 0.06,
       "suspension_static_compression_m": 0.018,
-      "suspension_sag_m": 0.035,
-      "suspension_free_length_m": 0.107,
-      "suspension_stiffness_npm": 2146.989,
-      "suspension_damping_nspm": 102.593,
+      "suspension_sag_m": 0.056,
+      "suspension_free_length_m": 0.128,
+      "suspension_stiffness_npm": 1341.868,
+      "suspension_damping_nspm": 141.938,
       "inertia_kgm2": [
-        0.80615,
-        0.80615,
-        1.54477
+        0.8340112969611012,
+        0.8214151150091609,
+        1.2514509205828088
       ],
       "supercap_nominal_j": 0,
       "supercap_max_current_a": 0,
@@ -3820,7 +3821,7 @@
       "trigger_interval_s": 0.05,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen engineering parameters within construction limits; not rulebook speed or tire specification",
+      "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
       "coast_friction": 0.22,
       "arm": {
         "joints": [
@@ -3898,11 +3899,11 @@
         "grip_force_max_n": 320,
         "grasp_tolerance_m": 0.05,
         "rescue_upright_cos": 0.93,
-        "source_status": "chosen lift/boom/wrist hardware inside the 600 mm stowed and 1200x1200x1100 mm extended envelopes"
+        "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field."
       },
       "base_model": 2,
       "name_en": "E-O Omni Assembly Engineer",
-      "focus_en": "Light omni drive and faster manipulator joints",
+      "focus_en": "Light omni chassis for lateral docking",
       "deploy_allowed": false,
       "transform_allowed": false,
       "arm_count": 1,
@@ -3939,9 +3940,9 @@
       "slot": 301,
       "role": "infantry",
       "name": "I-T 变形隧道步兵",
-      "focus": "折叠炮塔、穿过两侧低矮隧道",
-      "revision": "construction-2026-model-v2",
-      "asset": "/assets/robot-301-spec2026v4.glb",
+      "focus": "窄轮距与下沉式云台，穿行低矮隧道",
+      "revision": "construction-2026-v5",
+      "asset": "/assets/robot-301-spec2026v5.glb",
       "bare_mass_kg": 20.6,
       "referee_mass_kg": 3.25,
       "mass_kg": 23.85,
@@ -3966,10 +3967,10 @@
       "com_m": [
         0,
         0,
-        0.13
+        0.13100000000009113
       ],
       "wheelbase_m": 0.36,
-      "track_m": 0.36,
+      "track_m": 0.354,
       "wheel_radius_m": 0.076,
       "wheel_width_m": 0.045,
       "chassis_type": "mecanum",
@@ -3987,14 +3988,14 @@
       "suspension_rest_m": 0.09,
       "suspension_travel_m": 0.06,
       "suspension_static_compression_m": 0.018,
-      "suspension_sag_m": 0.035,
-      "suspension_free_length_m": 0.107,
-      "suspension_stiffness_npm": 1671.204,
-      "suspension_damping_nspm": 79.858,
+      "suspension_sag_m": 0.055,
+      "suspension_free_length_m": 0.127,
+      "suspension_stiffness_npm": 1063.493,
+      "suspension_damping_nspm": 87.594,
       "inertia_kgm2": [
-        0.38602,
-        0.4218,
-        0.80534
+        0.4458909429889843,
+        0.4785387733157034,
+        0.8839574069883855
       ],
       "supercap_nominal_j": 1800,
       "supercap_max_current_a": 12,
@@ -4030,7 +4031,7 @@
       "trigger_interval_s": 0.05,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen engineering parameters within construction limits; not rulebook speed or tire specification",
+      "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
       "coast_friction": 0.22,
       "transform_allowed": true,
       "folded_muzzle_z_m": 0.184,
@@ -4038,7 +4039,7 @@
       "transform_time_s": 0.8,
       "base_model": 7,
       "name_en": "I-T Transforming Tunnel Infantry",
-      "focus_en": "Telescoping turret for low side tunnels",
+      "focus_en": "Narrow wheel track and a retracting turret for tunnels",
       "deploy_allowed": false,
       "arm_count": 0,
       "rotor_count": 0,
@@ -4165,9 +4166,9 @@
       "slot": 302,
       "role": "infantry",
       "name": "I-S 舵轮重装步兵",
-      "focus": "高抓地力、定向加速与爆发",
-      "revision": "construction-2026-model-v2",
-      "asset": "/assets/robot-302-spec2026v4.glb",
+      "focus": "独立转向，低置电池减小转向侧倾",
+      "revision": "construction-2026-v5",
+      "asset": "/assets/robot-302-spec2026v5.glb",
       "bare_mass_kg": 24.3,
       "referee_mass_kg": 3.25,
       "mass_kg": 27.55,
@@ -4192,10 +4193,10 @@
       "com_m": [
         0,
         0,
-        0.215
+        0.19600000000021697
       ],
-      "wheelbase_m": 0.36,
-      "track_m": 0.43,
+      "wheelbase_m": 0.362,
+      "track_m": 0.42,
       "wheel_radius_m": 0.08,
       "wheel_width_m": 0.055,
       "chassis_type": "swerve",
@@ -4213,14 +4214,14 @@
       "suspension_rest_m": 0.09,
       "suspension_travel_m": 0.06,
       "suspension_static_compression_m": 0.018,
-      "suspension_sag_m": 0.035,
-      "suspension_free_length_m": 0.107,
-      "suspension_stiffness_npm": 1930.468,
-      "suspension_damping_nspm": 92.247,
+      "suspension_sag_m": 0.055,
+      "suspension_free_length_m": 0.127,
+      "suspension_stiffness_npm": 1228.48,
+      "suspension_damping_nspm": 101.183,
       "inertia_kgm2": [
-        0.69478,
-        0.69478,
-        1.33893
+        0.8059307982464307,
+        0.77590411496929,
+        1.24603662204986
       ],
       "supercap_nominal_j": 1800,
       "supercap_max_current_a": 12,
@@ -4256,12 +4257,12 @@
       "trigger_interval_s": 0.05,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen engineering parameters within construction limits; not rulebook speed or tire specification",
+      "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
       "coast_friction": 0.22,
       "steer_rate_rad_s": 5,
       "base_model": 4,
       "name_en": "I-S Swerve Assault Infantry",
-      "focus_en": "High-traction swerve drive and burst launcher",
+      "focus_en": "Steerable wheel modules and a low-mounted battery",
       "deploy_allowed": false,
       "transform_allowed": false,
       "arm_count": 0,
@@ -4389,9 +4390,9 @@
       "slot": 303,
       "role": "infantry",
       "name": "I-O 全向轻步兵",
-      "focus": "轻量全向、快速横移与持续射击",
-      "revision": "construction-2026-model-v2",
-      "asset": "/assets/robot-303-spec2026v4.glb",
+      "focus": "轻量短轴全向底盘，适合快速横移",
+      "revision": "construction-2026-v5",
+      "asset": "/assets/robot-303-spec2026v5.glb",
       "bare_mass_kg": 18.8,
       "referee_mass_kg": 3.25,
       "mass_kg": 22.05,
@@ -4416,10 +4417,10 @@
       "com_m": [
         0,
         0,
-        0.175
+        0.17000000000021184
       ],
-      "wheelbase_m": 0.36,
-      "track_m": 0.45,
+      "wheelbase_m": 0.358,
+      "track_m": 0.442,
       "wheel_radius_m": 0.085,
       "wheel_width_m": 0.055,
       "chassis_type": "omni",
@@ -4437,14 +4438,14 @@
       "suspension_rest_m": 0.09,
       "suspension_travel_m": 0.06,
       "suspension_static_compression_m": 0.018,
-      "suspension_sag_m": 0.035,
-      "suspension_free_length_m": 0.107,
-      "suspension_stiffness_npm": 1545.075,
-      "suspension_damping_nspm": 73.831,
+      "suspension_sag_m": 0.056,
+      "suspension_free_length_m": 0.128,
+      "suspension_stiffness_npm": 965.672,
+      "suspension_damping_nspm": 105.063,
       "inertia_kgm2": [
-        0.55878,
-        0.55878,
-        1.11169
+        0.6329143540318447,
+        0.6002848173752805,
+        0.9632663521958282
       ],
       "supercap_nominal_j": 1800,
       "supercap_max_current_a": 12,
@@ -4480,11 +4481,11 @@
       "trigger_interval_s": 0.05,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen engineering parameters within construction limits; not rulebook speed or tire specification",
+      "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
       "coast_friction": 0.22,
       "base_model": 7,
       "name_en": "I-O Light Omni Infantry",
-      "focus_en": "Light omni drive and sustained cooling",
+      "focus_en": "Short-wheelbase omni chassis for rapid strafing",
       "deploy_allowed": false,
       "transform_allowed": false,
       "arm_count": 0,
@@ -4612,9 +4613,9 @@
       "slot": 304,
       "role": "infantry",
       "name": "I-W 长行程轮足步兵",
-      "focus": "更高跃升、较慢转向与较小续航",
-      "revision": "construction-2026-model-v2",
-      "asset": "/assets/robot-304-spec2026v4.glb",
+      "focus": "长行程腿与轻阻尼回弹，适合连续台阶",
+      "revision": "construction-2026-v5",
+      "asset": "/assets/robot-304-spec2026v5.glb",
       "bare_mass_kg": 20.9,
       "referee_mass_kg": 3.25,
       "mass_kg": 24.15,
@@ -4639,7 +4640,7 @@
       "com_m": [
         0,
         0,
-        0.28
+        0.2650000000000002
       ],
       "wheelbase_m": 0,
       "track_m": 0.44,
@@ -4663,8 +4664,8 @@
       "suspension_stiffness_npm": 3290.438,
       "suspension_damping_nspm": 176.184,
       "inertia_kgm2": [
-        0.2898,
-        0.38398,
+        0.29979999999999996,
+        0.3959799999999999,
         0.61582
       ],
       "supercap_nominal_j": 1800,
@@ -4701,7 +4702,7 @@
       "trigger_interval_s": 0.05,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen wheel-legged parameters within the infantry envelope; balance and leg control are simulation choices, not rulebook",
+      "source_status": "Paired low-mounted battery cassettes, separate hip drive masses and locked-frame moments. Engineering estimates within the construction envelope.",
       "leg_type": "five_bar",
       "hip_height_m": 0.3,
       "leg_min_m": 0.12,
@@ -4710,7 +4711,7 @@
       "leg_nominal_m": 0.24500000000000002,
       "leg_speed_mps": 1.45,
       "leg_stiffness_npm": 1692.2249999999997,
-      "leg_damping_nspm": 220,
+      "leg_damping_nspm": 200.0,
       "leg_passive_ratio": 0.2,
       "jump_duration_s": 0.16,
       "jump_thrust_gain": 1.9,
@@ -4727,7 +4728,7 @@
       "leg_lower_m": 0.33,
       "base_model": 3,
       "name_en": "I-W Long-stroke Wheel-legged Infantry",
-      "focus_en": "Longer legs and stronger jumps; smaller battery",
+      "focus_en": "Long-travel legs with lighter rebound damping for successive steps",
       "deploy_allowed": false,
       "transform_allowed": false,
       "arm_count": 0,
@@ -4858,9 +4859,9 @@
       "slot": 305,
       "role": "infantry",
       "name": "I-L 串联腿步兵",
-      "focus": "髋关节整周旋转、翻倒后自行翻正",
-      "revision": "construction-2026-model-v2",
-      "asset": "/assets/robot-305-spec2026v4.glb",
+      "focus": "高速轮毂，连续越阶与整周自翻正",
+      "revision": "construction-2026-v5",
+      "asset": "/assets/robot-305-spec2026v5.glb",
       "bare_mass_kg": 19.8,
       "referee_mass_kg": 3.25,
       "mass_kg": 23.05,
@@ -4892,7 +4893,7 @@
       "wheel_radius_m": 0.1,
       "wheel_width_m": 0.05,
       "chassis_type": "wheel_legged",
-      "speed_reference_mps": 4.4,
+      "speed_reference_mps": 4.9,
       "tire_friction": 1.0,
       "lateral_friction_ratio": 1.0,
       "drive_efficiency": 0.8,
@@ -4901,7 +4902,7 @@
       "motor_force_max_n": 170,
       "brake_force_max_n": 200,
       "yaw_torque_max_nm": 9,
-      "velocity_gain_per_s": 4,
+      "velocity_gain_per_s": 4.25,
       "yaw_gain_per_s": 5,
       "suspension_rest_m": 0.2,
       "suspension_travel_m": 0.16,
@@ -4947,7 +4948,7 @@
       "trigger_interval_s": 0.05,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen wheel-legged parameters within the infantry envelope; balance and leg control are simulation choices, not rulebook",
+      "source_status": "Paired low-mounted battery cassettes, separate hip drive masses and locked-frame moments. Engineering estimates within the construction envelope.",
       "leg_type": "serial",
       "hip_height_m": 0.3,
       "leg_min_m": 0.12,
@@ -4978,7 +4979,7 @@
       "self_right_roll_torque_max_nm": 60,
       "base_model": 3,
       "name_en": "I-L Serial-leg Self-righting Infantry",
-      "focus_en": "Full-turn hip joints flip it back upright after a fall",
+      "focus_en": "High-speed hubs for double risers and full-turn self-righting",
       "deploy_allowed": false,
       "transform_allowed": false,
       "arm_count": 0,
@@ -5109,8 +5110,8 @@
       "role": "aerial",
       "name": "A-Q 轻量四旋翼",
       "focus": "紧凑护罩、高机动与较小电池",
-      "revision": "construction-2026-model-v1",
-      "asset": "/assets/robot-601-spec2026v3.glb",
+      "revision": "construction-2026-v5",
+      "asset": "/assets/robot-601-spec2026v5.glb",
       "bare_mass_kg": 8.7,
       "referee_mass_kg": 0.66,
       "mass_kg": 9.36,
@@ -5202,8 +5203,8 @@
       "guard_radius_m": 0.23,
       "guard_height_m": 0.16,
       "guard_mesh_pitch_m": 0.025,
-      "rotor_plane_z_m": 0.3,
-      "mast_top_z_m": 0.65,
+      "rotor_plane_z_m": 0.432,
+      "mast_top_z_m": 0.782,
       "mast_offset_above_rotor_m": 0.35,
       "nav_light_length_m": 1.58,
       "nav_light_lux_at_40mm": 500,
@@ -5253,8 +5254,8 @@
       "role": "aerial",
       "name": "A-H 六旋翼支援机",
       "focus": "六旋翼稳定平台、长续航与较慢机动",
-      "revision": "construction-2026-model-v1",
-      "asset": "/assets/robot-602-spec2026v3.glb",
+      "revision": "construction-2026-v5",
+      "asset": "/assets/robot-602-spec2026v5.glb",
       "bare_mass_kg": 12.3,
       "referee_mass_kg": 0.66,
       "mass_kg": 12.96,
@@ -5346,8 +5347,8 @@
       "guard_radius_m": 0.205,
       "guard_height_m": 0.16,
       "guard_mesh_pitch_m": 0.025,
-      "rotor_plane_z_m": 0.3,
-      "mast_top_z_m": 0.65,
+      "rotor_plane_z_m": 0.432,
+      "mast_top_z_m": 0.782,
       "mast_offset_above_rotor_m": 0.35,
       "nav_light_length_m": 1.86,
       "nav_light_lux_at_40mm": 500,
@@ -5396,9 +5397,9 @@
       "slot": 2711,
       "role": "heavy",
       "name": "HV-A 单臂重装",
-      "focus": "单臂取放能量单元、工作台装模块化42mm",
-      "revision": "construction-2027-v1",
-      "asset": "/assets/robot-2711-spec2027.glb",
+      "focus": "长轴距单臂平台，伸臂取放与定点装配",
+      "revision": "construction-2027-v2",
+      "asset": "/assets/robot-2711-spec2027v2.glb",
       "turn_speed_loss_per_rad_s": 0.6,
       "bare_mass_kg": 28.9,
       "referee_mass_kg": 2.9,
@@ -5424,10 +5425,10 @@
       "com_m": [
         0,
         0,
-        0.205
+        0.20000000000008442
       ],
-      "wheelbase_m": 0.36,
-      "track_m": 0.44,
+      "wheelbase_m": 0.388,
+      "track_m": 0.448,
       "wheel_radius_m": 0.085,
       "wheel_width_m": 0.055,
       "chassis_type": "mecanum",
@@ -5445,14 +5446,14 @@
       "suspension_rest_m": 0.09,
       "suspension_travel_m": 0.06,
       "suspension_static_compression_m": 0.018,
-      "suspension_sag_m": 0.035,
-      "suspension_free_length_m": 0.107,
-      "suspension_stiffness_npm": 2228.271,
-      "suspension_damping_nspm": 106.477,
+      "suspension_sag_m": 0.047,
+      "suspension_free_length_m": 0.119,
+      "suspension_stiffness_npm": 1659.351,
+      "suspension_damping_nspm": 163.095,
       "inertia_kgm2": [
-        0.83667,
-        0.83667,
-        1.60325
+        1.08232660695412,
+        1.0387429121487932,
+        1.6237619966987682
       ],
       "supercap_nominal_j": 1800,
       "supercap_max_current_a": 12,
@@ -5477,7 +5478,7 @@
       "trigger_interval_s": 0.2,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen engineering parameters within construction limits; not rulebook speed or tire specification",
+      "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
       "coast_friction": 0.22,
       "arm": {
         "joints": [
@@ -5555,7 +5556,7 @@
         "grip_force_max_n": 320,
         "grasp_tolerance_m": 0.05,
         "rescue_upright_cos": 0.93,
-        "source_status": "chosen lift/boom/wrist hardware inside the 600 mm stowed and 1200x1200x1100 mm extended envelopes; 2027 lift stage 0.64 m for the 0.70 m resource hub; 2027 mast at a front corner beside the central 42 mm gimbal",
+        "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
         "workspace_half_m": 0.84
       },
       "transform_allowed": false,
@@ -5616,7 +5617,7 @@
       ],
       "step_climb_m": 0,
       "name_en": "HV-A Single-arm Heavy",
-      "focus_en": "One arm for energy units; modular 42 mm launcher from the workbench",
+      "focus_en": "Long-wheelbase single-arm platform for precise handling",
       "season": "2027",
       "base_model": 2,
       "deploy_allowed": false,
@@ -5713,9 +5714,9 @@
       "slot": 2712,
       "role": "heavy",
       "name": "HV-D 双臂重装",
-      "focus": "双臂同时操作两枚能量单元，适合四级双核心",
-      "revision": "construction-2027-v1",
-      "asset": "/assets/robot-2712-spec2027.glb",
+      "focus": "双臂独立协作，舵轮微调装配姿态",
+      "revision": "construction-2027-v2",
+      "asset": "/assets/robot-2712-spec2027v2.glb",
       "turn_speed_loss_per_rad_s": 0.6,
       "bare_mass_kg": 31.2,
       "referee_mass_kg": 2.9,
@@ -5743,8 +5744,8 @@
         0,
         0.205
       ],
-      "wheelbase_m": 0.36,
-      "track_m": 0.44,
+      "wheelbase_m": 0.384,
+      "track_m": 0.43,
       "wheel_radius_m": 0.085,
       "wheel_width_m": 0.055,
       "chassis_type": "swerve",
@@ -5762,14 +5763,14 @@
       "suspension_rest_m": 0.09,
       "suspension_travel_m": 0.06,
       "suspension_static_compression_m": 0.018,
-      "suspension_sag_m": 0.035,
-      "suspension_free_length_m": 0.107,
-      "suspension_stiffness_npm": 2389.436,
-      "suspension_damping_nspm": 114.179,
+      "suspension_sag_m": 0.049,
+      "suspension_free_length_m": 0.121,
+      "suspension_stiffness_npm": 1706.74,
+      "suspension_damping_nspm": 139.923,
       "inertia_kgm2": [
-        0.89719,
-        0.89719,
-        1.71921
+        1.1622120803447336,
+        1.1348395543599372,
+        1.7796523288198725
       ],
       "supercap_nominal_j": 1800,
       "supercap_max_current_a": 12,
@@ -5794,7 +5795,7 @@
       "trigger_interval_s": 0.2,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen engineering parameters within construction limits; not rulebook speed or tire specification",
+      "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
       "coast_friction": 0.22,
       "arm": {
         "joints": [
@@ -5871,7 +5872,7 @@
         "grip_force_max_n": 320,
         "grasp_tolerance_m": 0.05,
         "rescue_upright_cos": 0.93,
-        "source_status": "chosen lift/boom/wrist hardware inside the 600 mm stowed and 1200x1200x1100 mm extended envelopes; 2027 lift stage 0.64 m for the 0.70 m resource hub; 2027 mast at a front corner beside the central 42 mm gimbal",
+        "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
         "workspace_half_m": 0.54,
         "moving_mass_kg": 1.8
       },
@@ -5951,12 +5952,12 @@
         "grip_force_max_n": 320,
         "grasp_tolerance_m": 0.05,
         "rescue_upright_cos": 0.93,
-        "source_status": "chosen lift/boom/wrist hardware inside the 600 mm stowed and 1200x1200x1100 mm extended envelopes; 2027 lift stage 0.64 m for the 0.70 m resource hub; 2027 mast at a front corner beside the central 42 mm gimbal",
+        "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
         "workspace_half_m": 0.54,
         "moving_mass_kg": 1.8
       },
       "name_en": "HV-D Dual-arm Heavy",
-      "focus_en": "Two arms handle both cores of a level-4 assembly",
+      "focus_en": "Twin-arm manipulator with independent steering for docking",
       "transform_allowed": false,
       "rotor_count": 0,
       "capabilities": {
@@ -6110,9 +6111,9 @@
       "slot": 2713,
       "role": "heavy",
       "name": "HV-O 全向轻装重装",
-      "focus": "轻量全向底盘、快速腕部与较轻发射模块",
-      "revision": "construction-2027-v1",
-      "asset": "/assets/robot-2713-spec2027.glb",
+      "focus": "轻量全向平台，横移对位与快速换腕",
+      "revision": "construction-2027-v2",
+      "asset": "/assets/robot-2713-spec2027v2.glb",
       "turn_speed_loss_per_rad_s": 0.6,
       "bare_mass_kg": 26.4,
       "referee_mass_kg": 2.9,
@@ -6138,10 +6139,10 @@
       "com_m": [
         0,
         0,
-        0.205
+        0.19599999999987627
       ],
-      "wheelbase_m": 0.36,
-      "track_m": 0.44,
+      "wheelbase_m": 0.372,
+      "track_m": 0.438,
       "wheel_radius_m": 0.085,
       "wheel_width_m": 0.055,
       "chassis_type": "omni",
@@ -6159,14 +6160,14 @@
       "suspension_rest_m": 0.09,
       "suspension_travel_m": 0.06,
       "suspension_static_compression_m": 0.018,
-      "suspension_sag_m": 0.035,
-      "suspension_free_length_m": 0.107,
-      "suspension_stiffness_npm": 2053.093,
-      "suspension_damping_nspm": 98.107,
+      "suspension_sag_m": 0.056,
+      "suspension_free_length_m": 0.128,
+      "suspension_stiffness_npm": 1283.183,
+      "suspension_damping_nspm": 151.242,
       "inertia_kgm2": [
-        0.7709,
-        0.7709,
-        1.47721
+        0.9850207108389263,
+        0.9427347787606779,
+        1.434512722490723
       ],
       "supercap_nominal_j": 1800,
       "supercap_max_current_a": 12,
@@ -6191,7 +6192,7 @@
       "trigger_interval_s": 0.2,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen engineering parameters within construction limits; not rulebook speed or tire specification",
+      "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
       "coast_friction": 0.22,
       "arm": {
         "joints": [
@@ -6269,11 +6270,11 @@
         "grip_force_max_n": 320,
         "grasp_tolerance_m": 0.05,
         "rescue_upright_cos": 0.93,
-        "source_status": "chosen lift/boom/wrist hardware inside the 600 mm stowed and 1200x1200x1100 mm extended envelopes; 2027 lift stage 0.64 m for the 0.70 m resource hub; 2027 mast at a front corner beside the central 42 mm gimbal",
+        "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
         "workspace_half_m": 0.84
       },
       "name_en": "HV-O Light Omni Heavy",
-      "focus_en": "Light omni chassis, fast wrist and a lighter launcher module",
+      "focus_en": "Light omni chassis for lateral docking and rapid wrist motion",
       "transform_allowed": false,
       "arm_count": 1,
       "rotor_count": 0,
@@ -6427,9 +6428,9 @@
       "slot": 2731,
       "role": "infantry",
       "name": "I27-W 登阶轮足步兵",
-      "focus": "强跳腿组，登上制高点三级台阶、跨越隧道顶",
-      "revision": "construction-2027-v1",
-      "asset": "/assets/robot-2731-spec2027.glb",
+      "focus": "低重心长行程，制高点登阶与落地回稳",
+      "revision": "construction-2027-v2",
+      "asset": "/assets/robot-2731-spec2027v2.glb",
       "bare_mass_kg": 20.6,
       "referee_mass_kg": 3.25,
       "mass_kg": 23.85,
@@ -6454,7 +6455,7 @@
       "com_m": [
         0,
         0,
-        0.28
+        0.25500000000000017
       ],
       "wheelbase_m": 0,
       "track_m": 0.44,
@@ -6478,8 +6479,8 @@
       "suspension_stiffness_npm": 3249.563,
       "suspension_damping_nspm": 173.995,
       "inertia_kgm2": [
-        0.2862,
-        0.37921,
+        0.29619999999999996,
+        0.3912100000000001,
         0.60817
       ],
       "supercap_nominal_j": 1800,
@@ -6505,7 +6506,7 @@
       "trigger_interval_s": 0.05,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen wheel-legged parameters within the infantry envelope; balance and leg control are simulation choices, not rulebook",
+      "source_status": "Paired low-mounted battery cassettes, separate hip drive masses and locked-frame moments. Engineering estimates within the construction envelope.",
       "leg_type": "five_bar",
       "hip_height_m": 0.3,
       "leg_min_m": 0.12,
@@ -6513,7 +6514,7 @@
       "leg_nominal_m": 0.24500000000000002,
       "leg_speed_mps": 1.6,
       "leg_stiffness_npm": 1671.204,
-      "leg_damping_nspm": 220,
+      "leg_damping_nspm": 190.0,
       "leg_passive_ratio": 0.2,
       "jump_duration_s": 0.16,
       "jump_thrust_gain": 2.2,
@@ -6529,7 +6530,7 @@
       "leg_upper_m": 0.15,
       "leg_lower_m": 0.33,
       "name_en": "I27-W Stair-climbing Wheel-legged Infantry",
-      "focus_en": "Strong legs climb the high-point steps and hop tunnel roofs",
+      "focus_en": "Low centre of mass and long travel for stair climbs and landing control",
       "transform_allowed": false,
       "arm_count": 0,
       "rotor_count": 0,
@@ -6669,9 +6670,9 @@
       "slot": 2732,
       "role": "infantry",
       "name": "I27-T 折叠麦轮步兵",
-      "focus": "折叠炮塔钻过250mm隧道，取得穿越隧道冷却增益",
-      "revision": "construction-2027-v1",
-      "asset": "/assets/robot-2732-spec2027.glb",
+      "focus": "加长轴距抑制俯仰，折叠后穿越低矮隧道",
+      "revision": "construction-2027-v2",
+      "asset": "/assets/robot-2732-spec2027v2.glb",
       "bare_mass_kg": 21.1,
       "referee_mass_kg": 3.25,
       "mass_kg": 24.35,
@@ -6698,7 +6699,7 @@
         0,
         0.13
       ],
-      "wheelbase_m": 0.36,
+      "wheelbase_m": 0.368,
       "track_m": 0.36,
       "wheel_radius_m": 0.076,
       "wheel_width_m": 0.045,
@@ -6717,14 +6718,14 @@
       "suspension_rest_m": 0.09,
       "suspension_travel_m": 0.06,
       "suspension_static_compression_m": 0.018,
-      "suspension_sag_m": 0.035,
-      "suspension_free_length_m": 0.107,
-      "suspension_stiffness_npm": 1706.239,
-      "suspension_damping_nspm": 81.532,
+      "suspension_sag_m": 0.056,
+      "suspension_free_length_m": 0.128,
+      "suspension_stiffness_npm": 1066.4,
+      "suspension_damping_nspm": 122.468,
       "inertia_kgm2": [
-        0.39411,
-        0.43064,
-        0.82222
+        0.4543263256688749,
+        0.4887711112310042,
+        0.9035334775270429
       ],
       "supercap_nominal_j": 1800,
       "supercap_max_current_a": 12,
@@ -6749,14 +6750,14 @@
       "trigger_interval_s": 0.05,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen engineering parameters within construction limits; not rulebook speed or tire specification",
+      "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
       "coast_friction": 0.22,
       "transform_allowed": true,
       "folded_muzzle_z_m": 0.184,
       "folded_height_m": 0.235,
       "transform_time_s": 0.8,
       "name_en": "I27-T Folding Mecanum Infantry",
-      "focus_en": "Folds under the 250 mm tunnel roofs for the tunnel cooling buff",
+      "focus_en": "Longer wheelbase for a level approach to low tunnels",
       "arm_count": 0,
       "rotor_count": 0,
       "capabilities": {
@@ -6893,9 +6894,9 @@
       "slot": 2771,
       "role": "sentry",
       "name": "S27-O 全向自动哨兵",
-      "focus": "全向底盘、快速云台与大弹仓，自主巡防",
-      "revision": "construction-2027-v1",
-      "asset": "/assets/robot-2771-spec2027.glb",
+      "focus": "大弹仓与高阻尼悬挂，适合全向巡防",
+      "revision": "construction-2027-v2",
+      "asset": "/assets/robot-2771-spec2027v2.glb",
       "bare_mass_kg": 23.9,
       "referee_mass_kg": 3.25,
       "mass_kg": 27.15,
@@ -6920,10 +6921,10 @@
       "com_m": [
         0,
         0,
-        0.175
+        0.17699999999975544
       ],
-      "wheelbase_m": 0.36,
-      "track_m": 0.45,
+      "wheelbase_m": 0.358,
+      "track_m": 0.442,
       "wheel_radius_m": 0.085,
       "wheel_width_m": 0.055,
       "chassis_type": "omni",
@@ -6941,14 +6942,14 @@
       "suspension_rest_m": 0.09,
       "suspension_travel_m": 0.06,
       "suspension_static_compression_m": 0.018,
-      "suspension_sag_m": 0.035,
-      "suspension_free_length_m": 0.107,
-      "suspension_stiffness_npm": 1902.439,
-      "suspension_damping_nspm": 90.908,
+      "suspension_sag_m": 0.056,
+      "suspension_free_length_m": 0.128,
+      "suspension_stiffness_npm": 1189.025,
+      "suspension_damping_nspm": 140.144,
       "inertia_kgm2": [
-        0.68803,
-        0.68803,
-        1.36881
+        0.7663479854753292,
+        0.7386310580384176,
+        1.244497417063403
       ],
       "supercap_nominal_j": 1800,
       "supercap_max_current_a": 12,
@@ -6973,10 +6974,10 @@
       "trigger_interval_s": 0.05,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen engineering parameters within construction limits; not rulebook speed or tire specification",
+      "source_status": "Distributed component masses and sprung chassis estimates for the 70 mm road and highland approaches. Verified on the simulated field.",
       "coast_friction": 0.22,
       "name_en": "S27-O Omni Automatic Sentry",
-      "focus_en": "Omni chassis, fast gimbal and a large magazine for autonomous patrol",
+      "focus_en": "High-capacity magazine and damped omni chassis for patrol",
       "transform_allowed": false,
       "arm_count": 0,
       "rotor_count": 0,
@@ -7122,9 +7123,9 @@
       "slot": 2772,
       "role": "sentry",
       "name": "S27-L 串联腿哨兵",
-      "focus": "串联腿自翻正、登阶，可守制高点",
-      "revision": "construction-2027-v1",
-      "asset": "/assets/robot-2772-spec2027.glb",
+      "focus": "低置驱动与双电池，登阶与自翻正",
+      "revision": "construction-2027-v2",
+      "asset": "/assets/robot-2772-spec2027v2.glb",
       "bare_mass_kg": 21.4,
       "referee_mass_kg": 3.25,
       "mass_kg": 24.65,
@@ -7149,7 +7150,7 @@
       "com_m": [
         0,
         0,
-        0.28
+        0.27
       ],
       "wheelbase_m": 0,
       "track_m": 0.5,
@@ -7173,8 +7174,8 @@
       "suspension_stiffness_npm": 3358.562,
       "suspension_damping_nspm": 179.831,
       "inertia_kgm2": [
-        0.2958,
-        0.39193,
+        0.3058,
+        0.4039300000000001,
         0.62857
       ],
       "supercap_nominal_j": 1800,
@@ -7200,7 +7201,7 @@
       "trigger_interval_s": 0.05,
       "finish_gloss_gs": 20,
       "contact_restitution": 0.08,
-      "source_status": "chosen wheel-legged parameters within the infantry envelope; balance and leg control are simulation choices, not rulebook",
+      "source_status": "Paired low-mounted battery cassettes, separate hip drive masses and locked-frame moments. Engineering estimates within the construction envelope.",
       "leg_type": "serial",
       "hip_height_m": 0.3,
       "leg_min_m": 0.12,
@@ -7229,7 +7230,7 @@
       "self_right_torque_max_nm": 70,
       "self_right_roll_torque_max_nm": 60,
       "name_en": "S27-L Serial-leg Sentry",
-      "focus_en": "Self-righting serial legs climb to the high point and hold it",
+      "focus_en": "Low drive housings and paired packs for climbing and self-righting",
       "transform_allowed": false,
       "arm_count": 0,
       "rotor_count": 0,
@@ -7380,8 +7381,8 @@
       "name_en": "AS-4 Four-drone Hangar",
       "focus_en": "Four light 141 mm drones; fast but fragile",
       "season": "2027",
-      "revision": "construction-2027-v1",
-      "asset": "/assets/robot-2761-spec2027.glb",
+      "revision": "construction-2027-v2",
+      "asset": "/assets/robot-2761-spec2027v2.glb",
       "bare_mass_kg": 3.08,
       "referee_mass_kg": 0.55,
       "battery_wh": 120,
@@ -7544,8 +7545,8 @@
       "name_en": "AS-2 Twin Heavy-guard Hangar",
       "focus_en": "Two compact reinforced drones survive more strikes",
       "season": "2027",
-      "revision": "construction-2027-v1",
-      "asset": "/assets/robot-2762-spec2027.glb",
+      "revision": "construction-2027-v2",
+      "asset": "/assets/robot-2762-spec2027v2.glb",
       "bare_mass_kg": 2.84,
       "referee_mass_kg": 0.55,
       "battery_wh": 120,
@@ -7708,8 +7709,8 @@
       "name_en": "AS-3 Balanced Three-drone Hangar",
       "focus_en": "Three mid-size drones balance speed and robustness",
       "season": "2027",
-      "revision": "construction-2027-v1",
-      "asset": "/assets/robot-2763-spec2027.glb",
+      "revision": "construction-2027-v2",
+      "asset": "/assets/robot-2763-spec2027v2.glb",
       "bare_mass_kg": 2.96,
       "referee_mass_kg": 0.55,
       "battery_wh": 120,
@@ -11454,65 +11455,65 @@
       "name": "rmuc2027",
       "season": "2027",
       "ruleset": "rmuc2027",
-      "layout_revision": "chapter4-2027-v3",
+      "layout_revision": "chapter4-2027-v4",
       "width": 28,
       "height": 15,
       "floor_slope_deg": 1.5,
       "terrain": [
         {
           "id": "central_highland",
-          "x": 9.99,
-          "y": 2.649,
-          "w": 8.020000000000001,
-          "h": 9.702000000000002,
+          "x": 9.98,
+          "y": 2.645,
+          "w": 8.04,
+          "h": 9.71,
           "polygon": [
             [
-              11.9602,
-              2.649
+              11.963,
+              2.645
             ],
             [
-              9.99,
-              5.4729
+              9.98,
+              5.4872
             ],
             [
-              9.99,
-              9.929
-            ],
-            [
-              10.455,
-              10.993
+              9.98,
+              9.9061
             ],
             [
               10.455,
-              11.695
+              11.031
             ],
             [
-              10.0174,
-              12.351
+              10.455,
+              11.762
             ],
             [
-              16.0398,
-              12.351
+              10.127,
+              12.355
             ],
             [
-              18.01,
-              9.5271
+              16.037,
+              12.355
             ],
             [
-              18.01,
-              5.071
+              18.02,
+              9.5128
+            ],
+            [
+              18.02,
+              5.0939
             ],
             [
               17.545,
-              4.007
+              3.969
             ],
             [
               17.545,
-              3.305
+              3.238
             ],
             [
-              17.9826,
-              2.649
+              17.873,
+              2.645
             ]
           ],
           "kind": "platform",
@@ -11529,26 +11530,26 @@
         },
         {
           "id": "central_red_end_slope",
-          "x": 9.6473,
-          "y": 12.351,
-          "w": 6.3925,
+          "x": 9.82,
+          "y": 12.355,
+          "w": 6.216999999999999,
           "h": 0.5549999999999997,
           "polygon": [
             [
-              10.0174,
-              12.351
+              10.127,
+              12.355
             ],
             [
-              16.0398,
-              12.351
+              16.037,
+              12.355
             ],
             [
-              15.6526,
-              12.906
+              15.6498,
+              12.91
             ],
             [
-              9.6473,
-              12.906
+              9.82,
+              12.91
             ]
           ],
           "kind": "ramp",
@@ -11563,32 +11564,32 @@
           "bump_height": 0,
           "slope_deg": 10.214,
           "ramp_start": [
-            12.6499,
-            12.906
+            12.7349,
+            12.91
           ],
           "ramp_end": [
-            12.6499,
-            12.351
+            12.7349,
+            12.355
           ]
         },
         {
           "id": "central_red_band",
           "x": 9.182,
-          "y": 5.4729,
-          "w": 0.8079999999999998,
-          "h": 4.4561,
+          "y": 5.4872,
+          "w": 0.798,
+          "h": 4.418900000000001,
           "polygon": [
             [
               9.182,
               6.631
             ],
             [
-              9.99,
-              5.4729
+              9.98,
+              5.4872
             ],
             [
-              9.99,
-              9.929
+              9.98,
+              9.9061
             ],
             [
               9.182,
@@ -11609,26 +11610,74 @@
         },
         {
           "id": "central_red_rim",
-          "x": 9.99,
-          "y": 5.99,
-          "w": 0.15000000000000036,
-          "h": 2.99,
+          "x": 9.82,
+          "y": 1.925,
+          "w": 2.7700899999999997,
+          "h": 10.985,
           "polygon": [
             [
-              9.99,
-              5.99
+              12.59009,
+              1.925
             ],
             [
-              10.14,
-              5.99
+              12.465332,
+              1.925
             ],
             [
-              10.14,
-              8.98
+              9.98,
+              5.4872
             ],
             [
-              9.99,
-              8.98
+              9.98,
+              9.9061
+            ],
+            [
+              10.455,
+              11.031
+            ],
+            [
+              10.455,
+              11.762
+            ],
+            [
+              10.013598,
+              12.56
+            ],
+            [
+              9.82,
+              12.56
+            ],
+            [
+              9.82,
+              12.91
+            ],
+            [
+              9.991418,
+              12.91
+            ],
+            [
+              10.605,
+              11.800721
+            ],
+            [
+              10.605,
+              11.000629
+            ],
+            [
+              10.13,
+              9.875729
+            ],
+            [
+              10.13,
+              5.534356
+            ],
+            [
+              12.54009,
+              2.08
+            ],
+            [
+              12.59009,
+              2.08
             ]
           ],
           "kind": "platform",
@@ -11645,26 +11694,26 @@
         },
         {
           "id": "central_blue_end_slope",
-          "x": 11.9602,
-          "y": 2.094,
-          "w": 6.392499999999998,
+          "x": 11.963,
+          "y": 2.09,
+          "w": 6.2170000000000005,
           "h": 0.5550000000000002,
           "polygon": [
             [
-              17.9826,
-              2.649
+              17.873,
+              2.645
             ],
             [
-              11.9602,
-              2.649
+              11.963,
+              2.645
             ],
             [
-              12.3474,
-              2.094
+              12.3502,
+              2.09
             ],
             [
-              18.3527,
-              2.094
+              18.18,
+              2.09
             ]
           ],
           "kind": "ramp",
@@ -11679,32 +11728,32 @@
           "bump_height": 0,
           "slope_deg": 10.214,
           "ramp_start": [
-            15.3501,
-            2.094
+            15.2651,
+            2.09
           ],
           "ramp_end": [
-            15.3501,
-            2.649
+            15.2651,
+            2.645
           ]
         },
         {
           "id": "central_blue_band",
-          "x": 18.01,
-          "y": 5.071,
-          "w": 0.8079999999999998,
-          "h": 4.456100000000001,
+          "x": 18.02,
+          "y": 5.0939,
+          "w": 0.7980000000000018,
+          "h": 4.418900000000001,
           "polygon": [
             [
               18.818,
               8.369
             ],
             [
-              18.01,
-              9.5271
+              18.02,
+              9.5128
             ],
             [
-              18.01,
-              5.071
+              18.02,
+              5.0939
             ],
             [
               18.818,
@@ -11725,26 +11774,74 @@
         },
         {
           "id": "central_blue_rim",
-          "x": 17.86,
-          "y": 6.02,
-          "w": 0.15000000000000213,
-          "h": 2.99,
+          "x": 15.40991,
+          "y": 2.09,
+          "w": 2.7700899999999997,
+          "h": 10.985,
           "polygon": [
             [
-              18.01,
-              9.01
+              15.40991,
+              13.075
             ],
             [
-              17.86,
-              9.01
+              15.534668,
+              13.075
             ],
             [
-              17.86,
-              6.02
+              18.02,
+              9.5128
             ],
             [
-              18.01,
-              6.02
+              18.02,
+              5.0939
+            ],
+            [
+              17.545,
+              3.969
+            ],
+            [
+              17.545,
+              3.238
+            ],
+            [
+              17.986402,
+              2.44
+            ],
+            [
+              18.18,
+              2.44
+            ],
+            [
+              18.18,
+              2.09
+            ],
+            [
+              18.008582,
+              2.09
+            ],
+            [
+              17.395,
+              3.199279
+            ],
+            [
+              17.395,
+              3.999371
+            ],
+            [
+              17.87,
+              5.124271
+            ],
+            [
+              17.87,
+              9.465644
+            ],
+            [
+              15.45991,
+              12.92
+            ],
+            [
+              15.40991,
+              12.92
             ]
           ],
           "kind": "platform",
@@ -11761,55 +11858,407 @@
         },
         {
           "id": "assembly_plinth",
-          "x": 12.37365440327094,
-          "y": 5.87365440327094,
-          "w": 3.2526911934581193,
-          "h": 3.2526911934581193,
+          "x": 12.088264,
+          "y": 6.0381,
+          "w": 3.823471999999999,
+          "h": 2.9238,
           "polygon": [
             [
-              13.85857864376269,
-              5.87365440327094
+              14.354048,
+              6.368135
             ],
             [
-              14.353553390593273,
-              5.873654403270941
+              13.169152,
+              6.0381
             ],
             [
-              15.62634559672906,
-              7.146446609406727
+              12.088264,
+              6.945073
             ],
             [
-              15.62634559672906,
-              7.641421356237309
+              12.088264,
+              7.328073
             ],
             [
-              14.14142135623731,
-              9.12634559672906
+              13.645952,
+              8.631865
             ],
             [
-              13.646446609406727,
-              9.12634559672906
+              14.830848,
+              8.9619
             ],
             [
-              12.37365440327094,
-              7.853553390593274
+              15.911736,
+              8.054927
             ],
             [
-              12.37365440327094,
-              7.358578643762691
+              15.911736,
+              7.671927
             ]
           ],
-          "kind": "bevel",
+          "kind": "platform",
+          "elevation": 0.4,
+          "speed_multiplier": 1,
+          "direction": 0,
+          "axis": "x",
+          "source_page": 52,
+          "base_elevation": 0.3,
+          "edge_ramp_m": 0,
+          "bump_pitch": 0,
+          "bump_height": 0,
+          "slope_deg": 0
+        },
+        {
+          "id": "assembly_ramp_0",
+          "x": 12.992170900754575,
+          "y": 5.572458899007118,
+          "w": 1.7149260057515097,
+          "h": 0.7956761009928819,
+          "polygon": [
+            [
+              14.354048,
+              6.368135
+            ],
+            [
+              13.169152,
+              6.0381
+            ],
+            [
+              12.992170900754575,
+              5.572458899007118
+            ],
+            [
+              14.707096906506084,
+              6.050125803366823
+            ]
+          ],
+          "kind": "ramp",
           "elevation": 0.4,
           "speed_multiplier": 1,
           "direction": 0,
           "axis": "x",
           "source_page": 51,
           "base_elevation": 0.3,
-          "edge_ramp_m": 0.4704630109478456,
+          "edge_ramp_m": 0,
           "bump_pitch": 0,
           "bump_height": 0,
-          "slope_deg": 0
+          "slope_deg": 14,
+          "ramp_start": [
+            13.869217672474015,
+            5.816747116120201
+          ],
+          "ramp_end": [
+            13.761600000000001,
+            6.203117499999999
+          ]
+        },
+        {
+          "id": "assembly_ramp_1",
+          "x": 11.991695122519292,
+          "y": 5.572458899007118,
+          "w": 1.177456877480708,
+          "h": 1.372614100992882,
+          "polygon": [
+            [
+              13.169152,
+              6.0381
+            ],
+            [
+              12.088264,
+              6.945073
+            ],
+            [
+              11.991695122519292,
+              6.411958012711209
+            ],
+            [
+              12.992170900754575,
+              5.572458899007118
+            ]
+          ],
+          "kind": "ramp",
+          "elevation": 0.4,
+          "speed_multiplier": 1,
+          "direction": 0,
+          "axis": "x",
+          "source_page": 51,
+          "base_elevation": 0.3,
+          "edge_ramp_m": 0,
+          "bump_pitch": 0,
+          "bump_height": 0,
+          "slope_deg": 12,
+          "ramp_start": [
+            12.326300151381016,
+            6.131190970388782
+          ],
+          "ramp_end": [
+            12.628708,
+            6.4915865
+          ]
+        },
+        {
+          "id": "assembly_ramp_2",
+          "x": 11.991695122519292,
+          "y": 6.411958012711209,
+          "w": 0.09656887748070808,
+          "h": 1.4487991445065314,
+          "polygon": [
+            [
+              12.088264,
+              6.945073
+            ],
+            [
+              12.088264,
+              7.328073
+            ],
+            [
+              11.991695122519292,
+              7.860757157217741
+            ],
+            [
+              11.991695122519292,
+              6.411958012711209
+            ]
+          ],
+          "kind": "ramp",
+          "elevation": 0.4,
+          "speed_multiplier": 1,
+          "direction": 0,
+          "axis": "x",
+          "source_page": 51,
+          "base_elevation": 0.3,
+          "edge_ramp_m": 0,
+          "bump_pitch": 0,
+          "bump_height": 0,
+          "slope_deg": 46,
+          "ramp_start": [
+            11.991695122519292,
+            7.136573
+          ],
+          "ramp_end": [
+            12.088264,
+            7.136573
+          ]
+        },
+        {
+          "id": "assembly_ramp_3",
+          "x": 11.991695122519292,
+          "y": 7.328073,
+          "w": 1.654256877480707,
+          "h": 1.6218011966331751,
+          "polygon": [
+            [
+              12.088264,
+              7.328073
+            ],
+            [
+              13.645952,
+              8.631865
+            ],
+            [
+              13.29290309349392,
+              8.949874196633175
+            ],
+            [
+              11.991695122519292,
+              7.860757157217741
+            ]
+          ],
+          "kind": "ramp",
+          "elevation": 0.4,
+          "speed_multiplier": 1,
+          "direction": 0,
+          "axis": "x",
+          "source_page": 51,
+          "base_elevation": 0.3,
+          "edge_ramp_m": 0,
+          "bump_pitch": 0,
+          "bump_height": 0,
+          "slope_deg": 12,
+          "ramp_start": [
+            12.565143970521186,
+            8.340736472994768
+          ],
+          "ramp_end": [
+            12.867108,
+            7.979969
+          ]
+        },
+        {
+          "id": "assembly_ramp_4",
+          "x": 13.29290309349392,
+          "y": 8.631865,
+          "w": 1.7149260057515043,
+          "h": 0.7956761009928837,
+          "polygon": [
+            [
+              13.645952,
+              8.631865
+            ],
+            [
+              14.830848,
+              8.9619
+            ],
+            [
+              15.007829099245424,
+              9.427541100992883
+            ],
+            [
+              13.29290309349392,
+              8.949874196633175
+            ]
+          ],
+          "kind": "ramp",
+          "elevation": 0.4,
+          "speed_multiplier": 1,
+          "direction": 0,
+          "axis": "x",
+          "source_page": 51,
+          "base_elevation": 0.3,
+          "edge_ramp_m": 0,
+          "bump_pitch": 0,
+          "bump_height": 0,
+          "slope_deg": 14,
+          "ramp_start": [
+            14.130782327525985,
+            9.183252883879797
+          ],
+          "ramp_end": [
+            14.238399999999999,
+            8.796882499999999
+          ]
+        },
+        {
+          "id": "assembly_ramp_5",
+          "x": 14.830848,
+          "y": 8.054927,
+          "w": 1.177456877480708,
+          "h": 1.3726141009928838,
+          "polygon": [
+            [
+              14.830848,
+              8.9619
+            ],
+            [
+              15.911736,
+              8.054927
+            ],
+            [
+              16.008304877480708,
+              8.588041987288788
+            ],
+            [
+              15.007829099245424,
+              9.427541100992883
+            ]
+          ],
+          "kind": "ramp",
+          "elevation": 0.4,
+          "speed_multiplier": 1,
+          "direction": 0,
+          "axis": "x",
+          "source_page": 51,
+          "base_elevation": 0.3,
+          "edge_ramp_m": 0,
+          "bump_pitch": 0,
+          "bump_height": 0,
+          "slope_deg": 12,
+          "ramp_start": [
+            15.673699848618984,
+            8.868809029611217
+          ],
+          "ramp_end": [
+            15.371292,
+            8.5084135
+          ]
+        },
+        {
+          "id": "assembly_ramp_6",
+          "x": 15.911736,
+          "y": 7.139242842782258,
+          "w": 0.09656887748070808,
+          "h": 1.4487991445065305,
+          "polygon": [
+            [
+              15.911736,
+              8.054927
+            ],
+            [
+              15.911736,
+              7.671927
+            ],
+            [
+              16.008304877480708,
+              7.139242842782258
+            ],
+            [
+              16.008304877480708,
+              8.588041987288788
+            ]
+          ],
+          "kind": "ramp",
+          "elevation": 0.4,
+          "speed_multiplier": 1,
+          "direction": 0,
+          "axis": "x",
+          "source_page": 51,
+          "base_elevation": 0.3,
+          "edge_ramp_m": 0,
+          "bump_pitch": 0,
+          "bump_height": 0,
+          "slope_deg": 46,
+          "ramp_start": [
+            16.008304877480708,
+            7.863427
+          ],
+          "ramp_end": [
+            15.911736,
+            7.863427
+          ]
+        },
+        {
+          "id": "assembly_ramp_7",
+          "x": 14.354048,
+          "y": 6.050125803366823,
+          "w": 1.654256877480707,
+          "h": 1.621801196633177,
+          "polygon": [
+            [
+              15.911736,
+              7.671927
+            ],
+            [
+              14.354048,
+              6.368135
+            ],
+            [
+              14.707096906506084,
+              6.050125803366823
+            ],
+            [
+              16.008304877480708,
+              7.139242842782258
+            ]
+          ],
+          "kind": "ramp",
+          "elevation": 0.4,
+          "speed_multiplier": 1,
+          "direction": 0,
+          "axis": "x",
+          "source_page": 51,
+          "base_elevation": 0.3,
+          "edge_ramp_m": 0,
+          "bump_pitch": 0,
+          "bump_height": 0,
+          "slope_deg": 12,
+          "ramp_start": [
+            15.434856029478814,
+            6.659263527005232
+          ],
+          "ramp_end": [
+            15.132892,
+            7.0200309999999995
+          ]
         },
         {
           "id": "red_trapezoid",
@@ -11945,54 +12394,50 @@
         },
         {
           "id": "red_high_point",
-          "x": 0.05,
-          "y": 1.45,
-          "w": 2.66,
-          "h": 3.37,
+          "x": 0.02,
+          "y": 1.42,
+          "w": 2.8000000000000003,
+          "h": 2.8,
           "polygon": [
             [
-              0.05,
-              1.45
+              0.42,
+              1.42
             ],
             [
-              2.26,
-              1.45
+              2.42,
+              1.42
             ],
             [
-              2.71,
-              1.9
+              2.82,
+              1.82
             ],
             [
-              2.71,
+              2.82,
               2.22
             ],
             [
-              2.51,
+              2.52,
               2.22
             ],
             [
-              2.51,
+              2.52,
               3.42
             ],
             [
-              2.71,
+              2.82,
               3.42
             ],
             [
-              2.71,
-              3.92
+              2.82,
+              3.82
             ],
             [
-              2.633,
-              4.009
-            ],
-            [
-              2.633,
-              4.82
+              2.42,
+              4.22
             ],
             [
               2.02,
-              4.82
+              4.22
             ],
             [
               2.02,
@@ -12004,15 +12449,19 @@
             ],
             [
               0.82,
-              4.82
+              4.22
             ],
             [
-              0.4,
-              4.82
+              0.42,
+              4.22
             ],
             [
-              0.05,
-              4.47
+              0.02,
+              3.82
+            ],
+            [
+              0.02,
+              1.82
             ]
           ],
           "kind": "platform",
@@ -12029,13 +12478,13 @@
         },
         {
           "id": "red_high_point_step_0",
-          "x": 2.51,
+          "x": 2.52,
           "y": 2.22,
-          "w": 0.31000000000000005,
+          "w": 0.30000000000000027,
           "h": 1.1999999999999997,
           "polygon": [
             [
-              2.51,
+              2.52,
               2.22
             ],
             [
@@ -12047,8 +12496,44 @@
               3.42
             ],
             [
-              2.51,
+              2.52,
               3.42
+            ]
+          ],
+          "kind": "platform",
+          "elevation": 0.6,
+          "speed_multiplier": 1,
+          "direction": 0,
+          "axis": "x",
+          "source_page": 41,
+          "base_elevation": 0,
+          "edge_ramp_m": 0,
+          "bump_pitch": 0,
+          "bump_height": 0,
+          "slope_deg": 0
+        },
+        {
+          "id": "red_high_point_south_step_0",
+          "x": 0.82,
+          "y": 3.92,
+          "w": 1.1999999999999997,
+          "h": 0.2999999999999998,
+          "polygon": [
+            [
+              0.82,
+              3.92
+            ],
+            [
+              2.02,
+              3.92
+            ],
+            [
+              2.02,
+              4.22
+            ],
+            [
+              0.82,
+              4.22
             ]
           ],
           "kind": "platform",
@@ -12065,102 +12550,66 @@
         },
         {
           "id": "red_high_point_ledge",
-          "x": 2.82,
-          "y": 0,
-          "w": 0.31000000000000005,
-          "h": 4.72,
+          "x": 0.02,
+          "y": 0.0,
+          "w": 3.11,
+          "h": 4.82,
           "polygon": [
             [
               2.82,
-              0
+              0.0
             ],
             [
               3.13,
-              0
+              0.0
             ],
             [
               3.13,
               4.57
             ],
             [
-              2.98,
-              4.72
+              2.87,
+              4.82
+            ],
+            [
+              2.02,
+              4.82
+            ],
+            [
+              2.02,
+              4.52
+            ],
+            [
+              0.82,
+              4.52
+            ],
+            [
+              0.82,
+              4.82
+            ],
+            [
+              0.42,
+              4.82
+            ],
+            [
+              0.02,
+              4.42
+            ],
+            [
+              0.02,
+              3.82
+            ],
+            [
+              0.42,
+              4.22
+            ],
+            [
+              2.42,
+              4.22
             ],
             [
               2.82,
-              4.72
-            ]
-          ],
-          "kind": "platform",
-          "elevation": 0.4,
-          "speed_multiplier": 1,
-          "direction": 0,
-          "axis": "x",
-          "source_page": 41,
-          "base_elevation": 0,
-          "edge_ramp_m": 0,
-          "bump_pitch": 0,
-          "bump_height": 0,
-          "slope_deg": 0
-        },
-        {
-          "id": "red_high_point_south_step_0",
-          "x": 0.82,
-          "y": 3.92,
-          "w": 1.2000000000000002,
-          "h": 0.2999999999999998,
-          "polygon": [
-            [
-              0.82,
-              3.92
-            ],
-            [
-              2.02,
-              3.92
-            ],
-            [
-              2.02,
-              4.22
-            ],
-            [
-              0.82,
-              4.22
-            ]
-          ],
-          "kind": "platform",
-          "elevation": 0.6,
-          "speed_multiplier": 1,
-          "direction": 0,
-          "axis": "x",
-          "source_page": 41,
-          "base_elevation": 0,
-          "edge_ramp_m": 0,
-          "bump_pitch": 0,
-          "bump_height": 0,
-          "slope_deg": 0
-        },
-        {
-          "id": "red_high_point_south_step_1",
-          "x": 0.82,
-          "y": 4.22,
-          "w": 1.2000000000000002,
-          "h": 0.2999999999999998,
-          "polygon": [
-            [
-              0.82,
-              4.22
-            ],
-            [
-              2.02,
-              4.22
-            ],
-            [
-              2.02,
-              4.52
-            ],
-            [
-              0.82,
-              4.52
+              3.82
             ]
           ],
           "kind": "platform",
@@ -12179,7 +12628,7 @@
           "id": "red_high_point_south_step_2",
           "x": 0.82,
           "y": 4.52,
-          "w": 1.2000000000000002,
+          "w": 1.1999999999999997,
           "h": 0.3000000000000007,
           "polygon": [
             [
@@ -12561,42 +13010,34 @@
         },
         {
           "id": "red_outpost_pedestal",
-          "x": 10.645999999999999,
-          "y": 11.07,
-          "w": 0.6600000000000001,
-          "h": 0.6600000000000001,
+          "x": 10.605,
+          "y": 11.000629,
+          "w": 0.6500000000000004,
+          "h": 0.8000919999999994,
           "polygon": [
             [
-              11.306,
-              11.4
+              10.605,
+              11.000629
             ],
             [
-              11.20934523779156,
-              11.633345237791561
+              11.02,
+              11.000629
             ],
             [
-              10.975999999999999,
-              11.73
+              11.255,
+              11.235629
             ],
             [
-              10.742654762208439,
-              11.633345237791561
+              11.255,
+              11.565721
             ],
             [
-              10.645999999999999,
-              11.4
+              11.02,
+              11.800721
             ],
             [
-              10.742654762208439,
-              11.16665476220844
-            ],
-            [
-              10.975999999999999,
-              11.07
-            ],
-            [
-              11.20934523779156,
-              11.16665476220844
+              10.605,
+              11.800721
             ]
           ],
           "kind": "platform",
@@ -12745,54 +13186,50 @@
         },
         {
           "id": "blue_high_point",
-          "x": 25.29,
-          "y": 10.18,
-          "w": 2.66,
-          "h": 3.370000000000001,
+          "x": 25.18,
+          "y": 10.78,
+          "w": 2.799999999999997,
+          "h": 2.8000000000000007,
           "polygon": [
             [
-              27.95,
-              13.55
+              27.58,
+              13.58
             ],
             [
-              25.74,
-              13.55
+              25.58,
+              13.58
             ],
             [
-              25.29,
-              13.1
+              25.18,
+              13.18
             ],
             [
-              25.29,
+              25.18,
               12.78
             ],
             [
-              25.49,
+              25.48,
               12.78
             ],
             [
-              25.49,
+              25.48,
               11.58
             ],
             [
-              25.29,
+              25.18,
               11.58
             ],
             [
-              25.29,
-              11.08
+              25.18,
+              11.18
             ],
             [
-              25.367,
-              10.991
-            ],
-            [
-              25.367,
-              10.18
+              25.58,
+              10.78
             ],
             [
               25.98,
-              10.18
+              10.78
             ],
             [
               25.98,
@@ -12804,15 +13241,19 @@
             ],
             [
               27.18,
-              10.18
+              10.78
             ],
             [
-              27.6,
-              10.18
+              27.58,
+              10.78
             ],
             [
-              27.95,
-              10.53
+              27.98,
+              11.18
+            ],
+            [
+              27.98,
+              13.18
             ]
           ],
           "kind": "platform",
@@ -12831,11 +13272,11 @@
           "id": "blue_high_point_step_0",
           "x": 25.18,
           "y": 11.58,
-          "w": 0.3099999999999987,
+          "w": 0.29999999999999716,
           "h": 1.1999999999999993,
           "polygon": [
             [
-              25.49,
+              25.48,
               12.78
             ],
             [
@@ -12847,7 +13288,7 @@
               11.58
             ],
             [
-              25.49,
+              25.48,
               11.58
             ]
           ],
@@ -12864,50 +13305,10 @@
           "slope_deg": 0
         },
         {
-          "id": "blue_high_point_ledge",
-          "x": 24.87,
-          "y": 10.28,
-          "w": 0.3099999999999987,
-          "h": 4.720000000000001,
-          "polygon": [
-            [
-              25.18,
-              15
-            ],
-            [
-              24.87,
-              15
-            ],
-            [
-              24.87,
-              10.43
-            ],
-            [
-              25.02,
-              10.28
-            ],
-            [
-              25.18,
-              10.28
-            ]
-          ],
-          "kind": "platform",
-          "elevation": 0.4,
-          "speed_multiplier": 1,
-          "direction": 0,
-          "axis": "x",
-          "source_page": 41,
-          "base_elevation": 0,
-          "edge_ramp_m": 0,
-          "bump_pitch": 0,
-          "bump_height": 0,
-          "slope_deg": 0
-        },
-        {
           "id": "blue_high_point_south_step_0",
           "x": 25.98,
           "y": 10.78,
-          "w": 1.1999999999999993,
+          "w": 1.2000000000000028,
           "h": 0.3000000000000007,
           "polygon": [
             [
@@ -12940,19 +13341,31 @@
           "slope_deg": 0
         },
         {
-          "id": "blue_high_point_south_step_1",
-          "x": 25.98,
-          "y": 10.48,
-          "w": 1.1999999999999993,
-          "h": 0.29999999999999893,
+          "id": "blue_high_point_ledge",
+          "x": 24.87,
+          "y": 10.18,
+          "w": 3.1099999999999994,
+          "h": 4.82,
           "polygon": [
             [
-              27.18,
-              10.78
+              25.18,
+              15.0
+            ],
+            [
+              24.87,
+              15.0
+            ],
+            [
+              24.87,
+              10.43
+            ],
+            [
+              25.13,
+              10.18
             ],
             [
               25.98,
-              10.78
+              10.18
             ],
             [
               25.98,
@@ -12961,6 +13374,34 @@
             [
               27.18,
               10.48
+            ],
+            [
+              27.18,
+              10.18
+            ],
+            [
+              27.58,
+              10.18
+            ],
+            [
+              27.98,
+              10.58
+            ],
+            [
+              27.98,
+              11.18
+            ],
+            [
+              27.58,
+              10.78
+            ],
+            [
+              25.58,
+              10.78
+            ],
+            [
+              25.18,
+              11.18
             ]
           ],
           "kind": "platform",
@@ -12979,7 +13420,7 @@
           "id": "blue_high_point_south_step_2",
           "x": 25.98,
           "y": 10.18,
-          "w": 1.1999999999999993,
+          "w": 1.2000000000000028,
           "h": 0.3000000000000007,
           "polygon": [
             [
@@ -13361,42 +13802,34 @@
         },
         {
           "id": "blue_outpost_pedestal",
-          "x": 16.694000000000003,
-          "y": 3.27,
-          "w": 0.6599999999999966,
-          "h": 0.6600000000000001,
+          "x": 16.745,
+          "y": 3.199279,
+          "w": 0.6499999999999986,
+          "h": 0.8000919999999998,
           "polygon": [
             [
-              17.354,
-              3.6
+              17.395,
+              3.999371
             ],
             [
-              17.25734523779156,
-              3.8333452377915607
+              16.98,
+              3.999371
             ],
             [
-              17.024,
-              3.93
+              16.745,
+              3.764371
             ],
             [
-              16.79065476220844,
-              3.8333452377915607
+              16.745,
+              3.434279
             ],
             [
-              16.694000000000003,
-              3.6
+              16.98,
+              3.199279
             ],
             [
-              16.79065476220844,
-              3.3666547622084395
-            ],
-            [
-              17.024,
-              3.27
-            ],
-            [
-              17.25734523779156,
-              3.3666547622084395
+              17.395,
+              3.199279
             ]
           ],
           "kind": "platform",
@@ -13415,202 +13848,250 @@
       "obstacles": [
         {
           "id": "central_red_kerb_upper",
-          "x": 9.314974797806954,
-          "y": 4.028864164835098,
-          "w": 3.443268686872983,
+          "x": 9.139971270292403,
+          "y": 3.68163893068562,
+          "w": 4.277768377379822,
           "h": 0.15,
-          "rotation": 2.1799686550669155,
-          "height": 0.15,
-          "bottom": 0.40746346515096865,
-          "kind": "barrier",
+          "rotation": 2.1799742098198873,
+          "height": 0.1,
+          "bottom": 0.3983710524026879,
+          "kind": "terrain_edge",
           "source_page": 50
         },
         {
           "id": "central_red_kerb_strip_0",
-          "x": 9.84395,
-          "y": 5.69395,
-          "w": 0.44209999999999994,
+          "x": 9.81538893068562,
+          "y": 5.67538893068562,
+          "w": 0.47922213862876006,
           "h": 0.15,
-          "rotation": 1.5707963267948966,
-          "height": 0.15,
-          "bottom": 0.4510652722365609,
-          "kind": "barrier",
+          "rotation": 1.5707963267949003,
+          "height": 0.1,
+          "bottom": 0.4505792335312543,
+          "kind": "terrain_edge",
           "source_page": 50
         },
         {
           "id": "central_red_kerb_strip_1",
-          "x": 9.628,
-          "y": 9.342000000000002,
-          "w": 0.8740000000000006,
+          "x": 9.598542790777266,
+          "y": 9.359457209222736,
+          "w": 0.9129144184454692,
           "h": 0.15,
-          "rotation": 1.5707963267948966,
-          "height": 0.15,
-          "bottom": 0.44619600012077054,
-          "kind": "barrier",
+          "rotation": 1.5707963267948948,
+          "height": 0.1,
+          "bottom": 0.44573886700924714,
+          "kind": "terrain_edge",
           "source_page": 50
         },
         {
           "id": "central_red_kerb_lower",
-          "x": 9.710637527644982,
-          "y": 10.35596569636882,
-          "w": 1.1611722525103672,
+          "x": 9.681962325077313,
+          "y": 10.37836441844547,
+          "w": 1.2210753498453737,
           "h": 0.15,
-          "rotation": 1.1587803819471023,
-          "height": 0.15,
-          "bottom": 0.4196443739218107,
-          "kind": "barrier",
+          "rotation": 1.1712489779196402,
+          "height": 0.1,
+          "bottom": 0.41905784274226154,
+          "kind": "terrain_edge",
           "source_page": 50
         },
         {
           "id": "central_red_kerb_outpost",
-          "x": 10.178999999999998,
-          "y": 11.269000000000002,
-          "w": 0.702,
+          "x": 10.147227008742476,
+          "y": 11.323587409702995,
+          "w": 0.7655459825150501,
           "h": 0.15,
           "rotation": 1.5707963267948966,
-          "height": 0.15,
-          "bottom": 0.39573572925694733,
-          "kind": "barrier",
+          "height": 0.1,
+          "bottom": 0.3943063076277997,
+          "kind": "terrain_edge",
           "source_page": 50
         },
         {
           "id": "central_red_kerb_end",
-          "x": 9.904311148692294,
-          "y": 11.98962007181219,
-          "w": 0.7885618301693283,
+          "x": 9.572957830899213,
+          "y": 12.27068020048026,
+          "w": 1.28979327078862,
           "h": 0.15,
-          "rotation": 2.1590803034357697,
-          "height": 0.15,
-          "bottom": 0.37686562857529154,
-          "kind": "barrier",
+          "rotation": 2.07604394117082,
+          "height": 0.1,
+          "bottom": 0.3695058100897639,
+          "kind": "terrain_edge",
           "source_page": 50
         },
         {
           "id": "central_blue_kerb_upper",
-          "x": 15.24175665656351,
-          "y": 10.821136,
-          "w": 3.4432686868729836,
+          "x": 14.58226023099402,
+          "y": 11.168361,
+          "w": 4.277768538011963,
           "h": 0.15,
-          "rotation": -0.9616239985228777,
-          "height": 0.15,
-          "bottom": 0.40746346083460977,
-          "kind": "barrier",
+          "rotation": -0.9616184465853271,
+          "height": 0.1,
+          "bottom": 0.39837105421774877,
+          "kind": "terrain_edge",
           "source_page": 50
         },
         {
           "id": "central_blue_kerb_strip_0",
-          "x": 17.713949999999997,
-          "y": 9.15605,
-          "w": 0.44209999999999994,
+          "x": 17.705389,
+          "y": 9.174611,
+          "w": 0.47922200000000004,
           "h": 0.15,
           "rotation": -1.5707963267948966,
-          "height": 0.15,
-          "bottom": 0.4510652722365609,
-          "kind": "barrier",
+          "height": 0.1,
+          "bottom": 0.4505792353463153,
+          "kind": "terrain_edge",
           "source_page": 50
         },
         {
           "id": "central_blue_kerb_strip_1",
-          "x": 17.497999999999998,
-          "y": 5.508,
-          "w": 0.8739999999999997,
+          "x": 17.488543,
+          "y": 5.490543,
+          "w": 0.9129140000000007,
           "h": 0.15,
           "rotation": -1.5707963267948966,
-          "height": 0.15,
-          "bottom": 0.4461960001207706,
-          "kind": "barrier",
+          "height": 0.1,
+          "bottom": 0.4457388724879373,
+          "kind": "terrain_edge",
           "source_page": 50
         },
         {
           "id": "central_blue_kerb_lower",
-          "x": 17.128189873744816,
-          "y": 4.494034,
-          "w": 1.1611722525103672,
+          "x": 17.096962325077314,
+          "y": 4.471635999999999,
+          "w": 1.2210753498453732,
           "h": 0.15,
-          "rotation": -1.982812271642691,
-          "height": 0.15,
-          "bottom": 0.41964436597094845,
-          "kind": "barrier",
+          "rotation": -1.9703436756701533,
+          "height": 0.1,
+          "bottom": 0.41905785369964177,
+          "kind": "terrain_edge",
           "source_page": 50
         },
         {
           "id": "central_blue_kerb_outpost",
-          "x": 17.119,
-          "y": 3.5809999999999995,
-          "w": 0.7019999999999995,
+          "x": 17.087227,
+          "y": 3.526413,
+          "w": 0.7655459999999996,
           "h": 0.15,
           "rotation": -1.5707963267948966,
-          "height": 0.15,
-          "bottom": 0.3957357292569474,
-          "kind": "barrier",
+          "height": 0.1,
+          "bottom": 0.3943063183562502,
+          "kind": "terrain_edge",
           "source_page": 50
         },
         {
           "id": "central_blue_kerb_end",
-          "x": 17.307127084915336,
-          "y": 2.86038,
-          "w": 0.7885618301693279,
+          "x": 17.13724870548924,
+          "y": 2.57932,
+          "w": 1.2897935890215146,
           "h": 0.15,
-          "rotation": -0.9825123501540234,
-          "height": 0.15,
-          "bottom": 0.37686563045575994,
-          "kind": "barrier",
+          "rotation": -1.0655489086244663,
+          "height": 0.1,
+          "bottom": 0.36950581533952426,
+          "kind": "terrain_edge",
           "source_page": 50
         },
         {
           "id": "red_high_point_parapet_0",
-          "x": 0.7399999999999998,
-          "y": 1.6699999999999997,
-          "w": 1.3600000000000003,
-          "h": 0.1,
+          "x": 0.6815790000000002,
+          "y": 1.42,
+          "w": 1.476842,
+          "h": 0.2,
           "rotation": 0.0,
           "height": 0.3,
-          "bottom": 0.8450397850990016,
+          "bottom": 0.8398026007851642,
           "kind": "barrier",
           "source_page": 41
         },
         {
           "id": "red_high_point_parapet_1",
-          "x": 2.01301515190165,
-          "y": 1.8799999999999997,
-          "w": 0.5939696961966998,
-          "h": 0.1,
+          "x": 2.04211418092804,
+          "y": 1.7007895,
+          "w": 0.7941926381439204,
+          "h": 0.2,
           "rotation": 0.7853981633974483,
           "height": 0.3,
-          "bottom": 0.8505388286285308,
+          "bottom": 0.8471553326096154,
+          "kind": "barrier",
+          "source_page": 41
+        },
+        {
+          "id": "red_high_point_parapet_2_0",
+          "x": 2.6507895,
+          "y": 2.0507895,
+          "w": 0.13842100000000013,
+          "h": 0.2,
+          "rotation": 1.5707963267948966,
+          "height": 0.1,
+          "bottom": 0.8563204051588308,
+          "kind": "barrier",
+          "source_page": 41
+        },
+        {
+          "id": "red_high_point_parapet_2_1",
+          "x": 2.6507895,
+          "y": 3.3892105,
+          "w": 0.13842100000000013,
+          "h": 0.2,
+          "rotation": -1.5707963267948966,
+          "height": 0.1,
+          "bottom": 0.8913681924913835,
           "kind": "barrier",
           "source_page": 41
         },
         {
           "id": "red_high_point_parapet_3",
-          "x": 2.01301515190165,
-          "y": 3.66,
-          "w": 0.5939696961966998,
-          "h": 0.1,
+          "x": 2.04211418092804,
+          "y": 3.7392105,
+          "w": 0.7941926381439204,
+          "h": 0.2,
           "rotation": 2.356194490192345,
-          "height": 0.3,
-          "bottom": 0.8971497690216835,
+          "height": 0.1,
+          "bottom": 0.9005332650405989,
+          "kind": "barrier",
+          "source_page": 41
+        },
+        {
+          "id": "red_high_point_parapet_4_0",
+          "x": 2.02,
+          "y": 4.0200000000000005,
+          "w": 0.13842100000000013,
+          "h": 0.2,
+          "rotation": 3.141592653589793,
+          "height": 0.1,
+          "bottom": 0.9078859968650502,
+          "kind": "barrier",
+          "source_page": 41
+        },
+        {
+          "id": "red_high_point_parapet_4_1",
+          "x": 0.681579,
+          "y": 4.0200000000000005,
+          "w": 0.1384209999999999,
+          "h": 0.2,
+          "rotation": 0.0,
+          "height": 0.1,
+          "bottom": 0.9078859968650502,
           "kind": "barrier",
           "source_page": 41
         },
         {
           "id": "red_high_point_parapet_5",
-          "x": 0.2330151519016499,
-          "y": 3.66,
-          "w": 0.5939696961966998,
-          "h": 0.1,
+          "x": 0.0036931809280398298,
+          "y": 3.7392105,
+          "w": 0.7941926381439204,
+          "h": 0.2,
           "rotation": -2.356194490192345,
           "height": 0.3,
-          "bottom": 0.8971497690216835,
+          "bottom": 0.9005332650405989,
           "kind": "barrier",
           "source_page": 41
         },
         {
           "id": "red_high_point_parapet_6",
-          "x": -0.3600000000000003,
-          "y": 2.77,
-          "w": 1.3600000000000003,
-          "h": 0.1,
+          "x": -0.618421,
+          "y": 2.72,
+          "w": 1.476842,
+          "h": 0.2,
           "rotation": -1.5707963267948966,
           "height": 0.3,
           "bottom": 0.8738442988251072,
@@ -13619,13 +14100,13 @@
         },
         {
           "id": "red_high_point_parapet_7",
-          "x": 0.2330151519016499,
-          "y": 1.8799999999999997,
-          "w": 0.5939696961966998,
-          "h": 0.1,
+          "x": 0.0036931809280398298,
+          "y": 1.7007895,
+          "w": 0.7941926381439204,
+          "h": 0.2,
           "rotation": -0.7853981633974483,
           "height": 0.3,
-          "bottom": 0.8505388286285308,
+          "bottom": 0.8471553326096154,
           "kind": "barrier",
           "source_page": 41
         },
@@ -13713,9 +14194,9 @@
         },
         {
           "id": "red_near_tunnel_side",
-          "x": 13.276089,
+          "x": 13.276089000000002,
           "y": 12.919999999999998,
-          "w": 2.193911,
+          "w": 2.1338209999999993,
           "h": 0.155,
           "rotation": 0.0,
           "height": 0.417,
@@ -13859,58 +14340,106 @@
         },
         {
           "id": "blue_high_point_parapet_0",
-          "x": 25.9,
-          "y": 13.229999999999999,
-          "w": 1.360000000000003,
-          "h": 0.1,
+          "x": 25.841578999999996,
+          "y": 13.38,
+          "w": 1.4768419999999978,
+          "h": 0.2,
           "rotation": 3.141592653589793,
           "height": 0.3,
-          "bottom": 0.8450397850990016,
+          "bottom": 0.8398026007851642,
           "kind": "barrier",
           "source_page": 41
         },
         {
           "id": "blue_high_point_parapet_1",
-          "x": 25.393015151901647,
-          "y": 13.02,
-          "w": 0.5939696961966986,
-          "h": 0.1,
-          "rotation": -2.3561944901923426,
+          "x": 25.16369318092804,
+          "y": 13.0992105,
+          "w": 0.7941926381439217,
+          "h": 0.2,
+          "rotation": -2.3561944901923466,
           "height": 0.3,
-          "bottom": 0.8505388286285308,
+          "bottom": 0.8471553326096154,
+          "kind": "barrier",
+          "source_page": 41
+        },
+        {
+          "id": "blue_high_point_parapet_2_0",
+          "x": 25.2107895,
+          "y": 12.7492105,
+          "w": 0.13842100000000102,
+          "h": 0.2,
+          "rotation": -1.5707963267948966,
+          "height": 0.1,
+          "bottom": 0.8563204051588308,
+          "kind": "barrier",
+          "source_page": 41
+        },
+        {
+          "id": "blue_high_point_parapet_2_1",
+          "x": 25.2107895,
+          "y": 11.410789500000002,
+          "w": 0.13842099999999924,
+          "h": 0.2,
+          "rotation": 1.5707963267948966,
+          "height": 0.1,
+          "bottom": 0.8913681924913835,
           "kind": "barrier",
           "source_page": 41
         },
         {
           "id": "blue_high_point_parapet_3",
-          "x": 25.393015151901647,
-          "y": 11.239999999999998,
-          "w": 0.5939696961966986,
-          "h": 0.1,
-          "rotation": -0.7853981633974504,
-          "height": 0.3,
-          "bottom": 0.8971497690216835,
+          "x": 25.16369318092804,
+          "y": 11.0607895,
+          "w": 0.7941926381439217,
+          "h": 0.2,
+          "rotation": -0.7853981633974467,
+          "height": 0.1,
+          "bottom": 0.9005332650405989,
+          "kind": "barrier",
+          "source_page": 41
+        },
+        {
+          "id": "blue_high_point_parapet_4_0",
+          "x": 25.841579,
+          "y": 10.780000000000001,
+          "w": 0.13842099999999746,
+          "h": 0.2,
+          "rotation": 0.0,
+          "height": 0.1,
+          "bottom": 0.9078859968650501,
+          "kind": "barrier",
+          "source_page": 41
+        },
+        {
+          "id": "blue_high_point_parapet_4_1",
+          "x": 27.18,
+          "y": 10.780000000000001,
+          "w": 0.13842099999999746,
+          "h": 0.2,
+          "rotation": 3.141592653589793,
+          "height": 0.1,
+          "bottom": 0.9078859968650501,
           "kind": "barrier",
           "source_page": 41
         },
         {
           "id": "blue_high_point_parapet_5",
-          "x": 27.173015151901648,
-          "y": 11.239999999999998,
-          "w": 0.5939696961966986,
-          "h": 0.1,
-          "rotation": 0.7853981633974504,
+          "x": 27.20211418092804,
+          "y": 11.0607895,
+          "w": 0.7941926381439217,
+          "h": 0.2,
+          "rotation": 0.7853981633974467,
           "height": 0.3,
-          "bottom": 0.8971497690216835,
+          "bottom": 0.9005332650405989,
           "kind": "barrier",
           "source_page": 41
         },
         {
           "id": "blue_high_point_parapet_6",
-          "x": 27.0,
-          "y": 12.129999999999999,
-          "w": 1.3599999999999994,
-          "h": 0.1,
+          "x": 27.141579,
+          "y": 12.08,
+          "w": 1.4768419999999995,
+          "h": 0.2,
           "rotation": 1.5707963267948966,
           "height": 0.3,
           "bottom": 0.8738442988251072,
@@ -13919,13 +14448,13 @@
         },
         {
           "id": "blue_high_point_parapet_7",
-          "x": 27.173015151901648,
-          "y": 13.02,
-          "w": 0.5939696961966986,
-          "h": 0.1,
-          "rotation": 2.3561944901923426,
+          "x": 27.20211418092804,
+          "y": 13.0992105,
+          "w": 0.7941926381439217,
+          "h": 0.2,
+          "rotation": 2.3561944901923466,
           "height": 0.3,
-          "bottom": 0.8505388286285308,
+          "bottom": 0.8471553326096154,
           "kind": "barrier",
           "source_page": 41
         },
@@ -14013,9 +14542,9 @@
         },
         {
           "id": "blue_near_tunnel_side",
-          "x": 12.53,
+          "x": 12.59009,
           "y": 1.925,
-          "w": 2.193911,
+          "w": 2.1338209999999993,
           "h": 0.155,
           "rotation": 3.141592653589793,
           "height": 0.417,
@@ -15650,6 +16179,40 @@
             ],
             "yaw": 0.7853981633974483,
             "plinth_top_m": 0.4,
+            "apron": [
+              [
+                14.82,
+                5.9
+              ],
+              [
+                12.916,
+                5.3
+              ],
+              [
+                11.95,
+                6.26
+              ],
+              [
+                11.974,
+                7.901
+              ],
+              [
+                13.18,
+                9.1
+              ],
+              [
+                15.084,
+                9.7
+              ],
+              [
+                16.05,
+                8.74
+              ],
+              [
+                16.026,
+                7.099
+              ]
+            ],
             "face_offset_m": 0.35,
             "hub_height_m": 2.3,
             "arm_radius_m": 0.7,
@@ -15834,12 +16397,12 @@
             "team": "red",
             "points": [
               [
-                10.75,
-                11.9
+                10.78,
+                11.96
               ],
               [
-                10.06,
-                12.906
+                10.255,
+                12.91
               ]
             ],
             "closed": false,
@@ -15849,24 +16412,24 @@
             "team": "red",
             "points": [
               [
-                14.392,
-                6.384
+                14.3253,
+                6.3757
               ],
               [
-                13.21,
-                6.043
+                13.1727,
+                6.0547
               ],
               [
-                12.129,
-                6.95
+                12.1033,
+                6.9521
               ],
               [
-                12.129,
-                7.333
+                12.1033,
+                7.3211
               ],
               [
-                12.841,
-                7.926
+                12.7982,
+                7.9027
               ]
             ],
             "closed": false,
@@ -16872,12 +17435,12 @@
             "team": "blue",
             "points": [
               [
-                17.25,
-                3.1
+                17.22,
+                3.04
               ],
               [
-                17.94,
-                2.094
+                17.745,
+                2.09
               ]
             ],
             "closed": false,
@@ -16887,24 +17450,24 @@
             "team": "blue",
             "points": [
               [
-                13.608,
-                8.616
+                13.6747,
+                8.6243
               ],
               [
-                14.79,
-                8.957
+                14.8273,
+                8.9453
               ],
               [
-                15.871,
-                8.05
+                15.8967,
+                8.0479
               ],
               [
-                15.871,
-                7.667
+                15.8967,
+                7.6789
               ],
               [
-                15.159,
-                7.074
+                15.2018,
+                7.0973
               ]
             ],
             "closed": false,

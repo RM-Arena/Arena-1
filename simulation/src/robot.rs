@@ -145,6 +145,8 @@ pub struct SentryState {
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct WeaponState {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera_site_m: Option<[f64; 3]>,
     pub ammo: u32,
     pub cooldown: f64,
     pub heat: f64,
@@ -241,6 +243,8 @@ pub struct BuffState {
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct ArmorPlateState {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub armor_planes: Option<Box<[crate::robot_geometry::ArmorPlateSpec; 4]>>,
     pub armor_hit_times: Vec<f64>,
     pub armor_center_z_m: f64,
     /// Side (left/right) plate height when it differs from the front/rear plates.

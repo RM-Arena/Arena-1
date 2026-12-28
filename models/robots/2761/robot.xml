@@ -1,0 +1,44 @@
+<mujoco model="rmuc-2761">
+  <compiler angle="radian" autolimits="true" />
+  <default>
+    <default class="collision" />
+    <default class="drone" />
+    <default class="referee" />
+    <default class="visual">
+      <geom contype="0" conaffinity="0" group="2" />
+    </default>
+  </default>
+  <custom>
+    <numeric name="suspension_static_compression_m" data="0.018" />
+    <numeric name="suspension_rest_m" data="0" />
+    <numeric name="suspension_travel_m" data="0" />
+    <numeric name="suspension_stiffness_npm" data="0" />
+    <numeric name="suspension_damping_nspm" data="0" />
+  </custom>
+  <worldbody>
+    <body name="chassis">
+      <inertial mass="3.08" pos="0.0 0.0 0.07999999999999999" diaginertia="0.01696969696969697 0.01696969696969697 0.01696969696969697" />
+      <site name="chassis_box" type="box" size="0.15 0.15 0.1" pos="0 0 0.1" />
+      <geom name="hull_0" class="collision" type="box" size="0.15 0.15 0.07024999999999999" pos="0.0 0.0 0.07024999999999999" />
+      <geom name="hull_1" class="collision" type="box" size="0.0015 0.147 0.029500000000000012" pos="-0.1485 0.0 0.17049999999999998" />
+      <geom name="hull_2" class="collision" type="box" size="0.15 0.0015 0.029500000000000012" pos="0.0 -0.1485 0.17049999999999998" />
+      <geom name="hull_3" class="collision" type="box" size="0.0015 0.147 0.029500000000000012" pos="0.0 0.0 0.17049999999999998" />
+      <geom name="hull_4" class="collision" type="box" size="0.15 0.0015 0.029500000000000012" pos="0.0 0.0 0.17049999999999998" />
+      <geom name="hull_5" class="collision" type="box" size="0.0015 0.147 0.029500000000000012" pos="0.1485 0.0 0.17049999999999998" />
+      <geom name="hull_6" class="collision" type="box" size="0.15 0.0015 0.029500000000000012" pos="0.0 0.1485 0.17049999999999998" />
+      <site name="muzzle" type="sphere" size="0.001" pos="0 0 0.12" />
+      <site name="camera" type="sphere" size="0.001" pos="0.107 0 0.062" />
+      <site name="drone_bay_0" type="box" size="0.0705 0.0705 0.001" pos="0.075 0.075 0.141" />
+      <site name="drone_bay_1" type="box" size="0.0705 0.0705 0.001" pos="0.075 -0.075 0.141" />
+      <site name="drone_bay_2" type="box" size="0.0705 0.0705 0.001" pos="-0.075 0.075 0.141" />
+      <site name="drone_bay_3" type="box" size="0.0705 0.0705 0.001" pos="-0.075 -0.075 0.141" />
+      <body name="drone_template" childclass="drone" pos="0.075 0.075 0.16674">
+        <inertial mass="0.145" pos="0 0 0" diaginertia="0.0001 0.0001 0.0001" />
+        <geom name="drone_guard" class="visual" type="cylinder" size="0.0705 0.02574" pos="0 0 0" />
+      </body>
+      <body name="referee" childclass="referee">
+        <inertial mass="0.55" pos="0 0 0.08" diaginertia="0.0030303030303030303 0.0030303030303030303 0.0030303030303030303" />
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

@@ -76,7 +76,7 @@ The arena is 28 by 15 metres. Each side has a base, outpost, tech core and rune.
 | Item | Value |
 | --- | --- |
 | Design | H-W Wheel-legged Hero |
-| Role | Wheel-legged jumps and fly-slopes; no deployment hardware |
+| Role | Low-slung packs balance the cannon on jumps and fly-slopes |
 | Mass kg | 33.11 |
 | Chassis m | 0.52 × 0.46 |
 | Ref. speed m/s | 4.4 |

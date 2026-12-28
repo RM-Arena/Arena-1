@@ -108,6 +108,8 @@ def _tunnel_span(w, frame):
 
 
 def s27_tunnel_wall(w, root):
+    if w['id'].endswith(('_road_tunnel_post', '_road_tunnel_roof')):
+        return True  # The portal is part of s27_highland_rim.
     if not w['id'].endswith(('_near_tunnel_side', '_far_tunnel_side',
                             '_near_tunnel_roof', '_far_tunnel_roof')):
         return False
@@ -161,3 +163,87 @@ def s27_tunnel_finish(arena, root):
                 z0 = c4_height(ramp, x0, near0)
                 z1 = c4_height(ramp, x1, near0)
                 strip('RampSill', x0, x1, near0, near1, z0+.001, z1+.001, STEEL)
+
+
+def s27_highland_rim(arena, rim, root):
+    """One closed shell from the near tunnel to the road portal (figs. 4-27, 34, 35).
+
+    The plinth replaces the common edge on the inside of the kerb. The arch
+    replaces the common face on the outside. Neither joint has end caps.
+    """
+    team = rim['id'].split('_')[1]
+    sign = 1 if team == 'red' else -1
+    pad = next(t for t in arena['terrain'] if t['id'] == team+'_outpost_pedestal')
+    roof = next(w for w in arena['obstacles'] if w['id'] == team+'_road_tunnel_roof')
+    post = next(w for w in arena['obstacles'] if w['id'] == team+'_road_tunnel_post')
+    pts = rim['polygon'].copy()
+    nose = pad['polygon']
+    k = pts.index(nose[-1])
+    assert pts[k+1] == nose[0] and rim['elevation'] == pad['elevation']
+    pts[k:k+2] = nose[::-1]
+    height = rim['elevation']
+    # Local U runs from the centre of the opening towards the highland.
+    cx, cy = roof['x']+roof['w']/2, roof['y']+roof['h']/2
+    half = roof['h']/2
+    clear = half-post['h']
+    bottom, top = roof['bottom'], roof['bottom']+roof['height']
+    bevel = roof['chamfer_m']
+    ends = [[round(cx+sign*half, 6), round(cy+sign*v, 6)] for v in (-roof['w']/2, roof['w']/2)]
+    idx = pts.index(ends[0])
+    assert pts[idx+1] == ends[1]
+
+    # The fan sits normal to the exposed diagonal between portal and plinth.
+    a, b = pts[idx-2:idx]
+    point = tuple(a[j]+(b[j]-a[j])*.43 for j in (0, 1))
+    s27_vent(root, point, math.atan2(b[0]-a[0], a[1]-b[1]), floor_z(point[1])+.19)
+
+    # Fig. 4-35: continue the diagonal across the haunch. The extra triangle
+    # beside the post belongs to the arch, not a square step at its foot.
+    ends[0] = b
+    del pts[idx]
+    vertices, faces = {}, []
+
+    def vertex(x, y, z):
+        return vertices.setdefault((x-14, 7.5-y, z), len(vertices))
+
+    # Split only at the floor ridge. Both halves share the two ridge vertices,
+    # so neither the cap nor the vertical skin has a joint along the crossing.
+    outline, _ = s27_ridge(pts, [height]*len(pts))
+    base = [vertex(x, y, floor_z(y)) for x, y in outline]
+    cap = [vertex(x, y, floor_z(y)+height) for x, y in outline]
+    for low in (True, False):
+        ids = [i for i, (_, y) in enumerate(outline) if (y <= 7.5 if low else y >= 7.5)]
+        faces.extend(([cap[i] for i in ids], [base[i] for i in reversed(ids)]))
+    for i, p in enumerate(outline):
+        if p != ends[1]:
+            faces.append((base[i-1], base[i], cap[i], cap[i-1]))
+
+    # Sweep a U section, including the posts, directly off the open rim face.
+    # The two bottom corners and two shoulders use the rim's own vertices.
+    sections = []
+    for x, y in ends:
+        ground = floor_z(y)
+        outer = (x-cx)*sign
+        section = [(outer, ground), (clear, ground), (clear, bottom), (-clear, bottom),
+                   (-clear, ground), (-half, ground), (-half, top-bevel),
+                   (-half+bevel, top), (half-bevel, top), (outer, ground+height)]
+        ids = [vertex(round(cx+sign*u, 6), y, z) for u, z in section]
+        sections.append(ids)
+        faces.append(ids)
+    start, stop = sections
+    for i in range(1, len(start)):
+        faces.append((start[i-1], start[i], stop[i], stop[i-1]))
+    shell = c4_mesh('HighlandRim', list(vertices), faces, KERB, root)
+    # Round exposed edges as a unit. Individual bevels on straight runs leave
+    # V-shaped openings at every change of direction.
+    bevel_mod = shell.modifiers.new('FoldedEdges', 'BEVEL')
+    bevel_mod.width = .003
+    bevel_mod.segments = 2
+    bpy.context.view_layer.objects.active = shell
+    bpy.ops.object.modifier_apply(modifier=bevel_mod.name)
+
+    frame = s27_local(root, 'RoadPortal', (cx, cy), roof['rotation'], top)
+    flat = roof['h']-2*bevel
+    box('BridgeCover', (roof['w']-.015, flat-.012, .003), (0, 0, .0015), STEEL, frame, 0)
+    s27_bolts(frame, [(x, y, .003) for x in (-roof['w']/2+.04, roof['w']/2-.04)
+                      for y in (-flat/2+.05, 0, flat/2-.05)])

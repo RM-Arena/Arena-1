@@ -137,24 +137,32 @@ def wheel_pack(d,body,i,sx,sy,x,y,deck):
     """Each tyre rotates inside its own travelling yoke. The steering kingpin
     and spring stay out of the swept tread, including on a compressed corner."""
     kind=d['chassis_type'];r=d['wheel_radius_m'];w=d['wheel_width_m']
-    carrier=empty('Suspension_'+str(i),body);carrier.location=(x,y,r)
+    axle_z=r
+    if d.get('wheel_mounts'):
+        # WheelContacts uses i^1: GLB +Z is Blender -Y.
+        x, lateral, anchor_z=d['wheel_mounts'][i^1]
+        y=-lateral
+        axle_z=anchor_z-d['suspension_rest_m']
+    seat=suspension_bridge(d,body,x,y,deck)
+    carrier=empty('Suspension_'+str(i),body);carrier.location=(x,y,axle_z)
     module=carrier
     if kind=='swerve':
         module=empty('SteerModule_'+str(i),carrier)
-        for side in (-1,1):
-            dy=side*(w*.525+.005)
-            bar('SteerFork',(0,dy,-.012),(0,dy,r+.004),.025,.006,ROBOT_ALUMINUM,module,.001)
-            rod('AxleBearing',(0,dy-side*.0035,0),(0,dy+side*.005,0),.016,MOTOR_CAP,module,18)
-        box('ForkBridge',(.034,w*1.05+.017,.004),(0,0,r+.003),CARBON,module,.001)
-        cyl('SwivelDisc',.024,.002,(0,0,r+.006),MOTOR_CAP,module,vertices=20)
+        fork_carrier(module,r,w)
         # The 60 mm steering slide nests above the wheel at full bump.
         fixed=2*r+d['suspension_travel_m']+.0087
         post=empty('Kingpin_'+str(i),body)
         post['seat_z_m']=fixed;post['hub_z_m']=r+.0073
         post.location=(x,y,(2*r+.0073+fixed)/2)
+        kingpin_boot(post,fixed-(2*r+.0073))
         s27_cyl('SlideRod',.009,fixed-(2*r+.0073)-.0003,(0,0,0),ALLOY,post,vertices=16)
-        cyl('SteerBearing',.026,.003,(x,y,fixed+.0015),MOTOR,body,vertices=24)
-        box('SteerBridge',(.027,abs(y)*.66,.003),(x,y*.697,fixed+.0045),ROBOT_ALUMINUM,body,.001)
+        if d['role']=='heavy' and sx>0:
+            # The stationary kingpin bearing seats directly in the arm bridge.
+            s27_cyl('SteerBearing',.022,deck-.003-fixed,
+                     (x,y,(deck-.003+fixed)/2),ALLOY,body,vertices=24)
+        else:
+            cyl('SteerBearing',.026,.003,(x,y,fixed+.0015),ALLOY,body,vertices=24)
+            box('SteerBridge',(.027,abs(y)*.66,.003),(x,y*.697,fixed+.0045),ROBOT_ALUMINUM,body,.001)
         steering_gear(d,body,module,x,y,fixed)
     else:
         # Omnis turn the complete drive pod 45 degrees, including the hub motor.
@@ -163,6 +171,19 @@ def wheel_pack(d,body,i,sx,sy,x,y,deck):
         rod('DriveCap',(0,-sy*(w*.5+.018),0),(0,-sy*(w*.5+.022),0),.019,MOTOR_CAP,carrier,18)
         bar('TrailingLink',(0,-sy*(w*.5+.015),-.006),(-sx*.036,-sy*(w*.5+.015),.042),.022,.008,ROBOT_ALUMINUM,carrier)
         drive_guide(d,body,carrier,x,y,sx,sy,deck)
+        roller_guard(d,carrier,sx,sy)
+        if seat is not None:
+            # A vertical damper closes the load path from the moving hood
+            # into the outrigger. Kingpin rig scales only its exposed stroke.
+            cap=r+.012
+            high=seat
+            post=empty('Kingpin_'+str(i),body)
+            post['seat_z_m']=high
+            post['hub_z_m']=cap
+            post.location=(x,y,(axle_z+cap+high)/2)
+            kingpin_boot(post,high-axle_z-cap)
+            s27_cyl('HoodSeat',.021,.004,(0,0,cap),ALLOY,carrier,vertices=20)
+            s27_cyl('ReboundSeat',.018,.003,(x,y,high-.0015),CARBON,body,vertices=20)
     wheel=empty('Wheel_'+str(i),module)
     if kind=='swerve':
         drive_tyre(wheel,r,w)
@@ -244,8 +265,8 @@ def gimbal(slot,d,carrier,deck):
     nested=lowers_muzzle(d)
     base=z-(.106 if hero else .074)
     if not nested and deck<base:
-        cyl('GimbalColumn',.034,base-deck,(0,0,(base+deck)/2),ROBOT_ALUMINUM,carrier,vertices=20)
-        gimbal_truss(carrier,deck,base)
+        s27_cyl('ServiceTube',.024,base-deck,(0,0,(base+deck)/2),CARBON,carrier,vertices=16)
+        folded_tower(carrier,deck,base)
         cyl('ColumnFlange',.045,.005,(0,0,deck+.0025),CARBON,carrier,vertices=24)
     # Low axial motor with a flush thrust bearing.
     cyl('YawMotor',.035,.014,(0,0,base+.007),MOTOR,carrier,vertices=32)
@@ -255,18 +276,7 @@ def gimbal(slot,d,carrier,deck):
     plate=base+.019
     cheek=.117 if hero else .070
     width=.109 if hero else .065
-    box('YawBridge',(.068,2*cheek+.008,.006),(0,0,plate+.003),CARBON,turret,.002)
-    for side in (-1,1):
-        h=z-plate-.006
-        c4_local_prism('GimbalCheek',[(-.031,0),(.031,0),(.021,h+.010),(.012,h+.020),
-            (-.012,h+.020),(-.021,h+.010)],.006,CARBON,turret,'y',side*cheek-.003).location=(0,0,plate+.006)
-        rod('BearingCap',(0,side*(cheek+.003),z),(0,side*(cheek+.009),z),.016,ALLOY,turret,20)
-        rod('Trunnion',(0,side*(width+.0003),z),(0,side*(cheek-.003),z),.009,MOTOR_CAP,turret,16)
-        box('CheekMarker',(.028,.002,.004),(0,side*(cheek+.003),z-.026),ORANGE,turret,.0005)
-        for x in (-.012,.012):
-            rod('PivotBolt',(x,side*(cheek+.009),z),(x,side*(cheek+.011),z),.002,ROBOT_ALUMINUM,turret,6)
-    rod('PitchDrive',(0,-(cheek+.010),z),(0,-(cheek+.024),z),.022,MOTOR,turret,20)
-    rod('PitchDriveCap',(0,-(cheek+.024),z),(0,-(cheek+.026),z),.015,MOTOR_CAP,turret,16)
+    traverse_yoke(d,turret,z,plate,cheek,width,nested)
     # The friction motors are in the roller hubs. The rear of this cassette
     # has to clear both the magazine and the bearing bridge at full elevation.
     wheel=.040 if hero else .021 if nested else .025
@@ -300,7 +310,7 @@ def gimbal(slot,d,carrier,deck):
     ml=.14 if hero else .035 if nested else .078
     mag=empty('Magazine',turret);mag.location=(mx,0,z+.01)
     mag['depth_m']=ml;mag['width_m']=chamber
-    hopper(mag,(0,0,-chamber*.30),ml,chamber,chamber*.6)
+    ground_magazine(d,mag,ml,chamber,nested)
     for side in (-1,1):
         y=side*(.026 if nested else .052)
         bar('MagazineStay',(-.026,y,plate+.003),(mx,y,z-.01),.006,.007,ROBOT_ALUMINUM,turret,.001)
@@ -325,6 +335,7 @@ def spec_ground_robot(slot,d):
             mast=empty('FoldMast_'+('Screw' if k==2 else str(k)),body);mast.location=(x,y,foot+h/2)
             box('TelescopingRail',(.012,.012,h),(0,0,0),MOTOR_CAP if k==2 else ALLOY,mast,.001)
             mast['rest_height_m']=h;mast['base_z_m']=foot;mast['folded_height_m']=lowered-foot
+        elevator_boot(body,bpy.data.objects['FoldMast_0'],raised-foot)
         box('LiftFoot',(.099,.098,.009),(0,0,foot-.0045),ROBOT_ALUMINUM,body,.002)
         for side in (-1,1):
             bar('MastTie',(.022,side*.034,foot-.004),(.045,side*.123,foot+.010),.008,.006,CARBON,body,.001)
@@ -418,7 +429,7 @@ def engineer_arm(d,body,prefix="",key="arm"):
     tail=arm['boom_tail_m']
     def node(name,parent):return empty(prefix+name,parent)
     slew=node('ArmSlew',body);slew.location=(x,y,z)
-    cyl('SlewBearing',.072,.005,(x,y,z-.0025),ALLOY,body,vertices=32)
+    s27_ring_z('SlewBearing',.0625,.072,.006,z,ALLOY,body,(x,y),32)
     cyl('SlewDrive',.062,.016,(0,0,.009),MOTOR,slew,vertices=32)
     for i in range(6):
         a=i*math.pi/3
@@ -451,6 +462,7 @@ def engineer_arm(d,body,prefix="",key="arm"):
         box('LiftShoe',(.012,.025,.042),(.023,side*.045,0),MOTOR,lift,.002)
         box('ShoeLink',(.012,.010,.028),(.023,side*.029,0),ALLOY,lift,.001)
         rod('LiftScrew',(.028,side*.045,-.008),(.031,side*.045,-.008),.004,ALLOY,lift,10)
+    mast_carriage(slew, lift)
     sleeve(lift,'BoomOuter',-tail,.122,.025,ROBOT_PANEL)
     box('BoomTail',(.003,.051,.051),(-tail-.0015,0,0),MOTOR,lift,.001)
     # A reinforced service cover and timing-belt access on the outer boom.
@@ -536,7 +548,8 @@ def spec_engineer(d):
 def leg_points(d,length):
     """Five-bar leg geometry (side view, robot X/Z): two hip motors and the axle."""
     hip=d['hip_height_m']
-    return (.108,hip+.04),(-.108,hip+.04),(0,hip-length)
+    pivot=d.get('_five_bar_pivot',(.108,.04))
+    return (pivot[0],hip+pivot[1]),(-pivot[0],hip+pivot[1]),(0,hip-length)
 
 
 def leg_ik(pivot,target,a,b,outward):
@@ -615,14 +628,14 @@ def serial_legs(d,body,hw,track):
             rod('HipJointBolt',(.030*math.cos(t),side*(inner+.019),hip+.030*math.sin(t)),(.030*math.cos(t),side*(inner+.021),hip+.030*math.sin(t)),.003,ALLOY,body,6)
         rod('KneeDriveMotor',(0,side*(hw-.05),hip),(0,side*(hw-.004),hip),.032,MOTOR,body,24)
         thigh=empty(f'Leg{suffix}_Thigh',body);thigh.location=(0,side*(outer+.006),hip)
-        bar('ThighPlate',(0,0,-.016),(0,0,-a-.01),.037,.006,ROBOT_ALUMINUM,thigh)
-        bar('KneeBeltCover',(0,side*.0035,-.022),(0,side*.0035,-a+.022),.023,.002,CARBON,thigh,.0008)
+        lightened_link(thigh,a,.021,.006,ROBOT_ALUMINUM,.007)
+        bar('KneeDriveBelt',(-.010,0,-.011),(-.009,0,-a+.014),.006,.006,CARBON,thigh,.0006)
         c4_ring('HipPulley',.007,.024,.008,ALLOY,thigh,-.004,28).rotation_euler.z=math.pi/2
         rod('KneePulley',(0,-.004,-a),(0,.004,-a),.019,ALLOY,thigh,20)
         shank=empty(f'Leg{suffix}_Shank',thigh);shank.location=(0,side*.010,-a)
         rod('KneeJointCap',(0,-side*.0055,0),(0,side*.005,0),.016,MOTOR_CAP,shank,20)
-        bar('ShankTube',(0,0,.01),(0,0,-b+.035),.026,.007,CARBON,shank)
-        bar('ShankFork',(0,0,-b+.04),(0,0,-b),.034,.008,ROBOT_ALUMINUM,shank)
+        lightened_link(shank,b,.018,.006,CARBON,-.010)
+        rod('KneeBearingSeal',(0,side*.005,0),(0,side*.006,0),.012,ORANGE,shank,20)
         rod('AxleBoss',(0,-side*.0158,-b),(0,side*.005,-b),.017,ALLOY,shank,18)
         hub_wheel(d,body,f'Wheel_{wheel_index}',(0,side*track,hip-d['leg_nominal_m']))
 
@@ -635,7 +648,7 @@ def five_bar_legs(d,body,hw,track):
     outer=track+dish+d['wheel_width_m']*.56
     front,rear,axle=leg_points(d,d['leg_nominal_m'])
     for side,suffix,wheel_index in ((-1,'R',0),(1,'L',1)):
-        for pivot,label,step in ((front,'F',.017),(rear,'B',.028)):
+        for pivot,label,step,out in ((front,'F',.017,1),(rear,'B',.028,-1)):
             # Motor outside the edge of the gun sweep. A narrow output shaft
             # connects the trunnion on the trunk to the outboard linkage.
             stem=outer-.016
@@ -644,12 +657,12 @@ def five_bar_legs(d,body,hw,track):
             box('HipBlock',(.036,.015,.041),(pivot[0],side*(hw-.003),pivot[1]-.013),ROBOT_ALUMINUM,body,.002)
             upper=empty(f'Leg{suffix}{label}_Upper',body)
             upper.location=(pivot[0],side*(outer+.010),pivot[1])
-            bar('ThighLink',(0,0,.008),(0,0,-LEG_UPPER-.008),.022,.008,ROBOT_ALUMINUM,upper)
+            lightened_link(upper,LEG_UPPER,.016,.007,ROBOT_ALUMINUM,.006*out)
             rod('HipBoss',(0,-side*.0045,0),(0,side*.0045,0),.016,ALLOY,upper,16)
             lower=empty(f'Leg{suffix}{label}_Lower',upper)
             lower.location=(0,side*(step-.010),-LEG_UPPER)
             rod('KneePin',(0,-side*(step-.0145),0),(0,side*.004,0),.011,ALLOY,lower,14)
-            bar('ShinLink',(0,0,0),(0,0,-LEG_LOWER),.018,.005,CARBON if label=='F' else ROBOT_ALUMINUM,lower,.001)
+            lightened_link(lower,LEG_LOWER,.013,.005,CARBON if label=='F' else ALLOY,.008*out)
             low=.00025 if label=='F' else .022
             rod('AxleBoss',(0,-side*(step-low),-LEG_LOWER),(0,side*.004,-LEG_LOWER),.013,ALLOY,lower,16)
         hub_wheel(d,body,f'Wheel_{wheel_index}',(0,side*track,axle[1]),side*dish)
@@ -663,8 +676,9 @@ def spec_wheel_legged(d):
     LEG_UPPER=d.get('leg_upper_m',.15);LEG_LOWER=d.get('leg_lower_m',.29)
     reset();root=empty('Robot');body=empty('Chassis',root);serial=d.get('leg_type')=='serial'
     # Leg geometry travels in glTF extras so the viewer solves the same linkage.
+    pivot=d.get('_five_bar_pivot',(.108,.04))
     root['leg_geometry']=json.dumps({'type':'serial','hip_height_m':d['hip_height_m'],'upper_m':LEG_UPPER,'lower_m':LEG_LOWER} if serial else
-        {'hip_height_m':d['hip_height_m'],'upper_m':LEG_UPPER,'lower_m':LEG_LOWER,'pivot_x_m':.108,'pivot_above_hip_m':.04})
+        {'hip_height_m':d['hip_height_m'],'upper_m':LEG_UPPER,'lower_m':LEG_LOWER,'pivot_x_m':pivot[0],'pivot_above_hip_m':pivot[1]})
     length,width,height=d['chassis_size_m'];hip=d['hip_height_m'];r=d['wheel_radius_m'];hl,hw=length/2,width/2
     # The 435 mm low-axis design needs an 8 mm rebate under the muzzle sweep.
     top=min(hip+height/2,d['muzzle_z_m']-.083)
@@ -677,6 +691,7 @@ def spec_wheel_legged(d):
     if serial:serial_legs(d,body,hw,track)
     else:five_bar_legs(d,body,hw,track)
     chassis_modules(d,body,top)
+    reader_bellows(body)
     lift=empty('GunElevator',body)
     gimbal(1 if d["role"]=="hero" else 3,d,lift,top)
     pose_legs(d,d['leg_nominal_m'])
@@ -686,31 +701,7 @@ def spec_wheel_legged(d):
     export(Path(d['asset']).stem)
 
 
-def mesh_guard(name,x,y,z,radius,height,parent):
-    # Both caps and the cylindrical wall are closed by a 25 mm mesh.
-    vertices,faces=[],[]
-    def wire(a,b,thickness=.0018):
-        v=Vector(b)-Vector(a)
-        axis=v.normalized();side=axis.cross(Vector((0,0,1)))
-        if side.length<.01:side=Vector((1,0,0))
-        side.normalize();up=axis.cross(side);i=len(vertices)
-        for point in [Vector(a),Vector(b)]:
-            for s,t in [(-1,-1),(1,-1),(1,1),(-1,1)]:vertices.append(tuple(point+(side*s+up*t)*thickness/2))
-        faces.extend([tuple(i+j for j in f) for f in [(0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)]])
-    for zz in [z-height/2,z+height/2]:
-        for i in range(-math.floor(radius/.025),math.floor(radius/.025)+1):
-            offset=i*.025;span=math.sqrt(radius*radius-offset*offset)
-            wire((x-span,y+offset,zz),(x+span,y+offset,zz));wire((x+offset,y-span,zz),(x+offset,y+span,zz))
-    count=math.ceil(math.tau*radius/.025)
-    for i in range(count):
-        a=i*math.tau/count
-        wire((x+radius*math.cos(a),y+radius*math.sin(a),z-height/2),(x+radius*math.cos(a),y+radius*math.sin(a),z+height/2),.003)
-    for j in range(8):
-        zz=z-height/2+j*height/7
-        for i in range(count):
-            a=i*math.tau/count;b=(i+1)*math.tau/count
-            wire((x+radius*math.cos(a),y+radius*math.sin(a),zz),(x+radius*math.cos(b),y+radius*math.sin(b),zz),.0025)
-    c4_mesh(name,vertices,faces,ROBOT_MATTE,parent)
+exec((SOURCE/'airframe.py').read_text(), globals())
 
 
 def spec_air_robot(d):
@@ -719,6 +710,10 @@ def spec_air_robot(d):
     reset();root=empty('Robot');chassis=empty('Chassis',root)
     body=empty('Airframe',chassis)
     body.location.z=d['guard_center_z_m']-.30
+    plane=d['rotor_plane_z_m']-body.location.z
+    hook=d['mast_top_z_m']-body.location.z
+    assert math.isclose(hook-plane, d['mast_offset_above_rotor_m'], abs_tol=1e-6)
+    assert abs(plane-.30) < d['guard_height_m']/2-.025
     c4_local_prism('CentralAirframe',[(.19,-.10),(.19,.10),(.12,.15),(-.12,.15),(-.19,.10),(-.19,-.10),(-.12,-.15),(.12,-.15)],.012,CARBON,body,'z',.226,.002)
     c4_local_prism('UpperAirframe',[(.15,-.09),(.15,.09),(-.15,.09),(-.15,-.09)],.006,CARBON,body,'z',.306,.002)
     for x in (-.13,.13):
@@ -739,44 +734,29 @@ def spec_air_robot(d):
     vtm_camera('VideoTransmitter',(.139,0,.244),body)
     hopper(body,(-.058,0,.240),.112,.112,.050)
 
-    centers=[(.46*math.cos(k*math.tau/6),.46*math.sin(k*math.tau/6)) for k in range(6)] if d.get('rotor_count',4)==6 else [(-.33,-.33),(-.33,.33),(.33,-.33),(.33,.33)]
-    for i,(x,y) in enumerate(centers):
-        rod('RotorArmTube',(x*.25,y*.25,.248),(x,y,.27),.016,CARBON,body,16)
-        box('ArmClamp',(.05,.05,.03),(x*.28,y*.28,.249),ROBOT_ALUMINUM,body,.003)
-        cyl('BrushlessMotor',.040,.045,(x,y,.282),MOTOR,body,vertices=24)
-        cyl('MotorBell',.036,.007,(x,y,.308),MOTOR_CAP,body,vertices=24)
-        s27_ring_z('MotorBead',.037,.041,.004,.292,ALLOY,body,(x,y),24)
-        fasteners('MotorBolt',[(x+.029*math.cos(t),y+.029*math.sin(t),.3115) for t in (j*math.pi/3 for j in range(6))],(0,0,1),body,.0026,.001)
-        box('MotorEsc',(.06,.03,.012),((x*.7),(y*.7),.24),ROBOT_MATTE,body,.002)
-        rotor=empty('Rotor_'+str(i),body);rotor.location=(x,y,.32)
-        rotor['spin_sign']=1 if i%2==0 else -1
-        r=d['rotor_radius_m']
-        for sign in (1,-1):
-            foil=c4_local_prism('PropellerBlade',[(0,-.009),(.54*r,-.020),(.91*r,-.012),
-                (r-.002,-.003),(.966*r,.009),(.66*r,.013),(.24*r,.008),(0,.008)],.003,CARBON,rotor,'z',-.0015)
-            foil.rotation_euler=(.17*rotor['spin_sign'],0,0 if sign>0 else math.pi)
-        cyl('PropHub',.016,.016,(0,0,0),ALLOY,rotor,vertices=12)
-        mesh_guard('FullPropellerGuard',x,y,.30,d['guard_radius_m'],d['guard_height_m'],body)
-        for k in range(4):
-            a=k*math.pi/2+math.pi/4;rod('GuardStrut',(x+.05*math.cos(a),y+.05*math.sin(a),.24),(x+d['guard_radius_m']*math.cos(a),y+d['guard_radius_m']*math.sin(a),.30-d['guard_height_m']/2),.005,ROBOT_ALUMINUM,body,6)
-        # Navigation strips follow the 2026 design and do not spin with the blades.
-        box('TeamNavTop',(d['nav_light_length_m']/len(centers),.007,.005),(x,y,.30+d['guard_height_m']/2+.006),GLOW,body,.002)
-    for sign in (-1,1):
-        y=sign*d['landing_skid_half_track_m']
-        loom('LandingSkid',[(-.188,y,.043),(-.167,y,.018),(.165,y,.018),(.193,y,.043)],
-             .010,chassis,TYRE,12)
-        for x in [-.116,.116]:
-            rod('LandingStrut',(x,y,.018),(x,y,.337),.009,CARBON,chassis,12)
-            rod('SkidBrace',(x,y,.337),(x*.92,y*.412,.365),.009,ALLOY,chassis,12)
-            for level in (.029,.332):
-                s27_cyl('SplitClamp',.013,.020,(x,y,level),NYLON,chassis,vertices=16)
-    cyl('RigidSafetyMast',.012,.296,(0,0,.522),ROBOT_ALUMINUM,body,vertices=16)
-    bpy.ops.mesh.primitive_torus_add(major_radius=.025,minor_radius=.003,location=(0,0,.67),
+    air_fairing(body,d)
+    centers=d.get('_rotor_xy')
+    if centers is None:
+        centers=([(.46*math.cos(k*math.tau/6),-.46*math.sin(k*math.tau/6)) for k in range(6)]
+                 if d['rotor_count']==6 else [(x,y) for x in (-.33,.33) for y in (.33,-.33)])
+    for i,xy in enumerate(centers):
+        air_rotor(d,body,i,xy,plane)
+    air_landing_gear(chassis,d)
+    # The pin at the centre of the eye is exactly Rapier's cable anchor.
+    s27_cyl('MastFoot',.027,.014,(0,0,.379),ROBOT_ALUMINUM,body,vertices=16,bevel=.002)
+    stem=hook-.022-.38
+    s27_cyl('RigidSafetyMast',.010,stem,(0,0,.38+stem/2),CARBON,body,vertices=16)
+    for f in (.05,.94):
+        s27_cyl('RigidSafetyMastFerrule',.013,.018,(0,0,.38+stem*f),ALLOY,body,vertices=16,bevel=.002)
+    bpy.ops.mesh.primitive_torus_add(major_radius=.024,minor_radius=.004,location=(0,0,hook),
         rotation=(math.pi/2,0,0),major_segments=24,minor_segments=8)
     finish(bpy.context.object,'SafetyHookRing',ROBOT_ALUMINUM,body)
-    loom('RigidSafetyMastLead',[(.047,0,.375),(.023,0,.388),(.014,0,.414),(.014,0,.663)],.0025,body)
+    eye=empty('RopeAnchor',body)
+    eye.location=(0,0,hook)
+    loom('RigidSafetyMastLead',[(.047,0,.375),(.023,0,.388),(.014,0,.414),(.014,0,hook-.026)],.0025,body)
     turret=empty('Turret',chassis)
     z=d['muzzle_z_m']
+    s27_cyl('YawBackplate',.048,.009,(0,0,.356),ROBOT_ALUMINUM,chassis,vertices=24,bevel=.002)
     gm6020('AirYawMotor',(0,0,.338),(0,0,-1),chassis)
     s27_cyl('AirGimbalSeat',.050,.008,(0,0,.311),CARBON,turret,vertices=24)
     s27_cyl('GimbalBearing',.040,.0017,(0,0,.31585),ALLOY,turret,vertices=24)
@@ -785,17 +765,26 @@ def spec_air_robot(d):
         y=s*.078
         c4_local_prism('AirGimbalCheek',[(-.025,.302),(.025,.302),(.013,z-.016),(-.015,z-.016)],
                        .006,CARBON,turret,'y',y-.003,.001)
+        c4_local_prism('TiltBrace',[(-.022,.290),(-.011,.290),(.011,z+.051),(.004,z+.040)],
+                       .004,ROBOT_ALUMINUM,turret,'y',y+s*.005-.002,.001)
         s27_cyl('AirGimbalDrive',.019,.011,(0,s*.0865,z),MOTOR,turret,(math.pi/2,0,0),22)
         s27_cyl('Bearing',.009,.008,(0,s*.0705,z),ALLOY,turret,(math.pi/2,0,0),16)
         collar(turret,(0,s*.092,z),.016,(0,s,0))
         screw_strip('CarbonFix',turret,(0,s*.081,z+.03),(0,s*.081,.283),5,(0,s,0))
     pitch=empty('GunPitch',turret);pitch.location=(0,0,z)
     rigid_launcher(pitch,d['muzzle_reach_m'],17,air=True)
+    c4_local_prism('FeederCowl',[(-.048,-.054),(.014,-.06),(.065,-.038),(.065,.038),
+                                  (.014,.06),(-.048,.054)],.010,ROBOT_PANEL,pitch,'z',.022,.002)
     for side in (-1,1):
         cyl('AirFrictionWheel',.025,.016,(.019,side*.037,0),TYRE,pitch,vertices=20)
         box('FeedFrame',(.071,.132,.005),(.014,0,side*.013),ALLOY,pitch,.0015)
     box('FPVCamera',(.040,.055,.025),(.025,0,-.028),ROBOT_MATTE,pitch,.004)
     s27_cyl('CameraLens',.009,.006,(.048,0,-.028),LENS,pitch,(0,math.pi/2,0),16)
+    # Store rotor, controller and guard offsets directly in the chassis
+    # frame so re-batching the fixed parts cannot detach the screens.
+    for child in body.children:
+        child.location.z += body.location.z
+    body.location.z = 0.
     verify_robot_envelope(d['slot'],d)
     export(Path(d['asset']).stem)
 

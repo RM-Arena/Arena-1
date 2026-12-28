@@ -56,7 +56,9 @@ uv run python scripts/build_agent_guides.py
 python scripts/build_doc_diagrams.py
 ```
 
-按修改范围运行相应生成器。2027 规则、场地和型号的入口分别是 `configure_rmuc2027.py`、`chapter4_2027_layout.py` 和 `robot_designs_2027.py`；两季合规检查在 `robot_compliance.py`。修改 Rust 引擎或它嵌入的规则配置后需要重新编译。
+两季车型源都在 `models/robots/<id>/`。编辑 `robot.xml` 或 `robot.urdf` 和 `rmuc.toml` 后，运行 `python scripts/configure_rmuc2027.py`。该命令调用独立 Rust 编译器，生成 `config/rules.json` 和 `build/robot-models/<id>/` 下的运动学树、FK 检录报告。详见[车型编译指南](https://github.com/RM-Arena/Arena-1/blob/main/models/robots/README.md)。
+
+规则和场地布局仍由 `configure_rmuc2026.py`、`configure_rmuc2027.py`、`chapter4_layout.py` 和 `chapter4_2027_layout.py` 定义。两季合规检查在 `robot_compliance.py`。生成器会列出变化，直接编辑 JSON 会在下次生成时被覆盖。修改引擎或规则后需要重新编译。
 
 主仓库只随包发布 `examples/2027/gpt63_astra_persistent`。旧示例和预置策略的生成器默认写到 `build/strategy-repository/strategies`。新增策略请提交到 [Arena-Strategies](https://github.com/RM-Arena/Arena-Strategies)。
 
@@ -70,6 +72,7 @@ python scripts/build_doc_diagrams.py
 python scripts/project.py test
 bun run build
 bun run docs:build
+uv run python scripts/configure_rmuc2027.py --check
 uv run python scripts/build_agent_guides.py --check
 python scripts/build_doc_diagrams.py --check
 uv run python scripts/check_release.py

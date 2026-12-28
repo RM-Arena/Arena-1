@@ -77,11 +77,11 @@ Each team fields five robots: the slot 1 heavy robot, slot 3 and 4 infantry, the
 
 | Slot | Role | Selected model and focus | Projectile | Initial HP | Initial ammo |
 | --- | --- | --- | --- | ---: | ---: |
-| 1 | heavy robot | HV-A Single-arm Heavy · One arm for energy units; modular 42 mm launcher from the workbench | 42mm (modular; unlock and install first) | 400 | 0 |
-| 3 | infantry | I27-W Stair-climbing Wheel-legged Infantry · Strong legs climb the high-point steps and hop tunnel roofs | 17mm | 200 | 0 |
-| 4 | infantry | I27-T Folding Mecanum Infantry · Folds under the 250 mm tunnel roofs for the tunnel cooling buff | 17mm | 200 | 0 |
+| 1 | heavy robot | HV-A Single-arm Heavy · Long-wheelbase single-arm platform for precise handling | 42mm (modular; unlock and install first) | 400 | 0 |
+| 3 | infantry | I27-W Stair-climbing Wheel-legged Infantry · Low centre of mass and long travel for stair climbs and landing control | 17mm | 200 | 0 |
+| 4 | infantry | I27-T Folding Mecanum Infantry · Longer wheelbase for a level approach to low tunnels | 17mm | 200 | 0 |
 | 6 | aerial robot system | AS-4 Four-drone Hangar · Four light 141 mm drones; fast but fragile | none (impact) | — | 0 |
-| 7 | sentry | S27-O Omni Automatic Sentry · Omni chassis, fast gimbal and a large magazine for autonomous patrol | 17mm | 400 | 300 |
+| 7 | sentry | S27-O Omni Automatic Sentry · High-capacity magazine and damped omni chassis for patrol | 17mm | 400 | 300 |
 
 - "Ammo" is the number of projectiles a robot may fire. The heavy robot and infantry start with 0 and must buy ammo with coins; the sentry starts with 300 rounds and collects 100 more per minute at its supply zone.
 - The heavy robot **starts without a launcher**: it can fire only after its modular 42 mm launcher is unlocked (level-3 assembly or the time rule) and fitted at the workbench (fitting may come first; the launcher powers up at the unlock).
@@ -161,7 +161,7 @@ Key places (red coordinates; mirror for blue):
 | Item | Value |
 | --- | --- |
 | Design | I27-W Stair-climbing Wheel-legged Infantry |
-| Role | Strong legs climb the high-point steps and hop tunnel roofs |
+| Role | Low centre of mass and long travel for stair climbs and landing control |
 | Launcher | 17mm |
 | Mass kg | 23.85 |
 | Chassis m | 0.42 × 0.36 |

@@ -1,21 +1,26 @@
-"""Add the RMUC 2027 V1.0.0 season (2026-10-15 manuals) to config/rules.json.
+"""Generate config/rules.json for both seasons; `--check` only compares it.
 
-The 2026 sections stay byte-for-byte as configured by configure_rmuc2026.py; this script
-adds `rulebook_2027`, the `seasons` table, the `rmuc2027` map, 2027 robot designs and the
+Robot hardware is compiled from models/robots. Rules are authored here. The 2026
+sections come from configure_rmuc2026.py; this script adds the RMUC 2027 V1.0.0 season
+(2026-10-15 manuals): `rulebook_2027`, the `seasons` table, the `rmuc2027` map, 2027 robot designs and the
 per-season construction compliance of every design. Page numbers are the printed pages of
 the 2027 rules manual (rules) and construction manual (construction).
 Darts, radar and electronic countermeasures (radar marking, information/jamming waves and
 the radar-commanded adaptive armor) are excluded by the user, as in 2026.
 """
+import argparse
 import copy
 import json
 import math
+import subprocess
 from pathlib import Path
 
 from chapter4_2027_layout import make_arena, RESOURCE_UNITS
+from configure_rmuc2026 import rules as RULES_2026
 from exchange_difficulties import ASSEMBLY_DIFFICULTIES
 from robot_compliance import construction_2027, season_compliance, add_builtin_construction_inspections
-from robot_designs_2027 import DEFAULT_LINEUP_2027, make_designs_2027
+from robot_designs import validate_designs
+from robot_designs_2027 import DEFAULT_LINEUP_2027
 
 ROOT = Path(__file__).resolve().parents[1]
 RULES_PROFILE_2026 = 'rmuc-2026-v1.0.0-arena-v3'
@@ -42,6 +47,9 @@ def rulebook_2027():
     return {
         'source': SOURCES['rules'],
         'season': '2027',
+        'speed_limits': {'infantry_mps': 5.0,
+                         'note': 'Infantry chassis top speed is capped at 5 m/s by the rulebook. A design that asks for more is driven at the '
+                                 'cap instead of being fielded faster than the rules allow; the balancing (wheel-legged) infantry reaches it.'},
         'match': {'duration_s': 420, 'field_length_m': 28, 'field_width_m': 15, 'fence_height_m': 2.4, 'prep_s': 180,
                   'self_check_s': 15, 'countdown_s': 5, 'source_pages': [20, 29, 115, 118, 121]},
         'adaptations': {'excluded_systems': ['dart', 'radar', 'electronic_countermeasures'], 'team_size': 5, 'slots': [1, 3, 4, 6, 7],
@@ -149,7 +157,8 @@ def rulebook_2027():
                      'repeat_income_per_period': [4, 8, 12, 0], 'difficulty_4_once': True, 'difficulty_4_time_limit_s': 45,
                      'difficulty_4_pair_window_s': 5, 'difficulty_4_borrowed_core_max_offset_m': .4,
                      'difficulty_4_blocks_other_entry': True, 'other_attempt_blocks_difficulty_4': True,
-                     'card_absence_fail_s': 15, 'insert_depth_m': .1, 'lift_m': .1, 'flip_deg': 90, 'rotation_range_deg': 90,
+                     'card_absence_fail_s': 15, 'core_reinit_s': 5, 'salvage_delay_s': 3, 'overload_alarm_s': 1,
+                     'overload_clearance_m': .45, 'insert_depth_m': .1, 'lift_m': .1, 'flip_deg': 90, 'rotation_range_deg': 90,
                      'rotation_tolerance_deg': 5, 'hold_before_prompt_s': [.3, .5], 'confirm_retry_lock_s': 1,
                      'steps': {'1': [2, 6], '2': [2, 3, 6], '3': [2, 3, 4, 5, 6], '4': [2, 3, 4, 5, 6]},
                      'initial_core_pose': [-.2, .2, .8, 0, 90, 0],
@@ -213,7 +222,7 @@ def simulation_2027(base_sim):
         'assembly_repeat_reset_s': 0,
         'rune_motor': {'profile': 'rulebook_2027',
                        'note': 'Small and idle large runes rotate at pi/3 rad/s; active large runes use a*sin(omega*t)+2.090-a, reset on each new large activation; both faces share the shaft.'},
-        'arm_lift_speed_mps': .15, 'arm_flip_speed_deg_s': 180,
+        'arm_lift_speed_mps': .075, 'arm_flip_speed_deg_s': 90,
         'central_elevation_m': .3,
     }
     for profile in sim['assembly_difficulties']:
@@ -236,13 +245,27 @@ def specs_2027():
             for role, (hp, speed, acc, damage, cooldown, ammo, vision, heat, max_heat, cooling, muzzle) in rows.items()}
 
 
-def main():
-    path = ROOT/'config/rules.json'
-    rules = json.loads(path.read_text(encoding='utf-8'))
-    designs = rules['robot_designs']
-    for key in [k for k in designs if designs[k].get('season') == '2027']:
-        del designs[key]
-    make_designs_2027(designs)
+def compile_robots(*, artifacts=True):
+    """Run one offline compiler for the complete catalogue (no runtime XML input)."""
+    cmd = ['cargo', 'run', '--quiet', '--locked', '--manifest-path',
+           'tools/robot-compiler/Cargo.toml', '--', 'catalog', 'models/robots', '--compact']
+    if artifacts:
+        cmd.extend(['--artifacts', 'build/robot-models'])
+    return json.loads(subprocess.check_output(cmd, cwd=ROOT))
+
+
+def make_rules(previous=None, *, artifacts=True):
+    rules = copy.deepcopy(RULES_2026)
+    designs = compile_robots(artifacts=artifacts)
+    # Preserve the old numeric representation *before* the armor fingerprint
+    # is computed. XML rotations introduce sub-ulp differences, e.g. cos(pi/2).
+    if previous is not None:
+        designs = settle(designs, previous['robot_designs'], 'robot_designs.', [])
+    legacy = {k: d for k, d in designs.items() if d.get('season', '2026') == '2026'}
+    validate_designs(legacy, rules['rulebook']['construction'])
+    rules['simulation_assumptions']['robot_hardware'] = (
+        f'{len(legacy)} selectable symmetric hardware designs; default six-model lineup preserved; construction bounds enforced')
+    rules['robot_designs'] = designs
     add_builtin_construction_inspections(designs)
     rulebook = rulebook_2027()
     rulebook['construction'] = construction_2027(SOURCES['construction'])
@@ -266,9 +289,53 @@ def main():
     rules['default_season'] = '2027'
     bad = [k for k, v in DEFAULT_LINEUP_2027.items() if not designs[str(v)]['seasons']['2027']['legal']]
     assert not bad, f'default 2027 lineup has illegal models in slots {bad}'
-    path.write_text(json.dumps(rules, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
-    legal = {s: sorted(int(k) for k, d in designs.items() if d['seasons'][s]['legal']) for s in ('2026', '2027')}
-    print('Configured RMUC 2027 V1.0.0 alongside 2026; legal models:', json.dumps(legal))
+    return json.loads(json.dumps(rules))
+
+
+def settle(new, old, path, changes):
+    """Take the generated values in the key order of the current file.
+
+    Replays pin the hash of rules.json, so a run that changes nothing must reproduce its
+    bytes. Last-digit differences between platform math libraries keep the old number.
+    """
+    if isinstance(new, dict) and isinstance(old, dict):
+        changes += [f'{path}{key}: removed' for key in old if key not in new]
+        changes += [f'{path}{key}: added' for key in new if key not in old]
+        order = [key for key in old if key in new]
+        for before, key in zip([None, *new], new):
+            if key not in old:
+                order.insert(order.index(before)+1 if before is not None else 0, key)
+        return {key: settle(new[key], old[key], f'{path}{key}.', changes) if key in old else new[key] for key in order}
+    if isinstance(new, list) and isinstance(old, list) and len(new) == len(old):
+        return [settle(a, b, f'{path}{i}.', changes) for i, (a, b) in enumerate(zip(new, old))]
+    numbers = all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (new, old))
+    if (type(new) is type(old) and new == old) or (numbers and math.isclose(new, old, rel_tol=1e-12, abs_tol=1e-12)):
+        return old
+    show = lambda value: json.dumps(value, ensure_ascii=False)[:80]
+    changes.append(f'{path[:-1]}: {show(old)} -> {show(new)}')
+    return new
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument('--check', action='store_true', help='fail if config/rules.json differs from the scripts')
+    check = parser.parse_args().check
+    path = ROOT/'config/rules.json'
+    current = path.read_text(encoding='utf-8')
+    changes = []
+    previous = json.loads(current)
+    rules = settle(make_rules(previous, artifacts=not check), previous, '', changes)
+    text = json.dumps(rules, ensure_ascii=False, indent=2)+'\n'
+    if changes:
+        print(f'{len(changes)} values differ from config/rules.json (file -> scripts):', *changes, sep='\n  ')
+    if check:
+        if text != current:
+            raise SystemExit('config/rules.json does not match scripts/configure_rmuc2027.py')
+        print('config/rules.json matches the scripts')
+        return
+    path.write_bytes(text.encode('utf-8'))
+    legal = {s: sorted(int(k) for k, d in rules['robot_designs'].items() if d['seasons'][s]['legal']) for s in ('2026', '2027')}
+    print('Configured RMUC 2026 and 2027 V1.0.0; legal models:', json.dumps(legal))
 
 
 if __name__ == '__main__':

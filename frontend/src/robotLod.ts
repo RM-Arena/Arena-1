@@ -73,7 +73,7 @@ export function createRobotLod(asset:THREE.Object3D,url:string){
   const parts:{mesh:THREE.Mesh;batch:Batch;raycast:THREE.Mesh['raycast']}[]=[];
   // Only merged rigid parts of stock robots. Leave custom appearances,
   // skins, lamps, digits and independent visibility switches untouched.
-  if(/^\/assets\/(?:robot|drone)-\d+-spec(?:2026(?:v\d+)?|2027)\.glb$/.test(url))asset.traverse(mesh=>{
+  if(/^\/assets\/(?:robot|drone)-\d+-spec(?:2026|2027)(?:v\d+)?\.glb$/.test(url))asset.traverse(mesh=>{
     if(!(mesh instanceof THREE.Mesh)||!mesh.name.startsWith('ColourBatch_'))return;
     const source=mesh.geometry as THREE.BufferGeometry;
     if(!source.index||source.index.count<1800||!source.attributes.aSurface)return;

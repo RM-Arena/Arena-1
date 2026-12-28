@@ -22,16 +22,21 @@ export function modelAbilities(model:RobotHardware){return [model.transform_allo
 
 function features(model:RobotHardware){
   const result:{name:string;detail:string}[]=[];
+  const mm=(v:number)=>Math.round(v*1000);
+  if(model.wheelbase_m&&model.track_m&&model.suspension_sag_m&&model.role!=='aerial'){
+    result.push({name:`轴距 ${mm(model.wheelbase_m)} mm · 轮距 ${mm(model.track_m)} mm`,
+      detail:`轮径 ${mm(model.wheel_radius_m*2)} mm，静态下沉量 ${mm(model.suspension_sag_m)} mm。`});
+  }
   if(model.transform_allowed)result.push({name:'低姿态穿越',detail:`炮塔与导轨折叠后高 ${Math.round((model.folded_height_m??.235)*1000)}mm，可通过两侧低矮隧道；洞内展开受屋顶限制。`});
   if(model.arm_count)result.push({name:model.arm_count===2?'双臂独立协作':'升降伸缩机械臂',detail:model.arm_count===2?'两只手可分别控制，支持一手扶正队友、另一手夹取能量单元。':'支持夹取、抬升、装配与扶正。取物需要真实的闭爪和入仓过程。'});
-  if(model.chassis_type==='wheel_legged')result.push({name:'主动平衡与跳跃',detail:`腿长 ${Math.round((model.leg_min_m??.12)*1000)}–${Math.round((model.leg_max_m??.34)*1000)}mm。支持飞坡与越障，驱动沿车身前后方向。`});
+  if(model.chassis_type==='wheel_legged')result.push({name:'主动平衡与跳跃',detail:`腿长 ${mm(model.leg_min_m??.12)}–${mm(model.leg_max_m??.34)} mm。${model.step_climb_m?`可主动攀爬 ${mm(model.step_climb_m)} mm 台阶。`:"支持跳跃越障。"}`});
   if(model.leg_type==='serial')result.push({name:'串联腿 · 髋关节整周旋转',detail:'髋关节没有限位。翻倒、侧躺或车身倒扣后，腿先转到地面，再把车身绕轮轴翻回来，约 1–2 秒，无需工程救援。'});
   if(model.chassis_type==='swerve')result.push({name:'四轮独立转向',detail:`舵轮以 ${Math.round((model.steer_rate_rad_s??0)*180/Math.PI)}°/s 转向，适合高抓地机动；换向需要转动轮组。`});
   if(model.chassis_type==='omni'||model.chassis_type==='mecanum')result.push({name:'全向移动',detail: `${drives[model.chassis_type]}支持前后与横向移动。不同构型的抓地、效率与重量分别配置。`});
   if(model.role==='hero')result.push({name:model.deploy_allowed?'固定炮台机构':'机动英雄 · 无部署机构',detail:model.deploy_allowed?'准备阶段选远程性能后，可在己方半场部署；使用42mm大弹丸。':'使用42mm大弹丸。部署动作不可用，保留双轮足机动能力。'});
   if(model.role==='aerial'&&model.drone)result.push({name:`机库 · ${model.drone_count} 架全自动空中机器人`,detail:`每架 ${Math.round(model.drone.size_m*1000)}mm / ${Math.round(model.drone.mass_kg*1000)}g，护罩可承受 ${model.drone.impact_integrity} 次有效撞击；只能撞击基地与前哨站中层装甲，机库内不充电。`});
   else if(model.role==='aerial')result.push({name:`${model.rotor_count}旋翼空中支援`,detail:'完整桨叶护罩与绳长约束；使用17mm弹丸，飞行会消耗电池和支援时间。'});
-  if(model.role==='heavy')result.push({name:'模块化 42mm 发射机构',detail:`完成 3 级装配或按时间规则解锁后，在工作台停稳约 ${model.launcher_module_kg?.toFixed(1)??'5'} kg 模块安装，首发弹丸完成装配确认；之前只负责能量单元与科技核心。`});
+  if(model.role==='heavy')result.push({name:'模块化 42mm 发射机构',detail:`在工作台停稳 ${model.launcher_install_s??6} 秒安装 ${model.launcher_module_kg?.toFixed(1)??'5'} kg 模块。完成三级装配或达到规定时间后，首次发射确认安装。`});
   if(model.role==='sentry')result.push({name:'全自动哨兵 · 三种姿态',detail:'进攻、防御、移动姿态各有增益与代价，切换间隔 5 秒；每分钟可在补给区领取 100 发。'});
   return result;
 }

@@ -6,6 +6,7 @@ mod rulebook;
 mod penalties;
 mod season2027;
 mod hardware;
+mod robot_geometry;
 mod robot;
 pub use robot::*;
 mod physics;
@@ -968,6 +969,7 @@ impl Engine {
                         posture_ready_at: 0.0,
                     },
                     weapon: WeaponState {
+                        camera_site_m: d.turret.camera_site_m,
                         ammo: if season == 2027 {
                             rules["initial_ammo"][role].as_u64().unwrap_or(0) as u32
                         } else {
@@ -1041,6 +1043,7 @@ impl Engine {
                     },
                     armor_plates: ArmorPlateState {
                         armor_hit_times: vec![-1000.0; 4],
+                        armor_planes: d.body.armor_plates.map(Box::new),
                         armor_center_z_m: d.body.armor_center_z_m,
                         armor_side_center_z_m: d.body.armor_side_center_z_m,
                         armor_inset_m: d.body.armor_inset_m,
@@ -1465,13 +1468,18 @@ impl Engine {
             .collect()
     }
     fn eye(r: &Robot) -> [f64; 3] {
-        // FPV camera on the gimbal; the engineer's sits on its lift mast.
-        let height = if r.role == "engineer" {
-            0.50
+        // A turret camera follows yaw and elevation of the mast. The
+        // engineer's lift-mast camera is fixed in chassis coordinates.
+        let local = if r.role == "engineer" {
+            r.weapon.camera_site_m.unwrap_or([0., 0., 0.50])
+        } else if let Some([x, y, z]) = r.weapon.camera_site_m {
+            let yaw = r.aim - r.heading;
+            let (c, s) = (libm::cos(yaw), libm::sin(yaw));
+            [c*x - s*y, s*x + c*y, r.weapon.muzzle_height_m + z]
         } else {
-            r.weapon.muzzle_height_m + 0.08
+            [0., 0., r.weapon.muzzle_height_m + 0.08]
         };
-        let offset=Self::camera_rotation(r)*rapier3d::na::Vector3::new(0.0,0.0,height);
+        let offset = Self::camera_rotation(r) * rapier3d::na::Vector3::from(local);
         [r.x+offset.x, r.y+offset.y, r.z+offset.z]
     }
     pub(crate) fn effective_vision(&self, r: &Robot) -> f64 {
@@ -1900,11 +1908,14 @@ impl Engine {
         // None of this changes while the projectiles fly, so it is resolved once per call instead
         // of once per shot per substep: the wall rotations (`cos`/`sin` per wall would otherwise be
         // recomputed for every sweep), the base shells, the armour plates and the drone radius.
-        let walls: Vec<(f64, f64)> = self
+        let walls: Vec<_> = self
             .arena
             .obstacles
             .iter()
-            .map(|w| (libm::cos(w.rotation), libm::sin(w.rotation)))
+            .enumerate()
+            // The terrain mesh already stops shots at the actual kerb surface.
+            .filter(|(_, w)| w.kind != "terrain_edge")
+            .map(|(i, w)| (i, libm::cos(w.rotation), libm::sin(w.rotation)))
             .collect();
         let mut covers: Vec<(Wall, f64, f64)> = Vec::new();
         for team in ["red", "blue"] {
@@ -1960,8 +1971,9 @@ impl Engine {
                 p.vz * ratio + 0.5 * az * ratio * ratio,
             );
             hits.clear();
-            for (w, (c, s)) in self.arena.obstacles.iter().zip(walls.iter()) {
-                if let Some(t) = segment_box_3d_rot(p.x, p.y, p.z, p.radius, dx, dy, dz, w, *c, *s) {
+            for &(i, c, s) in &walls {
+                let w = &self.arena.obstacles[i];
+                if let Some(t) = segment_box_3d_rot(p.x, p.y, p.z, p.radius, dx, dy, dz, w, c, s) {
                     hits.push((t, 0, 0));
                 }
             }
@@ -2086,6 +2098,8 @@ impl Engine {
     }
 }
 
+#[cfg(test)]
+mod hardware_tests;
 #[cfg(test)]
 mod damage_tests;
 #[cfg(test)]

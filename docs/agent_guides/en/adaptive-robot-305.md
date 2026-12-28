@@ -76,10 +76,10 @@ The arena is 28 by 15 metres. Each side has a base, outpost, tech core and rune.
 | Item | Value |
 | --- | --- |
 | Design | I-L Serial-leg Self-righting Infantry |
-| Role | Full-turn hip joints flip it back upright after a fall |
+| Role | High-speed hubs for double risers and full-turn self-righting |
 | Mass kg | 23.05 |
 | Chassis m | 0.42 × 0.36 |
-| Ref. speed m/s | 4.4 |
+| Ref. speed m/s | 4.9 |
 | Vision m | 18 |
 | Launcher | 17mm |
 | Turret yaw rad/s | 6.5 |

@@ -204,6 +204,11 @@ exec((SOURCE/'robot_surfaces.py').read_text(),globals())
 # RMUC_ASSETS=season2027 (or robots2027 / map2027) builds only the RMUC 2027 assets.
 import os
 PARTS=set(filter(None,os.environ.get('RMUC_ASSETS','roles,robots,structures,map').split(',')))
+if PARTS & {'robots', 'robots2027', 'season2027'}:
+    # The catalogue elides legacy-equivalent geometry for compact replays.
+    # Use the compiler's explicit mount frames in a source build, if present.
+    exec((SOURCE/'compiled_rig.py').read_text(), globals())
+    apply_compiled_rigs(CONFIG['robot_designs'], ROOT/'build/robot-models')
 chapter4_materials()
 if PARTS & {'season2027', 'structures', 'base2027'}:
     exec((SOURCE/'base2027.py').read_text(), globals())

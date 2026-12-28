@@ -692,7 +692,7 @@ impl Engine {
                 || ["red", "blue"].iter().any(|owner| self.fully_controls(&format!("{owner}_outpost"), &r.team)
                     && self.contacted_zone_2027(i, "outpost", Some(owner))))
     }
-    /// The RFID receiver is mounted under the chassis at its design ground clearance.
+    /// The default RFID site is under the chassis at its design ground clearance.
     /// Construction manual 3.8.2 gives a 100 mm (+/-5%) effective detection distance.
     /// Explicit tunnel card planes prevent a robot on the roof detecting the card below it.
     fn card_contact_2027(&self, i: usize, zone: &Zone) -> bool {
@@ -700,13 +700,20 @@ impl Engine {
         if r.role == "aerial" {
             return false;
         }
-        let mount = self.hardware[&r.design_slot()].body.ground_clearance_m;
-        let [qx, qy, qz, qw] = r.quaternion;
-        let receiver = [
-            r.x + mount * 2.0 * (qx * qz + qw * qy),
-            r.y + mount * 2.0 * (qy * qz - qw * qx),
-            r.z + mount * (1.0 - 2.0 * (qx * qx + qy * qy)),
-        ];
+        let body = &self.hardware[&r.design_slot()].body;
+        let receiver = if let Some(site) = body.rfid_site_m {
+            let offset = Self::camera_rotation(r) * rapier3d::na::Vector3::from(site);
+            [r.x + offset.x, r.y + offset.y, r.z + offset.z]
+        } else {
+            // Preserve the original vertical-only receiver arithmetic.
+            let mount = body.ground_clearance_m;
+            let [qx, qy, qz, qw] = r.quaternion;
+            [
+                r.x + mount * 2.0 * (qx * qz + qw * qy),
+                r.y + mount * 2.0 * (qy * qz - qw * qx),
+                r.z + mount * (1.0 - 2.0 * (qx * qx + qy * qy)),
+            ]
+        };
         let within = if zone.polygon.is_empty() {
             dist(receiver[0], receiver[1], zone.x, zone.y) <= zone.radius
         } else {

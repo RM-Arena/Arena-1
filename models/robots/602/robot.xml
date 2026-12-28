@@ -1,0 +1,71 @@
+<mujoco model="rmuc-602">
+  <compiler angle="radian" autolimits="true" />
+  <default>
+    <default class="collision" />
+    <default class="referee" />
+    <default class="visual">
+      <geom contype="0" conaffinity="0" group="2" />
+    </default>
+  </default>
+  <custom>
+    <numeric name="guard_radius_m" data="0.205" />
+    <numeric name="guard_center_z_m" data="0.432" />
+    <numeric name="guard_height_m" data="0.16" />
+    <numeric name="landing_skid_half_track_m" data="0.294" />
+    <numeric name="mast_offset_above_rotor_m" data="0.35" />
+    <numeric name="suspension_static_compression_m" data="0.018" />
+    <numeric name="suspension_rest_m" data="0.09" />
+    <numeric name="suspension_travel_m" data="0.045" />
+    <numeric name="suspension_stiffness_npm" data="1765.8" />
+    <numeric name="suspension_damping_nspm" data="94.548" />
+  </custom>
+  <worldbody>
+    <body name="chassis">
+      <inertial mass="12.290000000000001" pos="0.0 0.0 0.2151179820992677" diaginertia="0.4552921344815116 0.4552921344815116 0.6453663703703705" />
+      <freejoint name="base" />
+      <site name="chassis_box" type="box" size="0.19 0.15 0.08" pos="0 0 0.115" />
+      <geom name="hull_0" class="collision" type="box" size="0.1596 0.126 0.08" pos="0.0 0.0 0.432" margin="0.012" />
+      <geom name="hull_1" class="collision" type="cylinder" size="0.205 0.08" pos="0.46 0.0 0.432" />
+      <geom name="hull_2" class="collision" type="cylinder" size="0.205 0.08" pos="0.23000000000000007 0.39837168574084175 0.432" />
+      <geom name="hull_3" class="collision" type="cylinder" size="0.205 0.08" pos="-0.2299999999999999 0.3983716857408418 0.432" />
+      <geom name="hull_4" class="collision" type="cylinder" size="0.205 0.08" pos="-0.46 5.633375276077825e-17 0.432" />
+      <geom name="hull_5" class="collision" type="cylinder" size="0.205 0.08" pos="-0.2300000000000002 -0.3983716857408417 0.432" />
+      <geom name="hull_6" class="collision" type="cylinder" size="0.205 0.08" pos="0.23000000000000007 -0.39837168574084175 0.432" />
+      <geom name="hull_7" class="collision" type="box" size="0.14 0.012 0.018" pos="0.0 -0.294 0.018" />
+      <geom name="hull_8" class="collision" type="box" size="0.14 0.012 0.018" pos="0.0 0.294 0.018" />
+      <geom name="deck" class="visual" type="box" size="0.19 0.15 0.08" pos="0.0 0.0 0.432" />
+      <site name="coil" type="box" size="0.05 0.05 0.001" pos="0.19 0 0.16" />
+      <body name="turret_yaw" pos="0 0 0">
+        <inertial mass="0.005" pos="0 0 0" diaginertia="2.0000000000000003e-06 2.0000000000000003e-06 2.0000000000000003e-06" />
+        <joint name="turret_yaw" type="hinge" axis="0 0 1" />
+        <body name="gun_pitch" pos="0 0 0.14">
+          <inertial mass="0.005" pos="0 0 0" diaginertia="2.0000000000000003e-06 2.0000000000000003e-06 2.0000000000000003e-06" />
+          <joint name="gun_pitch" type="hinge" axis="0 -1 0" range="-0.2617993878 0.7853981634" />
+          <geom name="tube" class="visual" type="box" size="0.13 0.025 0.025" pos="0.13 0 0" />
+          <site name="muzzle" type="sphere" size="0.001" pos="0.26 0 0" />
+          <site name="camera" type="sphere" size="0.001" pos="0 0 0.08" />
+        </body>
+      </body>
+      <site name="rotor_0" type="cylinder" pos="0.46 0.0 0.432" size="0.16 0.003" />
+      <geom name="guard_0" class="visual" type="cylinder" size="0.205 0.08" pos="0.46 0.0 0.432" />
+      <site name="rotor_1" type="cylinder" pos="0.23000000000000007 0.39837168574084175 0.432" size="0.16 0.003" />
+      <geom name="guard_1" class="visual" type="cylinder" size="0.205 0.08" pos="0.23000000000000007 0.39837168574084175 0.432" />
+      <site name="rotor_2" type="cylinder" pos="-0.2299999999999999 0.3983716857408418 0.432" size="0.16 0.003" />
+      <geom name="guard_2" class="visual" type="cylinder" size="0.205 0.08" pos="-0.2299999999999999 0.3983716857408418 0.432" />
+      <site name="rotor_3" type="cylinder" pos="-0.46 5.633375276077825e-17 0.432" size="0.16 0.003" />
+      <geom name="guard_3" class="visual" type="cylinder" size="0.205 0.08" pos="-0.46 5.633375276077825e-17 0.432" />
+      <site name="rotor_4" type="cylinder" pos="-0.2300000000000002 -0.3983716857408417 0.432" size="0.16 0.003" />
+      <geom name="guard_4" class="visual" type="cylinder" size="0.205 0.08" pos="-0.2300000000000002 -0.3983716857408417 0.432" />
+      <site name="rotor_5" type="cylinder" pos="0.23000000000000007 -0.39837168574084175 0.432" size="0.16 0.003" />
+      <geom name="guard_5" class="visual" type="cylinder" size="0.205 0.08" pos="0.23000000000000007 -0.39837168574084175 0.432" />
+      <site name="rope_anchor" type="sphere" size="0.001" pos="0 0 0.782" />
+      <body name="referee" childclass="referee">
+        <inertial mass="0.66" pos="0 0 0.215" diaginertia="0.024444444444444442 0.024444444444444442 0.03462962962962963" />
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="turret_yaw" joint="turret_yaw" gear="1" user="5.5 0" />
+    <motor name="gun_pitch" joint="gun_pitch" gear="1" user="2.5 0" />
+  </actuator>
+</mujoco>

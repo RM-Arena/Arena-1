@@ -26,6 +26,15 @@ test('rigid decorations merge without changing geometry, source assets or cache 
  assert.equal(batchRigidMeshes(scene),result);assert.notEqual(result,scene);
 });
 
+test('two-stage batching preserves supports on an offset airframe',()=>{
+ const scene=group('Robot'),chassis=group('Chassis',scene),deck=group('Airframe',chassis);
+ deck.position.set(.03,.132,.01);deck.rotation.y=.42;
+ box(deck,-.33);box(deck,.33);
+ box(deck,.1,new THREE.MeshStandardMaterial({color:0x778899}));
+ const before=vertices(scene);
+ assert.deepEqual(vertices(batchRigidMeshes(scene)),before);
+});
+
 test('baked contact shading multiplies the surface colour exactly once',()=>{
  const scene=group('Robot'),chassis=group('Chassis',scene);
  for(const [x,factor] of [[-1,.25],[1,.75]]){
@@ -86,8 +95,13 @@ test('a solid part that an exporter left in blend mode joins a batch, a real ble
 });
 
 test('shipped robots keep all triangles, bounds and articulated groups while reducing mesh count',async()=>{
- for(const name of ['robot-2711-spec2027','robot-2731-spec2027','robot-2732-spec2027','robot-2771-spec2027','robot-305-spec2026v4','robot-2-spec2026v4','drone-2761-spec2027']){
-  const file=path.join(__dirname,'../frontend/public/assets',name+'.glb');if(!fs.existsSync(file))throw new Error('Missing fixture: '+file);
+ const designs=require('../config/rules.json').robot_designs;
+ const urls=Object.values(designs).flatMap(d=>d.drone?[d.asset,d.asset.replace('/robot-','/drone-')]:[d.asset]);
+ // Also exercise a legacy transport rig to guard replay compatibility.
+ urls.push('/assets/robot-2732-spec2027.glb');
+ for(const url of urls){
+  const name=path.basename(url,'.glb');
+  const file=path.join(__dirname,'../frontend/public',url);if(!fs.existsSync(file))throw new Error('Missing fixture: '+file);
   const bytes=fs.readFileSync(file),{scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
   const result=batchRigidMeshes(scene),before=counts(scene),after=counts(result);
   assert.equal(after.triangles,before.triangles,name);assert.ok(after.meshes<=before.meshes,name);

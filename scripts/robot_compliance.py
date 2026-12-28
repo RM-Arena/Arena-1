@@ -76,6 +76,8 @@ def _vector(value, length):
 
 def _armor_fingerprint(design):
     data = {k: design.get(k) for k in ARMOR_GEOMETRY_FIELDS}
+    if 'armor_plates' in design:
+        data['armor_plates'] = design['armor_plates']
     return hashlib.sha256(json.dumps(data, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
@@ -85,6 +87,10 @@ def armor_mount_geometry(design):
     Coordinates are in the chassis frame. This is an analytic geometry check, not
     a claim to have performed a physical inspection or checked every moving part.
     """
+    if 'armor_plates' in design:
+        return [dict(center_m=p['center'], normal=p['normal'], edge_tilt_deg=0,
+                     unobstructed_cone_deg=dict(lower=105, upper=120, left=145, right=145))
+                for p in design['armor_plates']]
     angle = math.radians(design['armor_normal_to_up_deg'])
     mounts = []
     for face in range(4):

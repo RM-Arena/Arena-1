@@ -76,7 +76,7 @@ The arena is 28 by 15 metres. Each side has a base, outpost, tech core and rune.
 | Item | Value |
 | --- | --- |
 | Design | I27-W Stair-climbing Wheel-legged Infantry |
-| Role | Strong legs climb the high-point steps and hop tunnel roofs |
+| Role | Low centre of mass and long travel for stair climbs and landing control |
 | Mass kg | 23.85 |
 | Chassis m | 0.42 × 0.36 |
 | Ref. speed m/s | 4.3 |

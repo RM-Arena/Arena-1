@@ -281,6 +281,8 @@ export function batchRigidMeshes(source:THREE.Object3D){
   // Robots paint nearly every part with its own material, so material-keyed merging leaves one draw
   // per bolt. Baking the colours into vertex colours *inside each joint* collapses the hull, the
   // turret, the gun and every wheel to a handful of draws while the joints themselves stay animated.
+  // New material batches still have identity world matrices until their parents propagate.
+  scene.updateMatrixWorld(true);
   mergeByColour(scene, undefined, ROBOT_JOINT);
   // Tiny parts — bolts, cameras, light bars, plate edges — cast shadows nobody can see, and each
   // one costs a full draw in the shadow pass. Dropping them from the caster set is free.

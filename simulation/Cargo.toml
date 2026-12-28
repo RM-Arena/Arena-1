@@ -3,6 +3,9 @@ name = "rmuc-sim"
 version = "0.3.0"
 edition = "2021"
 
+[build-dependencies]
+sha2 = "0.10"
+
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
