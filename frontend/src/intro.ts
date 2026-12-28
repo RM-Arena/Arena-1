@@ -71,7 +71,8 @@ export function introBeat(progress:number,length:number){
   const start=short?(u<.51?0:.51):u<.275?0:u<.51 ? .275:u<.815 ? .51:.815;
   const end=short?(u<.51 ? .51:1):u<.275 ? .275:u<.51 ? .51:u<.815 ? .815:1;
   const cut=start===0?0:start===.275?1:start===.51?2:3;
-  return {u,cycle,cut,local:(u-start)/(end-start),seconds:length/count};
+  // `from` and `to` bound the beat in the progress of the whole slot.
+  return {u,cycle,cut,local:(u-start)/(end-start),seconds:length/count,from:(cycle+start)/count,to:(cycle+end)/count};
 }
 
 export type DemoRig='arm'|'hangar'|'air'|'jump'|'sentry'|'hero'|'swerve'|'slide';

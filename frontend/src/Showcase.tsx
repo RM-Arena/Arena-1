@@ -3,7 +3,8 @@ import {useEffect,useMemo,useRef} from 'react';
 import {useFrame} from '@react-three/fiber';
 import type {Frame,Robot} from './types';
 import type {IntroShot} from './ArenaScene';
-import {demoRig,introBeat,introMotion,introStunt} from './intro';
+import {demoRig,introBeat} from './intro';
+import {introView,robotPose,type IntroView} from './introFraming';
 import {TACTIC_APPROACH} from './tactics';
 import {TacticsField} from './TacticsField';
 
@@ -16,6 +17,17 @@ export function shotProgress(shot:IntroShot){
 const ease=(p:number)=>p*p*(3-2*p);
 const top=new THREE.Vector3();
 const PI=Math.PI;
+
+// The view of each beat is settled once, when the beat starts, and kept while its shot plays.
+const beatViews=new WeakMap<IntroShot,Map<number,IntroView>>();
+function beatView(shot:IntroShot,segment:Extract<IntroShot['segment'],{kind:'robot'}>,u:number,frame:Frame){
+  const {cycle,cut}=introBeat(u,shot.length),key=cycle*4+cut;
+  let views=beatViews.get(shot);
+  if(!views)beatViews.set(shot,views=new Map());
+  let view=views.get(key);
+  if(!view)views.set(key,view=introView(segment,u,shot.length,frame));
+  return view;
+}
 
 // Lenses are set explicitly for every edit. The director restores the normal
 // projection when the slate is dismissed. Positions are in field metres.
@@ -64,65 +76,12 @@ export function introCamera(shot:IntroShot,u:number,frame:Frame,camera:THREE.Cam
     camera.position.set(-8*(1-e),19.3-5.4*e,21.5-4.7*e);
     look.set(0,.35,-.65);lens=44;
   }else{
-    const r=frame.robots.find(v=>v.id===s.id);
-    if(!r)return;
-    const hw=frame.robot_models?.[String(r.model_slot??r.slot)],dims=hw?.stowed_m||[.6,.6,.5];
-    const kind=demoRig(r,hw),hangar=kind==='hangar',arm=kind==='arm';
-    const {cycle,cut,local}=introBeat(u,shot.length);
-    const sign=(s.index+cycle)%2?-1:1;
-    const p=.35*local+.65*ease(local);
-    const movement=introMotion(s,u,shot.length,r)!;
-    const stunt=introStunt(u,shot.length,kind);
-    const span=Math.max(dims[0],dims[1],dims[2]*.85,.52),tall=dims[2]||.6;
-    const x=r.x-frame.arena.width/2,z=r.y-frame.arena.height/2,y=r.z||0;
-    let az=0,dist=1,h=0,focus=.45*tall;
-    // Long lens reveal, mechanical insert, full-body action and end portrait.
-    switch(cut){
-      case 0:
-        az=sign*(.98-.52*p);
-        dist=span*(4.25-1.24*p);h=span*(1.06-.45*p);
-        focus=tall*.48;lens=40-p*5;break;
-      case 1:
-        az=-sign*(.48+.62*p);
-        dist=span*(2.44-.34*p);h=span*(.5+.71*p);
-        focus=hangar ? .31:arm?tall*.81:kind==='jump'?tall*.32:tall*.73;
-        lens=34-4*p;roll=.035*sign*(1-p);break;
-      case 2:
-        az=sign*(1.08-.81*p);
-        dist=span*(3.55-.48*Math.sin(PI*p));h=span*(1.86-1.06*p);
-        focus=hangar ? .265:arm?tall*.64:tall*.46;
-        lens=42-3*p;break;
-      default:
-        az=-sign*(.78-.39*p);h=span*(.83+.7*p);
-        dist=span*(2.94+.91*p);focus=tall*.47;lens=36;
-    }
-    if(hangar){
-      // Look down into the dock on the centre gantry, above the rail.
-      h+=cut===1 ? .22:.34;
-      focus=Math.max(focus,.18);
-      az*=.68;
-    }
-    if(kind==='air'){h*=.68;dist*=1.14;}
-    const a=r.heading+az;
-    const travel=movement.advance-stunt.recoil;
-    const px=x+Math.cos(r.heading)*travel-Math.sin(r.heading)*stunt.lateral;
-    const pz=z+Math.sin(r.heading)*travel+Math.cos(r.heading)*stunt.lateral;
-    const dx=Math.cos(a)*dist,dz=Math.sin(a)*dist;
-    // Lift over neighbours instead of filming through a second chassis.
-    for(const other of frame.robots){
-      if(other===r||Math.abs(other.z-y)>1.25)continue;
-      const ox=other.x-r.x,oz=other.y-r.y,t=(ox*dx+oz*dz)/(dist*dist);
-      if(t<=.06||t>1.35)continue;
-      const edge=Math.hypot(ox-dx*t,oz-dz*t);
-      const weight=(1-THREE.MathUtils.smoothstep(edge,.34,.86))*(1-THREE.MathUtils.smoothstep(t,.96,1.35));
-      const above=other.z-y+(frame.robot_models?.[String(other.model_slot??other.slot)]?.stowed_m[2]??.6)+.22;
-      h+=Math.max(0,focus+(above-focus)/Math.max(.34,t)-h)*weight;
-    }
-    const rise=stunt.height+stunt.stride+movement.hover;
-    const halfX=frame.arena.width*.5-.08,halfZ=frame.arena.height*.5-.08;
-    camera.position.set(THREE.MathUtils.clamp(px+dx,-halfX,halfX),y+h+rise*.48,
-      THREE.MathUtils.clamp(pz+dz,-halfZ,halfZ));
-    look.set(px,y+focus+rise*.84,pz);
+    const pose=robotPose(s,u,shot.length,frame,beatView(shot,s,u,frame));
+    if(!pose)return;
+    const halfW=frame.arena.width/2,halfH=frame.arena.height/2;
+    camera.position.set(pose.eye[0]-halfW,pose.eye[2],pose.eye[1]-halfH);
+    look.set(pose.look[0]-halfW,pose.look[2],pose.look[1]-halfH);
+    lens=pose.lens;roll=pose.roll;
   }
   camera.up.set(0,1,0);
   camera.lookAt(look);
