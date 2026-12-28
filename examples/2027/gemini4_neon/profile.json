@@ -1,0 +1,18 @@
+{
+  "format": "rmuc-strategy-profile-v1",
+  "agent": {
+    "provider": "google",
+    "model": "Gemini 4 Neon"
+  },
+  "tactic": "assault",
+  "tags": [
+    "aerial",
+    "mobility",
+    "focus_fire",
+    "outpost_rush",
+    "base_rush"
+  ],
+  "display_name": "Gemini 4 Neon",
+  "author": "Gemini 4 Neon",
+  "description": "四机机库约 3.2 秒破前哨并转撞基地两侧，全员踩高地跨越卡拿满 25% 防御增益。7 号哨兵以移动姿态切至 10 米输出位零冷却开强化进攻，强化耗尽后可切 99% 防御强化免伤；3 号血量冷却步兵守敌方中央高地卡锁控制权并补射基地，4 号血量爆发步兵按实时高地威胁自动切换东西夹击猎哨或北路绕侧拆家，1 号重型负责长局装配接力。"
+}

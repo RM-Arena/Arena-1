@@ -1,4 +1,4 @@
-"""The application owns two offline teams; other strategies belong to Arena-Strategies."""
+"""The application owns three offline teams; other strategies belong to Arena-Strategies."""
 import os
 from pathlib import Path
 import tempfile
@@ -7,22 +7,23 @@ from unittest.mock import patch
 
 from rmuc_arena.catalog import resolve_strategy, strategy_index
 from rmuc_arena.paths import ROOT
-from rmuc_arena.strategy_sources import DEFAULT_PAIRS
+from rmuc_arena.strategy_sources import BLITZ_KEY, DEFAULT_PAIRS, NEON_KEY
 from rmuc_arena.submissions import scaffold, save_submission, load_submission
 from rmuc_arena.training import TrainingService
 
 
 class ExamplesPolicyTests(unittest.TestCase):
-    def test_only_the_two_default_teams_are_shipped(self):
-        shipped={'claude_opus56_blitz','gpt63_astra_persistent'}
+    def test_only_the_three_default_teams_are_shipped(self):
+        shipped={'gemini4_neon','claude_opus56_blitz','gpt63_astra_persistent'}
         self.assertEqual({p.name for p in (ROOT/'examples').iterdir() if p.is_dir() and p.name!='__pycache__'}, {'2027'})
         self.assertEqual({p.parent.name for p in (ROOT/'examples').rglob('manifest.json')}, shipped)
         with patch.dict(os.environ):
             os.environ.pop('RMUC_TEST_STRATEGIES',None)
             bundled={v['key'] for v in strategy_index().values() if v['source']=='bundled'}
         self.assertEqual(bundled,shipped)
-        self.assertEqual(set(DEFAULT_PAIRS['2027']),shipped)
-        for key,hangar in (('claude_opus56_blitz',2761),('gpt63_astra_persistent',2763)):
+        self.assertEqual(DEFAULT_PAIRS['2027'],(NEON_KEY,BLITZ_KEY))
+        self.assertTrue(set(DEFAULT_PAIRS['2027'])<=shipped)
+        for key,hangar in (('gemini4_neon',2761),('claude_opus56_blitz',2761),('gpt63_astra_persistent',2763)):
             expected = ROOT / 'examples/2027' / key
             self.assertEqual(resolve_strategy('bundled:'+key,{}),expected)
             self.assertEqual(load_submission(expected)[0]['team_lineup'],

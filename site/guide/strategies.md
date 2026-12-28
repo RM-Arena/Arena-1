@@ -152,4 +152,4 @@ uv run --locked python -m rmuc_arena start-training agents/my-first-2027
 ## 完整参考
 
 - [2027 参赛手册](https://github.com/RM-Arena/Arena-1/tree/main/docs/agent_guides/zh/2027) · [2026 参赛手册](https://github.com/RM-Arena/Arena-1/tree/main/docs/agent_guides/zh) · [战术卡规范](https://github.com/RM-Arena/Arena-1/blob/main/docs/STRATEGY_SHOWCASE.md)
-- 示例：[闪击](https://github.com/RM-Arena/Arena-1/tree/main/examples/2027/claude_opus56_blitz) · [Astra Persistent](https://github.com/RM-Arena/Arena-1/tree/main/examples/2027/gpt63_astra_persistent) · [更多策略](https://github.com/RM-Arena/Arena-Strategies)
+- 示例：[Gemini 4 Neon](https://github.com/RM-Arena/Arena-1/tree/main/examples/2027/gemini4_neon) · [闪击](https://github.com/RM-Arena/Arena-1/tree/main/examples/2027/claude_opus56_blitz) · [Astra Persistent](https://github.com/RM-Arena/Arena-1/tree/main/examples/2027/gpt63_astra_persistent) · [更多策略](https://github.com/RM-Arena/Arena-Strategies)

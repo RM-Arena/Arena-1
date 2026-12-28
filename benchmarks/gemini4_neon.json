@@ -1,0 +1,4497 @@
+{
+ "protocol": {
+  "map": "rmuc2027",
+  "duration_s": 420,
+  "timeout_ms": 200,
+  "sandbox": "trusted-local",
+  "workers": 2,
+  "engine_hash": "96485b42f48f303df5b05d3a269884c848d0959a93149340739a3510fa77a5d3",
+  "rules_hash": "bb32f218b5ab5709804368c2b043886ea8eface69b4ea862df04f255ce14c0d7",
+  "candidate": "gemini4_neon",
+  "candidate_version": "52d7ae07ebe3a727",
+  "seeds": [
+   3001,
+   3002,
+   3003
+  ],
+  "card_seeds": [
+   3001,
+   3002
+  ],
+  "policy_errors": 0,
+  "internal_faults": 0,
+  "note": "Both sides ran as separate policy processes. Seeds [3001, 3002, 3003] were not used while tuning. 6 concurrent-load timeout matches were re-verified serially at workers=1 under identical settings. damage_by_slot is base HP removed by slots 1, 3, 4, 6 and 7."
+ },
+ "summary": {
+  "teams": {
+   "matches": 156,
+   "wins": 156,
+   "losses": 0,
+   "mean_time_s": 33.54,
+   "max_time_s": 89.5,
+   "min_time_s": 28.55,
+   "min_own_base_hp": 260
+  },
+  "cards": {
+   "matches": 80,
+   "wins": 80,
+   "losses": 0,
+   "mean_time_s": 30.91,
+   "max_time_s": 47.75,
+   "min_time_s": 28.25,
+   "min_own_base_hp": 8800
+  }
+ },
+ "opponents": [
+  {
+   "name": "claude_opus56_blitz",
+   "version": "1b6e167370b1cc53",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 32.11,
+   "max_time_s": 32.3,
+   "min_time_s": 31.8,
+   "min_own_base_hp": 260,
+   "lineup": {
+    "1": 2712,
+    "3": 305,
+    "4": 305,
+    "6": 2761,
+    "7": 2772
+   }
+  },
+  {
+   "name": "gpt63_astra_persistent",
+   "version": "03421e7d57433c99",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 33.49,
+   "max_time_s": 37.6,
+   "min_time_s": 30.1,
+   "min_own_base_hp": 2840,
+   "lineup": {
+    "1": 2712,
+    "3": 305,
+    "4": 305,
+    "6": 2763,
+    "7": 2772
+   }
+  },
+  {
+   "name": "gpt61_2027_lineup_dual_arm",
+   "version": "41b1c3407b615809",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 43.27,
+   "max_time_s": 89.5,
+   "min_time_s": 30.5,
+   "min_own_base_hp": 5840,
+   "lineup": {
+    "1": 2712,
+    "3": 304,
+    "4": 302,
+    "6": 2763,
+    "7": 2772
+   }
+  },
+  {
+   "name": "gpt61_2027_trident",
+   "version": "6ff3dd843d31ab06",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 39.41,
+   "max_time_s": 58.8,
+   "min_time_s": 32.05,
+   "min_own_base_hp": 8720,
+   "lineup": {
+    "1": 2712,
+    "3": 305,
+    "4": 305,
+    "6": 2763,
+    "7": 2772
+   }
+  },
+  {
+   "name": "gpt61_2027_lineup_assault",
+   "version": "7ef79d0c7c44c9dc",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 33.32,
+   "max_time_s": 37.3,
+   "min_time_s": 29.65,
+   "min_own_base_hp": 8800,
+   "lineup": {
+    "1": 2711,
+    "3": 4,
+    "4": 7,
+    "6": 2761,
+    "7": 2771
+   }
+  },
+  {
+   "name": "claude_opus55_xhigh_2027_distributed",
+   "version": "0750dedcacd2ff3d",
+   "mode": "distributed",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 29.32,
+   "max_time_s": 30.05,
+   "min_time_s": 28.6,
+   "min_own_base_hp": 8800
+  },
+  {
+   "name": "claude_opus55_xhigh_2027_squad",
+   "version": "4c39a4747386fabd",
+   "mode": "squad",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 29.32,
+   "max_time_s": 30.05,
+   "min_time_s": 28.6,
+   "min_own_base_hp": 8800
+  },
+  {
+   "name": "claude_opus55_xhigh_2027_team",
+   "version": "538f43c6e47237fb",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 29.21,
+   "max_time_s": 29.65,
+   "min_time_s": 29.05,
+   "min_own_base_hp": 8920,
+   "lineup": {
+    "1": 2711,
+    "3": 2731,
+    "4": 2732,
+    "6": 2761,
+    "7": 2771
+   }
+  },
+  {
+   "name": "gpt61_2027_control",
+   "version": "8504ab89eaa7a501",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 35.2,
+   "max_time_s": 39.55,
+   "min_time_s": 33.2,
+   "min_own_base_hp": 9000,
+   "lineup": {
+    "1": 2711,
+    "3": 2731,
+    "4": 2732,
+    "6": 2761,
+    "7": 2771
+   }
+  },
+  {
+   "name": "gpt61_2027_lineup_serial",
+   "version": "731c0578b3d37e10",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 34.39,
+   "max_time_s": 41.1,
+   "min_time_s": 29.15,
+   "min_own_base_hp": 9000,
+   "lineup": {
+    "1": 2712,
+    "3": 305,
+    "4": 3,
+    "6": 2763,
+    "7": 2772
+   }
+  },
+  {
+   "name": "gpt61_2027_pressure",
+   "version": "743f1fb084a1e7b7",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 33.93,
+   "max_time_s": 40.45,
+   "min_time_s": 31.45,
+   "min_own_base_hp": 9000,
+   "lineup": {
+    "1": 2711,
+    "3": 2731,
+    "4": 2732,
+    "6": 2761,
+    "7": 2771
+   }
+  },
+  {
+   "name": "dsv41_1017_heavy",
+   "version": "403d5fe0e9d1748f",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 33.63,
+   "max_time_s": 35.1,
+   "min_time_s": 30.95,
+   "min_own_base_hp": 9000,
+   "lineup": {
+    "1": 2711,
+    "3": 2731,
+    "4": 2732,
+    "6": 2761,
+    "7": 2771
+   }
+  },
+  {
+   "name": "gpt61_2027_lineup_omni",
+   "version": "3e9886da08684676",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 31.78,
+   "max_time_s": 34.75,
+   "min_time_s": 29.6,
+   "min_own_base_hp": 9000,
+   "lineup": {
+    "1": 2713,
+    "3": 303,
+    "4": 301,
+    "6": 2762,
+    "7": 2771
+   }
+  },
+  {
+   "name": "deepseek_flash_2027_anchor",
+   "version": "89761e0cca9802d3",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 34.2,
+   "max_time_s": 40.9,
+   "min_time_s": 31.0,
+   "min_own_base_hp": 9140,
+   "lineup": {
+    "1": 2711,
+    "3": 2731,
+    "4": 2732,
+    "6": 2761,
+    "7": 2771
+   }
+  },
+  {
+   "name": "dsv41_1017_sentry_dual_arm",
+   "version": "06039c6ce5bf0bf6",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 31.01,
+   "max_time_s": 32.1,
+   "min_time_s": 29.8,
+   "min_own_base_hp": 9160,
+   "lineup": {
+    "1": 2712,
+    "3": 304,
+    "4": 302,
+    "6": 2763,
+    "7": 2772
+   }
+  },
+  {
+   "name": "gemini38_2027_hunter",
+   "version": "d8271a22ff6181cd",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 36.0,
+   "max_time_s": 39.3,
+   "min_time_s": 33.85,
+   "min_own_base_hp": 9200,
+   "lineup": {
+    "1": 2711,
+    "3": 2731,
+    "4": 2732,
+    "6": 2761,
+    "7": 2771
+   }
+  },
+  {
+   "name": "gemini38_2027_tech_overload",
+   "version": "2a430c18906eaa8f",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 35.85,
+   "max_time_s": 39.3,
+   "min_time_s": 32.95,
+   "min_own_base_hp": 9200,
+   "lineup": {
+    "1": 2711,
+    "3": 2731,
+    "4": 2732,
+    "6": 2761,
+    "7": 2771
+   }
+  },
+  {
+   "name": "dsv41_1017_sentry",
+   "version": "e1247673ed298afc",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 35.15,
+   "max_time_s": 36.8,
+   "min_time_s": 33.55,
+   "min_own_base_hp": 9200,
+   "lineup": {
+    "1": 2711,
+    "3": 2731,
+    "4": 2732,
+    "6": 2761,
+    "7": 2771
+   }
+  },
+  {
+   "name": "dsv41_1017_pair_s2772",
+   "version": "a443e891c12955e7",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 34.67,
+   "max_time_s": 35.5,
+   "min_time_s": 33.85,
+   "min_own_base_hp": 9200,
+   "lineup": {
+    "1": 2711,
+    "3": 2731,
+    "4": 2732,
+    "6": 2761,
+    "7": 2772
+   }
+  },
+  {
+   "name": "dsv41_1017_pair",
+   "version": "1b15a949943f6a10",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 34.57,
+   "max_time_s": 37.05,
+   "min_time_s": 32.45,
+   "min_own_base_hp": 9200,
+   "lineup": {
+    "1": 2711,
+    "3": 2731,
+    "4": 2732,
+    "6": 2761,
+    "7": 2771
+   }
+  },
+  {
+   "name": "gemini38_2027_blitz",
+   "version": "2df2cae513752ff6",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 34.33,
+   "max_time_s": 36.75,
+   "min_time_s": 30.5,
+   "min_own_base_hp": 9200,
+   "lineup": {
+    "1": 2711,
+    "3": 2731,
+    "4": 2732,
+    "6": 2761,
+    "7": 2771
+   }
+  },
+  {
+   "name": "dsv41_1017_pair_omni",
+   "version": "686ba92d1226e7bf",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 33.78,
+   "max_time_s": 36.0,
+   "min_time_s": 30.75,
+   "min_own_base_hp": 9200,
+   "lineup": {
+    "1": 2713,
+    "3": 303,
+    "4": 301,
+    "6": 2762,
+    "7": 2771
+   }
+  },
+  {
+   "name": "gpt61_sol_max_2027",
+   "version": "c74822a475af24c3",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 30.97,
+   "max_time_s": 32.35,
+   "min_time_s": 29.9,
+   "min_own_base_hp": 9200,
+   "lineup": {
+    "1": 2712,
+    "3": 305,
+    "4": 305,
+    "6": 2763,
+    "7": 2772
+   }
+  },
+  {
+   "name": "claude_opus55_xhigh_2027_hold",
+   "version": "2baebae747083eaa",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 29.79,
+   "max_time_s": 30.85,
+   "min_time_s": 29.3,
+   "min_own_base_hp": 9600,
+   "lineup": {
+    "1": 2711,
+    "3": 2731,
+    "4": 2732,
+    "6": 2761,
+    "7": 2771
+   }
+  },
+  {
+   "name": "step5_2027_echo",
+   "version": "c9b5f11039649eff",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 33.05,
+   "max_time_s": 35.2,
+   "min_time_s": 30.9,
+   "min_own_base_hp": 9800,
+   "lineup": {
+    "1": 2711,
+    "3": 2731,
+    "4": 2732,
+    "6": 2761,
+    "7": 2771
+   }
+  },
+  {
+   "name": "dsv41_2027_control",
+   "version": "35402ed4916fe83e",
+   "mode": "team",
+   "matches": 6,
+   "wins": 6,
+   "losses": 0,
+   "mean_time_s": 30.4,
+   "max_time_s": 33.6,
+   "min_time_s": 28.55,
+   "min_own_base_hp": 10000,
+   "lineup": {
+    "1": 2711,
+    "3": 2731,
+    "4": 2732,
+    "6": 2761,
+    "7": 2771
+   }
+  }
+ ],
+ "card_decks": [
+  {
+   "name": "gpt61_A",
+   "matches": 4,
+   "wins": 4,
+   "losses": 0,
+   "mean_time_s": 32.8,
+   "max_time_s": 33.65,
+   "min_time_s": 32.1,
+   "min_own_base_hp": 9000
+  },
+  {
+   "name": "gpt61_B",
+   "matches": 4,
+   "wins": 4,
+   "losses": 0,
+   "mean_time_s": 31.35,
+   "max_time_s": 34.25,
+   "min_time_s": 29.25,
+   "min_own_base_hp": 8880
+  },
+  {
+   "name": "gpt61_C",
+   "matches": 4,
+   "wins": 4,
+   "losses": 0,
+   "mean_time_s": 36.96,
+   "max_time_s": 47.75,
+   "min_time_s": 31.2,
+   "min_own_base_hp": 8800
+  },
+  {
+   "name": "gpt61_D",
+   "matches": 4,
+   "wins": 4,
+   "losses": 0,
+   "mean_time_s": 37.94,
+   "max_time_s": 41.15,
+   "min_time_s": 35.8,
+   "min_own_base_hp": 9200
+  },
+  {
+   "name": "gpt61_E",
+   "matches": 4,
+   "wins": 4,
+   "losses": 0,
+   "mean_time_s": 33.23,
+   "max_time_s": 40.55,
+   "min_time_s": 29.35,
+   "min_own_base_hp": 9200
+  },
+  {
+   "name": "opus55_A",
+   "matches": 4,
+   "wins": 4,
+   "losses": 0,
+   "mean_time_s": 28.99,
+   "max_time_s": 31.0,
+   "min_time_s": 28.25,
+   "min_own_base_hp": 8860
+  },
+  {
+   "name": "opus55_B",
+   "matches": 4,
+   "wins": 4,
+   "losses": 0,
+   "mean_time_s": 28.95,
+   "max_time_s": 29.4,
+   "min_time_s": 28.3,
+   "min_own_base_hp": 9140
+  },
+  {
+   "name": "opus55_C",
+   "matches": 4,
+   "wins": 4,
+   "losses": 0,
+   "mean_time_s": 30.95,
+   "max_time_s": 33.95,
+   "min_time_s": 29.35,
+   "min_own_base_hp": 9160
+  },
+  {
+   "name": "opus55_D",
+   "matches": 4,
+   "wins": 4,
+   "losses": 0,
+   "mean_time_s": 30.49,
+   "max_time_s": 31.0,
+   "min_time_s": 30.0,
+   "min_own_base_hp": 9160
+  },
+  {
+   "name": "opus55_E",
+   "matches": 4,
+   "wins": 4,
+   "losses": 0,
+   "mean_time_s": 29.1,
+   "max_time_s": 29.65,
+   "min_time_s": 28.9,
+   "min_own_base_hp": 9080
+  },
+  {
+   "name": "opus55_assault_A",
+   "matches": 4,
+   "wins": 4,
+   "losses": 0,
+   "mean_time_s": 28.99,
+   "max_time_s": 31.0,
+   "min_time_s": 28.25,
+   "min_own_base_hp": 8860
+  },
+  {
+   "name": "opus55_assault_B",
+   "matches": 4,
+   "wins": 4,
+   "losses": 0,
+   "mean_time_s": 28.95,
+   "max_time_s": 29.4,
+   "min_time_s": 28.3,
+   "min_own_base_hp": 9140
+  },
+  {
+   "name": "opus55_assault_C",
+   "matches": 4,
+   "wins": 4,
+   "losses": 0,
+   "mean_time_s": 30.95,
+   "max_time_s": 33.95,
+   "min_time_s": 29.35,
+   "min_own_base_hp": 9160
+  },
+  {
+   "name": "opus55_assault_D",
+   "matches": 4,
+   "wins": 4,
+   "losses": 0,
+   "mean_time_s": 30.49,
+   "max_time_s": 31.0,
+   "min_time_s": 30.0,
+   "min_own_base_hp": 9160
+  },
+  {
+   "name": "opus55_assault_E",
+   "matches": 4,
+   "wins": 4,
+   "losses": 0,
+   "mean_time_s": 29.06,
+   "max_time_s": 29.5,
+   "min_time_s": 28.9,
+   "min_own_base_hp": 9080
+  },
+  {
+   "name": "opus55_guard_A",
+   "matches": 4,
+   "wins": 4,
+   "losses": 0,
+   "mean_time_s": 29.64,
+   "max_time_s": 31.0,
+   "min_time_s": 28.8,
+   "min_own_base_hp": 9620
+  },
+  {
+   "name": "opus55_guard_B",
+   "matches": 4,
+   "wins": 4,
+   "losses": 0,
+   "mean_time_s": 29.38,
+   "max_time_s": 30.4,
+   "min_time_s": 28.6,
+   "min_own_base_hp": 9760
+  },
+  {
+   "name": "opus55_guard_C",
+   "matches": 4,
+   "wins": 4,
+   "losses": 0,
+   "mean_time_s": 30.05,
+   "max_time_s": 30.65,
+   "min_time_s": 29.2,
+   "min_own_base_hp": 9720
+  },
+  {
+   "name": "opus55_guard_D",
+   "matches": 4,
+   "wins": 4,
+   "losses": 0,
+   "mean_time_s": 30.61,
+   "max_time_s": 31.0,
+   "min_time_s": 30.3,
+   "min_own_base_hp": 9840
+  },
+  {
+   "name": "opus55_guard_E",
+   "matches": 4,
+   "wins": 4,
+   "losses": 0,
+   "mean_time_s": 29.34,
+   "max_time_s": 30.35,
+   "min_time_s": 28.45,
+   "min_own_base_hp": 9800
+  }
+ ],
+ "matches": [
+  {
+   "opponent": "claude_opus55_xhigh_2027_distributed",
+   "version": "0750dedcacd2ff3d",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.15,
+   "outpost_down_s": 3.55,
+   "own_hp": 9120,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    140.0,
+    620.0,
+    3200.0,
+    7640.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_distributed",
+   "version": "0750dedcacd2ff3d",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.3,
+   "outpost_down_s": 3.2,
+   "own_hp": 9180,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    60.0,
+    640.0,
+    3200.0,
+    7700.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_distributed",
+   "version": "0750dedcacd2ff3d",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.5,
+   "outpost_down_s": 3.25,
+   "own_hp": 8820,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    140.0,
+    560.0,
+    3200.0,
+    7700.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_distributed",
+   "version": "0750dedcacd2ff3d",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.05,
+   "outpost_down_s": 4.15,
+   "own_hp": 8980,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    40.0,
+    540.0,
+    3200.0,
+    7820.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_distributed",
+   "version": "0750dedcacd2ff3d",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.35,
+   "outpost_down_s": 3.55,
+   "own_hp": 9020,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    100.0,
+    540.0,
+    3200.0,
+    7760.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_distributed",
+   "version": "0750dedcacd2ff3d",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 28.6,
+   "outpost_down_s": 3.2,
+   "own_hp": 8800,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    160.0,
+    680.0,
+    3200.0,
+    7560.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_hold",
+   "version": "2baebae747083eaa",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.3,
+   "outpost_down_s": 3.55,
+   "own_hp": 9940,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    160.0,
+    580.0,
+    3200.0,
+    7660.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_hold",
+   "version": "2baebae747083eaa",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.85,
+   "outpost_down_s": 3.2,
+   "own_hp": 9840,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    100.0,
+    400.0,
+    3200.0,
+    7900.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_hold",
+   "version": "2baebae747083eaa",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.0,
+   "outpost_down_s": 3.25,
+   "own_hp": 9880,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    120.0,
+    480.0,
+    3200.0,
+    7800.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_hold",
+   "version": "2baebae747083eaa",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.55,
+   "outpost_down_s": 4.15,
+   "own_hp": 9960,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    80.0,
+    580.0,
+    3200.0,
+    7740.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_hold",
+   "version": "2baebae747083eaa",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.75,
+   "outpost_down_s": 3.55,
+   "own_hp": 9600,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    140.0,
+    440.0,
+    3200.0,
+    7820.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_hold",
+   "version": "2baebae747083eaa",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.3,
+   "outpost_down_s": 3.2,
+   "own_hp": 9760,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    100.0,
+    580.0,
+    3200.0,
+    7720.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_squad",
+   "version": "4c39a4747386fabd",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.15,
+   "outpost_down_s": 3.55,
+   "own_hp": 9120,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    140.0,
+    620.0,
+    3200.0,
+    7640.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_squad",
+   "version": "4c39a4747386fabd",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.3,
+   "outpost_down_s": 3.2,
+   "own_hp": 9180,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    60.0,
+    640.0,
+    3200.0,
+    7700.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_squad",
+   "version": "4c39a4747386fabd",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.5,
+   "outpost_down_s": 3.25,
+   "own_hp": 8820,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    140.0,
+    560.0,
+    3200.0,
+    7700.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_squad",
+   "version": "4c39a4747386fabd",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.05,
+   "outpost_down_s": 4.15,
+   "own_hp": 8980,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    40.0,
+    540.0,
+    3200.0,
+    7820.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_squad",
+   "version": "4c39a4747386fabd",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.35,
+   "outpost_down_s": 3.55,
+   "own_hp": 9020,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    100.0,
+    540.0,
+    3200.0,
+    7760.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_squad",
+   "version": "4c39a4747386fabd",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 28.6,
+   "outpost_down_s": 3.2,
+   "own_hp": 8800,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    160.0,
+    680.0,
+    3200.0,
+    7560.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_team",
+   "version": "538f43c6e47237fb",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.2,
+   "outpost_down_s": 3.55,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    100.0,
+    600.0,
+    3200.0,
+    7700.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_team",
+   "version": "538f43c6e47237fb",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.05,
+   "outpost_down_s": 3.2,
+   "own_hp": 9180,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    60.0,
+    700.0,
+    3200.0,
+    7640.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_team",
+   "version": "538f43c6e47237fb",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.65,
+   "outpost_down_s": 3.25,
+   "own_hp": 8920,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    160.0,
+    540.0,
+    3200.0,
+    7700.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_team",
+   "version": "538f43c6e47237fb",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.2,
+   "outpost_down_s": 4.15,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    80.0,
+    660.0,
+    3200.0,
+    7660.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_team",
+   "version": "538f43c6e47237fb",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.1,
+   "outpost_down_s": 3.55,
+   "own_hp": 9180,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    180.0,
+    540.0,
+    3200.0,
+    7680.0
+   ]
+  },
+  {
+   "opponent": "claude_opus55_xhigh_2027_team",
+   "version": "538f43c6e47237fb",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.05,
+   "outpost_down_s": 3.2,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    120.0,
+    640.0,
+    3200.0,
+    7640.0
+   ]
+  },
+  {
+   "opponent": "claude_opus56_blitz",
+   "version": "1b6e167370b1cc53",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 32.15,
+   "outpost_down_s": 3.55,
+   "own_hp": 2240,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    140.0,
+    60.0,
+    3200.0,
+    8200.0
+   ]
+  },
+  {
+   "opponent": "claude_opus56_blitz",
+   "version": "1b6e167370b1cc53",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 32.3,
+   "outpost_down_s": 3.2,
+   "own_hp": 1160,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    220.0,
+    20.0,
+    3200.0,
+    8160.0
+   ]
+  },
+  {
+   "opponent": "claude_opus56_blitz",
+   "version": "1b6e167370b1cc53",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 32.05,
+   "outpost_down_s": 3.25,
+   "own_hp": 260,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    200.0,
+    40.0,
+    3200.0,
+    8160.0
+   ]
+  },
+  {
+   "opponent": "claude_opus56_blitz",
+   "version": "1b6e167370b1cc53",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 32.1,
+   "outpost_down_s": 4.15,
+   "own_hp": 1300,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    180.0,
+    140.0,
+    3200.0,
+    8080.0
+   ]
+  },
+  {
+   "opponent": "claude_opus56_blitz",
+   "version": "1b6e167370b1cc53",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.8,
+   "outpost_down_s": 3.55,
+   "own_hp": 2360,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    80.0,
+    60.0,
+    3200.0,
+    8260.0
+   ]
+  },
+  {
+   "opponent": "claude_opus56_blitz",
+   "version": "1b6e167370b1cc53",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 32.25,
+   "outpost_down_s": 3.2,
+   "own_hp": 2580,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    120.0,
+    140.0,
+    3200.0,
+    8140.0
+   ]
+  },
+  {
+   "opponent": "deepseek_flash_2027_anchor",
+   "version": "89761e0cca9802d3",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.35,
+   "outpost_down_s": 3.55,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    40.0,
+    700.0,
+    3200.0,
+    7660.0
+   ]
+  },
+  {
+   "opponent": "deepseek_flash_2027_anchor",
+   "version": "89761e0cca9802d3",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.85,
+   "outpost_down_s": 3.2,
+   "own_hp": 9180,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    20.0,
+    1180.0,
+    3200.0,
+    7200.0
+   ]
+  },
+  {
+   "opponent": "deepseek_flash_2027_anchor",
+   "version": "89761e0cca9802d3",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 40.9,
+   "outpost_down_s": 3.25,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    80.0,
+    440.0,
+    3200.0,
+    7880.0
+   ]
+  },
+  {
+   "opponent": "deepseek_flash_2027_anchor",
+   "version": "89761e0cca9802d3",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.0,
+   "outpost_down_s": 4.15,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    80.0,
+    300.0,
+    3200.0,
+    8020.0
+   ]
+  },
+  {
+   "opponent": "deepseek_flash_2027_anchor",
+   "version": "89761e0cca9802d3",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.65,
+   "outpost_down_s": 3.55,
+   "own_hp": 9140,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    40.0,
+    780.0,
+    3200.0,
+    7580.0
+   ]
+  },
+  {
+   "opponent": "deepseek_flash_2027_anchor",
+   "version": "89761e0cca9802d3",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.45,
+   "outpost_down_s": 3.2,
+   "own_hp": 9180,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    40.0,
+    760.0,
+    3200.0,
+    7600.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_heavy",
+   "version": "403d5fe0e9d1748f",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.85,
+   "outpost_down_s": 3.55,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    180.0,
+    540.0,
+    3200.0,
+    7680.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_heavy",
+   "version": "403d5fe0e9d1748f",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.95,
+   "outpost_down_s": 3.2,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    200.0,
+    360.0,
+    3200.0,
+    7840.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_heavy",
+   "version": "403d5fe0e9d1748f",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 35.1,
+   "outpost_down_s": 3.25,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    300.0,
+    240.0,
+    3200.0,
+    7860.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_heavy",
+   "version": "403d5fe0e9d1748f",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.05,
+   "outpost_down_s": 4.15,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    0.0,
+    480.0,
+    3200.0,
+    7920.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_heavy",
+   "version": "403d5fe0e9d1748f",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.6,
+   "outpost_down_s": 3.55,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    260.0,
+    580.0,
+    3200.0,
+    7560.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_heavy",
+   "version": "403d5fe0e9d1748f",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.25,
+   "outpost_down_s": 3.2,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    220.0,
+    660.0,
+    3200.0,
+    7520.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_pair",
+   "version": "1b15a949943f6a10",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 35.65,
+   "outpost_down_s": 3.55,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    80.0,
+    500.0,
+    3200.0,
+    7820.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_pair",
+   "version": "1b15a949943f6a10",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.35,
+   "outpost_down_s": 3.2,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    40.0,
+    840.0,
+    3200.0,
+    7520.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_pair",
+   "version": "1b15a949943f6a10",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 37.05,
+   "outpost_down_s": 3.25,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    40.0,
+    240.0,
+    3200.0,
+    8120.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_pair",
+   "version": "1b15a949943f6a10",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.8,
+   "outpost_down_s": 4.15,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    0.0,
+    260.0,
+    3200.0,
+    8140.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_pair",
+   "version": "1b15a949943f6a10",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.15,
+   "outpost_down_s": 3.55,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    40.0,
+    760.0,
+    3200.0,
+    7600.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_pair",
+   "version": "1b15a949943f6a10",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 32.45,
+   "outpost_down_s": 3.2,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    20.0,
+    900.0,
+    3200.0,
+    7480.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_pair_omni",
+   "version": "686ba92d1226e7bf",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 35.2,
+   "outpost_down_s": 3.55,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    20.0,
+    160.0,
+    3200.0,
+    8220.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_pair_omni",
+   "version": "686ba92d1226e7bf",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.55,
+   "outpost_down_s": 3.2,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    140.0,
+    260.0,
+    3200.0,
+    8000.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_pair_omni",
+   "version": "686ba92d1226e7bf",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 36.0,
+   "outpost_down_s": 3.25,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    100.0,
+    280.0,
+    3200.0,
+    8020.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_pair_omni",
+   "version": "686ba92d1226e7bf",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.75,
+   "outpost_down_s": 4.15,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    220.0,
+    320.0,
+    3200.0,
+    7860.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_pair_omni",
+   "version": "686ba92d1226e7bf",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.15,
+   "outpost_down_s": 3.55,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    100.0,
+    220.0,
+    3200.0,
+    8080.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_pair_omni",
+   "version": "686ba92d1226e7bf",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 35.05,
+   "outpost_down_s": 3.2,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    160.0,
+    260.0,
+    3200.0,
+    7980.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_pair_s2772",
+   "version": "a443e891c12955e7",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.8,
+   "outpost_down_s": 3.55,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    80.0,
+    320.0,
+    3200.0,
+    8000.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_pair_s2772",
+   "version": "a443e891c12955e7",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.7,
+   "outpost_down_s": 3.2,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    280.0,
+    260.0,
+    3200.0,
+    7860.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_pair_s2772",
+   "version": "a443e891c12955e7",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.85,
+   "outpost_down_s": 3.25,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    160.0,
+    340.0,
+    3200.0,
+    7900.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_pair_s2772",
+   "version": "a443e891c12955e7",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.7,
+   "outpost_down_s": 4.15,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    60.0,
+    260.0,
+    3200.0,
+    8080.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_pair_s2772",
+   "version": "a443e891c12955e7",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.45,
+   "outpost_down_s": 3.55,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    100.0,
+    280.0,
+    3200.0,
+    8020.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_pair_s2772",
+   "version": "a443e891c12955e7",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 35.5,
+   "outpost_down_s": 3.2,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    60.0,
+    180.0,
+    3200.0,
+    8160.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_sentry",
+   "version": "e1247673ed298afc",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 36.8,
+   "outpost_down_s": 3.55,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    20.0,
+    460.0,
+    3200.0,
+    7920.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_sentry",
+   "version": "e1247673ed298afc",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.55,
+   "outpost_down_s": 3.2,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    120.0,
+    620.0,
+    3200.0,
+    7660.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_sentry",
+   "version": "e1247673ed298afc",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 36.15,
+   "outpost_down_s": 3.25,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    80.0,
+    480.0,
+    3200.0,
+    7840.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_sentry",
+   "version": "e1247673ed298afc",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.25,
+   "outpost_down_s": 4.15,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    40.0,
+    300.0,
+    3200.0,
+    8060.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_sentry",
+   "version": "e1247673ed298afc",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.9,
+   "outpost_down_s": 3.55,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    220.0,
+    500.0,
+    3200.0,
+    7680.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_sentry",
+   "version": "e1247673ed298afc",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 36.25,
+   "outpost_down_s": 3.2,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    20.0,
+    700.0,
+    3200.0,
+    7680.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_sentry_dual_arm",
+   "version": "06039c6ce5bf0bf6",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.9,
+   "outpost_down_s": 3.55,
+   "own_hp": 9160,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    80.0,
+    220.0,
+    3200.0,
+    8100.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_sentry_dual_arm",
+   "version": "06039c6ce5bf0bf6",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.55,
+   "outpost_down_s": 3.2,
+   "own_hp": 9300,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    120.0,
+    420.0,
+    3200.0,
+    7860.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_sentry_dual_arm",
+   "version": "06039c6ce5bf0bf6",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.15,
+   "outpost_down_s": 3.25,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    160.0,
+    360.0,
+    3200.0,
+    7880.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_sentry_dual_arm",
+   "version": "06039c6ce5bf0bf6",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.55,
+   "outpost_down_s": 4.15,
+   "own_hp": 9180,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    40.0,
+    220.0,
+    3200.0,
+    8140.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_sentry_dual_arm",
+   "version": "06039c6ce5bf0bf6",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 32.1,
+   "outpost_down_s": 3.55,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    20.0,
+    160.0,
+    3200.0,
+    8220.0
+   ]
+  },
+  {
+   "opponent": "dsv41_1017_sentry_dual_arm",
+   "version": "06039c6ce5bf0bf6",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.8,
+   "outpost_down_s": 3.2,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    80.0,
+    440.0,
+    3200.0,
+    7880.0
+   ]
+  },
+  {
+   "opponent": "dsv41_2027_control",
+   "version": "35402ed4916fe83e",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.35,
+   "outpost_down_s": 3.55,
+   "own_hp": 10000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    180.0,
+    520.0,
+    3200.0,
+    7700.0
+   ]
+  },
+  {
+   "opponent": "dsv41_2027_control",
+   "version": "35402ed4916fe83e",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.05,
+   "outpost_down_s": 3.2,
+   "own_hp": 10000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    260.0,
+    280.0,
+    3200.0,
+    7860.0
+   ]
+  },
+  {
+   "opponent": "dsv41_2027_control",
+   "version": "35402ed4916fe83e",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.95,
+   "outpost_down_s": 3.25,
+   "own_hp": 10000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    200.0,
+    460.0,
+    3200.0,
+    7740.0
+   ]
+  },
+  {
+   "opponent": "dsv41_2027_control",
+   "version": "35402ed4916fe83e",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.6,
+   "outpost_down_s": 4.15,
+   "own_hp": 10000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    300.0,
+    480.0,
+    3200.0,
+    7620.0
+   ]
+  },
+  {
+   "opponent": "dsv41_2027_control",
+   "version": "35402ed4916fe83e",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.9,
+   "outpost_down_s": 3.55,
+   "own_hp": 10000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    120.0,
+    400.0,
+    3200.0,
+    7880.0
+   ]
+  },
+  {
+   "opponent": "dsv41_2027_control",
+   "version": "35402ed4916fe83e",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 28.55,
+   "outpost_down_s": 3.2,
+   "own_hp": 10000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    180.0,
+    700.0,
+    3200.0,
+    7520.0
+   ]
+  },
+  {
+   "opponent": "gemini38_2027_blitz",
+   "version": "2df2cae513752ff6",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 36.75,
+   "outpost_down_s": 3.55,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    60.0,
+    620.0,
+    3200.0,
+    7720.0
+   ]
+  },
+  {
+   "opponent": "gemini38_2027_blitz",
+   "version": "2df2cae513752ff6",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.8,
+   "outpost_down_s": 3.2,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    20.0,
+    500.0,
+    3200.0,
+    7880.0
+   ]
+  },
+  {
+   "opponent": "gemini38_2027_blitz",
+   "version": "2df2cae513752ff6",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 36.4,
+   "outpost_down_s": 3.25,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    40.0,
+    380.0,
+    3200.0,
+    7980.0
+   ]
+  },
+  {
+   "opponent": "gemini38_2027_blitz",
+   "version": "2df2cae513752ff6",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.6,
+   "outpost_down_s": 4.15,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    0.0,
+    740.0,
+    3200.0,
+    7660.0
+   ]
+  },
+  {
+   "opponent": "gemini38_2027_blitz",
+   "version": "2df2cae513752ff6",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.5,
+   "outpost_down_s": 3.55,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    180.0,
+    220.0,
+    3200.0,
+    8000.0
+   ]
+  },
+  {
+   "opponent": "gemini38_2027_blitz",
+   "version": "2df2cae513752ff6",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 35.95,
+   "outpost_down_s": 3.2,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    100.0,
+    240.0,
+    3200.0,
+    8060.0
+   ]
+  },
+  {
+   "opponent": "gemini38_2027_hunter",
+   "version": "d8271a22ff6181cd",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.85,
+   "outpost_down_s": 3.55,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    60.0,
+    680.0,
+    3200.0,
+    7660.0
+   ]
+  },
+  {
+   "opponent": "gemini38_2027_hunter",
+   "version": "d8271a22ff6181cd",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 36.0,
+   "outpost_down_s": 3.2,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    280.0,
+    260.0,
+    3200.0,
+    7860.0
+   ]
+  },
+  {
+   "opponent": "gemini38_2027_hunter",
+   "version": "d8271a22ff6181cd",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.2,
+   "outpost_down_s": 3.25,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    260.0,
+    540.0,
+    3200.0,
+    7600.0
+   ]
+  },
+  {
+   "opponent": "gemini38_2027_hunter",
+   "version": "d8271a22ff6181cd",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 39.3,
+   "outpost_down_s": 4.15,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    100.0,
+    140.0,
+    3200.0,
+    8160.0
+   ]
+  },
+  {
+   "opponent": "gemini38_2027_hunter",
+   "version": "d8271a22ff6181cd",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 36.3,
+   "outpost_down_s": 3.55,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    180.0,
+    600.0,
+    3200.0,
+    7620.0
+   ]
+  },
+  {
+   "opponent": "gemini38_2027_hunter",
+   "version": "d8271a22ff6181cd",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 36.35,
+   "outpost_down_s": 3.2,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    40.0,
+    220.0,
+    3200.0,
+    8140.0
+   ]
+  },
+  {
+   "opponent": "gemini38_2027_tech_overload",
+   "version": "2a430c18906eaa8f",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 32.95,
+   "outpost_down_s": 3.55,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    60.0,
+    660.0,
+    3200.0,
+    7680.0
+   ]
+  },
+  {
+   "opponent": "gemini38_2027_tech_overload",
+   "version": "2a430c18906eaa8f",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 36.0,
+   "outpost_down_s": 3.2,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    280.0,
+    260.0,
+    3200.0,
+    7860.0
+   ]
+  },
+  {
+   "opponent": "gemini38_2027_tech_overload",
+   "version": "2a430c18906eaa8f",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.2,
+   "outpost_down_s": 3.25,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    260.0,
+    540.0,
+    3200.0,
+    7600.0
+   ]
+  },
+  {
+   "opponent": "gemini38_2027_tech_overload",
+   "version": "2a430c18906eaa8f",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 39.3,
+   "outpost_down_s": 4.15,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    100.0,
+    140.0,
+    3200.0,
+    8160.0
+   ]
+  },
+  {
+   "opponent": "gemini38_2027_tech_overload",
+   "version": "2a430c18906eaa8f",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 36.3,
+   "outpost_down_s": 3.55,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    180.0,
+    600.0,
+    3200.0,
+    7620.0
+   ]
+  },
+  {
+   "opponent": "gemini38_2027_tech_overload",
+   "version": "2a430c18906eaa8f",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 36.35,
+   "outpost_down_s": 3.2,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    40.0,
+    220.0,
+    3200.0,
+    8140.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_control",
+   "version": "8504ab89eaa7a501",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 39.55,
+   "outpost_down_s": 3.55,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    20.0,
+    180.0,
+    3200.0,
+    8200.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_control",
+   "version": "8504ab89eaa7a501",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.6,
+   "outpost_down_s": 3.2,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    180.0,
+    500.0,
+    3200.0,
+    7720.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_control",
+   "version": "8504ab89eaa7a501",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 35.05,
+   "outpost_down_s": 3.25,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    180.0,
+    280.0,
+    3200.0,
+    7940.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_control",
+   "version": "8504ab89eaa7a501",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.9,
+   "outpost_down_s": 4.15,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    40.0,
+    460.0,
+    3200.0,
+    7900.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_control",
+   "version": "8504ab89eaa7a501",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.2,
+   "outpost_down_s": 3.55,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    40.0,
+    540.0,
+    3200.0,
+    7820.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_control",
+   "version": "8504ab89eaa7a501",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 35.9,
+   "outpost_down_s": 3.2,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    280.0,
+    580.0,
+    3200.0,
+    7540.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_assault",
+   "version": "7ef79d0c7c44c9dc",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 37.3,
+   "outpost_down_s": 3.55,
+   "own_hp": 8840,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    20.0,
+    180.0,
+    3200.0,
+    8200.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_assault",
+   "version": "7ef79d0c7c44c9dc",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.65,
+   "outpost_down_s": 3.2,
+   "own_hp": 8800,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    180.0,
+    500.0,
+    3200.0,
+    7720.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_assault",
+   "version": "7ef79d0c7c44c9dc",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.75,
+   "outpost_down_s": 3.25,
+   "own_hp": 8960,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    260.0,
+    520.0,
+    3200.0,
+    7620.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_assault",
+   "version": "7ef79d0c7c44c9dc",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.25,
+   "outpost_down_s": 4.15,
+   "own_hp": 9400,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    20.0,
+    500.0,
+    3200.0,
+    7880.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_assault",
+   "version": "7ef79d0c7c44c9dc",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.6,
+   "outpost_down_s": 3.55,
+   "own_hp": 8840,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    80.0,
+    680.0,
+    3200.0,
+    7640.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_assault",
+   "version": "7ef79d0c7c44c9dc",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.35,
+   "outpost_down_s": 3.2,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    260.0,
+    400.0,
+    3200.0,
+    7740.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_dual_arm",
+   "version": "41b1c3407b615809",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 32.25,
+   "outpost_down_s": 3.55,
+   "own_hp": 8980,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    60.0,
+    160.0,
+    3200.0,
+    8180.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_dual_arm",
+   "version": "41b1c3407b615809",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 36.55,
+   "outpost_down_s": 3.2,
+   "own_hp": 8840,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    40.0,
+    120.0,
+    3200.0,
+    8240.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_dual_arm",
+   "version": "41b1c3407b615809",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 89.5,
+   "outpost_down_s": 3.25,
+   "own_hp": 5840,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    200.0,
+    200.0,
+    3200.0,
+    8000.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_dual_arm",
+   "version": "41b1c3407b615809",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.5,
+   "outpost_down_s": 4.15,
+   "own_hp": 8980,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    140.0,
+    420.0,
+    3200.0,
+    7840.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_dual_arm",
+   "version": "41b1c3407b615809",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.75,
+   "outpost_down_s": 3.55,
+   "own_hp": 8900,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    160.0,
+    160.0,
+    3200.0,
+    8080.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_dual_arm",
+   "version": "41b1c3407b615809",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 36.05,
+   "outpost_down_s": 3.2,
+   "own_hp": 8820,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    40.0,
+    120.0,
+    3200.0,
+    8240.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_omni",
+   "version": "3e9886da08684676",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.2,
+   "outpost_down_s": 3.55,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    100.0,
+    200.0,
+    3200.0,
+    8100.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_omni",
+   "version": "3e9886da08684676",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.5,
+   "outpost_down_s": 3.2,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    280.0,
+    440.0,
+    3200.0,
+    7680.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_omni",
+   "version": "3e9886da08684676",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.3,
+   "outpost_down_s": 3.25,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    80.0,
+    260.0,
+    3200.0,
+    8060.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_omni",
+   "version": "3e9886da08684676",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.75,
+   "outpost_down_s": 4.15,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    300.0,
+    400.0,
+    3200.0,
+    7700.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_omni",
+   "version": "3e9886da08684676",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.3,
+   "outpost_down_s": 3.55,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    120.0,
+    320.0,
+    3200.0,
+    7960.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_omni",
+   "version": "3e9886da08684676",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.6,
+   "outpost_down_s": 3.2,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    260.0,
+    560.0,
+    3200.0,
+    7580.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_serial",
+   "version": "731c0578b3d37e10",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 37.3,
+   "outpost_down_s": 3.55,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    340.0,
+    560.0,
+    3200.0,
+    7500.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_serial",
+   "version": "731c0578b3d37e10",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.1,
+   "outpost_down_s": 3.2,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    60.0,
+    360.0,
+    3200.0,
+    7980.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_serial",
+   "version": "731c0578b3d37e10",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 41.1,
+   "outpost_down_s": 3.25,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    140.0,
+    760.0,
+    3200.0,
+    7500.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_serial",
+   "version": "731c0578b3d37e10",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.15,
+   "outpost_down_s": 4.15,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    100.0,
+    600.0,
+    3200.0,
+    7700.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_serial",
+   "version": "731c0578b3d37e10",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 35.0,
+   "outpost_down_s": 3.55,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    340.0,
+    480.0,
+    3200.0,
+    7580.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_lineup_serial",
+   "version": "731c0578b3d37e10",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 32.7,
+   "outpost_down_s": 3.2,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    100.0,
+    360.0,
+    3200.0,
+    7940.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_pressure",
+   "version": "743f1fb084a1e7b7",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.85,
+   "outpost_down_s": 3.55,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    160.0,
+    160.0,
+    3200.0,
+    8080.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_pressure",
+   "version": "743f1fb084a1e7b7",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.6,
+   "outpost_down_s": 3.2,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    100.0,
+    540.0,
+    3200.0,
+    7760.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_pressure",
+   "version": "743f1fb084a1e7b7",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.45,
+   "outpost_down_s": 3.25,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    160.0,
+    280.0,
+    3200.0,
+    7960.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_pressure",
+   "version": "743f1fb084a1e7b7",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.9,
+   "outpost_down_s": 4.15,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    20.0,
+    460.0,
+    3200.0,
+    7920.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_pressure",
+   "version": "743f1fb084a1e7b7",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 40.45,
+   "outpost_down_s": 3.55,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    340.0,
+    180.0,
+    3200.0,
+    7880.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_pressure",
+   "version": "743f1fb084a1e7b7",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 32.35,
+   "outpost_down_s": 3.2,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    160.0,
+    500.0,
+    3200.0,
+    7740.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_trident",
+   "version": "6ff3dd843d31ab06",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 32.05,
+   "outpost_down_s": 3.55,
+   "own_hp": 9000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    40.0,
+    400.0,
+    3200.0,
+    7960.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_trident",
+   "version": "6ff3dd843d31ab06",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 41.7,
+   "outpost_down_s": 3.2,
+   "own_hp": 8800,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    460.0,
+    660.0,
+    3200.0,
+    7280.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_trident",
+   "version": "6ff3dd843d31ab06",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 35.5,
+   "outpost_down_s": 3.25,
+   "own_hp": 8800,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    100.0,
+    220.0,
+    3200.0,
+    8080.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_trident",
+   "version": "6ff3dd843d31ab06",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.7,
+   "outpost_down_s": 4.15,
+   "own_hp": 8980,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    20.0,
+    920.0,
+    3200.0,
+    7460.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_trident",
+   "version": "6ff3dd843d31ab06",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 58.8,
+   "outpost_down_s": 3.55,
+   "own_hp": 8960,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    740.0,
+    880.0,
+    3200.0,
+    6780.0
+   ]
+  },
+  {
+   "opponent": "gpt61_2027_trident",
+   "version": "6ff3dd843d31ab06",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.7,
+   "outpost_down_s": 3.2,
+   "own_hp": 8720,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    60.0,
+    640.0,
+    3200.0,
+    7700.0
+   ]
+  },
+  {
+   "opponent": "gpt61_sol_max_2027",
+   "version": "c74822a475af24c3",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.9,
+   "outpost_down_s": 3.55,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    120.0,
+    440.0,
+    3200.0,
+    7840.0
+   ]
+  },
+  {
+   "opponent": "gpt61_sol_max_2027",
+   "version": "c74822a475af24c3",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.6,
+   "outpost_down_s": 3.2,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    180.0,
+    280.0,
+    3200.0,
+    7940.0
+   ]
+  },
+  {
+   "opponent": "gpt61_sol_max_2027",
+   "version": "c74822a475af24c3",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.7,
+   "outpost_down_s": 3.25,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    240.0,
+    380.0,
+    3200.0,
+    7780.0
+   ]
+  },
+  {
+   "opponent": "gpt61_sol_max_2027",
+   "version": "c74822a475af24c3",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.75,
+   "outpost_down_s": 4.15,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    180.0,
+    320.0,
+    3200.0,
+    7900.0
+   ]
+  },
+  {
+   "opponent": "gpt61_sol_max_2027",
+   "version": "c74822a475af24c3",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.5,
+   "outpost_down_s": 3.55,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    140.0,
+    320.0,
+    3200.0,
+    7940.0
+   ]
+  },
+  {
+   "opponent": "gpt61_sol_max_2027",
+   "version": "c74822a475af24c3",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 32.35,
+   "outpost_down_s": 3.2,
+   "own_hp": 9200,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    140.0,
+    560.0,
+    3200.0,
+    7700.0
+   ]
+  },
+  {
+   "opponent": "gpt63_astra_persistent",
+   "version": "03421e7d57433c99",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 32.05,
+   "outpost_down_s": 3.55,
+   "own_hp": 2860,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    120.0,
+    180.0,
+    3200.0,
+    8100.0
+   ]
+  },
+  {
+   "opponent": "gpt63_astra_persistent",
+   "version": "03421e7d57433c99",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 37.25,
+   "outpost_down_s": 3.2,
+   "own_hp": 3140,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    280.0,
+    220.0,
+    3200.0,
+    7900.0
+   ]
+  },
+  {
+   "opponent": "gpt63_astra_persistent",
+   "version": "03421e7d57433c99",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.1,
+   "outpost_down_s": 3.25,
+   "own_hp": 3140,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    0.0,
+    80.0,
+    3200.0,
+    8320.0
+   ]
+  },
+  {
+   "opponent": "gpt63_astra_persistent",
+   "version": "03421e7d57433c99",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 32.75,
+   "outpost_down_s": 4.15,
+   "own_hp": 3420,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    80.0,
+    60.0,
+    3200.0,
+    8260.0
+   ]
+  },
+  {
+   "opponent": "gpt63_astra_persistent",
+   "version": "03421e7d57433c99",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.2,
+   "outpost_down_s": 3.55,
+   "own_hp": 2840,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    260.0,
+    140.0,
+    3200.0,
+    8000.0
+   ]
+  },
+  {
+   "opponent": "gpt63_astra_persistent",
+   "version": "03421e7d57433c99",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 37.6,
+   "outpost_down_s": 3.2,
+   "own_hp": 3440,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    300.0,
+    80.0,
+    3200.0,
+    8020.0
+   ]
+  },
+  {
+   "opponent": "step5_2027_echo",
+   "version": "c9b5f11039649eff",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 35.2,
+   "outpost_down_s": 3.55,
+   "own_hp": 10000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    20.0,
+    180.0,
+    3200.0,
+    8200.0
+   ]
+  },
+  {
+   "opponent": "step5_2027_echo",
+   "version": "c9b5f11039649eff",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.15,
+   "outpost_down_s": 3.2,
+   "own_hp": 10000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    160.0,
+    580.0,
+    3200.0,
+    7660.0
+   ]
+  },
+  {
+   "opponent": "step5_2027_echo",
+   "version": "c9b5f11039649eff",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.9,
+   "outpost_down_s": 3.25,
+   "own_hp": 10000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    260.0,
+    260.0,
+    3200.0,
+    7880.0
+   ]
+  },
+  {
+   "opponent": "step5_2027_echo",
+   "version": "c9b5f11039649eff",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.05,
+   "outpost_down_s": 4.15,
+   "own_hp": 10000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    0.0,
+    460.0,
+    3200.0,
+    7940.0
+   ]
+  },
+  {
+   "opponent": "step5_2027_echo",
+   "version": "c9b5f11039649eff",
+   "seed": 3003,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 32.8,
+   "outpost_down_s": 3.55,
+   "own_hp": 9800,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    80.0,
+    540.0,
+    3200.0,
+    7780.0
+   ]
+  },
+  {
+   "opponent": "step5_2027_echo",
+   "version": "c9b5f11039649eff",
+   "seed": 3003,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 32.2,
+   "outpost_down_s": 3.2,
+   "own_hp": 10000,
+   "enemy_hp": 0,
+   "damage_by_slot": [
+    0.0,
+    100.0,
+    580.0,
+    3200.0,
+    7720.0
+   ]
+  }
+ ],
+ "card_matches": [
+  {
+   "deck": "gpt61_A",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.1,
+   "own_hp": 9180,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "gpt61_A",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 32.35,
+   "own_hp": 9120,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "gpt61_A",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.65,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "gpt61_A",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 32.1,
+   "own_hp": 9000,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "gpt61_B",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.0,
+   "own_hp": 9120,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "gpt61_B",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.25,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "gpt61_B",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.25,
+   "own_hp": 8880,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "gpt61_B",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.9,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "gpt61_C",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 47.75,
+   "own_hp": 9060,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "gpt61_C",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.75,
+   "own_hp": 9160,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "gpt61_C",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.2,
+   "own_hp": 8800,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "gpt61_C",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 34.15,
+   "own_hp": 9100,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "gpt61_D",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 38.45,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "gpt61_D",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 35.8,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "gpt61_D",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 41.15,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "gpt61_D",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 36.35,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "gpt61_E",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.35,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "gpt61_E",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.2,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "gpt61_E",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 40.55,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "gpt61_E",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 32.8,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_A",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 28.25,
+   "own_hp": 8940,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_A",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 28.35,
+   "own_hp": 8880,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_A",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 28.35,
+   "own_hp": 8860,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_A",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.0,
+   "own_hp": 9080,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_B",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.25,
+   "own_hp": 9380,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_B",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 28.3,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_B",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.4,
+   "own_hp": 9140,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_B",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 28.85,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_C",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.85,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_C",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.95,
+   "own_hp": 9160,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_C",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.35,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_C",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.65,
+   "own_hp": 9180,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_D",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.8,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_D",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.0,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_D",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.0,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_D",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.15,
+   "own_hp": 9160,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_E",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 28.9,
+   "own_hp": 9080,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_E",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 28.95,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_E",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.65,
+   "own_hp": 9160,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_E",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 28.9,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_assault_A",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 28.25,
+   "own_hp": 8940,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_assault_A",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 28.35,
+   "own_hp": 8880,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_assault_A",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 28.35,
+   "own_hp": 8860,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_assault_A",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.0,
+   "own_hp": 9080,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_assault_B",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.25,
+   "own_hp": 9380,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_assault_B",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 28.3,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_assault_B",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.4,
+   "own_hp": 9140,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_assault_B",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 28.85,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_assault_C",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.85,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_assault_C",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 33.95,
+   "own_hp": 9160,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_assault_C",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.35,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_assault_C",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.65,
+   "own_hp": 9180,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_assault_D",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.8,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_assault_D",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.0,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_assault_D",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.0,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_assault_D",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.15,
+   "own_hp": 9160,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_assault_E",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 28.9,
+   "own_hp": 9080,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_assault_E",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 28.95,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_assault_E",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.5,
+   "own_hp": 9160,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_assault_E",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 28.9,
+   "own_hp": 9200,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_guard_A",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 28.8,
+   "own_hp": 9780,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_guard_A",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.25,
+   "own_hp": 9840,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_guard_A",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.5,
+   "own_hp": 9680,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_guard_A",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.0,
+   "own_hp": 9620,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_guard_B",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.25,
+   "own_hp": 9940,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_guard_B",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 28.6,
+   "own_hp": 9780,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_guard_B",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.4,
+   "own_hp": 9760,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_guard_B",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.25,
+   "own_hp": 9840,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_guard_C",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.25,
+   "own_hp": 9960,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_guard_C",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.1,
+   "own_hp": 9900,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_guard_C",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.2,
+   "own_hp": 9880,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_guard_C",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.65,
+   "own_hp": 9720,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_guard_D",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 31.0,
+   "own_hp": 9940,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_guard_D",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.5,
+   "own_hp": 9940,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_guard_D",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.3,
+   "own_hp": 9960,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_guard_D",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.65,
+   "own_hp": 9840,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_guard_E",
+   "seed": 3001,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.3,
+   "own_hp": 9800,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_guard_E",
+   "seed": 3001,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 28.45,
+   "own_hp": 9980,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_guard_E",
+   "seed": 3002,
+   "side": "blue",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 30.35,
+   "own_hp": 9840,
+   "enemy_hp": 0
+  },
+  {
+   "deck": "opus55_guard_E",
+   "seed": 3002,
+   "side": "red",
+   "win": true,
+   "reason": "base_destroyed",
+   "time_s": 29.25,
+   "own_hp": 9940,
+   "enemy_hp": 0
+  }
+ ]
+}

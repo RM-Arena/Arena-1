@@ -1,6 +1,6 @@
 # Astra Persistent · RMUC 2027
 
-在「RM 对战」选择 2027 赛季，蓝方默认使用 [GPT63 · Astra Persistent](../examples/2027/gpt63_astra_persistent)，红方默认使用 [Claude Opus 5.6 · 闪击](BLITZ_2027.md)。在[在线房间](ONLINE.md)里，房主可以为任意一方选择「Astra Persistent · 整队」。真人保留驾驶权，其余机体共用该队的战术与资源分配。双方可以选择不同的指挥方式。
+[GPT63 · Astra Persistent](../examples/2027/gpt63_astra_persistent) 是内置的三支 2027 整队策略之一（其余两支为默认红方 [Gemini 4 Neon](NEON_2027.md) 与默认蓝方 [Claude Opus 5.6 · 闪击](BLITZ_2027.md)）。在[在线房间](ONLINE.md)里，房主可以为任意一方选择「Astra Persistent · 整队」。真人保留驾驶权，其余机体共用该队的战术与资源分配。双方可以选择不同的指挥方式。
 
 ## 拦截与反攻 · `03421e7d57433c99`
 

@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 from rmuc_arena.engine import STATIC_FRAME_KEYS
 from rmuc_arena.online_battle import MODELS, OnlineBattle, bundled_lineup
 from rmuc_arena.runner import PLAYER_COAST, PLAYER_TIMEOUT
-from rmuc_arena.strategy_sources import ASTRA_KEY, ASTRA_PATH, BLITZ_KEY, BUNDLED_TEAMS
+from rmuc_arena.strategy_sources import ASTRA_KEY, ASTRA_PATH, BLITZ_KEY, BUNDLED_TEAMS, NEON_KEY
 from rmuc_arena.submissions import load_submission
 
 
@@ -113,18 +113,23 @@ class OnlineBattleTests(unittest.TestCase):
         for team in ("red", "blue"):
             self.assertEqual(set(room.battle.held_commands[team]), {"1", "3", "4", "6", "7"})
 
-    def test_the_two_bundled_teams_can_face_each_other(self):
-        lineup = [s for s in with_astra("red", key=BLITZ_KEY) if s["team"] == "red"]
-        lineup += [s for s in with_astra("blue") if s["team"] == "blue"]
-        room = OnlineBattle(lineup, duration=1, team_strategies={"red": BLITZ_KEY, "blue": ASTRA_KEY})
-        self.addCleanup(room.close)
-        while room.frame["status"] != "finished":
-            room.step()
-        self.assertEqual(room.battle.result()["policy_errors"], 0, room.battle.diagnostics)
-        for team, key in (("red", BLITZ_KEY), ("blue", ASTRA_KEY)):
-            self.assertEqual(room.battle.metadata["teams"][team]["version"], load_submission(BUNDLED_TEAMS[key])[0]["version"])
+    def test_the_bundled_teams_can_face_each_other(self):
+        for red_key, blue_key in ((NEON_KEY, BLITZ_KEY), (BLITZ_KEY, ASTRA_KEY)):
+            with self.subTest(red=red_key, blue=blue_key):
+                lineup = [s for s in with_astra("red", key=red_key) if s["team"] == "red"]
+                lineup += [s for s in with_astra("blue", key=blue_key) if s["team"] == "blue"]
+                room = OnlineBattle(lineup, duration=1, team_strategies={"red": red_key, "blue": blue_key})
+                self.addCleanup(room.close)
+                while room.frame["status"] != "finished":
+                    room.step()
+                self.assertEqual(room.battle.result()["policy_errors"], 0, room.battle.diagnostics)
+                for team, key in (("red", red_key), ("blue", blue_key)):
+                    self.assertEqual(room.battle.metadata["teams"][team]["version"],
+                                     load_submission(BUNDLED_TEAMS[key])[0]["version"])
         with self.assertRaises(ValueError):  # Each team is bound to its own registered hangar.
             OnlineBattle(with_astra("red"), team_strategies={"red": BLITZ_KEY})
+        with self.assertRaises(ValueError):
+            OnlineBattle(with_astra("red"), team_strategies={"red": NEON_KEY})
 
     def test_only_builtin_cards_and_valid_five_robot_lineups(self):
         catalog = {item["id"]: item for item in json.loads(json.dumps(MODELS))}

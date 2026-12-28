@@ -60,7 +60,7 @@ def stage(dest):
     for f in ['config/rules.json','config/battle_settings.json','simulation/Cargo.toml',
               'simulation/Cargo.lock','simulation/build.rs','scripts/robot_policy_2027.py','LICENSE','THIRD_PARTY_NOTICES.md']:
         copy(f)
-    for team in ('claude_opus56_blitz', 'gpt63_astra_persistent'):
+    for team in ('gemini4_neon', 'claude_opus56_blitz', 'gpt63_astra_persistent'):
         for name in ('strategy.py', 'manifest.json', 'profile.json'):
             copy(f'examples/2027/{team}/{name}')
     for name in ['Dockerfile','render.yaml']:

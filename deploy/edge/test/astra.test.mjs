@@ -23,7 +23,7 @@ function fixture(){
 
 test('the edge bundle uses the verified built-in team sources and their real positions',{skip},()=>{
   const {teams,bytes,cards,key,seats}=fixture();
-  assert.deepEqual(teams.map(t=>t.key),['claude_opus56_blitz','gpt63_astra_persistent']);
+  assert.deepEqual(teams.map(t=>t.key),['gemini4_neon','claude_opus56_blitz','gpt63_astra_persistent']);
   assert.deepEqual(JSON.parse(cards['teams.json']),teams);
   for(const packed of teams){
     const team=new URL(`../../../examples/2027/${packed.key}/`,import.meta.url);
@@ -101,6 +101,9 @@ test('Astra shares one decision per side, releases pilot slots and restarts with
   assert.deepEqual(await play('b',both),first);
   const mixed=await play('d',{red:'claude_opus56_blitz',blue:key});
   assert.ok(mixed.robots.find(r=>r.id==='red-7').x>3,'the second bundled team commands its own side');
+  assert.deepEqual(Object.keys(plans[0].auto.red),['1','4','6','7']);
+  const neon=await play('e',{red:'gemini4_neon',blue:'claude_opus56_blitz'});
+  assert.ok(neon.robots.find(r=>r.id==='red-7').x>3,'the third bundled team commands its own side');
   assert.deepEqual(Object.keys(plans[0].auto.red),['1','4','6','7']);
   await play('c',{red:key,blue:'cards'});
   assert.deepEqual(Object.keys(plans[0].auto.blue),['1','2','3','4','5']);

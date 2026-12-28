@@ -69,7 +69,7 @@ const PREROLL={countdown:5};
 // outside a 64 px margin around it for nearly a second: the sliders are small targets at the edge of
 // the screen, and a bar that vanished on the first stray pixel was hard to use.
 const AUDIO_LEAVE_MARGIN=64,AUDIO_LEAVE_MS=900;
-const DEFAULT_2027_TEAMS:[string,string]=['claude_opus56_blitz','gpt63_astra_persistent'];
+const DEFAULT_2027_TEAMS:[string,string]=['gemini4_neon','claude_opus56_blitz'];
 // A team strategy always runs the lineup it was developed on; every other mode runs the lineup
 // chosen in the picker. Both sides may field different hardware, so this only sorts the list.
 const usableFor=(entry:CatalogEntry,lineup:TeamLineup)=>!entry.team_lineup||sameLineup(entry.team_lineup,lineup);

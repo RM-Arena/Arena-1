@@ -29,7 +29,7 @@ Electron 桌面窗口
 
 [云端大厅](https://arena-1-match.sergiudm.chatgpt.site/)使用 RMUC 2027。房间服务只管理席位、开赛时间和有序的操作输入，**每个浏览器各自**在工作线程里运行相同版本的 Rust / WebAssembly 仿真和 Python 策略。重连时先补齐缺失的操作，再继续驾驶。
 
-每一方可以选闪击、Astra Persistent 整队指挥，或者逐台使用单机策略卡。录像在各自的浏览器里合成并下载，房间服务不保存视频，也不提供策略上传和训练。
+每一方可以选 Gemini 4 Neon、闪击、Astra Persistent 整队指挥，或者逐台使用单机策略卡。录像在各自的浏览器里合成并下载，房间服务不保存视频，也不提供策略上传和训练。
 
 自建的 `rmuc-arena online` 不一样，它在服务器端运行仿真，通过 WebSocket 同步，和云端房间相互独立。见[在线对战部署说明](https://github.com/RM-Arena/Arena-1/blob/main/docs/ONLINE.md)。
 
@@ -63,7 +63,7 @@ Electron 启动打包好的 Python，后者先占用一个空闲的本机端口�
 | `frontend` | React / Three.js 界面和资源 |
 | `desktop` | Electron 窗口、菜单、更新和后端生命周期 |
 | `config` | 规则、场地和机器人参数 |
-| `examples` | 两支内置策略和训练示例 |
+| `examples` | 三支内置策略和训练示例 |
 | `models` | MJCF / URDF 机器人源模型 |
 | `assets` | Blender 模型、音频和字体的生成源 |
 | `sandbox` | Docker 隔离镜像 |

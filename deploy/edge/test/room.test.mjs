@@ -31,13 +31,14 @@ function database(t){
     catch(e){sql.exec('ROLLBACK');throw e;}
   }};
 }
-const astra='gpt63_astra_persistent',blitz='claude_opus56_blitz';
+const astra='gpt63_astra_persistent',blitz='claude_opus56_blitz',neon='gemini4_neon';
 const teamsRegistry={
   ...registry,
   models:[...registry.models,{id:2712,role:'heavy',tactics:{balanced:'重型'}},
     {id:2761,role:'aerial',tactics:{balanced:'空巡'}},
     {id:2772,role:'sentry',tactics:{balanced:'哨兵'}}],
-  teams:[{key:blitz,version:'test',lineup:{1:2712,3:305,4:305,6:2761,7:2772}},
+  teams:[{key:neon,version:'test',lineup:{1:2712,3:305,4:305,6:2761,7:2772}},
+    {key:blitz,version:'test',lineup:{1:2712,3:305,4:305,6:2761,7:2772}},
     {key:astra,version:'test',lineup:{1:2712,3:305,4:305,6:2763,7:2772}}]
 };
 async function createRoom(t,defaults=registry){
@@ -89,18 +90,20 @@ test('Astra is independent per side, server-picked and reversible without losing
   assert.equal(restored.seats[2].open,false);
   assert.deepEqual(restored.teamStrategies,{red:'cards',blue:astra});
 });
-test('switching between two whole teams keeps the original deck and offers only bundled keys',async t=>{
+test('switching between bundled whole teams keeps the original deck and offers only bundled keys',async t=>{
   const {red}=await createRoom(t,teamsRegistry);
   await red({type:'configure',team:'red',slot:2,tactic:'assault'});
-  const first=(await red(choose('red',blitz))).room;
+  const first=(await red(choose('red',neon))).room;
   assert.deepEqual(first.seats.slice(0,5).map(p=>[p.slot,p.model]),[[1,2712],[3,305],[4,305],[6,2761],[7,2772]]);
-  const second=(await red(choose('red'))).room;
-  assert.equal(second.seats[3].model,2763);
-  await red(choose('blue',blitz));
+  const second=(await red(choose('red',blitz))).room;
+  assert.equal(second.seats[3].model,2761);
+  const third=(await red(choose('red'))).room;
+  assert.equal(third.seats[3].model,2763);
+  await red(choose('blue',neon));
   const back=(await red(choose('red','cards'))).room;
   assert.deepEqual(back.seats.slice(0,5).map(p=>[p.slot,p.model,p.tactic]),
     [[1,305,'balanced'],[2,305,'assault'],[3,305,'balanced'],[4,305,'balanced'],[5,305,'balanced']]);
-  assert.deepEqual(back.teamStrategies,{red:'cards',blue:blitz});
+  assert.deepEqual(back.teamStrategies,{red:'cards',blue:neon});
   await assert.rejects(red(choose('red','claude_opus55_xhigh_2027_team')),/策略/);
 });
 test('a driver must release an air row first and is never restored from an old deck',async t=>{

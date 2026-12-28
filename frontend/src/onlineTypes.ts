@@ -3,6 +3,8 @@ import type {TeamId} from './types';
 export type Tactic='balanced'|'assault'|'guard';
 /** Whole teams the server ships. Every one plays its own registered lineup. */
 export const TEAM_STRATEGIES={
+  gemini4_neon:{name:'Gemini 4 Neon',short:'Neon',
+    duties:{1:'备料 · 装炮接力',3:'东路猎哨 · 锁控制权',4:'西路猎哨 · 侧翼拆家',6:'四机破前哨 · 撞基地',7:'高地主炮 · 强化拆家'}},
   claude_opus56_blitz:{name:'Claude Opus 5.6 · 闪击',short:'闪击',
     duties:{1:'备料 · 装炮接力',3:'守控制权 · 收尾火力',4:'绕侧打基地',6:'无人机破前哨 · 撞基地',7:'主攻基地正面'}},
   gpt63_astra_persistent:{name:'Astra Persistent',short:'Astra',

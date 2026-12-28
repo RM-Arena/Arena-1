@@ -22,7 +22,7 @@
 
 > **v0.8.1 正式版** · [发布说明](docs/releases/v0.8.1.md) · [更新记录](CHANGELOG.md)
 >
-> 本页画面来自主分支，从源码运行即可看到。v0.8.1 安装包仍是上一版界面和场地，也还没有内置「闪击」策略。
+> 本页画面来自主分支，从源码运行即可看到。v0.8.1 安装包仍是上一版界面和场地，也还没有内置「Gemini 4 Neon」与「闪击」策略。
 
 | 想做什么 | 从这里开始 |
 | --- | --- |
@@ -34,7 +34,7 @@
 
 ## 在线对战
 
-房主可以分别为红蓝两队选择整队策略或单机策略卡。内置整队策略有 Claude Opus 5.6 · 闪击和 Astra Persistent。图中红方由闪击策略指挥，蓝方逐台配卡。点开放席位的「加入」即可驾驶，留在席位外可以观战。
+房主可以分别为红蓝两队选择整队策略或单机策略卡。内置整队策略有 Gemini 4 Neon、Claude Opus 5.6 · 闪击和 Astra Persistent。图中红方由闪击策略指挥，蓝方逐台配卡。点开放席位的「加入」即可驾驶，留在席位外可以观战。
 
 ![联机房间，红方整队策略与蓝方单机卡同场，红方选手在 3 号位，蓝方选手已准备](docs/media/current/room.jpg)
 
@@ -89,10 +89,11 @@
 
 ## 策略开发
 
-2027 默认对局由两支内置整队策略对阵，都使用 1 号双臂重型、3 号和 4 号轮足步兵、7 号哨兵，区别在 6 号机库。打开「策略库」可以查看成员分工和路线。
+2027 内置三支整队策略，默认红方为 Gemini 4 Neon、蓝方为 Claude Opus 5.6 · 闪击。三支队伍都使用 1 号双臂重型、3 号和 4 号轮足步兵、7 号哨兵，区别在 6 号机库。打开「策略库」可以查看成员分工和路线。
 
-- 红方 [Claude Opus 5.6 · 闪击](examples/2027/claude_opus56_blitz)　四机机库先破前哨，全队集中拆基地，追求最快结束比赛。[查看战术与验收结果](docs/BLITZ_2027.md)
-- 蓝方 [GPT63 · Astra Persistent](examples/2027/gpt63_astra_persistent)　三机机库，兼顾占点、回防和重型接力。[查看战术与换边测试](docs/ASTRA_2027.md)
+- 红方 [Gemini 4 Neon](examples/2027/gemini4_neon)　四机机库破前哨，全员吃满高地 25% 防御增益，双步兵精准猎杀敌方高地哨兵并锁死前哨控制权，兼顾极速侧翼拆家与重型接力。[查看战术与验收结果](docs/NEON_2027.md)
+- 蓝方 [Claude Opus 5.6 · 闪击](examples/2027/claude_opus56_blitz)　四机机库先破前哨，全队集中拆基地，追求最快结束比赛。[查看战术与验收结果](docs/BLITZ_2027.md)
+- 内置 [GPT63 · Astra Persistent](examples/2027/gpt63_astra_persistent)　三机机库，兼顾占点、回防和重型接力。[查看战术与换边测试](docs/ASTRA_2027.md)
 
 ![策略库中闪击策略的比赛节奏、五台机器人的路线与分工](docs/media/current/blitz-plan.jpg)
 
@@ -104,7 +105,7 @@
 
 ![战场设置中的 3D 实弹靶场，机器人向 15 米外的靶机射击，右上角是靶面特写](docs/media/current/range.jpg)
 
-**新增或更新策略请提交到 [Arena-Strategies](https://github.com/RM-Arena/Arena-Strategies)。** 主仓库的 `examples/` 只保留上面两支内置整队策略。其他策略可通过客户端策略库获取。
+**新增或更新策略请提交到 [Arena-Strategies](https://github.com/RM-Arena/Arena-Strategies)。** 主仓库的 `examples/` 只保留上面三支内置整队策略。其他策略可通过客户端策略库获取。
 
 ## 快速开始
 

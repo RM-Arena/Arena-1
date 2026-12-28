@@ -18,13 +18,13 @@ def main():
     files = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
     errors = []
     examples = ROOT / "examples"
-    expected = {Path("2027/claude_opus56_blitz"), Path("2027/gpt63_astra_persistent")}
+    expected = {Path("2027/gemini4_neon"), Path("2027/claude_opus56_blitz"), Path("2027/gpt63_astra_persistent")}
     submissions = {p.parent.relative_to(examples) for p in examples.rglob("manifest.json")}
     unexpected = {p.name for p in examples.iterdir()} - {"2027", "rl_rollout.py", "README.md", "__pycache__", ".DS_Store"}
     if (examples / "2027").is_dir():
         unexpected |= {p.name for p in (examples / "2027").iterdir()} - {p.name for p in expected} - {"__pycache__", ".DS_Store"}
     if submissions != expected or unexpected:
-        names = " and ".join(sorted(p.as_posix() for p in expected))
+        names = ", ".join(sorted(p.as_posix() for p in expected))
         errors.append(f"examples must contain only {names}. Submit other strategies to RM-Arena/Arena-Strategies")
     for filename in filter(None, files):
         path = Path(filename)

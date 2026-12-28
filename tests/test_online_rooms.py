@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from rmuc_arena.online import GRACE_SECONDS
 from rmuc_arena.online_server import accepts_gzip, create_online_app
-from rmuc_arena.strategy_sources import ASTRA_KEY, BLITZ_KEY
+from rmuc_arena.strategy_sources import ASTRA_KEY, BLITZ_KEY, NEON_KEY
 
 
 WS = "/api/online/ws"
@@ -231,7 +231,7 @@ class OnlineRoomTests(unittest.TestCase):
         a, _ = self.join(type="create", name="A")
         a.send_json(dict(type="configure", team="red", slot=2, tactic="guard"))
         self.room(a, lambda r: seat(r, "red", 2)["tactic"] == "guard")
-        for key, hangar in ((BLITZ_KEY, 2761), (ASTRA_KEY, 2763)):
+        for key, hangar in ((NEON_KEY, 2761), (BLITZ_KEY, 2761), (ASTRA_KEY, 2763)):
             a.send_json(dict(type="team_strategy", team="red", strategy=key))
             room = self.room(a, lambda r: r["teamStrategies"]["red"] == key)
             self.assertEqual([(s["slot"], s["model"]) for s in room["seats"] if s["team"] == "red"],

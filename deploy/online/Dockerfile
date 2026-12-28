@@ -13,6 +13,7 @@ RUN pip install --disable-pip-version-check --no-cache-dir -r requirements.txt
 COPY --from=engine /app/simulation/target/release/rmuc-sim simulation/target/release/rmuc-sim
 COPY rmuc_arena/ rmuc_arena/
 COPY scripts/ scripts/
+COPY examples/2027/gemini4_neon/ examples/2027/gemini4_neon/
 COPY examples/2027/claude_opus56_blitz/ examples/2027/claude_opus56_blitz/
 COPY examples/2027/gpt63_astra_persistent/ examples/2027/gpt63_astra_persistent/
 COPY config/ config/

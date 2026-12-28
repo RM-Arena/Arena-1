@@ -1,6 +1,6 @@
 # Claude Opus 5.6 · 闪击 · RMUC 2027
 
-[Claude Opus 5.6 · 闪击](../examples/2027/claude_opus56_blitz)是内置的 2027 整队策略，在「RM 对战」和命令行里默认担任红方，蓝方默认是 [GPT63 · Astra Persistent](ASTRA_2027.md)。在[在线房间](ONLINE.md)里，房主也可以为任意一方选择「Claude Opus 5.6 · 闪击 · 整队」。
+[Claude Opus 5.6 · 闪击](../examples/2027/claude_opus56_blitz)是内置的三支 2027 整队策略之一，在「RM 对战」和命令行里默认担任蓝方，红方默认是 [Gemini 4 Neon](NEON_2027.md)（第三支内置整队策略为 [GPT63 · Astra Persistent](ASTRA_2027.md)）。在[在线房间](ONLINE.md)里，房主也可以为任意一方选择「Claude Opus 5.6 · 闪击 · 整队」。
 
 目标只有一个，尽快打掉对方基地。当前版本 `1b6e167370b1cc53` 在下面的验收里平均 25.07 秒结束比赛，最慢 29.65 秒。
 

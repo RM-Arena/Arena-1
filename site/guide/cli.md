@@ -19,7 +19,7 @@ rmuc-arena doctor     # 以 JSON 报告运行路径和可用后端
 rmuc-arena match --trusted-local --duration 30
 ```
 
-默认是 2027 赛季，红方[闪击](https://github.com/RM-Arena/Arena-1/tree/main/examples/2027/claude_opus56_blitz)对蓝方 [Astra Persistent](https://github.com/RM-Arena/Arena-1/tree/main/examples/2027/gpt63_astra_persistent)。结果以 JSON 打印，回放写到 `replays/match.json`。文件已存在时会拒绝覆盖，用 `--output` 换个名字。
+默认是 2027 赛季，红方 [Gemini 4 Neon](https://github.com/RM-Arena/Arena-1/tree/main/examples/2027/gemini4_neon) 对蓝方[闪击](https://github.com/RM-Arena/Arena-1/tree/main/examples/2027/claude_opus56_blitz)（第三支内置策略为 [Astra Persistent](https://github.com/RM-Arena/Arena-1/tree/main/examples/2027/gpt63_astra_persistent)）。结果以 JSON 打印，回放写到 `replays/match.json`。文件已存在时会拒绝覆盖，用 `--output` 换个名字。
 
 30 秒只够检查能不能跑起来，评价胜负要用完整的 420 秒。
 
@@ -30,7 +30,7 @@ rmuc-arena match --trusted-local --duration 30
 rmuc-arena run --games 32 --seed 100 --workers 4 --trusted-local --output replays/eval-001
 
 # 指定种子并换边，把蓝方换成你的策略
-rmuc-arena batch --red claude_opus56_blitz --blue gpt63_astra_persistent \
+rmuc-arena batch --red gemini4_neon --blue claude_opus56_blitz \
   --seeds 11 23 47 --swap-sides --workers 4 --trusted-local \
   --output replays/eval-002 --progress
 

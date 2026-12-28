@@ -12,7 +12,7 @@ from rmuc_arena import sdk
 from rmuc_arena.engine import Match
 from rmuc_arena.models import mirrored_lineups
 from rmuc_arena.showcase import is_bundled, load_profile, load_showcase
-from rmuc_arena.strategy_sources import ASTRA_KEY, BLITZ_KEY, BLITZ_PATH, DEFAULT_PAIRS
+from rmuc_arena.strategy_sources import BLITZ_KEY, BLITZ_PATH, BUNDLED_TEAMS, DEFAULT_PAIRS, NEON_KEY
 from rmuc_arena.submissions import load_submission
 
 LINEUP = {"1": 2712, "3": 305, "4": 305, "6": 2761, "7": 2772}
@@ -54,7 +54,8 @@ class BlitzTests(unittest.TestCase):
         manifest, _ = load_submission(BLITZ_PATH)
         self.assertEqual((manifest["mode"], manifest["team_lineup"]), ("team", LINEUP))
         self.assertTrue(is_bundled(BLITZ_PATH))
-        self.assertEqual(DEFAULT_PAIRS["2027"], (BLITZ_KEY, ASTRA_KEY))
+        self.assertIn(BLITZ_KEY, BUNDLED_TEAMS)
+        self.assertEqual(DEFAULT_PAIRS["2027"], (NEON_KEY, BLITZ_KEY))
         profile, card = load_profile(BLITZ_PATH), load_showcase(BLITZ_PATH)
         self.assertEqual(profile["agent"], {"provider": "anthropic", "model": "Claude Opus 5.6"})
         self.assertEqual(profile["display_name"], card["title"])

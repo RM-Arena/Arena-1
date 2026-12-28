@@ -64,7 +64,7 @@ python scripts/build_doc_diagrams.py                # 文档示意图
 - 规则和场地布局在 `configure_rmuc2026.py`、`configure_rmuc2027.py`、`chapter4_layout.py` 和 `chapter4_2027_layout.py`。
 - 型号合规检查在 `rmuc_arena/robot_compliance.py`。
 - 改完引擎或规则要重新编译。
-- 示例和预置策略默认写到 `build/strategy-repository/strategies`。主仓库只随包发布两支内置策略，新策略请提交到 [Arena-Strategies](https://github.com/RM-Arena/Arena-Strategies)。
+- 示例和预置策略默认写到 `build/strategy-repository/strategies`。主仓库只随包发布三支内置策略，新策略请提交到 [Arena-Strategies](https://github.com/RM-Arena/Arena-Strategies)。
 
 ### 文档网站
 
