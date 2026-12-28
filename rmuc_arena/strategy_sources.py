@@ -1,14 +1,17 @@
-"""Locations for the bundled example and independently maintained strategy sources."""
+"""Locations for the bundled teams and independently maintained strategy sources."""
 import os
 from pathlib import Path
 from .paths import ROOT
 
 STRATEGY_REPOSITORY = 'https://github.com/RM-Arena/Arena-Strategies'
 ASTRA_KEY = 'gpt63_astra_persistent'
-ASTRA_PATH = ROOT / 'examples' / '2027' / ASTRA_KEY
+BLITZ_KEY = 'claude_opus56_blitz'
+# Whole teams shipped with the application, in the order pickers list them.
+BUNDLED_TEAMS = {key: ROOT / 'examples' / '2027' / key for key in (BLITZ_KEY, ASTRA_KEY)}
+ASTRA_PATH, BLITZ_PATH = BUNDLED_TEAMS[ASTRA_KEY], BUNDLED_TEAMS[BLITZ_KEY]
 DEFAULT_PAIRS = {
     '2026': ('claude_opus55_xhigh_team', 'claude_opus55_xhigh_hold'),
-    '2027': (ASTRA_KEY, ASTRA_KEY),
+    '2027': (BLITZ_KEY, ASTRA_KEY),
 }
 
 
@@ -24,10 +27,10 @@ def authoring_examples():
 
 
 def bundled_manifests():
-    """Regression fixtures may supplement the current example, never replace it."""
+    """Regression fixtures may supplement the bundled teams, never replace them."""
     examples = ROOT / 'examples'
     fixtures = bundled_examples()
-    paths = [ASTRA_PATH / 'manifest.json']
+    paths = [path / 'manifest.json' for path in BUNDLED_TEAMS.values()]
     if fixtures != examples.resolve():
-        paths += [p for p in fixtures.glob('*/manifest.json') if p.parent.name != ASTRA_KEY]
+        paths += [p for p in fixtures.glob('*/manifest.json') if p.parent.name not in BUNDLED_TEAMS]
     return sorted(paths)

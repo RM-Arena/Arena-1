@@ -6,7 +6,7 @@ import {OnlineLobby} from './OnlineLobby';
 import {UsageGuide} from './UsageGuide';
 import {useOnlineConnection,type OpenConnection} from './onlineConnection';
 import {useOnlineRecording} from './onlineRecording';
-import {ASTRA_STRATEGY} from './onlineTypes';
+import {wholeTeam} from './onlineTypes';
 import {ArenaScene} from './ArenaScene';
 import {JointTelemetry} from './JointTelemetry';
 import {DefaultViewButton,useSpectatorCamera} from './DefaultView';
@@ -63,9 +63,9 @@ export function OnlineArena({onBack,sharedAudio,muted=false,openConnection}:{ope
   const container=useRef<HTMLDivElement|null>(null),view=useRef<PilotView|null>(null);
   const seat=room?.seats.find(s=>s.owner===me);
   const id=seat?`${seat.team}-${seat.slot}`:null;
-  const astra=seat&&room?.teamStrategies?.[seat.team]===ASTRA_STRATEGY;
-  const backup=astra?'Astra':'策略卡';
-  const pilotLabel=handedOff?(astra?'Astra 托管':'策略托管'):seat?.manual?'驾驶中':'已入席';
+  const command=seat?wholeTeam(room?.teamStrategies?.[seat.team]):undefined;
+  const backup=command?.short??'策略卡';
+  const pilotLabel=handedOff?(command?`${command.short} 托管`:'策略托管'):seat?.manual?'驾驶中':'已入席';
   const connected=status==='connected',playing=room?.phase==='playing',finished=room?.phase==='finished';
   // The room clock is authoritative. Many snapshots, including a reconnect,
   // may contain the same second. Never play catch-up pips for a late viewer.
@@ -197,8 +197,8 @@ export function OnlineArena({onBack,sharedAudio,muted=false,openConnection}:{ope
         <strong>{room.countdown}</strong>
         <span>{seat?'WASD 移动 · 鼠标瞄准 · 左键开火 · P 驾驶菜单':'比赛即将开始'}</span>
         {room.teamStrategies&&<span>
-          红方 · {room.teamStrategies.red===ASTRA_STRATEGY?'Astra Persistent':'单机策略卡'}
-          {'　/　'}蓝方 · {room.teamStrategies.blue===ASTRA_STRATEGY?'Astra Persistent':'单机策略卡'}
+          红方 · {wholeTeam(room.teamStrategies.red)?.name??'单机策略卡'}
+          {'　/　'}蓝方 · {wholeTeam(room.teamStrategies.blue)?.name??'单机策略卡'}
         </span>}
       </div>}
       {handedOff&&connected&&playing&&<button className="oa-retake" onClick={()=>setHandedOff(false)}><Gamepad2 size={18}/>回到驾驶席</button>}

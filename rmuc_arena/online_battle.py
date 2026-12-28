@@ -14,7 +14,7 @@ from .engine import DT
 from .paths import ROOT
 from .robot_presets import PROFILES_2027, TACTICS
 from .runner import Battle, PLAYER_TIMEOUT
-from .strategy_sources import ASTRA_KEY, ASTRA_PATH
+from .strategy_sources import BUNDLED_TEAMS
 from .submissions import load_submission, save_submission
 
 
@@ -28,19 +28,19 @@ MODELS = [
 ]
 
 
-def astra_lineup():
+def bundled_lineup(key):
     """Read the server's verified bundle, never a player-supplied submission."""
-    manifest, _ = load_submission(ASTRA_PATH)
+    manifest, _ = load_submission(BUNDLED_TEAMS[key])
     if manifest["mode"] != "team" or manifest["rules_profile"] != seasons.rules_profile("2027"):
-        raise ValueError("Astra Persistent 阵容不可用")
+        raise ValueError("整队策略阵容不可用")
     return {slot: manifest["team_lineup"][str(slot)] for slot in seasons.slots("2027")}
 
 
 def _decks(seats, directory, controllers):
     """Build a private, short-lived submission for each selected model and tactic."""
     selected = {}
-    fixed = astra_lineup() if controllers else {}
-    slots = {team: fixed.keys() if team in controllers else _SLOTS for team in _TEAMS}
+    fixed = {team: bundled_lineup(key) for team, key in controllers.items()}
+    slots = {team: fixed[team].keys() if team in fixed else _SLOTS for team in _TEAMS}
     for seat in seats:
         if not isinstance(seat, dict):
             raise ValueError("Invalid online seat")
@@ -50,8 +50,8 @@ def _decks(seats, directory, controllers):
             raise ValueError("Invalid or duplicate online seat")
         if type(model) is not int or model not in _DESIGNS or type(tactic) is not str or tactic not in TACTICS:
             raise ValueError("Unknown online robot or tactic")
-        if team in controllers and model != fixed[slot]:
-            raise ValueError("Astra Persistent 使用固定阵容")
+        if team in fixed and model != fixed[team][slot]:
+            raise ValueError("整队策略使用固定阵容")
         selected[team, slot] = model, tactic
     if len(selected) != len(_TEAMS) * len(_SLOTS):
         raise ValueError("Online battles require two teams of five robots")
@@ -129,7 +129,7 @@ _STRUCTURES = {
 
 
 class _TeamBattle(Battle):
-    """Keep team vision while removing piloted robots from Astra's orders and budget."""
+    """Keep team vision while removing piloted robots from the team strategy's orders and budget."""
 
     def encoded_observations(self, policies, hoist_static=True):
         observations = super().encoded_observations(policies, hoist_static)
@@ -158,13 +158,14 @@ class OnlineBattle:
             raise ValueError("Invalid online match duration")
         strategies = {} if team_strategies is None else team_strategies
         if not isinstance(strategies, dict) or any(
-            team not in _TEAMS or key not in ("cards", ASTRA_KEY) for team, key in strategies.items()
+            team not in _TEAMS or type(key) is not str or key != "cards" and key not in BUNDLED_TEAMS for team, key in strategies.items()
         ):
             raise ValueError("Invalid online team strategy")
-        controllers = {team: ASTRA_PATH for team, key in strategies.items() if key == ASTRA_KEY}
+        teams = {team: key for team, key in strategies.items() if key != "cards"}
+        controllers = {team: BUNDLED_TEAMS[key] for team, key in teams.items()}
         # Battle stages verified copies in separate worker directories before returning.
         with TemporaryDirectory(prefix="rmuc-online-") as directory:
-            decks = _decks(seats, Path(directory), controllers)
+            decks = _decks(seats, Path(directory), teams)
             self.targets = _STRUCTURES | {f"{s['team']}-{s['slot']}" for s in seats}
             runner = _TeamBattle if controllers else Battle
             self.battle = runner(None, None, duration=duration, map_name="rmuc2027",

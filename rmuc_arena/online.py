@@ -15,8 +15,8 @@ from anyio import CancelScope
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 from .engine import DT, STATIC_FRAME_KEYS
-from .online_battle import MODELS, OnlineBattle, astra_lineup
-from .strategy_sources import ASTRA_KEY
+from .online_battle import MODELS, OnlineBattle, bundled_lineup
+from .strategy_sources import BUNDLED_TEAMS
 
 log = logging.getLogger(__name__)
 MODELS_BY_ID = {item["id"]: item for item in MODELS}
@@ -229,29 +229,29 @@ class Room:
 
     def set_team_strategy(self, msg):
         team, strategy = msg.get("team"), msg.get("strategy")
-        if team not in ("red", "blue") or strategy not in ("cards", ASTRA_KEY):
+        if team not in ("red", "blue") or type(strategy) is not str or strategy != "cards" and strategy not in BUNDLED_TEAMS:
             raise ValueError("不支持的队伍或整队策略")
         if self.team_strategies[team] == strategy:
             return
         seats = [s for s in self.seats if s["team"] == team]
-        if strategy == ASTRA_KEY:
+        if strategy != "cards":
             target = [
                 dict(slot=slot, model=model, tactic="balanced", open=MODELS_BY_ID[model]["role"] != "aerial")
-                for slot, model in astra_lineup().items()
+                for slot, model in bundled_lineup(strategy).items()
             ]
         else:
             target = self.saved_cards[team]
-        # Match rows rather than slot numbers (cards 1..5, Astra 1,3,4,6,7).
+        # Match rows rather than slot numbers (cards 1..5, whole teams 1,3,4,6,7).
         # Validate every assignment before changing an occupied room.
         if any(s["owner"] and MODELS_BY_ID[config["model"]]["role"] == "aerial"
                for s, config in zip(seats, target)):
             raise ValueError("请先让出将切换为空中机器人的席位")
-        if strategy == ASTRA_KEY:
+        if strategy == "cards":
+            del self.saved_cards[team]
+        elif self.team_strategies[team] == "cards":  # Switching between two whole teams keeps the deck.
             self.saved_cards[team] = [
                 {k: s[k] for k in ("slot", "model", "tactic", "open")} for s in seats
             ]
-        else:
-            del self.saved_cards[team]
         for seat, config in zip(seats, target):
             seat.update(config)
             if seat["owner"]:
@@ -335,7 +335,7 @@ class Room:
             player.ready = not player.ready
         elif kind == "start":
             drivers = [self.players[s["owner"]] for s in self.seats if s["owner"]]
-            if not drivers and ASTRA_KEY not in self.team_strategies.values():
+            if not drivers and all(key == "cards" for key in self.team_strategies.values()):
                 raise ValueError("至少一名真人参赛或选择整队策略")
             if not all(p.peer and p.ready for p in drivers):
                 raise ValueError("所有参赛玩家准备后即可开局")
@@ -354,7 +354,7 @@ class Room:
         try:
             lineup = [dict(s) for s in self.seats]
             options = {"duration": self.hub.duration}
-            if ASTRA_KEY in self.team_strategies.values():
+            if any(key != "cards" for key in self.team_strategies.values()):
                 options["team_strategies"] = self.team_strategies.copy()
             self.battle = await asyncio.to_thread(self.hub.factory, lineup, **options)
             if self.stopped:

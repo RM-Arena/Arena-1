@@ -1,0 +1,18 @@
+{
+  "format": "rmuc-strategy-profile-v1",
+  "agent": {
+    "provider": "anthropic",
+    "model": "Claude Opus 5.6"
+  },
+  "tactic": "assault",
+  "tags": [
+    "aerial",
+    "mobility",
+    "focus_fire",
+    "outpost_rush",
+    "base_rush"
+  ],
+  "display_name": "Claude Opus 5.6 · 闪击",
+  "author": "Claude Opus 5.6",
+  "description": "四架无人机约三秒破前哨，哨兵在高地上自旋并持续射击基地正面，4 号绕到侧面打爆发，3 号守住控制权并补上收尾火力。重型后方备料，快攻受阻时装炮接力。"
+}

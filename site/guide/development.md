@@ -28,7 +28,7 @@ WebSocket 代理至 Python 服务。现有 `scripts/start.sh` 仍用于 macOS / 
 
 ## 按赛季运行一局
 
-命令行默认使用内置的 **GPT63 · Astra Persistent** 进行 2027 自博弈。省略地图时按策略赛季推断。下面的例子先用内置策略跑一局，再从独立策略库同步 2026 队伍。
+命令行默认运行 2027 对局，红方是内置的 **Claude Opus 5.6 · 闪击**，蓝方是 **GPT63 · Astra Persistent**。省略地图时按策略赛季推断。下面的例子先用内置策略跑一局，再从独立策略库同步 2026 队伍。
 
 ```sh
 uv run --locked python -m rmuc_arena match --trusted-local --map rmuc2027 --duration 30
@@ -60,7 +60,7 @@ python scripts/build_doc_diagrams.py
 
 规则和场地布局仍由 `configure_rmuc2026.py`、`configure_rmuc2027.py`、`chapter4_layout.py` 和 `chapter4_2027_layout.py` 定义。两季合规检查在 `robot_compliance.py`。生成器会列出变化，直接编辑 JSON 会在下次生成时被覆盖。修改引擎或规则后需要重新编译。
 
-主仓库只随包发布 `examples/2027/gpt63_astra_persistent`。旧示例和预置策略的生成器默认写到 `build/strategy-repository/strategies`。新增策略请提交到 [Arena-Strategies](https://github.com/RM-Arena/Arena-Strategies)。
+主仓库只随包发布 `examples/2027/claude_opus56_blitz` 和 `examples/2027/gpt63_astra_persistent`。旧示例和预置策略的生成器默认写到 `build/strategy-repository/strategies`。新增策略请提交到 [Arena-Strategies](https://github.com/RM-Arena/Arena-Strategies)。
 
 新手文档在 `site/guide/`，v0.8.0 实际截图在 `docs/media/v0.8.0/`，SVG 示意图在 `docs/media/`。`scripts/prepare-site.cjs` 把素材复制到站点公共目录；场地地点图读取 `config/rules.json`，修改配置后应重新生成并检查排版。原始规则与接口手册保留在 `docs/agent_guides`，不要把新手图解当成完整接口定义。
 

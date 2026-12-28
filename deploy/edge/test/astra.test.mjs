@@ -6,30 +6,32 @@ import {openMatch,seedMatch} from '../match.mjs';
 
 const root=new URL('../dist/client/game/',import.meta.url);
 const metadata=new URL('models.json',root);
-const skip=existsSync(metadata)?false:'Build the web edition to run its Astra tests';
+const skip=existsSync(metadata)?false:'Build the web edition to run its team tests';
 function fixture(){
-  const {astra,build,initial}=JSON.parse(readFileSync(metadata,'utf8'));
+  const {teams,build,initial}=JSON.parse(readFileSync(metadata,'utf8'));
   const runtime=new URL(build+'/',root);
   const cards=JSON.parse(readFileSync(new URL('cards.json',runtime),'utf8'));
   const bytes=readFileSync(new URL('arena.wasm',runtime));
-  const key=astra.key;
+  const key='gpt63_astra_persistent',lineups=Object.fromEntries(teams.map(t=>[t.key,t.lineup]));
   function seats(strategies){
-    return ['red','blue'].flatMap(team=>strategies[team]===key?
-      Object.entries(astra.lineup).map(([slot,model])=>({team,slot:Number(slot),model})):
+    return ['red','blue'].flatMap(team=>lineups[strategies[team]]?
+      Object.entries(lineups[strategies[team]]).map(([slot,model])=>({team,slot:Number(slot),model})):
       initial.filter(s=>s.team===team));
   }
-  return {astra,bytes,cards,key,seats};
+  return {teams,bytes,cards,key,seats};
 }
 
-test('the edge bundle uses the verified built-in Astra source and its real positions',{skip},()=>{
-  const {astra,bytes,cards,key,seats}=fixture();
-  assert.equal(key,'gpt63_astra_persistent');
-  const team=new URL('../../../examples/2027/gpt63_astra_persistent/',import.meta.url);
-  const manifest=JSON.parse(readFileSync(new URL('manifest.json',team),'utf8'));
-  assert.equal(astra.version,manifest.version);
-  assert.deepEqual(astra.lineup,manifest.team_lineup);
-  assert.deepEqual(JSON.parse(cards['astra.json']),astra);
-  assert.equal(cards['astra_2027.py'],readFileSync(new URL('strategy.py',team),'utf8'));
+test('the edge bundle uses the verified built-in team sources and their real positions',{skip},()=>{
+  const {teams,bytes,cards,key,seats}=fixture();
+  assert.deepEqual(teams.map(t=>t.key),['claude_opus56_blitz','gpt63_astra_persistent']);
+  assert.deepEqual(JSON.parse(cards['teams.json']),teams);
+  for(const packed of teams){
+    const team=new URL(`../../../examples/2027/${packed.key}/`,import.meta.url);
+    const manifest=JSON.parse(readFileSync(new URL('manifest.json',team),'utf8'));
+    assert.equal(packed.version,manifest.version);
+    assert.deepEqual(packed.lineup,manifest.team_lineup);
+    assert.equal(cards[`team_${packed.key}.py`],readFileSync(new URL('strategy.py',team),'utf8'));
+  }
   const spawn=strategies=>JSON.parse(openMatch(bytes)(0,seedMatch(seats(strategies),3761))).robots;
   const both=spawn({red:key,blue:key});
   for(const team of ['red','blue']){
@@ -48,7 +50,7 @@ test('Astra shares one decision per side, releases pilot slots and restarts with
   const both={red:key,blue:key};
   const layout=JSON.stringify(seats(both));
   assert.throws(()=>begin(layout,JSON.stringify({red:'external'})),/Unknown team/);
-  assert.throws(()=>begin(JSON.stringify(seats({})),JSON.stringify(both)),/Unexpected Astra lineup/);
+  assert.throws(()=>begin(JSON.stringify(seats({})),JSON.stringify(both)),/Unexpected team lineup/);
 
   // Exercise the production worker's command queue and its real WASM module,
   // using a local Pyodide bridge in place of a browser's nested Worker.
@@ -97,6 +99,9 @@ test('Astra shares one decision per side, releases pilot slots and restarts with
   assert.equal(frames.at(-1).manual,'');
   assert.ok(first.robots.find(r=>r.id==='blue-3').x<19);
   assert.deepEqual(await play('b',both),first);
+  const mixed=await play('d',{red:'claude_opus56_blitz',blue:key});
+  assert.ok(mixed.robots.find(r=>r.id==='red-7').x>3,'the second bundled team commands its own side');
+  assert.deepEqual(Object.keys(plans[0].auto.red),['1','4','6','7']);
   await play('c',{red:key,blue:'cards'});
   assert.deepEqual(Object.keys(plans[0].auto.blue),['1','2','3','4','5']);
   assert.deepEqual(Object.keys(plans[0].auto.red),['1','4','6','7']);

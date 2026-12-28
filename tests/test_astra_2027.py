@@ -18,7 +18,7 @@ from rmuc_arena.engine import Match
 from rmuc_arena.models import mirrored_lineups
 from rmuc_arena.paths import ROOT
 from rmuc_arena.showcase import is_bundled, load_profile, load_showcase
-from rmuc_arena.strategy_sources import ASTRA_KEY, ASTRA_PATH
+from rmuc_arena.strategy_sources import ASTRA_KEY, ASTRA_PATH, BUNDLED_TEAMS, DEFAULT_PAIRS
 from rmuc_arena.submissions import load_submission
 
 LINEUP = {"1": 2712, "3": 305, "4": 305, "6": 2763, "7": 2772}
@@ -52,10 +52,10 @@ class AstraTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, RMUC_USER_DATA=home):
             os.environ.pop("RMUC_TEST_STRATEGIES", None)
             catalog = strategy_index()
-            self.assertEqual(set(catalog), {ASTRA_KEY})
+            self.assertEqual(set(catalog), set(BUNDLED_TEAMS))
             match = make_spec({"season": "2027"}, index=catalog)["options"]
-            for side in ("red", "blue"):
-                self.assertEqual(Path(match[side]), ASTRA_PATH)
+            for side, key in zip(("red", "blue"), DEFAULT_PAIRS["2027"]):
+                self.assertEqual(Path(match[side]), BUNDLED_TEAMS[key])
             self.assertEqual(resolve_strategy("bundled:" + ASTRA_KEY, catalog), ASTRA_PATH)
 
     def test_remote_namesake_does_not_shadow_the_bundled_team(self):

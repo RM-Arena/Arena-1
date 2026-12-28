@@ -1,4 +1,4 @@
-"""The application owns one offline example; other strategies belong to Arena-Strategies."""
+"""The application owns two offline teams; other strategies belong to Arena-Strategies."""
 import os
 from pathlib import Path
 import tempfile
@@ -7,22 +7,26 @@ from unittest.mock import patch
 
 from rmuc_arena.catalog import resolve_strategy, strategy_index
 from rmuc_arena.paths import ROOT
+from rmuc_arena.strategy_sources import DEFAULT_PAIRS
 from rmuc_arena.submissions import scaffold, save_submission, load_submission
 from rmuc_arena.training import TrainingService
 
 
 class ExamplesPolicyTests(unittest.TestCase):
-    def test_only_astra_is_shipped_as_a_strategy(self):
+    def test_only_the_two_default_teams_are_shipped(self):
+        shipped={'claude_opus56_blitz','gpt63_astra_persistent'}
         self.assertEqual({p.name for p in (ROOT/'examples').iterdir() if p.is_dir() and p.name!='__pycache__'}, {'2027'})
-        self.assertEqual({p.parent.name for p in (ROOT/'examples').rglob('manifest.json')}, {'gpt63_astra_persistent'})
+        self.assertEqual({p.parent.name for p in (ROOT/'examples').rglob('manifest.json')}, shipped)
         with patch.dict(os.environ):
             os.environ.pop('RMUC_TEST_STRATEGIES',None)
             bundled={v['key'] for v in strategy_index().values() if v['source']=='bundled'}
-        self.assertEqual(bundled,{'gpt63_astra_persistent'})
-        expected = ROOT / 'examples/2027/gpt63_astra_persistent'
-        self.assertEqual(resolve_strategy('bundled:gpt63_astra_persistent',{}),expected)
-        self.assertEqual(load_submission(expected)[0]['team_lineup'],
-                         {'1':2712, '3':305, '4':305, '6':2763, '7':2772})
+        self.assertEqual(bundled,shipped)
+        self.assertEqual(set(DEFAULT_PAIRS['2027']),shipped)
+        for key,hangar in (('claude_opus56_blitz',2761),('gpt63_astra_persistent',2763)):
+            expected = ROOT / 'examples/2027' / key
+            self.assertEqual(resolve_strategy('bundled:'+key,{}),expected)
+            self.assertEqual(load_submission(expected)[0]['team_lineup'],
+                             {'1':2712, '3':305, '4':305, '6':hangar, '7':2772})
 
     def test_new_workspaces_do_not_require_a_downloaded_strategy(self):
         with tempfile.TemporaryDirectory() as temporary,patch.dict(os.environ):

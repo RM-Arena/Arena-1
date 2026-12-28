@@ -17,10 +17,10 @@ CLI 的比赛和训练不依赖浏览器、Electron 或 HTTP 服务，也不修�
 
 ## 并行跑比赛
 
-2027 默认用内置的 [Astra Persistent](https://github.com/RM-Arena/Arena-1/tree/main/examples/2027/gpt63_astra_persistent) 自博弈，无需联网同步。先用可信的内置策略试一局，再根据 CPU 和内存提高并发数。
+2027 默认由内置的 [Claude Opus 5.6 · 闪击](https://github.com/RM-Arena/Arena-1/tree/main/examples/2027/claude_opus56_blitz)（红方）对阵 [Astra Persistent](https://github.com/RM-Arena/Arena-1/tree/main/examples/2027/gpt63_astra_persistent)（蓝方），无需联网同步。先用可信的内置策略试一局，再根据 CPU 和内存提高并发数。
 
 ```sh
-# 在本机用内置 Astra 试跑 30 秒
+# 在本机用内置策略试跑 30 秒
 rmuc-arena match --trusted-local --season 2027 --duration 30
 
 # 默认使用 Docker 隔离，先按安装指南构建镜像

@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from rmuc_arena.online import GRACE_SECONDS
 from rmuc_arena.online_server import accepts_gzip, create_online_app
-from rmuc_arena.strategy_sources import ASTRA_KEY
+from rmuc_arena.strategy_sources import ASTRA_KEY, BLITZ_KEY
 
 
 WS = "/api/online/ws"
@@ -226,6 +226,20 @@ class OnlineRoomTests(unittest.TestCase):
         self.assertEqual(seat(restored, "blue", 2)["model"], 2732)
         self.assertEqual(seat(restored, "blue", 2)["tactic"], "assault")
         self.assertTrue(seat(restored, "blue", 5)["open"])
+
+    def test_switching_between_whole_teams_restores_the_original_cards(self):
+        a, _ = self.join(type="create", name="A")
+        a.send_json(dict(type="configure", team="red", slot=2, tactic="guard"))
+        self.room(a, lambda r: seat(r, "red", 2)["tactic"] == "guard")
+        for key, hangar in ((BLITZ_KEY, 2761), (ASTRA_KEY, 2763)):
+            a.send_json(dict(type="team_strategy", team="red", strategy=key))
+            room = self.room(a, lambda r: r["teamStrategies"]["red"] == key)
+            self.assertEqual([(s["slot"], s["model"]) for s in room["seats"] if s["team"] == "red"],
+                             [(1, 2712), (3, 305), (4, 305), (6, hangar), (7, 2772)])
+        a.send_json(dict(type="team_strategy", team="red", strategy="cards"))
+        restored = self.room(a, lambda r: r["teamStrategies"]["red"] == "cards")
+        self.assertEqual([s["slot"] for s in restored["seats"] if s["team"] == "red"], [1, 2, 3, 4, 5])
+        self.assertEqual(seat(restored, "red", 2)["tactic"], "guard")
 
     def test_cannot_replace_a_human_with_an_aircraft_in_either_direction(self):
         a, host = self.join(type="create", name="A")

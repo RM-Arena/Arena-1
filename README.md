@@ -28,11 +28,11 @@
 
 ## 在线对战
 
-房主可以分别为红蓝两队选择整队策略或单机策略卡。图中红方由 Astra Persistent 指挥，蓝方逐台配卡。点开放席位的「加入」即可驾驶，留在席位外可以观战。
+房主可以分别为红蓝两队选择整队策略或单机策略卡。内置整队策略有 Claude Opus 5.6 · 闪击和 Astra Persistent。图中红方由 Astra 指挥，蓝方逐台配卡。点开放席位的「加入」即可驾驶，留在席位外可以观战。
 
 ![v0.8.0 联机房间，红方整队策略与蓝方单机卡同场，双方驾驶员已准备](docs/media/v0.8.0/room.jpg)
 
-- **接管与托管**　每名玩家驾驶一台地面机器人。Astra 统一指挥其余机体，单机卡则各自决策。断线后策略接手，重连可继续驾驶。
+- **接管与托管**　每名玩家驾驶一台地面机器人。整队策略统一指挥其余机体，单机卡则各自决策。断线后策略接手，重连可继续驾驶。
 - **录像**　每人独立选择。联机 WebM 下载到自己的设备，不上传到房间。
 - **加入同一大厅**　桌面版选择「在线对战 → 打开云端大厅」。自建服务与云端的房间码不互通，详见[开房和部署指南](docs/ONLINE.md)。
 
@@ -74,7 +74,10 @@
 
 ## 策略开发
 
-2027 默认策略 [GPT63 · Astra Persistent](examples/2027/gpt63_astra_persistent) 使用 1 号双臂重型、3 号和 4 号轮足步兵、6 号三机机库和 7 号哨兵。打开「策略库」可以查看成员分工和路线。[查看 Astra 战术与换边测试](docs/ASTRA_2027.md)
+2027 默认对局由两支内置整队策略对阵，都使用 1 号双臂重型、3 号和 4 号轮足步兵、7 号哨兵，区别在 6 号机库。打开「策略库」可以查看成员分工和路线。
+
+- 红方 [Claude Opus 5.6 · 闪击](examples/2027/claude_opus56_blitz)　四机机库先破前哨，全队集中拆基地，追求最快结束比赛。[查看战术与验收结果](docs/BLITZ_2027.md)
+- 蓝方 [GPT63 · Astra Persistent](examples/2027/gpt63_astra_persistent)　三机机库，兼顾占点、回防和重型接力。[查看战术与换边测试](docs/ASTRA_2027.md)
 
 ![Astra Persistent 的战术地图、成员路线与阶段计划](docs/media/v0.8.0/astra-plan.jpg)
 
@@ -82,7 +85,7 @@
 | --- | --- |
 | ![自由对战中分别为两方选择机器人与策略](docs/media/v0.8.0/free-battle.jpg) | ![训练页面中的赛季、开发模式和任务设置](docs/media/v0.8.0/training.jpg) |
 
-**新增或更新策略请提交到 [Arena-Strategies](https://github.com/RM-Arena/Arena-Strategies)。** 主仓库的 `examples/` 只保留 Astra 作为内置参赛示例。其他策略可通过客户端策略库获取。
+**新增或更新策略请提交到 [Arena-Strategies](https://github.com/RM-Arena/Arena-Strategies)。** 主仓库的 `examples/` 只保留上面两支内置整队策略。其他策略可通过客户端策略库获取。
 
 ## 快速开始
 

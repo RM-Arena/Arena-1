@@ -35,7 +35,8 @@ strategy regression.
 
 Submit all new and updated strategies to [Arena-Strategies](https://github.com/RM-Arena/Arena-Strategies),
 under `strategies/<season>/<provider>/<name>/`. Do not add strategy submissions to this repository's
-`examples/`; it contains only the [GPT63 · Astra Persistent](examples/2027/gpt63_astra_persistent) reference.
+`examples/`; it contains only the two bundled teams, [Claude Opus 5.6 · 闪击](examples/2027/claude_opus56_blitz)
+and [GPT63 · Astra Persistent](examples/2027/gpt63_astra_persistent).
 Regression strategy inputs live in the independent repository as well; see [tests/README.md](tests/README.md).
 
 The manual benchmark covers the deck, tunnel and fly-lane opening, highland access and heavy

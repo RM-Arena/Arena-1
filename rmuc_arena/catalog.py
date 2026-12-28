@@ -1,5 +1,5 @@
 """Read-only CLI catalogs and immutable strategy snapshots for parallel jobs."""
-from .strategy_sources import ASTRA_KEY, bundled_manifests
+from .strategy_sources import BUNDLED_TEAMS, bundled_manifests
 import hashlib
 import json
 from pathlib import Path
@@ -25,7 +25,7 @@ def strategy_index():
                 if manifest.get('api_version') != 3 or manifest.get('rules_profile') not in seasons.profiles():
                     continue
                 key = canonical_key(path.parent.name)
-                if source == 'remote' and key == ASTRA_KEY and key in choices:
+                if source == 'remote' and key in BUNDLED_TEAMS and key in choices:
                     key = 'remote-' + key
                 if source == 'local' and key in choices:
                     key = 'submission-' + key

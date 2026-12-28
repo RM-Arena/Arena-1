@@ -6,7 +6,9 @@ const dbTime="CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)";
 const grace=60000;
 const lifetime=45*60*1000;
 const cards='cards';
-const astra='gpt63_astra_persistent';
+// Whole teams shipped with this build; anything else a client names is refused.
+const wholeTeam=(registry,key)=>registry.teams?.find(t=>t.key===key);
+const commanded=(s,team)=>(s.teamStrategies?.[team]??cards)!==cards;
 const random=()=>crypto.randomUUID().replaceAll('-','');
 function makeCode(){
   return Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>alphabet[b%32]).join('');
@@ -55,14 +57,15 @@ function seatFor(s,cmd){
 }
 function switchStrategy(s,{team,strategy},registry){
   ensure(team==='red'||team==='blue','无效阵营');
-  ensure(s.teamStrategies&&registry.astra?.key===astra&&(strategy===cards||strategy===astra),'整队策略不可用');
+  const chosen=wholeTeam(registry,strategy);
+  ensure(s.teamStrategies&&registry.teams?.length&&(strategy===cards||chosen),'整队策略不可用');
   if(s.teamStrategies[team]===strategy)return;
   const seats=s.seats.filter(p=>p.team===team);
   // Preserve pilots by position, not number: rows 2–5 have different
   // competition IDs in a registered lineup. Never save a driver's identity
   // with the old deck, since the seat may change hands before switching back.
-  const layout=strategy===astra
-    ?Object.entries(registry.astra.lineup).map(([id,model])=>({slot:Number(id),model,tactic:'balanced',open:true}))
+  const layout=chosen
+    ?Object.entries(chosen.lineup).map(([id,model])=>({slot:Number(id),model,tactic:'balanced',open:true}))
     :s.cardLoadouts[team];
   ensure(layout?.length===seats.length,'阵容不完整');
   const next=layout.map((card,i)=>{
@@ -72,8 +75,9 @@ function switchStrategy(s,{team,strategy},registry){
     ensure(!owner||spec.role!=='aerial',`请先让出${seats[i].slot} 号席位，切换后该位置为空中系统`);
     return {...card,open:spec.role!=='aerial'&&(!!owner||card.open)};
   });
-  if(strategy===astra)s.cardLoadouts[team]=seats.map(({slot,model,tactic,open})=>({slot,model,tactic,open}));
-  else delete s.cardLoadouts[team];
+  // Switching between two whole teams keeps the deck saved the first time.
+  if(!chosen)delete s.cardLoadouts[team];
+  else if(!commanded(s,team))s.cardLoadouts[team]=seats.map(({slot,model,tactic,open})=>({slot,model,tactic,open}));
   seats.forEach((seat,i)=>Object.assign(seat,next[i]));
   s.teamStrategies[team]=strategy;
   unready(s);
@@ -105,7 +109,7 @@ function control(s,p,cmd,registry,now){
     case 'configure':{
       const slot=seatFor(s,cmd);
       ensure(slot.owner===p.id||(!slot.owner&&host),'只能修改自己的席位，房主还可以配置空位');
-      if(s.teamStrategies?.[slot.team]===astra){
+      if(commanded(s,slot.team)){
         ensure(cmd.model===undefined&&cmd.tactic===undefined,'整队指挥时型号和策略已锁定');
       }
       const model=models.find(m=>m.id===(cmd.model??slot.model));
@@ -133,7 +137,7 @@ function control(s,p,cmd,registry,now){
     case 'start':{
       const pilots=s.players.filter(q=>seated(s,q.id));
       ensure(host,'仅房主可以开始比赛');
-      const exhibition=Object.values(s.teamStrategies??{}).includes(astra);
+      const exhibition=['red','blue'].some(team=>commanded(s,team));
       ensure((pilots.length||exhibition)&&pilots.every(q=>q.ready&&q.connected),'请先入席或选择整队策略，所有驾驶员准备后即可开始');
       s.round++;s.phase='countdown';s.start=now+5000;
       s.game=random();s.seed=crypto.getRandomValues(new Uint32Array(1))[0];return;
@@ -173,7 +177,7 @@ export async function roomOperation(db,request,registry){
   ensure(request&&typeof request==='object'&&typeof request.type==='string','消息格式错误',true);
   const {type}=request;
   const hello=['create','join','resume'].includes(type);
-  if(hello)ensure(request.build===registry.build&&(!registry.astra||request.teamProtocol===1),'联机版本已更新，请刷新页面后再试',true);
+  if(hello)ensure(request.build===registry.build&&(!registry.teams?.length||request.teamProtocol===1),'联机版本已更新，请刷新页面后再试',true);
   if(type==='create'){
     const now=Date.now();
     const q=db.prepare.bind(db);
@@ -184,7 +188,7 @@ export async function roomOperation(db,request,registry){
     for(let i=0;i<6;i++){
       const s={code:makeCode(),build:registry.build,phase:'lobby',players:[],seats:structuredClone(registry.initial),
         host:null,game:'',round:0,seed:0,start:0};
-      if(registry.astra){s.teamStrategies={red:cards,blue:cards};s.cardLoadouts={};}
+      if(registry.teams?.length){s.teamStrategies={red:cards,blue:cards};s.cardLoadouts={};}
       const p=enter(s,request,now);
       const inserted=await q('INSERT OR IGNORE INTO arena_rooms(code,revision,expires,state) SELECT ?,0,?,? WHERE (SELECT count(*) FROM arena_rooms)<128')
         .bind(s.code,now+grace,JSON.stringify(s)).run();

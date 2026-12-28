@@ -1,8 +1,19 @@
 import type {TeamId} from './types';
 
 export type Tactic='balanced'|'assault'|'guard';
-export const ASTRA_STRATEGY='gpt63_astra_persistent';
-export type TeamStrategy='cards'|typeof ASTRA_STRATEGY;
+/** Whole teams the server ships. Every one plays its own registered lineup. */
+export const TEAM_STRATEGIES={
+  claude_opus56_blitz:{name:'Claude Opus 5.6 · 闪击',short:'闪击',
+    duties:{1:'备料 · 装炮接力',3:'守控制权 · 收尾火力',4:'绕侧打基地',6:'无人机破前哨 · 撞基地',7:'主攻基地正面'}},
+  gpt63_astra_persistent:{name:'Astra Persistent',short:'Astra',
+    duties:{1:'装配 · 机动炮击',3:'夺前哨 · 突袭基地',4:'前压支援 · 回防中区',6:'无人机协同突击',7:'机动增援'}},
+} satisfies Record<string,{name:string;short:string;duties:Record<number,string>}>;
+type TeamKey=keyof typeof TEAM_STRATEGIES;
+export type TeamStrategy='cards'|TeamKey;
+export type WholeTeam={name:string;short:string;duties:Record<number,string>};
+/** The whole team commanding a side, or undefined while single-robot cards do. */
+export const wholeTeam=(strategy?:TeamStrategy):WholeTeam|undefined=>
+  strategy&&strategy!=='cards'?TEAM_STRATEGIES[strategy]:undefined;
 export type OnlineModel={id:number;name:string;role:string;asset:string;tactics:Record<Tactic,string>};
 export type OnlinePlayer={id:string;name:string;ready:boolean;connected:boolean};
 export type OnlineSeat={team:TeamId;slot:number;model:number;tactic:Tactic;open:boolean;owner:string|null;manual:boolean};

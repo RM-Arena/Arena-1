@@ -1,6 +1,9 @@
 # 策略示例
 
-内置整队策略为 [GPT63 · Astra Persistent](2027/gpt63_astra_persistent)，注册阵容为 2712、305、305、2763、2772。详见[分工、决策与复测方法](../docs/ASTRA_2027.md)。
+内置两支 2027 整队策略，默认红方用闪击，蓝方用 Astra：
+
+- [Claude Opus 5.6 · 闪击](2027/claude_opus56_blitz)，注册阵容为 2712、305、305、2761、2772。详见[打法、验收结果与复测方法](../docs/BLITZ_2027.md)。
+- [GPT63 · Astra Persistent](2027/gpt63_astra_persistent)，注册阵容为 2712、305、305、2763、2772。详见[分工、决策与复测方法](../docs/ASTRA_2027.md)。
 
 `rl_rollout.py` 演示训练接口。
 

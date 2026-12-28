@@ -83,7 +83,7 @@
   font-size:13px;font-weight:600;color:var(--ol-text);text-overflow:ellipsis;
   border-color:#455866;background:#101b25;
 }
-.ol-strategy.astra select{border-color:color-mix(in srgb,var(--team) 48%,transparent);background:color-mix(in srgb,var(--wash) 17%,#0d1820)}
+.ol-strategy.whole select{border-color:color-mix(in srgb,var(--team) 48%,transparent);background:color-mix(in srgb,var(--wash) 17%,#0d1820)}
 .ol-strategy select:disabled{opacity:1;cursor:default;color:#d1dfeb;border-color:transparent;background:transparent}
 .ol-strategy select:hover:enabled{border-color:var(--team)}
 .ol-strategy option{background:#14222e;color:var(--ol-text)}

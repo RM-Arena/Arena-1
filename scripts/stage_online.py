@@ -59,8 +59,9 @@ def stage(dest):
     for f in ['config/rules.json','config/battle_settings.json','simulation/Cargo.toml',
               'simulation/Cargo.lock','simulation/build.rs','scripts/robot_policy_2027.py','LICENSE','THIRD_PARTY_NOTICES.md']:
         copy(f)
-    for name in ('strategy.py', 'manifest.json', 'profile.json'):
-        copy(f'examples/2027/gpt63_astra_persistent/{name}')
+    for team in ('claude_opus56_blitz', 'gpt63_astra_persistent'):
+        for name in ('strategy.py', 'manifest.json', 'profile.json'):
+            copy(f'examples/2027/{team}/{name}')
     for name in ['Dockerfile','render.yaml']:
         copy('deploy/online/'+name,name)
     locked = tomllib.loads((ROOT / 'uv.lock').read_text())['package']

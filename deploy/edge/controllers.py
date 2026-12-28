@@ -1,13 +1,13 @@
-"""Arena-1's preinstalled team, robot cards and manual aiming bridge."""
+"""Arena-1's preinstalled teams, robot cards and manual aiming bridge."""
 import json
+from importlib import import_module
 from importlib.util import spec_from_file_location, module_from_spec
 from pathlib import Path
 
-import astra_2027
 import sdk
 from pilot_helpers import aim_assist, next_shot_overheats, lob_climb_seconds, LOB_READY_RAD
 
-_astra = json.loads(Path('astra.json').read_text())
+_teams = {team['key']: team for team in json.loads(Path('teams.json').read_text())}
 _policies = {}
 for _tactic in ('balanced','assault','guard'):
     # The template is identical for all three cards apart from its policy constant.
@@ -19,17 +19,19 @@ for _tactic in ('balanced','assault','guard'):
 
 
 def begin_match(layout, team_strategies='{}'):
-    global controllers, memories, automated, lob, team_states
-    controllers, memories, lob, team_states = {}, {}, {}, {}
+    global controllers, memories, automated, lob, team_states, team_acts
+    controllers, memories, lob, team_states, team_acts = {}, {}, {}, {}, {}
     automated = {'red': {}, 'blue': {}}
     seats = json.loads(layout)
     for team, strategy in json.loads(team_strategies).items():
-        if team not in automated or strategy not in ('cards', _astra['key']):
+        if team not in automated or strategy != 'cards' and strategy not in _teams:
             raise ValueError('Unknown team or controller')
-        if strategy == _astra['key']:
+        if strategy != 'cards':
             lineup = {str(s['slot']): s['model'] for s in seats if s['team'] == team}
-            if lineup != _astra['lineup']:
-                raise ValueError('Unexpected Astra lineup')
+            if lineup != _teams[strategy]['lineup']:
+                raise ValueError('Unexpected team lineup')
+            # Imported on first use: a room that never picks a team pays nothing for it.
+            team_acts[team] = import_module('team_' + strategy).act
             team_states[team] = None
     for seat in seats:
         if seat['team'] in team_states:
@@ -51,7 +53,7 @@ def decisions(red, blue, manual, tick, snap):
                 # ammunition, revivals or orders for human-controlled robots.
                 slots = [s for s in obs['controlled_ids'] if f'{name}-{s}' not in occupied]
                 obs['controlled_ids'] = slots
-                result, team_states[name] = astra_2027.act(obs, team_states[name])
+                result, team_states[name] = team_acts[name](obs, team_states[name])
                 automated[name] = {s: result[s] for s in slots if s in result}
                 continue
             for slot in tuple(obs['controlled_ids']):

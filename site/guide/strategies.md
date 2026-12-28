@@ -149,5 +149,5 @@ uv run python -m rmuc_arena start-training agents/my-first-2027
 ## 完整参考
 
 - [2027 中文参赛手册](https://github.com/RM-Arena/Arena-1/tree/main/docs/agent_guides/zh/2027) · [2026 中文参赛手册](https://github.com/RM-Arena/Arena-1/tree/main/docs/agent_guides/zh)
-- [战术卡规范](https://github.com/RM-Arena/Arena-1/blob/main/docs/STRATEGY_SHOWCASE.md) · [内置 Astra Persistent 示例](https://github.com/RM-Arena/Arena-1/tree/main/examples/2027/gpt63_astra_persistent) · [其他示例与策略提交](https://github.com/RM-Arena/Arena-Strategies)
+- [战术卡规范](https://github.com/RM-Arena/Arena-1/blob/main/docs/STRATEGY_SHOWCASE.md) · [内置闪击示例](https://github.com/RM-Arena/Arena-1/tree/main/examples/2027/claude_opus56_blitz) · [内置 Astra Persistent 示例](https://github.com/RM-Arena/Arena-1/tree/main/examples/2027/gpt63_astra_persistent) · [其他示例与策略提交](https://github.com/RM-Arena/Arena-Strategies)
 - [2027 规则与适配](https://github.com/RM-Arena/Arena-1/blob/main/docs/RULES_2027_IMPLEMENTATION.md) · [2026 规则审计](https://github.com/RM-Arena/Arena-1/blob/main/docs/RULES_IMPLEMENTATION_AUDIT.md)

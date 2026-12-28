@@ -62,7 +62,7 @@ const PREROLL={countdown:5};
 // outside a 64 px margin around it for nearly a second: the sliders are small targets at the edge of
 // the screen, and a bar that vanished on the first stray pixel was hard to use.
 const AUDIO_LEAVE_MARGIN=64,AUDIO_LEAVE_MS=900;
-const DEFAULT_2027_TEAM='gpt63_astra_persistent';
+const DEFAULT_2027_TEAMS:[string,string]=['claude_opus56_blitz','gpt63_astra_persistent'];
 // A team strategy always runs the lineup it was developed on; every other mode runs the lineup
 // chosen in the picker. Both sides may field different hardware, so this only sorts the list.
 const usableFor=(entry:CatalogEntry,lineup:TeamLineup)=>!entry.team_lineup||sameLineup(entry.team_lineup,lineup);
@@ -84,7 +84,7 @@ export function App(){
   const [skins,setSkins]=useState<Record<TeamId,Record<string,string>>>(()=>{try{const v=JSON.parse(localStorage.getItem('rmuc-skins-v1')||'null');if(v&&['red','blue'].every(t=>v[t]&&typeof v[t]==='object'))return v;}catch{}return {red:{},blue:{}};});
   useEffect(()=>{try{localStorage.setItem('rmuc-skins-v1',JSON.stringify(skins));}catch{}},[skins]);
   const [bgmVolume,setBgmVolume]=useState(()=>{try{const v=Number(localStorage.getItem('rmuc-bgm-volume-v1')??'0.6');return Number.isFinite(v)?Math.max(0,Math.min(1,v)):.6;}catch{return .6;}});
-  const [red,setRed]=useState(DEFAULT_2027_TEAM),[blue,setBlue]=useState(DEFAULT_2027_TEAM),[seed,setSeed]=useState(42),[duration,setDuration]=useState(420),[map,setMap]=useState<'rmuc2027'|'rmuc2026'>(()=>{try{return localStorage.getItem('rmuc-map-v1')==='rmuc2026'?'rmuc2026':'rmuc2027';}catch{return 'rmuc2027';}});
+  const [red,setRed]=useState(DEFAULT_2027_TEAMS[0]),[blue,setBlue]=useState(DEFAULT_2027_TEAMS[1]),[seed,setSeed]=useState(42),[duration,setDuration]=useState(420),[map,setMap]=useState<'rmuc2027'|'rmuc2026'>(()=>{try{return localStorage.getItem('rmuc-map-v1')==='rmuc2026'?'rmuc2026':'rmuc2027';}catch{return 'rmuc2027';}});
   // RMUC 2027 is the default field; the selected map decides the season's roster, rules and legal models.
   useEffect(()=>{try{localStorage.setItem('rmuc-map-v1',map);}catch{}},[map]);
   const season=seasonOfMap(map),slots=SEASON_SLOTS[season],teamLineup=lineups[season];
@@ -100,7 +100,7 @@ export function App(){
     return [...matched,...rest];
   },[seasonCatalog,teamLineup]);
   const seasonCards=useMemo(()=>Object.fromEntries(Object.entries(robotCards).filter(([,entry])=>(entry.season||'2026')===season&&(!entry.robot||legalIn(models[String(entry.robot)],season)||!Object.keys(models).length))),[robotCards,models,season]);
-  const seasonDefault=season==='2027'?[DEFAULT_2027_TEAM,DEFAULT_2027_TEAM]:['claude_opus55_xhigh_team','claude_opus55_xhigh_hold'];
+  const seasonDefault=season==='2027'?DEFAULT_2027_TEAMS:['claude_opus55_xhigh_team','claude_opus55_xhigh_hold'];
   const {camera,setCamera,home,homeRevision,onOrbitStart,away}=useSpectatorCamera();
   const [selected,setSelected]=useState('red-1'),[sound,setSound]=useState(true),[showSubmit,setShowSubmit]=useState(false),[post,setPostState]=useState<Post>(null);
   // The robot a human is driving first person; the strategy keeps flying the rest of the team.

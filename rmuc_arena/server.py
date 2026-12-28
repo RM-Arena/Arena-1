@@ -1,5 +1,5 @@
 """FastAPI control plane with WebSocket broadcasts and durable match records."""
-from .strategy_sources import ASTRA_KEY, DEFAULT_PAIRS, bundled_manifests
+from .strategy_sources import BUNDLED_TEAMS, DEFAULT_PAIRS, bundled_manifests
 import asyncio
 from contextlib import asynccontextmanager
 import copy
@@ -332,7 +332,7 @@ class ArenaService:
         profiles = {season_rules.rules_profile(season)} if season else set(season_rules.profiles())
         bundled = {p.parent.name: p for p in bundled_manifests()}
         remote = {canonical_key(p.parent.name): p for p in self.strategy_library.paths()}
-        paths = [(p, "bundled") for key, p in bundled.items() if key not in remote or key == ASTRA_KEY]
+        paths = [(p, "bundled") for key, p in bundled.items() if key not in remote or key in BUNDLED_TEAMS]
         paths += [(p, "remote") for p in remote.values()]
         if self.submission_root.exists():
             paths += [(p, "local") for p in self.submission_root.glob("*/manifest.json")]

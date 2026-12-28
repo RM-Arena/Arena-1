@@ -22,8 +22,9 @@ def app_files(directory):
     if directory == "examples":
         yield "examples/README.md"
         yield "examples/rl_rollout.py"
-        for name in ("manifest.json", "strategy.py", "profile.json", "showcase.json"):
-            yield f"examples/2027/gpt63_astra_persistent/{name}"
+        for team in ("claude_opus56_blitz", "gpt63_astra_persistent"):
+            for name in ("manifest.json", "strategy.py", "profile.json", "showcase.json"):
+                yield f"examples/2027/{team}/{name}"
         return
     files = set(subprocess.check_output(
         ["git", "ls-files", "-z", directory], cwd=ROOT).decode().split("\0"))
@@ -31,7 +32,7 @@ def app_files(directory):
         files.update(f"rmuc_arena/{module}.py" for module in
                      ("diagnostics", "health", "online", "online_battle", "online_server"))
     elif directory == "docs":
-        files.update(("docs/ONLINE.md", "docs/ASTRA_2027.md"))
+        files.update(("docs/ONLINE.md", "docs/ASTRA_2027.md", "docs/BLITZ_2027.md"))
     elif directory == "scripts":
         files.update(("scripts/benchmark_astra_2027.py", "scripts/benchmark_astra_sortie.py",
                       "scripts/ground_recovery_2027.py"))
@@ -104,9 +105,10 @@ def main():
     run(python, "-B", "-X", "utf8", "-c", "import fastapi, uvicorn, httpx; print('Bundled Python dependencies OK')")
     subprocess.run([str(python), "-B", "-X", "utf8", "-c",
                     "from rmuc_arena.engine import Match\n"
-                    "from rmuc_arena.strategy_sources import ASTRA_PATH\n"
+                    "from rmuc_arena.strategy_sources import ASTRA_PATH, BLITZ_PATH\n"
                     "from rmuc_arena.submissions import load_submission\n"
                     "assert load_submission(ASTRA_PATH)[0]['team_lineup'] == {'1':2712,'3':305,'4':305,'6':2763,'7':2772}\n"
+                    "assert load_submission(BLITZ_PATH)[0]['team_lineup'] == {'1':2712,'3':305,'4':305,'6':2761,'7':2772}\n"
                     "for name in ('rmuc2026', 'rmuc2027'):\n"
                     " with Match(duration=1, map_name=name) as match:\n"
                     "  assert match.snapshot()['engine'] == 'rust' and match.arena['name'] == name\n"

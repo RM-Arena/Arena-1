@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {ArrowRight,Bot,Check,ChevronDown,Copy,Link2,Crown,Eye,Gamepad2,Globe,LoaderCircle,LockKeyhole,LogOut,Network,Play,Plus,RotateCcw,UserRound,Video,WifiOff} from 'lucide-react';
-import {ASTRA_STRATEGY,type OnlineLobbyProps,type OnlineRoom,type OnlineSeat,type Tactic,type TeamStrategy} from './onlineTypes';
+import {TEAM_STRATEGIES,wholeTeam,type OnlineLobbyProps,type OnlineRoom,type OnlineSeat,type Tactic,type TeamStrategy} from './onlineTypes';
 import {ROLE_NAMES,type Role,type TeamId} from './types';
 import {CLOUD_LOBBY,invitationCode,invitationURL} from './onlineConnection';
 import './onlineLobby.css';
@@ -8,9 +8,6 @@ import './onlineLobby.css';
 const teams:TeamId[]=['red','blue'];
 const teamName={red:'红方',blue:'蓝方'};
 const tactics:Tactic[]=['balanced','assault','guard'];
-const astraDuties:Record<number,string>={
-  1:'装配 · 机动炮击',3:'夺前哨 · 突袭基地',4:'前压支援 · 回防中区',6:'无人机协同突击',7:'机动增援',
-};
 
 function Connect({standalone,initialName,endpoint,onConnect,onResume,onCancel,status,resumable,error}:OnlineLobbyProps){
   const [name,setName]=useState(initialName);
@@ -89,8 +86,8 @@ function Team({team,room,models,me,onCommand,disabled}:{team:TeamId;disabled:boo
   const aircraft=seats.find(s=>byId.get(s.model)?.role==='aerial');
   const host=room.host===me;
   const strategy=room.teamStrategies?.[team];
-  const astra=strategy===ASTRA_STRATEGY;
-  const automatic=astra?'整队':'策略卡';
+  const whole=wholeTeam(strategy);
+  const automatic=whole?'整队':'策略卡';
   function row(seat:OnlineSeat){
     const {slot,owner,open,tactic}=seat;
     const model=byId.get(seat.model);
@@ -98,14 +95,14 @@ function Team({team,room,models,me,onCommand,disabled}:{team:TeamId;disabled:boo
     const player=room.players.find(p=>p.id===owner);
     const mine=owner===me;
     const hostControls=!owner&&host;
-    const editable=!astra&&(mine||hostControls)&&!disabled;
+    const editable=!whole&&(mine||hostControls)&&!disabled;
     const label=`${teamName[team]}${slot} 号`;
     const configure=(values:Partial<Pick<OnlineSeat,'model'|'tactic'|'open'>>)=>onCommand({type:'configure',team,slot,...values});
     return <li key={slot} className={`ol-seat${mine?' mine':''}`} aria-label={label}>
       <div className="ol-number"><b>{String(slot).padStart(2,'0')}</b>{model&&ROLE_NAMES[model.role as Role]}</div>
-      {astra?<div className="ol-loadout ol-fixed" title="Astra Persistent 使用固定阵容">
+      {whole?<div className="ol-loadout ol-fixed" title={`${whole.name} 使用固定阵容`}>
         <div className="ol-fixed-model"><LockKeyhole size={12}/><b>{seat.model}</b><span>{model?.name}</span></div>
-        <span className="ol-duty">{astraDuties[slot]}</span>
+        <span className="ol-duty">{whole.duties[slot]}</span>
       </div>:<div className="ol-loadout">
         <label title={model?.name}>
           <select aria-label={`${label}型号`} disabled={!editable} value={seat.model} onChange={e=>{
@@ -128,12 +125,12 @@ function Team({team,room,models,me,onCommand,disabled}:{team:TeamId;disabled:boo
       {owner?<div className="ol-owner">
         <b title={player?.name}>{owner===room.host&&<Crown size={13}/>}<span>{player?.name}</span>{mine&&<em>我</em>}</b>
         <small className={!player?.connected?'offline':player.ready?'ready':''}>{!player?.connected?'等待重连':player.ready?'已准备':'未准备'}</small>
-      </div>:aerial?<div className="ol-lock"><Bot size={15}/>{astra?'整队托管':'空中仅限策略卡'}</div>:hostControls?
+      </div>:aerial?<div className="ol-lock"><Bot size={15}/>{whole?'整队托管':'空中仅限策略卡'}</div>:hostControls?
         <div className="ol-toggle" role="group" aria-label={`${label}控制方式`}>
           <button disabled={disabled} aria-pressed={open} onClick={()=>{if(!open)configure({open:true});}}>真人</button>
           <button disabled={disabled} aria-pressed={!open} onClick={()=>{if(open)configure({open:false});}}>{automatic}</button>
         </div>:
-        <div className="ol-lock">{open?<><Gamepad2 size={15}/>真人空位</>:<><Bot size={15}/>{astra?'整队托管':automatic}</>}</div>}
+        <div className="ol-lock">{open?<><Gamepad2 size={15}/>真人空位</>:<><Bot size={15}/>{whole?'整队托管':automatic}</>}</div>}
       <div className="ol-seat-action">
         {mine?<button disabled={disabled} aria-label={`让出${label}`} onClick={()=>onCommand({type:'release'})}>让出</button>:
           !owner&&open&&!aerial&&<button className="ol-claim" disabled={disabled} aria-label={`${seated?'换到':'加入'}${label}`} onClick={()=>onCommand({type:'claim',team,slot})}>{seated?'换位':'加入'}</button>}
@@ -143,17 +140,17 @@ function Team({team,room,models,me,onCommand,disabled}:{team:TeamId;disabled:boo
   return <section className={`ol-team ${team}`}>
     <div className="ol-team-head">
       <h2>{teamName[team]}</h2>
-      {strategy?<label className={`ol-strategy${astra?' astra':''}`}
+      {strategy?<label className={`ol-strategy${whole?' whole':''}`}
         title={host?'整队使用固定机型，切回单机策略卡可恢复自选阵容':'指挥方式由房主选择'}>
-        {astra?<Network size={15}/>:<Bot size={16}/>}
+        {whole?<Network size={15}/>:<Bot size={16}/>}
         <select aria-label={`${teamName[team]}指挥方式`} disabled={!host||disabled} value={strategy}
           onChange={e=>onCommand({type:'team_strategy',team,strategy:e.target.value as TeamStrategy})}>
           <option value="cards">单机策略卡</option>
-          <option value={ASTRA_STRATEGY}>Astra Persistent · 整队</option>
+          {Object.entries(TEAM_STRATEGIES).map(([key,item])=><option key={key} value={key}>{item.name} · 整队</option>)}
         </select>
         {host&&<ChevronDown size={15}/>}
       </label>:<span>{team.toUpperCase()} TEAM</span>}
-      <small>{taken} 名真人 · {seats.length-taken} {astra?'台托管':'张策略卡'}</small>
+      <small>{taken} 名真人 · {seats.length-taken} {whole?'台托管':'张策略卡'}</small>
     </div>
     <ol>{seats.map(row)}</ol>
   </section>;
@@ -169,11 +166,11 @@ function Room(props:RoomProps){
   const spectators=room.players.filter(p=>!owners.has(p.id)&&p.connected);
   const available=room.seats.some(s=>s.open&&!s.owner);
   const warming=room.engineLoading||!!room.assetProgress;
-  const hasAstra=teams.some(t=>room.teamStrategies?.[t]===ASTRA_STRATEGY);
-  const guidance=hasAstra?'Astra 统一指挥本队空位和断线席位，真人可接管地面机器人。'
+  const commanded=teams.some(t=>wholeTeam(room.teamStrategies?.[t]));
+  const guidance=commanded?'整队策略统一指挥本队空位和断线席位，真人可接管地面机器人。'
     :room.teamStrategies?'房主可为红蓝双方分别选择整队策略或单机卡，空位和断线席位自动托管。'
     :'空位和断线席位由各自的策略卡托管。每队最多一台空中机器人。';
-  const canStart=(owners.size>0||hasAstra)&&ready===owners.size&&!warming;
+  const canStart=(owners.size>0||commanded)&&ready===owners.size&&!warming;
   const loading=room.phase==='loading';
   const disabled=status!=='connected'||room.phase!=='lobby';
   return <div className="ol-room">
@@ -200,7 +197,7 @@ function Room(props:RoomProps){
       {loading?<div role="status" className="ol-loading"><LoaderCircle className="ol-spin" size={18}/>正在准备比赛…</div>:<>
         {room.engineLoading?<span className="ol-loading" role="status"><LoaderCircle className="ol-spin" size={16}/>加载仿真和策略中…</span>:
           room.assetProgress?<span className="ol-loading" role="status"><LoaderCircle className="ol-spin" size={16}/>加载场地和机体 {room.assetProgress.done} / {room.assetProgress.total}</span>:
-          <span className="ol-count" aria-live="polite">{owners.size?`${ready} / ${owners.size} 已准备`:hasAstra?'全员观战，可直接开赛':'至少一名真人加入后可开赛'}</span>}
+          <span className="ol-count" aria-live="polite">{owners.size?`${ready} / ${owners.size} 已准备`:commanded?'全员观战，可直接开赛':'至少一名真人加入后可开赛'}</span>}
         <button className="oa-record-option" aria-label="本局录像" aria-pressed={!!props.recording.enabled} disabled={disabled}
           title="仅录制本机画面，自动下载 WebM，不上传" onClick={props.recording.ask}>
           <Video size={15}/>本局录像 · {props.recording.enabled?'开':props.recording.enabled===null&&(mine||host)?'待选':'关'}
