@@ -29,6 +29,8 @@
 
 单机策略（单机专精、自由适配）的 `units` 一般只写 `"本机"` 一项；全队策略按编号写六台或按小组写。
 
+全队策略的 `tagline`、`phases` 和 `units` 还会用在开赛前的阵容展示里：先在场地上逐条画出 `route`，再依次介绍各阶段，最后在每台机器人的特写中显示它的分工。请给每台机器人单独写一项，`name` 里带上编号（如 "3号步兵"、"步兵组（3、4号）"），`role` 写明兵种，这样分工才能对上机器人。
+
 ## 示例
 
 ```json
@@ -68,4 +70,4 @@ The strategy gallery never shows source code. It renders `showcase.json` as a re
 
 Landmarks (own side): own outpost (11.0, 11.4), enemy outpost (17.0, 3.6), own fortress (6.6, 7.5), enemy fortress (21.4, 7.5), central rune (14.0, 7.5), own highland (9.2–10.8, 7.5), own assembly zone (13.3, 6.8), own supply zone (1.4, 12.3), own resource zone (1.0, 13.1), own fly slope (10.6–16.3, 14.4), aerial pad (1.4, 1.85).
 
-The fields are those in the Chinese table above: `format` (`"rmuc-showcase-v1"`), `title` (≤ 40), `tagline` (≤ 80), `summary` (≤ 600), `style` (six integers 0–100: `aggression`, `defense`, `economy`, `objective`, `teamwork`, `adaptability`), `phases` (1–8 ordered, non-overlapping, `from`/`to` in match seconds 0–420, `title` ≤ 24, `goal` ≤ 160, `focus` one of `attack`, `defense`, `economy`, `objective`, `support`), and the optional `units` (≤ 16 with `name` ≤ 16, `role` ≤ 20, `task` ≤ 160, `route` ≤ 12 points, optional `anchor`), `rules` (≤ 10 `when`/`then`), `priorities` (≤ 6), `strengths` and `weaknesses` (≤ 5 each) and `generated_by` (`provider` from the list above, plus `model`). Single-robot strategies usually list one unit for themselves. The example above is a complete file.
+The fields are those in the Chinese table above: `format` (`"rmuc-showcase-v1"`), `title` (≤ 40), `tagline` (≤ 80), `summary` (≤ 600), `style` (six integers 0–100: `aggression`, `defense`, `economy`, `objective`, `teamwork`, `adaptability`), `phases` (1–8 ordered, non-overlapping, `from`/`to` in match seconds 0–420, `title` ≤ 24, `goal` ≤ 160, `focus` one of `attack`, `defense`, `economy`, `objective`, `support`), and the optional `units` (≤ 16 with `name` ≤ 16, `role` ≤ 20, `task` ≤ 160, `route` ≤ 12 points, optional `anchor`), `rules` (≤ 10 `when`/`then`), `priorities` (≤ 6), `strengths` and `weaknesses` (≤ 5 each) and `generated_by` (`provider` from the list above, plus `model`). Single-robot strategies usually list one unit for themselves. For whole-team strategies the pre-match lineup intro also presents `tagline`, `phases` and `units`: it draws each `route` on the field, walks through the phases, then shows every robot its own task. Give each robot its own unit, with the slot number in `name` ("3号步兵") and the robot type in `role`, so the task reaches the right robot. The example above is a complete file.

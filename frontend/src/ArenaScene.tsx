@@ -8,6 +8,7 @@ import type {CameraMode,Drone,Frame,RenderFeed,Robot,TeamId} from './types';
 import {frameSeason,is42} from './types';
 import {introMotion,introRollLimit,introArm,introDrone,introStunt,demoRig,type IntroSegment} from './intro';
 import {Showcase,ToolProjection,introCamera,shotProgress} from './Showcase';
+import type {FieldPlan} from './tactics';
 import {TEAM_COLORS} from './types';
 import {terrainHeight} from './terrain';
 import {WheelContacts} from './wheelContacts';
@@ -669,7 +670,7 @@ function Zone({id,x,y,radius,elevation,feed,floorOnly}:{id:string;x:number;y:num
 }
 
 // A lineup-intro camera cut: the overlay names the segment, the camera frames it for `length` seconds.
-export type IntroShot={key:string;segment:IntroSegment;length:number;clock:MutableRefObject<{progress:number;at:number;paused:boolean}>};
+export type IntroShot={key:string;segment:IntroSegment;length:number;plan?:FieldPlan|null;clock:MutableRefObject<{progress:number;at:number;paused:boolean}>};
 function Director({mode,selected,homeRevision,onOrbitStart,feed,audio,onCanvas,onRender,shot,pilot,hud,lockFpv,pickView,pickHover,linkHover}:{homeRevision:number;onOrbitStart?:()=>void;mode:CameraMode;lockFpv:boolean;selected:string;feed:MutableRefObject<RenderFeed>;audio?:ArenaAudio;onCanvas:(canvas:HTMLCanvasElement)=>void;onRender:()=>void;shot?:IntroShot|null;pilot?:string|null;hud:boolean;pickView?:PickView|null;pickHover?:MutableRefObject<string|null>;linkHover?:MutableRefObject<string|null>}){
   const {camera,gl,size}=useThree(),controls=useRef<Controls>(null),target=useMemo(()=>new THREE.Vector3(),[]);const previousMode=useRef(''),idleView=useRef(false),lastHome=useRef(homeRevision);
   const renderSight=useSightRenderer();

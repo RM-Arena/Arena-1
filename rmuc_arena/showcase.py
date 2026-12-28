@@ -242,6 +242,19 @@ def load_showcase(path):
         return None
 
 
+def plan_entry(path):
+    """The whole-team plan the lineup intro presents, as an optional entry of a team's match metadata."""
+    showcase = load_showcase(path)
+    return {"plan": {key: showcase[key] for key in ("title", "tagline", "phases", "units")}} if showcase else {}
+
+
+def without_plans(metadata):
+    """Match metadata minus the intro's plans, for listings and per-tick snapshots that never draw them."""
+    if not metadata or not any("plan" in team for team in metadata.get("teams", {}).values()):
+        return metadata
+    return {**metadata, "teams": {side: {k: v for k, v in team.items() if k != "plan"} for side, team in metadata["teams"].items()}}
+
+
 def is_bundled(path):
     path = Path(path).resolve()
     return path == ASTRA_PATH.resolve() or path.parent in (bundled_examples(), (ROOT / 'examples').resolve())

@@ -193,5 +193,51 @@
 .li-field-banner.blue{left:auto;right:68px;text-align:right;border:0;border-right:7px solid var(--tc);background:linear-gradient(-100deg,#060b12f5 60%,transparent);padding-inline:80px 32px;animation-name:li-in-r}
 .li-field-banner strong{font-size:45px;letter-spacing:1px}
 .li-cut .li-open{animation:li-rise .5s both}
-.cer-lineup.paused :is(.li-show-burn,.li-splice,.li-feature,.li-index,.li-arena-pass>div,.li-field-banner){animation-play-state:paused}
+.cer-lineup.paused :is(.li-show-burn,.li-splice,.li-feature,.li-index,.li-arena-pass>div,.li-field-banner,.li-duty){animation-play-state:paused}
+
+/* ---------------------------------------------------------------- whole-team tactics */
+/* The routes themselves are drawn in the 3D scene (TacticsField); introCamera frames the field in the space
+   these captions leave free, so keep the 536 px panel and the 200 px phase strip in step with it. */
+.li-tactics{position:absolute;inset:0;container:li-tactics/size}
+.li-tac-panel{position:absolute;top:84px;bottom:84px;left:0;width:536px;padding:52px 46px 190px 44px;display:flex;flex-direction:column;background:linear-gradient(90deg,rgba(4,7,12,.95) 72%,transparent);animation:li-in-l .6s cubic-bezier(.2,.8,.2,1) .25s both}
+.li-tactics.blue .li-tac-panel{left:auto;right:0;padding:52px 44px 190px 46px;background:linear-gradient(270deg,rgba(4,7,12,.95) 72%,transparent);animation-name:li-in-r}
+.li-tac-kicker{display:flex;align-items:center;gap:14px;font-size:25px;font-weight:800;letter-spacing:7px;color:#ffdaa3}
+.li-tac-kicker b{padding:4px 12px;letter-spacing:3px;font-size:21px;color:#fff;background:var(--tc)}
+.li-tac-panel h2{margin:18px 0 8px;font-size:38px;line-height:1.32;font-weight:900;color:#fff;text-wrap:pretty}
+.li-tac-panel h2.long{font-size:30px}
+.li-tac-panel>small{font-size:19px;color:#9fb0bd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li-tac-panel ol{list-style:none;margin:26px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.li-tac-panel li{display:flex;align-items:center;gap:16px;min-height:66px;padding:0 14px 0 10px;border-left:4px solid transparent;opacity:.42;transition:opacity .25s,background .25s,border-color .25s;animation:li-row .45s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(.55s + var(--i) * .07s)}
+.li-tac-panel li>b{flex:none;min-width:48px;height:48px;padding:0 6px;border-radius:24px;display:grid;place-items:center;background:var(--uc);color:#071019;font:900 27px/1 "DIN Alternate","Bahnschrift",system-ui}
+.li-tac-panel li strong{display:block;font-size:27px;line-height:1.25;font-weight:850;color:#fff}
+.li-tac-panel li span{display:block;font-size:18px;color:#b9c6d0}
+.li-tac-panel li.done{opacity:.86}
+.li-tac-panel li.now{opacity:1;border-color:var(--uc);background:linear-gradient(90deg,color-mix(in srgb,var(--uc) 26%,transparent),transparent)}
+.li-tac-panel li.more{min-height:34px;font-size:18px;color:#b9c6d0;opacity:.8}
+.li-tac-panel ol.dense{gap:4px}.li-tac-panel ol.dense li{min-height:46px}
+.li-tac-panel ol.dense li>b{min-width:38px;height:38px;font-size:21px}
+.li-tac-panel ol.dense li>div{display:flex;align-items:baseline;gap:12px;min-width:0;white-space:nowrap}.li-tac-panel ol.dense li strong{font-size:22px}
+/* A wide, short window leaves less room above the phase strip: one line per unit there. */
+@container li-tactics (max-height:1010px){
+  .li-tac-panel{padding-top:34px!important}.li-tac-panel h2{margin:12px 0 6px;font-size:33px}.li-tac-panel h2.long{font-size:26px}.li-tac-panel ol{margin-top:16px;gap:4px}
+  .li-tac-panel li{min-height:46px}.li-tac-panel li>b{min-width:38px;height:38px;font-size:21px}
+  .li-tac-panel li>div{display:flex;align-items:baseline;gap:12px;min-width:0;white-space:nowrap}.li-tac-panel li strong{font-size:22px}
+}
+@container li-tactics (max-height:840px){.li-tac-panel li{min-height:34px}.li-tac-panel li>b{min-width:30px;height:30px;font-size:17px}.li-tac-panel>small,.li-tac-panel li span{display:none}.li-tac-panel h2,.li-tac-panel h2.long{font-size:24px}}
+.li-tac-phases{position:absolute;left:44px;right:44px;bottom:104px;display:flex;gap:10px;animation:li-rise .5s cubic-bezier(.2,.8,.2,1) .8s both}
+.li-tac-phases>div{flex:1 1 0;min-width:0;height:112px;padding:14px 18px;position:relative;background:rgba(6,11,18,.92);border-top:3px solid color-mix(in srgb,var(--fc) 55%,transparent);transition:background .25s}
+.li-tac-phases>div>:not(i){opacity:.6;transition:opacity .25s}
+.li-tac-phases span{display:flex;justify-content:space-between;gap:8px;font-size:18px;color:#b9c6d0;white-space:nowrap}
+.li-tac-phases span b{font-weight:600;font-variant-numeric:tabular-nums}.li-tac-phases em{font-style:normal;font-weight:800;color:var(--fc)}
+.li-tac-phases strong{display:block;margin-top:9px;font-size:28px;line-height:1.2;font-weight:900;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li-tac-phases>div>i{position:absolute;left:0;right:0;bottom:0;height:5px;background:rgba(255,255,255,.1)}
+.li-tac-phases>div>i>i{display:block;height:100%;background:var(--fc);transform-origin:left;transition:transform .12s linear}
+.li-tac-phases>.done>:not(i){opacity:.86}.li-tac-phases>.now>:not(i){opacity:1}
+.li-tac-phases .now{background:color-mix(in srgb,var(--fc) 24%,#060b12)}
+/* A robot's job stays up through the shot's detail and motion beats, opposite the feature caption. */
+.li-duty{position:absolute;right:74px;bottom:159px;width:560px;padding:22px 34px 24px 32px;z-index:3;background:linear-gradient(-105deg,#050b13f2 40%,#07111fcc 82%,#0a0b1400);border-right:6px solid var(--tc);text-align:right;text-shadow:0 2px 10px #000;animation:li-in-r .5s cubic-bezier(.2,.8,.2,1) .3s both}
+.li-duty.blue{right:auto;left:74px;text-align:left;border-right:0;border-left:6px solid var(--tc);background:linear-gradient(105deg,#050b13f2 40%,#07111fcc 82%,#0a0b1400);animation-name:li-in-l}
+.li-duty span{display:block;font-size:20px;font-weight:750;letter-spacing:5px;color:#ffd794}
+.li-duty strong{display:block;margin:6px 0 8px;font-size:38px;line-height:1.2;font-weight:900;color:#fff}
+.li-duty p{margin:0;font-size:22px;line-height:1.5;color:#e1e9f1;text-wrap:pretty}
 @media(prefers-reduced-motion:reduce){.li-show-burn,.li-splice{display:none}}

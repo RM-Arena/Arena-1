@@ -30,6 +30,7 @@ import {DeckBuilder} from './DeckBuilder';
 import {UploadWizard} from './UploadWizard';
 import {ModelWorkshop,SkinPicker,type CustomModel} from './ModelWorkshop';
 import {introAt,introSchedule,introSeconds,type IntroCut} from './intro';
+import {fieldPlan,plannedTeams,restorePlans,teamPlan,type FieldPlan} from './tactics';
 import {applySkins} from './customModels';
 import type {IntroShot} from './ArenaScene';
 import {DeleteMatchDialog} from './DeleteMatchDialog';
@@ -44,7 +45,7 @@ import {KillAnnouncement} from './KillAnnouncement';
 import {HighlightHud,Highlights,MvpCard,Prematch,Results,StartFlash,Victory} from './ceremony';
 import {MatchStats,mvp as pickMvp,statsFromFrames,verdict} from './matchStats';
 import {robotImage} from './thumbnails';
-import {MODE_LABELS,ROLE_NAMES,TEAM_COLORS,type CameraMode,type CatalogEntry,type Frame,type MatchEvent,type MatchLog,type MatchRecord,type Metadata,type PilotView,type RenderFeed,type Replay,type Robot,type ServerState,type Standing,type TeamId} from './types';
+import {MODE_LABELS,ROLE_NAMES,TEAM_COLORS,type CameraMode,type CatalogEntry,type Frame,type MatchEvent,type MatchLog,type MatchRecord,type Metadata,type PilotView,type RenderFeed,type Replay,type Robot,type ServerState,type Standing,type StrategyDetail,type TeamId} from './types';
 import {PickRobotCard,LinkHoverCard,PlayerCockpit,SpectatorVitals} from './pilot';
 import {assemblyFailText} from './assemblyNotes';
 import {CLIP_PREROLL,CLIP_SECONDS,CLIP_SECOND_SHOT,clipRival,highlightReel} from './highlights';
@@ -446,18 +447,19 @@ export function App(){
   // Reserve the complete walk-on independently of time spent selecting a robot.
   const introFloor=introSeconds(frame?.robots.length??0,free);
   const introSpan=prematch?Math.max(introFloor,prematch.duration-introBaseNow):0;
-  const introCuts=useMemo(()=>!picking&&prematch?.stage==='self_check'&&frame?introSchedule(frame.robots,introSpan):null,[picking,prematch?.stage,introSpan,robotKey]);// eslint-disable-line react-hooks/exhaustive-deps
+  const introCuts=useMemo(()=>!picking&&prematch?.stage==='self_check'&&frame?introSchedule(frame.robots,introSpan,plannedTeams(metadata)):null,[picking,prematch?.stage,introSpan,robotKey,plannedTeams(metadata).join()]);// eslint-disable-line react-hooks/exhaustive-deps
   const introNow=introCuts&&prematch?introAt(introCuts,introElapsed):null;
   const introClock=useRef({progress:0,at:0,paused:false});
   const introPaused=replay?!replayPlaying:!!live?.paused;
   const introSample=useMemo(()=>({progress:introNow?.progress??0,at:performance.now(),paused:introPaused}),[introNow?.cut.key,introNow?.progress,introPaused]);
   introClock.current=introSample;
-  const introShot=useMemo<IntroShot|null>(()=>introNow?{key:introNow.cut.key,segment:introNow.cut.segment,length:introNow.length,clock:introClock}:null,[introNow?.cut.key,introNow?.length]);// eslint-disable-line react-hooks/exhaustive-deps
+  const fieldedPlan=(team:TeamId):FieldPlan|null=>{const plan=teamPlan(metadata,team);return plan&&frame?fieldPlan(plan,frame.robots.filter(r=>r.team===team),free):null;};
+  const introShot=useMemo<IntroShot|null>(()=>introNow?{key:introNow.cut.key,segment:introNow.cut.segment,length:introNow.length,clock:introClock,plan:introNow.cut.segment.kind==='tactics'?fieldedPlan(introNow.cut.segment.team):null}:null,[introNow?.cut.key,introNow?.length]);// eslint-disable-line react-hooks/exhaustive-deps
   const onIntroCut=useCallback((cut:IntroCut)=>{if(pageRef.current==='arena')audio.sting(cut.segment.kind);},[audio]);
   if(recorder.active){
     recorder.overlay=countdownNumber!==null?{kind:'countdown',n:Math.max(1,countdownNumber)}:startFlash?{kind:'countdown',n:0}:post&&frame?.status==='finished'?{kind:'title',title:frame.winner?`${frame.winner==='red'?'红':'蓝'}方胜利`:'比赛结束',sub:verdict(frame).headline,color:frame.winner==='red'?'#ff3b30':frame.winner==='blue'?'#2f8cff':'#f2c35b'}:null;
-    if(introNow&&frame){const segment=introNow.cut.segment,robot=segment.kind==='robot'?frame.robots.find(r=>r.id===segment.id):null,team='team' in segment?segment.team:null;
-      recorder.overlay={kind:'intro',title:robot?`${robot.team==='red'?'红方':'蓝方'} ${robot.slot} 号 · ${ROLE_NAMES[robot.role]}`:team?`${team==='red'?'红方':'蓝方'}阵容介绍`:'赛前阵容介绍',sub:robot?`${robot.design_name||''} · ${strategyDisplayName(metadata?.teams[robot.team])}`:team?strategyDisplayName(metadata?.teams[team]):`${strategyDisplayName(metadata?.teams.red)}  VS  ${strategyDisplayName(metadata?.teams.blue)}`,lines:robot?[`型号 ${robot.model_slot||robot.slot} · ${metadata?.agents?.[robot.team]?.[String(robot.slot)]?.model||''}`,`生命 ${robot.max_hp} · 初始弹量 ${robot.ammo}`]:['red','blue'].filter(t=>!team||team===t).map(t=>frame.robots.filter(r=>r.team===t).map(r=>`${r.slot}号 ${r.design_name||ROLE_NAMES[r.role]}`).join(' / '))};}
+    if(introNow&&frame){const segment=introNow.cut.segment,robot=segment.kind==='robot'?frame.robots.find(r=>r.id===segment.id):null,team='team' in segment?segment.team:null,plan=segment.kind==='tactics'?fieldedPlan(segment.team):null;
+      recorder.overlay=plan&&team?{kind:'intro',title:`${team==='red'?'红方':'蓝方'}整体战术`,sub:plan.tagline,lines:[plan.units.slice(0,6).map(u=>`${u.name} ${u.role}`).join(' / '),plan.phases.map(p=>p.title).join(' → ')].filter(Boolean)}:{kind:'intro',title:robot?`${robot.team==='red'?'红方':'蓝方'} ${robot.slot} 号 · ${ROLE_NAMES[robot.role]}`:team?`${team==='red'?'红方':'蓝方'}阵容介绍`:'赛前阵容介绍',sub:robot?`${robot.design_name||''} · ${strategyDisplayName(metadata?.teams[robot.team])}`:team?strategyDisplayName(metadata?.teams[team]):`${strategyDisplayName(metadata?.teams.red)}  VS  ${strategyDisplayName(metadata?.teams.blue)}`,lines:robot?[`型号 ${robot.model_slot||robot.slot} · ${metadata?.agents?.[robot.team]?.[String(robot.slot)]?.model||''}`,`生命 ${robot.max_hp} · 初始弹量 ${robot.ammo}`]:['red','blue'].filter(t=>!team||team===t).map(t=>frame.robots.filter(r=>r.team===t).map(r=>`${r.slot}号 ${r.design_name||ROLE_NAMES[r.role]}`).join(' / '))};}
     if(post==='results'&&frame){const line=(label:string,fn:(t:TeamId)=>string|number)=>({label,red:String(fn('red')),blue:String(fn('blue'))});recorder.overlay={kind:'results',headline:verdict(frame).headline+' · '+verdict(frame).detail,rows:[line('基地剩余血量',t=>Math.ceil(frame.bases[t].hp)),...(frameSeason(frame)==='2027'?[line('累计控制度',t=>Math.floor(frame.teams[t].control??0))]:[]),line('前哨站剩余血量',t=>Math.ceil(frame.outposts?.[t]?.hp||0)),line('经济总量',t=>Math.round(stats.current.teams[t].economy)),line('总伤害量',t=>Math.round(frame.teams[t].attack_damage??frame.teams[t].score)),line('击毁机器人',t=>frame.teams[t].kills),line('42 / 17 mm 发弹量',t=>`${stats.current.teams[t].shots42} / ${stats.current.teams[t].shots17}`),line('能量机关 大 / 小',t=>`${stats.current.teams[t].runes.large} / ${stats.current.teams[t].runes.small}`),line('1 / 2 / 3 / 4 级装配次数',t=>stats.current.teams[t].assemblies.join(' / ')),line('最高等级',t=>stats.current.teams[t].levelMax),line('击毁前哨站',t=>stats.current.teams[t==='red'?'blue':'red'].outpostsLost),line('机器人剩余总血量',t=>Math.round(frame.robots.filter(r=>r.team===t).reduce((n,r)=>n+r.hp,0)))]};}
     if(post==='highlight'){
       // The reel owns the frame: the recorder stamps it as the highlight chapter rather than the
@@ -735,7 +737,7 @@ export function App(){
     data.diagnostics=[...new Map([...(Array.isArray(data.diagnostics)?data.diagnostics:[]),...data.frames.flatMap(f=>f.events.filter(isRuntimeDiagnostic))].map(e=>[matchEventKey(e),e])).values()].sort((a,b)=>(a.time??a.tick*.05)-(b.time??b.tick*.05));
     setMatchMode(variable?'deck':'standard');replayGeneration.current++;replayScope.current++;sourceRef.current=origin;replayRef.current=data;setReplay(data);setReplayFrame(data.frames[0]);positionRef.current=0;setReplayPosition(0);playingRef.current=true;setReplayPlaying(true);speedRef.current=1;setReplaySpeed(1);seen.current.clear();allEvents.current=[];setLog([]);setPost(null);resetBroadcast();setPage('arena');setError('');
     prerollIntro.current=introSeconds(data.frames[0].robots.length,variable);const roll={left:prerollIntro.current+PREROLL.countdown};prerollRef.current=roll;setPreroll(roll);}
-  async function openReplay(id:string){try{const [data,logs]=await Promise.all([api<Replay>('/api/replays/'+id),api<MatchLog>('/api/matches/'+id+'/logs').catch(()=>null)]);if(logs){data.diagnostics=logs.entries.filter(isRuntimeDiagnostic);Object.assign(data.result,logs.summary);}loadReplay(data,{id});}catch(e){setError((e as Error).message);}}
+  async function openReplay(id:string){try{const [data,logs]=await Promise.all([api<Replay>('/api/replays/'+id),api<MatchLog>('/api/matches/'+id+'/logs').catch(()=>null)]);if(logs){data.diagnostics=logs.entries.filter(isRuntimeDiagnostic);Object.assign(data.result,logs.summary);}if(data?.metadata?.teams)await restorePlans(data.metadata,name=>api<StrategyDetail>('/api/strategies/'+encodeURIComponent(name)));loadReplay(data,{id});}catch(e){setError((e as Error).message);}}
   async function importReplay(e:ChangeEvent<HTMLInputElement>){try{const file=e.target.files?.[0];if(!file)return;if(file.size>512*1024*1024)throw new Error('回放文件不能超过 512 MiB');loadReplay(JSON.parse(await file.text()),{file});}catch(e){setError((e as Error).message);}finally{e.target.value='';}}
   async function exportReplay(){try{const origin=replay?sourceRef.current:null;if(origin&&'file' in origin){download(origin.file,origin.file.name);return;}
     const response=await fetch(origin?'/api/replays/'+origin.id:'/api/replay');if(!response.ok)throw new Error(origin?'回放已被删除':'请先开始比赛');download(await response.blob(),`rmuc-${origin?.id??liveRef.current?.match_id??liveRef.current?.metadata?.seed??'match'}.json`);}catch(e){setError((e as Error).message);}}

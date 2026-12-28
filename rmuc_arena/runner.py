@@ -25,7 +25,7 @@ from .submissions import load_submission
 from .communication import MAX_MESSAGE_BYTES, TeamCommunication, limit_messages, message_byte_limit
 from .action_protocol import ACTION_FIELDS, validate_action, validate_actions
 from .decks import prepare_decks
-from .showcase import load_profile
+from .showcase import load_profile, plan_entry
 from .worker import MEMORY_LIMIT
 from . import seasons as season_rules
 
@@ -664,7 +664,8 @@ class Battle:
                     raise ValueError("Assemble robot submissions into a squad before matching")
                 profile = load_profile(source)
                 self.metadata["teams"][team] = {"name": Path(source).name, "version": manifest["version"], "mode": manifest["mode"], "agent": profile["agent"],
-                                                **({"display_name": profile["display_name"]} if profile.get("display_name") else {})}
+                                                **({"display_name": profile["display_name"]} if profile.get("display_name") else {}),
+                                                **(plan_entry(source) if manifest["mode"] == "team" else {})}
                 self.metadata["agents"][team] = {str(slot): {**profile["agent"], "strategy": profile.get("display_name") or Path(source).name} for slot in slot_ids}
                 # Each process sees exactly one strategy. Robot policy seed is stable per slot.
                 for key, path in sorted(entries.items()):

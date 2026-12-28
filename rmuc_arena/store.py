@@ -1,5 +1,6 @@
 """SQLite match journal, replay catalog, and version-aware Elo standings."""
 from .strategy_names import normalize_metadata, display_name, canonical_key
+from .showcase import without_plans
 import datetime
 import json
 from pathlib import Path
@@ -115,7 +116,8 @@ class Store:
 
     def matches(self, limit=50):
         with self.lock, self.connect() as db:
-            return [self.decode(row) for row in db.execute("SELECT * FROM matches ORDER BY created_at DESC LIMIT ?", (limit,))]
+            records = [self.decode(row) for row in db.execute("SELECT * FROM matches ORDER BY created_at DESC LIMIT ?", (limit,))]
+        return [{**record, "metadata": without_plans(record["metadata"])} for record in records]
 
     def match(self, match_id):
         with self.lock, self.connect() as db:

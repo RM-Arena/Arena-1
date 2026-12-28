@@ -4,31 +4,46 @@ import type {ArmHardware,Frame,Robot,RobotHardware,TeamId} from './types';
 // a short tail for decode/clock jitter. See intro_seconds in server.py.
 export const INTRO={open:10,team:8,faceoff:10,shot:5,standard:157,free:255};
 export const MIN_CUT=5;
+// The whole-team tactics cut: a share of the robots' time within these bounds. `robot` is the shortest
+// shot that still gets all four camera beats (see introBeat).
+const TACTICS={share:.15,max:24,floor:10,min:7,robot:7.1};
 export const introMinimumSeconds=(robots:number)=>INTRO.open+2*INTRO.team+INTRO.faceoff+robots*MIN_CUT;
 export const introSeconds=(robots:number,free=false,decoded=0)=>Math.max(
   introMinimumSeconds(robots),free?INTRO.free:INTRO.standard,
   Number.isFinite(decoded)?Math.ceil(decoded+.45):0
 );
-export type IntroSegment={kind:'open'}|{kind:'team';team:TeamId}|{kind:'robot';team:TeamId;id:string;index:number;count:number}|{kind:'faceoff'};
+export type IntroSegment={kind:'open'}|{kind:'team';team:TeamId}|{kind:'tactics';team:TeamId}|{kind:'robot';team:TeamId;id:string;index:number;count:number}|{kind:'faceoff'};
 export interface IntroCut{segment:IntroSegment;start:number;end:number;key:string}
-export function introSchedule(robots:{id:string;team:TeamId;slot:number}[],duration:number):IntroCut[]{
-  const shot=INTRO.shot;
+// `planned` names the sides run by a whole-team strategy with a plan to show. Their tactics cut is paid
+// for by the robot shots, never by a longer intro: the end of the walk-on is pinned to the music.
+export function introSchedule(robots:{id:string;team:TeamId;slot:number}[],duration:number,planned:readonly TeamId[]=[]):IntroCut[]{
   const layout:{segment:IntroSegment;seconds:number;key:string}[]=[{segment:{kind:'open'},seconds:INTRO.open,key:'open'}];
+  let plans=0;
   for(const team of ['red','blue'] as const){
     const list=robots.filter(r=>r.team===team).sort((a,b)=>a.slot-b.slot);
     layout.push({segment:{kind:'team',team},seconds:INTRO.team,key:'team-'+team});
-    list.forEach((r,index)=>layout.push({segment:{kind:'robot',team,id:r.id,index,count:list.length},seconds:shot,key:'robot-'+r.id}));
+    if(planned.includes(team)&&list.length){plans++;layout.push({segment:{kind:'tactics',team},seconds:0,key:'tactics-'+team});}
+    list.forEach((r,index)=>layout.push({segment:{kind:'robot',team,id:r.id,index,count:list.length},seconds:INTRO.shot,key:'robot-'+r.id}));
   }
   layout.push({segment:{kind:'faceoff'},seconds:INTRO.faceoff,key:'faceoff'});
   // Keep the cards legible and give most of the extra time to the
   // machines. The first and last shots stay short even in a 1v1.
-  const span=Math.max(introMinimumSeconds(robots.length),duration);
-  const extra=span-introMinimumSeconds(robots.length);
-  const cardExtra=robots.length?Math.min(4,extra*.025):extra/4;
-  const robotExtra=(extra-4*cardExtra)/Math.max(1,robots.length);
+  const count=robots.length,span=Math.max(introMinimumSeconds(count),duration);
+  const extra=span-introMinimumSeconds(count);
+  const cardExtra=count?Math.min(4,extra*.025):extra/4;
+  const pool=count*MIN_CUT+extra-4*cardExtra;
+  const spare=(seconds:number)=>(pool-seconds*count)/Math.max(1,plans);
+  const tactic=plans?Math.min(Math.max(TACTICS.min,Math.min(TACTICS.max,pool*TACTICS.share)),
+    Math.max(TACTICS.min,spare(TACTICS.robot),Math.min(TACTICS.floor,spare(MIN_CUT)))):0;
+  // A deck so large that every robot is already at its five-second floor borrows from the cards.
+  const debt=Math.max(0,(tactic-spare(MIN_CUT))*plans);
+  const cards=layout.filter(l=>l.segment.kind!=='robot'&&l.segment.kind!=='tactics');
+  const slack=cards.reduce((sum,l)=>sum+l.seconds+cardExtra-MIN_CUT,0);
+  const robotSeconds=(pool+debt-tactic*plans)/Math.max(1,count);
   const cuts:IntroCut[]=[];let at=0;
   for(const item of layout){
-    const seconds=item.seconds+(item.segment.kind==='robot'?robotExtra:cardExtra);
+    const kind=item.segment.kind,card=item.seconds+cardExtra;
+    const seconds=kind==='robot'?robotSeconds:kind==='tactics'?tactic:card-(card-MIN_CUT)*(slack>0?debt/slack:0);
     cuts.push({segment:item.segment,start:at,end:at+seconds,key:item.key});
     at+=seconds;
   }
@@ -89,7 +104,7 @@ export function introStunt(progress:number,length:number,kind:DemoRig){
 // rendering the same instant at a different FPS cannot advance the simulation.
 export function introMotion(segment:IntroSegment,progress:number,length:number,r:Robot){
   const solo=segment.kind==='robot';
-  if(solo?segment.id!==r.id:segment.kind==='team'&&segment.team!==r.team)return null;
+  if(solo?segment.id!==r.id:'team' in segment&&segment.team!==r.team)return null;
   const {cycle,u:p}=introBeat(progress,length);
   const delay=solo?0:((r.slot*3+(r.team==='blue'?2:0))%7)*.037;
   const t=Math.max(0,(p-delay)/(1-delay));

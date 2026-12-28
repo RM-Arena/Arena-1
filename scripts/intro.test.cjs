@@ -4,7 +4,7 @@ function compile(name,imports={}){
  const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const scope={exports:{},require:n=>{if(!(n in imports))throw new Error('Unexpected import '+n);return imports[n];},Math,Set,Map};vm.runInNewContext(code,scope);return scope.exports;
 }
-const intro=compile('intro'),agents=compile('agents');
+const intro=compile('intro'),agents=compile('agents'),tactics=compile('tactics');
 const robots=(red,blue)=>[...Array.from({length:red},(_,i)=>({id:'red-'+(i+1),team:'red',slot:i+1})),...Array.from({length:blue},(_,i)=>({id:'blue-'+(i+1),team:'blue',slot:i+1}))];
 
 test('walk-on gestures are reversible, role-specific and never change a match snapshot',()=>{
@@ -56,6 +56,32 @@ test('each machine gets a distinct readable cut before the faceoff, even on unev
   assert.ok(Math.abs(cuts.at(-1).end-span)<1e-8);
   assert.ok(cuts.every((c,i)=>!i||Math.abs(c.start-cuts[i-1].end)<1e-9));
  }
+});
+test('a whole-team plan is paid for by the robot shots and never lengthens the intro',()=>{
+ const plain=(red,blue,span)=>intro.introSchedule(robots(red,blue),span),kinds=cuts=>Array.from(cuts,c=>c.segment.kind);
+ for(const [red,blue,free] of [[5,5,false],[6,6,false],[1,1,true],[4,1,true],[5,5,true],[20,20,true],[32,32,true]]){
+  const span=intro.introSeconds(red+blue,free);
+  for(const planned of [['red'],['blue'],['red','blue']]){
+   const cuts=intro.introSchedule(robots(red,blue),span,planned),shots=cuts.filter(c=>c.segment.kind==='robot');
+   assert.ok(Math.abs(cuts.at(-1).end-span)<1e-8,'the walk-on still ends with the music');
+   assert.ok(cuts.every((c,i)=>!i||Math.abs(c.start-cuts[i-1].end)<1e-9));
+   for(const c of cuts)assert.ok(c.end-c.start>=5-1e-9,`${c.key} ${c.end-c.start}`);
+   assert.deepEqual(Array.from(shots,c=>c.segment.id),robots(red,blue).map(r=>r.id));
+   for(const team of ['red','blue']){
+    const at=cuts.findIndex(c=>c.key==='tactics-'+team);
+    if(!planned.includes(team)){assert.equal(at,-1);continue;}
+    assert.equal(cuts[at-1].key,'team-'+team);assert.equal(cuts[at+1].segment.id,team+'-1');
+    assert.ok(cuts[at].end-cuts[at].start>=7-1e-9);
+   }
+   // Up to a standard lineup every machine still gets its detail and motion inserts.
+   if(red+blue<=12)for(const c of shots){
+    const inserts=new Set(Array.from({length:201},(_,k)=>intro.introBeat(k/200,c.end-c.start).cut%4));
+    assert.ok(inserts.has(1)&&inserts.has(2),`${c.key} ${c.end-c.start}`);
+   }
+  }
+ }
+ assert.deepEqual(kinds(intro.introSchedule(robots(5,5),157,[])),kinds(plain(5,5,157)));
+ assert.deepEqual(kinds(intro.introSchedule(robots(3,0),157,['blue'])),kinds(plain(3,0,157)));
 });
 test('a short window can never compress a lineup below its readability floor',()=>{
  for(const n of [2,10,12,40,64]){
@@ -119,4 +145,55 @@ test('only capable chassis perform a jump, with preload, ballistic flight and la
   assert.ok(intro.introStunt(.64,11,'arm').lift>0);
   assert.equal(intro.introDrone(.9,11,1).height,0);
   assert.equal(intro.introDrone(.9,11,1).spread,0);
+});
+
+const unit=(name,route=[],anchor)=>({name,role:name,task:name,route,...(anchor?{anchor}:{})});
+const plan=units=>({title:'t',tagline:'g',phases:[{from:0,to:60,title:'a',goal:'a',focus:'attack'},{from:60,to:420,title:'b',goal:'b',focus:'defense'}],units});
+const fielded=list=>list.map(([slot,role,model])=>({id:'red-'+slot,team:'red',slot,role,model_slot:model??slot}));
+test('only a whole-team strategy presents a plan, and an old replay borrows the version that played',async()=>{
+ const p=plan([]),meta={teams:{red:{name:'a',version:'1',mode:'team',plan:p},blue:{name:'b',version:'1',mode:'squad',plan:p}}};
+ assert.deepEqual([...tactics.plannedTeams(meta)],['red']);assert.equal(tactics.teamPlan(meta,'blue'),null);assert.equal(tactics.teamPlan(null,'red'),null);
+ const old=()=>({teams:{red:{name:'a',version:'1',mode:'team'},blue:{name:'gone',version:'1',mode:'team'}}});
+ const library=version=>async name=>{if(name!=='a')throw new Error('404');return {version,showcase:{...p,summary:'s'}};};
+ const same=old(),other=old();
+ await tactics.restorePlans(same,library('1'));await tactics.restorePlans(other,library('2'));
+ assert.equal(same.teams.red.plan.tagline,'g');assert.ok(!('summary' in same.teams.red.plan));
+ assert.deepEqual([...tactics.plannedTeams(same)],['red']);assert.deepEqual([...tactics.plannedTeams(other)],[]);
+});
+test('plan entries find their robots by slot in a match and by model or role in a free deck',()=>{
+ const badges=(units,robots,free)=>Array.from(tactics.fieldPlan(plan(units.map(n=>unit(n))),robots,free).units,u=>u.name+'='+u.badge);
+ const standard=fielded([[1,'heavy',2712],[3,'infantry',305],[4,'infantry',305],[6,'aerial',2763],[7,'sentry',2772]]);
+ assert.deepEqual(badges(['1 号 · 2712','步兵组（3、4号）','6号空中机器人系统','7 号哨兵','出战阵容'],standard),['1 号 · 2712=1','步兵组（3、4号）=3·4','6号空中机器人系统=6','7 号哨兵=7','出战阵容=全']);
+ // A 2026 team may field infantry in the seventh slot.
+ assert.deepEqual(badges(['7号隧道步兵','步兵组'],fielded([[3,'infantry'],[7,'sentry']])),['7号隧道步兵=7','步兵组=3']);
+ const deck=fielded([[1,'heavy',2712],[2,'infantry',305],[3,'infantry',305],[4,'sentry',2772]]);
+ const free=tactics.fieldPlan(plan(['3 号 · 305','4 号 · 305','7 号哨兵','6 号机库'].map(n=>unit(n))),deck,true);
+ assert.deepEqual(Array.from(free.units,u=>u.badge),['2','3','4'],'one robot each, and nobody flies the hangar');
+ assert.equal(tactics.robotUnit(free,'red-3').name,'4 号 · 305');assert.equal(tactics.robotUnit(free,'red-1'),null);
+});
+test('the plan is read out one route at a time, then phase by phase',()=>{
+ const seen=[],phases=[];
+ for(let i=0;i<=1000;i++){
+  const b=tactics.tacticBeat(i/1000,5,4);
+  if(b.unit>=0&&seen.at(-1)!==b.unit)seen.push(b.unit);
+  if(b.phase>=0&&phases.at(-1)!==b.phase)phases.push(b.phase);
+  if(b.unit>=0){assert.equal(b.phase,-1);for(let k=0;k<5;k++)assert.ok(k<b.unit?b.drawn(k)===1:k>b.unit?b.drawn(k)===0:true);}
+  if(b.phase>=0)for(let k=0;k<5;k++)assert.equal(b.drawn(k),1);
+ }
+ assert.deepEqual(seen,[0,1,2,3,4]);assert.deepEqual(phases,[0,1,2,3]);
+ const bare=tactics.tacticBeat(.5,0,2);assert.equal(bare.unit,-1);assert.ok(bare.phase>=0);
+});
+test('routes keep to the authored line, mirror for blue, and part where they share a road',()=>{
+ const {points,length}=tactics.routePath([[1,1],[9,1],[9,6]]);
+ assert.deepEqual([...points[0]],[1,1]);assert.deepEqual([...points.at(-1)],[9,6]);assert.ok(length>12.4&&length<13);
+ for(const [x,y] of points)assert.ok(Math.min(Math.abs(y-1),Math.abs(x-9))<.3);
+ assert.equal(tactics.routePath([]).points.length,0);assert.equal(tactics.routePath([[2,2],[2,2]]).length,0);
+ assert.deepEqual([...tactics.toSide([2.4,6],'red')],[2.4,6]);assert.deepEqual([...tactics.toSide([11,11.4],'blue')].map(v=>+v.toFixed(6)),[17,3.6]);
+ const road=tactics.routePath([[1,1],[9,1]]).points,apart=tactics.routePath([[1,8],[9,8]]).points;
+ const lanes=tactics.separateLanes([road,road,apart,road],.36);
+ assert.equal(lanes[0],road);assert.equal(lanes[2],apart);
+ assert.ok(Math.abs(lanes[1][20][1]-1.36)<1e-6);assert.ok(Math.abs(lanes[3][20][1]-.64)<1e-6);
+ const spread=tactics.spreadBadges([[17.12,6.62],[17.2,6.5],[17.2,6.5],[3,3]],1.45);
+ for(let i=0;i<4;i++)for(let j=0;j<i;j++)assert.ok(Math.hypot(spread[i][0]-spread[j][0],spread[i][1]-spread[j][1])>1.4);
+ assert.deepEqual([...spread[3]],[3,3]);
 });

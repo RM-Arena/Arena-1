@@ -1,14 +1,14 @@
 import {strategyName} from './strategyIdentity';
 import {useEffect,useId,useState,type CSSProperties} from 'react';
 import {ROLE_NAMES,type Arena,type Showcase,type StrategySummary,type StrategyTag,type StyleKey,type Tactic,type TeamId} from './types';
+import {FOCUS,UNIT_COLORS,clock,type Focus} from './tactics';
 import './gallery.css';
 
 // Visual pieces of a strategy's showcase.json (docs/STRATEGY_SHOWCASE.md): style radar, 7-minute phase timeline and tactical map.
-export type Focus=Showcase['phases'][number]['focus'];
+export {FOCUS,UNIT_COLORS,clock,type Focus};
 export type ShowcaseUnit=Showcase['units'][number];
 // Clockwise from the top, so opposite traits face each other: 进攻↔防守, 目标↔协同, 经济↔应变.
 export const STYLE_AXES:[StyleKey,string][]=[['aggression','进攻'],['objective','目标'],['economy','经济'],['defense','防守'],['teamwork','协同'],['adaptability','应变']];
-export const FOCUS:Record<Focus,{label:string;color:string}>={attack:{label:'进攻',color:'#ff7a45'},defense:{label:'防守',color:'#4c9dff'},economy:{label:'经济',color:'#f2c35b'},objective:{label:'目标',color:'#b07cff'},support:{label:'支援',color:'#3fd0b8'}};
 export const TACTICS:Record<Tactic,{short:string;name:string;color:string;focus:Focus;brief:string;style:Record<StyleKey,number>}>={
   balanced:{short:'均衡',name:'均衡推进',color:'#9fc3d6',focus:'support',brief:'攻守兼顾，按局势逐步推进，不押注单一目标。',style:{aggression:55,defense:55,economy:55,objective:55,teamwork:55,adaptability:62}},
   assault:{short:'突击',name:'正面突击',color:'#ff7a45',focus:'attack',brief:'主动压上交战，用击杀和火力压制打开局面。',style:{aggression:86,defense:30,economy:40,objective:66,teamwork:55,adaptability:48}},
@@ -18,8 +18,6 @@ export const TACTICS:Record<Tactic,{short:string;name:string;color:string;focus:
 };
 export const TAGS:Record<StrategyTag,string>={rune:'能量机关',assembly:'科技装配',rescue:'救援复活',aerial:'空中支援',sniping:'远程狙击',mobility:'高机动',comms:'通信协同',focus_fire:'集火',outpost_rush:'速推前哨',base_rush:'直取基地'};
 const TAG_STYLE:Record<StrategyTag,Partial<Record<StyleKey,number>>>={rune:{objective:8,economy:6},assembly:{economy:12},rescue:{teamwork:10,defense:4},aerial:{teamwork:6,adaptability:4},sniping:{objective:8,aggression:4},mobility:{adaptability:12},comms:{teamwork:14},focus_fire:{aggression:8,teamwork:8},outpost_rush:{objective:10,aggression:6},base_rush:{aggression:10,objective:10}};
-export const UNIT_COLORS=['#f2c35b','#5fe0b6','#7fdcf0','#c792ff','#ff9d66','#ff7eb6','#b5e35a','#6fa8ff','#ffd98a','#4fd1c5','#e59cff','#ffb38a','#9be7ff','#d4f07a','#ff8f8f','#a3b8ff'];
-export const clock=(s:number)=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 
 // The classification wins over the preset id, except that an unclassified preset keeps its own tactic.
 export function tacticOf(s:Pick<StrategySummary,'profile'|'preset'>):Tactic{const t=s.profile?.tactic||'balanced';return t==='balanced'&&s.preset?.id?s.preset.id:t;}

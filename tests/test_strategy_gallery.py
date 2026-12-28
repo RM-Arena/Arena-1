@@ -11,7 +11,9 @@ from fastapi.testclient import TestClient
 from rmuc_arena.custom_models import inspect_glb
 from rmuc_arena.models import robot_models
 from rmuc_arena.server import create_app, intro_minimum_seconds, intro_seconds
-from rmuc_arena.showcase import detect_provider, load_profile, parse_showcase, validate_profile, validate_showcase
+from rmuc_arena.showcase import (detect_provider, load_profile, load_showcase, parse_showcase, plan_entry, validate_profile,
+                                validate_showcase, without_plans)
+from rmuc_arena.strategy_sources import ASTRA_PATH
 from rmuc_arena.submissions import ROOT, load_submission, scaffold, start_training, submit
 from tests.showcase_fixture import SHOWCASE, SHOWCASE_TEXT, write_showcase
 
@@ -87,6 +89,19 @@ class ShowcaseFormatTests(unittest.TestCase):
         self.assertEqual(intro_minimum_seconds(60), 10 + 2 * 8 + 60 * 5 + 10)
         for free in (False, True):
             self.assertEqual(intro_seconds(60, free=free), intro_minimum_seconds(60))
+
+    def test_a_plan_is_optional_and_easy_to_leave_out(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            self.assertEqual(plan_entry(temporary), {})
+            write_showcase(temporary)
+            entry = plan_entry(temporary)
+            self.assertEqual(set(entry["plan"]), {"title", "tagline", "phases", "units"})
+            self.assertEqual(entry["plan"]["units"], [])
+        metadata = {"seed": 1, "teams": {"red": {"name": "a", **entry}, "blue": {"name": "b"}}}
+        self.assertEqual(without_plans(metadata), {"seed": 1, "teams": {"red": {"name": "a"}, "blue": {"name": "b"}}})
+        self.assertIn("plan", metadata["teams"]["red"], "the match keeps its own copy")
+        for plain in (None, {}, {"teams": {"red": {"name": "a"}}}):
+            self.assertIs(without_plans(plain), plain)
 
 
 class WorkspaceShowcaseTests(unittest.TestCase):
@@ -206,6 +221,33 @@ class GalleryApiTests(unittest.TestCase):
         self.assertEqual(state["metadata"]["agents"]["red"]["1"]["model"], "Claude Opus 5.5 xhigh")
         self.client.post("/api/control", json={"command": "stop"})
         self.wait()
+
+    def test_team_strategies_bring_their_plan_to_the_intro_and_nowhere_else(self):
+        arena = self.app.state.arena
+        arena.prematch_stages = (("self_check", None), ("countdown", 30.0))
+        team, squad = "gpt63_astra_persistent", "claude_opus55_xhigh_2027_squad"
+        card = "claude_opus55_xhigh_2027_adaptive_305"
+        plan = {key: load_showcase(ASTRA_PATH)[key] for key in ("title", "tagline", "phases", "units")}
+        matches = (({"red": team, "blue": squad}, intro_seconds(10)),
+                   ({"mode": "deck", "red_deck": [card], "blue_deck": [card], "red_control": "team", "red_team_strategy": team}, intro_seconds(2, free=True)))
+        for args, seconds in matches:
+            with self.subTest(mode=args.get("mode", "standard")):
+                started = self.client.post("/api/start", json={**args, "duration": 1})
+                self.assertEqual(started.status_code, 200, started.text)
+                deadline = time.monotonic() + 30
+                while not (prematch := arena.state(0, slim=True))["prematch"] and time.monotonic() < deadline:
+                    time.sleep(.02)
+                # The tactics cut comes out of the same intro; it never makes the self-check longer.
+                self.assertEqual(prematch["prematch"]["duration"], seconds)
+                self.assertEqual(prematch["metadata"]["teams"]["red"]["plan"], plan)
+                self.assertNotIn("plan", prematch["metadata"]["teams"]["blue"])
+                self.client.post("/api/control", json={"command": "stop"})
+                self.wait()
+                # Per-tick snapshots and the history list leave it out; the stored match keeps it for replays.
+                self.assertNotIn("plan", arena.state(0, slim=True)["metadata"]["teams"]["red"])
+                self.assertNotIn("plan", self.client.get("/api/matches").json()[0]["metadata"]["teams"]["red"])
+                stored = self.client.get("/api/matches/" + started.json()["match_id"]).json()
+                self.assertEqual(stored["metadata"]["teams"]["red"]["plan"], plan)
 
 
 if __name__ == "__main__":

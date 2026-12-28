@@ -327,9 +327,11 @@ export class ArenaAudio {
     }
   }
   // Lineup intro cuts: a swell and boom for the opening, a whoosh and hit for each team card and robot shot.
-  sting(kind:'open'|'team'|'robot'|'faceoff'){
+  sting(kind:'open'|'team'|'tactics'|'robot'|'faceoff'){
     if(!this.enabled||!this.context||this.paused||this.context.state!=='running')return;const c=this.context,t=c.currentTime+.005,o=c.createGain();o.gain.value=.42;o.connect(this.master);window.setTimeout(()=>o.disconnect(),3500);
     if(kind==='robot'){this.hiss(o,t,'bandpass',1400,6200,.28,.22,1.4,.04);this.tone(o,t+.16,'square',1900,1250,.05,.07,.002);this.tone(o,t+.16,'sine',96,52,.3,.5,.004);return;}
+    // The plan: a long rise with the crane, then two console pings as the first route lights up.
+    if(kind==='tactics'){this.hiss(o,t,'bandpass',220,2600,1.5,.2,1.2,.9);this.tone(o,t+1.35,'sine',62,40,.8,.55,.01);for(const [at,f] of [[1.4,880],[1.58,1318.5]])this.tone(o,t+at,'sine',f,f,.34,.1,.004);return;}
     if(kind==='team'){this.hiss(o,t,'bandpass',260,3600,.5,.3,1.1,.18);this.tone(o,t+.38,'sine',120,46,.7,.75,.004);this.tone(o,t+.38,'sawtooth',220,180,.35,.07,.01);this.hiss(o,t+.38,'lowpass',900,140,.5,.25);return;}
     this.hiss(o,t,'bandpass',300,5200,kind==='open'?1.1:.6,.26,1,kind==='open'?.9:.4);const hit=t+(kind==='open'?.95:.45);
     this.tone(o,hit,'sine',78,36,1.4,.9,.004);this.hiss(o,hit,'lowpass',1200,120,.9,.35);

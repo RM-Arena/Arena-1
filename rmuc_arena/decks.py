@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from .submissions import load_submission, RULES_PROFILE
-from .showcase import load_profile
+from .showcase import load_profile, plan_entry
 from . import seasons as season_rules
 
 def prepare_decks(decks, seed, team_strategies=None, season=season_rules.LEGACY_SEASON, *, registered_controller_slots=False):
@@ -55,7 +55,8 @@ def prepare_decks(decks, seed, team_strategies=None, season=season_rules.LEGACY_
             policies[team] = [(None, path, manifest["hashes"][path.name])]
             profile = load_profile(controller)
             metadata[team] = {"name": Path(controller).name, "version": manifest["version"], "mode":"team",
-                "controller":"team", "cards":cards, "agent":profile["agent"], **({"display_name":profile["display_name"]} if profile.get("display_name") else {})}
+                "controller":"team", "cards":cards, "agent":profile["agent"], **({"display_name":profile["display_name"]} if profile.get("display_name") else {}),
+                **plan_entry(controller)}
             continue
         metadata[team] = {"name": f"{'红' if team == 'red' else '蓝'}方卡组", "version": version,
                           "mode": "adaptive", "controller":"independent", "cards": cards}

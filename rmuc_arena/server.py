@@ -38,7 +38,7 @@ from .decks import prepare_decks
 from .models import robot_models,normalize_team_lineup,mirrored_lineups,DEFAULT_TEAM_LINEUP,lineup_deployments
 from . import __version__
 from .robot_presets import preset_metadata
-from .showcase import PROFILE_FILE, SHOWCASE_FILE, load_profile, load_showcase, validate_profile
+from .showcase import PROFILE_FILE, SHOWCASE_FILE, load_profile, load_showcase, validate_profile, without_plans
 from .custom_models import CustomModels
 from .strategy_library import StrategyLibrary
 from .video_export import JOB_PATTERN, MAX_VIDEO_BYTES, VideoExporter, VideoExportError
@@ -393,9 +393,10 @@ class ArenaService:
                 events = self.battle.frames.events_since(since, through=self.frame["tick"])
             # Published frames and their events are never mutated, so they are shared rather
             # than copied on every websocket poll. `slim` leaves the static half of the frame out:
-            # the snapshot stream delivers it once per match.
+            # the snapshot stream delivers it once per match. Team plans only matter to the lineup intro.
             return {"frame": self.public_frame if slim else self.frame, "revision": self.revision, "paused": self.paused,
-                    "speed": self.speed, "error": self.error, "metadata": self.metadata, "sandbox": self.sandbox,
+                    "speed": self.speed, "error": self.error,
+                    "metadata": without_plans(self.metadata) if slim and not self.prematch else self.metadata, "sandbox": self.sandbox,
                     "match_id": self.match_id, "events": events, "player": self.pilot(),
                     "diagnostics": [{k: v for k, v in d.items() if k != "logs"} for d in self.battle.diagnostics] if self.battle else [],
                     "busy": self.busy, "prematch": copy.copy(self.prematch), "strategy_version": strategy_version}

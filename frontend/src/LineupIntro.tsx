@@ -7,6 +7,7 @@ import {Stage,TeamCrest,teamName} from './broadcast';
 import {AgentBadge,AgentLogo} from './agentLogos';
 import {PROVIDERS,agentLabel,providerOf,robotAgent,teamAgents,type RobotAgent} from './agents';
 import {introAt,introSchedule,introBeat,demoRig,type DemoRig,type IntroCut} from './intro';
+import {FOCUS,UNIT_COLORS,clock,fieldPlan,plannedTeams,robotUnit,tacticBeat,teamPlan,type FieldPlan,type PlanUnit} from './tactics';
 import './intro.css';
 
 const CHASSIS:Record<string,string>={mecanum:'麦克纳姆轮',swerve:'舵轮',omni:'全向轮',wheel_legged:'双轮足',quadrotor:'多旋翼',hangar:'固定机库',legged:'串联腿'};
@@ -76,7 +77,33 @@ function DirectorGraphics({robot,hw,progress,length}:{robot:Robot;hw?:RobotHardw
   </div>;
 }
 
-function RobotShot({frame,metadata,r,index,count,length,ranges,models,progress}:{progress?:number;frame:Frame;metadata:Metadata|null;r:Robot;index:number;count:number;length:number;ranges:Record<string,number>;models?:Record<string,RobotHardware>}){
+// Whole-team strategies share one agent, already named on the team card, so their robot shots carry the
+// robot's own job in the plan instead of repeating it.
+function DutyCard({unit,team}:{unit:PlanUnit;team:TeamId}){
+  return <div className={`li-duty ${team}`}><span>战术分工</span><strong>{unit.role}</strong><p>{unit.task}</p></div>;
+}
+
+const PLAN_ROWS=10;
+// Captions for the plan being drawn on the field (TacticsField): the idea, who does what, then the phases.
+function TacticsCard({frame,metadata,team,plan,progress,free}:{frame:Frame;metadata:Metadata|null;team:TeamId;plan:FieldPlan;progress:number;free:boolean}){
+  const beat=tacticBeat(progress,plan.units.length,plan.phases.length),rows=plan.units.slice(0,PLAN_ROWS),more=plan.units.length-rows.length;
+  return <div className={`li-tactics ${team} ${beat.phase>=0?'phasing':''}`}>
+    <div className="li-tac-panel">
+      <span className="li-tac-kicker"><b>{TEAM_LABEL[team]}</b>整体战术</span>
+      <h2 className={plan.tagline.length>36?'long':''}>{plan.tagline}</h2>
+      <small>{shownName(metadata,team)}</small>
+      {rows.length>0&&<ol className={rows.length>6||rows.length>5&&plan.tagline.length>45?'dense':''}>{rows.map((u,i)=>{const matched=frame.robots.filter(r=>u.robots.includes(r.id));
+        return <li key={i} className={beat.unit===i?'now':beat.unit>i||beat.phase>=0?'done':''} style={{'--uc':UNIT_COLORS[i%UNIT_COLORS.length],'--i':i} as CSSProperties}>
+          <b>{u.badge}</b><div><strong>{u.role}</strong><span>{free&&matched.length?[...new Set(matched.map(robotName))].join(' / '):u.name}</span></div></li>;})}
+        {more>0&&<li className="more">另有 {more} 组分工</li>}</ol>}
+    </div>
+    <div className="li-tac-phases">{plan.phases.map((p,i)=><div key={i} className={beat.phase===i?'now':beat.phase>i?'done':''} style={{'--fc':FOCUS[p.focus]?.color??FOCUS.support.color,'--i':i} as CSSProperties}>
+      <span><b>{clock(p.from)} – {clock(p.to)}</b><em>{FOCUS[p.focus]?.label}</em></span><strong>{p.title}</strong>
+      <i><i style={{transform:`scaleX(${beat.phase>i?1:beat.phase===i?beat.phaseLocal:0})`}}/></i></div>)}</div>
+  </div>;
+}
+
+function RobotShot({frame,metadata,r,index,count,length,ranges,models,progress,unit}:{unit?:PlanUnit|null;progress?:number;frame:Frame;metadata:Metadata|null;r:Robot;index:number;count:number;length:number;ranges:Record<string,number>;models?:Record<string,RobotHardware>}){
   const hw=hardware(frame,r,models),agent=robotAgent(metadata,r.team,r.slot),air=r.role==='aerial',stats=hw?.initial_stats;
   const caps=hw?.capabilities as Record<string,unknown>|undefined,chips=[hw?CHASSIS[hw.chassis_type]||hw.chassis_type:null,caps?.jump?'跳跃':null,caps?.transformation?'变形':null,caps?.tunnel?'过隧道':null,caps?.self_righting?'自扶正':null,caps?.deployment?'部署':null,Number(caps?.arms)>1?'双臂':Number(caps?.arms)===1?'机械臂':null].filter(Boolean) as string[];
   const lines=[
@@ -99,7 +126,7 @@ function RobotShot({frame,metadata,r,index,count,length,ranges,models,progress}:
       <div className="li-stats">{lines.map((l,i)=><Stat key={l.label} index={i} {...l}/>)}</div>
       <div className="li-chips">{chips.map((c,i)=><span key={c} style={{'--i':i} as CSSProperties}>{c}</span>)}</div>
     </div>
-    <AgentCard agent={agent} team={r.team}/>
+    {unit?<DutyCard unit={unit} team={r.team}/>:<AgentCard agent={agent} team={r.team}/>}
     <div className="li-pips"><span>{TEAM_LABEL[r.team]}阵容</span>{Array.from({length:count},(_,i)=><i key={i} className={i<index?'done':i===index?'now':''}/>)}<b>{index+1}<small>/{count}</small></b></div>
   </div>;
 }
@@ -171,7 +198,7 @@ export function RobotPickShot({frame,metadata,r,models,index=0,count=1}:{frame:F
 
 // Rule 6.4 self-check as a broadcast lineup intro: the camera visits every robot while overlays introduce it.
 export function LineupIntro({frame,metadata,standings,images,models:catalog,duration,remaining,offset=0,free,paused,replay=false,onCut,onSkip}:{frame:Frame;metadata:Metadata|null;standings:Standing[];images:Record<string,string>;models?:Record<string,RobotHardware>;duration:number;remaining:number;offset?:number;free:boolean;paused:boolean;replay?:boolean;onCut:(cut:IntroCut)=>void;onSkip:()=>void}){
-  const cuts=useMemo(()=>introSchedule(frame.robots,Math.max(1,duration-offset)),[frame.robots.map(r=>r.id).join(),duration,offset]);// eslint-disable-line react-hooks/exhaustive-deps
+  const planned=plannedTeams(metadata),cuts=useMemo(()=>introSchedule(frame.robots,Math.max(1,duration-offset),planned),[frame.robots.map(r=>r.id).join(),duration,offset,planned.join()]);// eslint-disable-line react-hooks/exhaustive-deps
   // `offset` is the self-check time already spent before the sequence was allowed to start (the
   // pilot picks a chassis first). It shifts this timeline so the cards and the 3D cuts stay in step,
   // and the schedule is scaled to `duration - offset` — the time left for it — so every card and
@@ -182,13 +209,13 @@ export function LineupIntro({frame,metadata,standings,images,models:catalog,dura
   const last=useRef('');
   useEffect(()=>{if(at&&at.cut.key!==last.current){last.current=at.cut.key;if(!paused)onCut(at.cut);}},[at?.cut.key,paused,onCut]);// eslint-disable-line react-hooks/exhaustive-deps
   if(!at)return null;
-  const s=at.cut.segment,robot=s.kind==='robot'?frame.robots.find(r=>r.id===s.id):undefined;
+  const s=at.cut.segment,robot=s.kind==='robot'?frame.robots.find(r=>r.id===s.id):undefined,rawPlan='team' in s?teamPlan(metadata,s.team):null,plan=rawPlan&&'team' in s?fieldPlan(rawPlan,frame.robots.filter(r=>r.team===s.team),free):null;
   const arenaPass=s.kind==='open'&&at.progress<.31;
   const formation=s.kind==='team'&&at.progress>.5;
   return <Stage className={`cer-lineup ${paused?'paused':''} ${s.kind} ${formation?'formation':''}`}>
-    {(s.kind==='robot'||s.kind==='team')&&<><div className="li-bar top"/><div className="li-bar bottom"/></>}
+    {'team' in s&&<><div className="li-bar top"/><div className="li-bar bottom"/></>}
     <div key={at.cut.key} className="li-cut" style={{'--len':`${at.length}s`} as CSSProperties}>
-      {s.kind!=='robot'&&<div className="li-show-burn" aria-hidden/>}
+      {s.kind!=='robot'&&s.kind!=='tactics'&&<div className="li-show-burn" aria-hidden/>}
       {arenaPass&&<div className="li-arena-pass">
         <div><small>RMUC {frameSeason(frame)}　/　ARENA-1</small><strong>{free?'自由对战':'机甲对抗赛'}</strong>
           <span>红方 {frame.robots.filter(r=>r.team==='red').length} 台　×　蓝方 {frame.robots.filter(r=>r.team==='blue').length} 台</span></div>
@@ -198,7 +225,8 @@ export function LineupIntro({frame,metadata,standings,images,models:catalog,dura
         <span>{s.team==='red'?'RED':'BLUE'}　/　{TEAM_LABEL[s.team]}阵容</span><strong>{shownName(metadata,s.team)}</strong>
       </div>}
       {s.kind==='team'&&<TeamCard frame={frame} metadata={metadata} team={s.team} images={images}/>}
-      {s.kind==='robot'&&robot&&<RobotShot frame={frame} metadata={metadata} r={robot} index={s.index} count={s.count} length={at.length} progress={at.progress} ranges={ranges} models={models}/>}
+      {s.kind==='tactics'&&plan&&<TacticsCard frame={frame} metadata={metadata} team={s.team} plan={plan} progress={at.progress} free={free}/>}
+      {s.kind==='robot'&&robot&&<RobotShot unit={robotUnit(plan,robot.id)} frame={frame} metadata={metadata} r={robot} index={s.index} count={s.count} length={at.length} progress={at.progress} ranges={ranges} models={models}/>}
       {s.kind==='faceoff'&&<Faceoff frame={frame} metadata={metadata} images={images} progress={at.progress}/>}
     </div>
     <div className="li-bug"><i/>{replay?'REPLAY':'LIVE'} · 赛前自检<b>{Math.ceil(remaining)}s</b></div>

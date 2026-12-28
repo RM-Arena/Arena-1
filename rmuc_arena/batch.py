@@ -16,6 +16,7 @@ from .engine import Match
 from .paths import ROOT
 from .platform_support import file_lock
 from .runner import Battle
+from .showcase import without_plans
 
 _STOP = None
 
@@ -47,7 +48,7 @@ def _play(job):
             a_side = 'blue' if job['swapped'] else 'red'
             outcome = 'draw' if result['winner'] is None else 'win' if result['winner'] == a_side else 'loss'
             return {'type': 'match', **identity, 'status': status, 'outcome': outcome,
-                    **result, 'replay': replay, 'metadata': battle.metadata,
+                    **result, 'replay': replay, 'metadata': without_plans(battle.metadata),
                     'started_at': wall_started, 'finished_at': time.time(),
                     'wall_seconds': time.monotonic()-started, 'worker_pid': os.getpid()}
     except Exception as exc:

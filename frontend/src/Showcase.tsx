@@ -4,6 +4,8 @@ import {useFrame} from '@react-three/fiber';
 import type {Frame,Robot} from './types';
 import type {IntroShot} from './ArenaScene';
 import {demoRig,introBeat,introMotion,introStunt} from './intro';
+import {TACTIC_APPROACH} from './tactics';
+import {TacticsField} from './TacticsField';
 
 export function shotProgress(shot:IntroShot){
   const sample=shot.clock.current;
@@ -12,6 +14,7 @@ export function shotProgress(shot:IntroShot){
 }
 
 const ease=(p:number)=>p*p*(3-2*p);
+const top=new THREE.Vector3();
 const PI=Math.PI;
 
 // Lenses are set explicitly for every edit. The director restores the normal
@@ -45,6 +48,18 @@ export function introCamera(shot:IntroShot,u:number,frame:Frame,camera:THREE.Cam
       camera.position.set(-7.6*side,.65+1.35*p,side*(3.4-5.45*p));
       look.set(-10.6*side,.66,side*(1-p*2));lens=47;
     }
+  }else if(s.kind==='tactics'){
+    // Crane up from the pose the team card ends on to a plan view, framed beside the caption panel
+    // (left for red, right for blue) and above the phase strip.
+    const side=s.team==='red'?1:-1,rise=ease(Math.min(1,u/TACTIC_APPROACH)),drift=Math.max(0,u-TACTIC_APPROACH);
+    lens=36;
+    const aspect=Math.max(.6,cam.aspect||16/9),stage=1920/aspect;
+    const scale=Math.max(24,Math.min(40,(stage-360)/14.2));
+    const distance=1920/scale/(2*Math.tan(THREE.MathUtils.degToRad(lens/2))*aspect)*(1-.02*drift);
+    const cx=-side*268/scale,cz=1.35,pitch=THREE.MathUtils.degToRad(66);
+    camera.position.set(-7.6*side,2,-2.05*side).lerp(top.set(cx,distance*Math.sin(pitch),cz+distance*Math.cos(pitch)),rise);
+    look.set(-10.6*side,.66,-side).lerp(top.set(cx,0,cz),Math.min(1,rise*1.25));
+    lens=47+(lens-47)*rise;
   }else if(s.kind==='faceoff'){
     camera.position.set(-8*(1-e),19.3-5.4*e,21.5-4.7*e);
     look.set(0,.35,-.65);lens=44;
@@ -164,6 +179,7 @@ const dummy=new THREE.Object3D();
 export function Showcase({frame,shot}:{frame:Frame;shot:IntroShot}){
   const segment=shot.segment;
   const robot=segment.kind==='robot'?frame.robots.find(r=>r.id===segment.id):undefined;
+  if(segment.kind==='tactics'&&shot.plan)return <TacticsField frame={frame} shot={shot} plan={shot.plan} team={segment.team}/>;
   return robot?<Projection robot={robot} frame={frame} shot={shot}/>:null;
 }
 function Projection({robot:r,frame,shot}:{robot:Robot;frame:Frame;shot:IntroShot}){
