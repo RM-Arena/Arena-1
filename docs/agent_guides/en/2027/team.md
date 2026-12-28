@@ -241,7 +241,7 @@ The core of the 2027 rules is four **control positions** (`observation["position
 | High point | own high-point card | 50% defense, local exchange |
 | Central highland | central card (exclusive) | 25% defense |
 | Supply zone | own supply zone | healing, faster respawn, local exchange; the heavy robot is invulnerable inside |
-| Assembly | own assembly zone during an assembly | up to 45 s of heavy-robot invulnerability (reset by each new best assembly level) |
+| Assembly | own assembly zone | a heavy robot that is not weak is always invulnerable, whether or not an assembly is running |
 | Road crossing | low road card then high road card within 3 s | 25% defense for 5 s, 15 s cooldown |
 | Highland crossing | low highland card then central card within 5 s | 25% defense for 30 s |
 | Tunnel over | both tunnel end cards within 3 s (over the roof) | 25% defense for 30 s |
@@ -347,7 +347,7 @@ The heavy robot combines the 2026 hero and engineer: it starts without a launche
 | level-2 assembly | 500 | 50 | — | — |
 | level-3 assembly or launcher fitted | 600 | 50 | 300 | 100 |
 
-- 50% defense from the start until 180 s (or until the launcher is installed). Invulnerable inside your supply zone; up to 45 s of invulnerability in the assembly zone during an assembly.
+- 50% defense from the start until 180 s (or until the launcher is installed). While not weak, it is always invulnerable inside your supply zone or on your assembly card, whether or not an assembly is running and with no time budget.
 - **Energy units**: near your resource hub (`zone_center(arena, "red_resource")`, mirrored for blue) send `pick_unit=True`; the arm reaches for the nearest unit. It carries at most 2 (`carried_units`). Each team has 6 units in total (`teams[own]["energy_units_left"]`) that are never replenished.
 - **Assembly**: drive into your assembly zone carrying a unit and send `assembly=level`. Once the core is in place, include the current step's command in every action: `assembly_insert=True` → `assembly_lift=True` → `assembly_flip=True` → `assembly_rotate=target angle (degrees)` → `assembly_confirm=True` (level 1 is insert and confirm only; level 2 adds the lift). An arm in automatic mode aligns itself with the core; the chassis must be still to confirm. `observation["assemblies"][own]` shows `operation`, `cores[k]["operation"]`, `target_rotation` and `blocked_reason`.
 - Level 4 needs 2 carried units. `assembly_core=0` works your own core, `1` the borrowed core, and dual-arm models may send `2` to work both. The cores have independent rotation targets: use `assembly_rotate` for the first arm and `assembly_rotate2` for the second when working simultaneously; a single arm uses `assembly_rotate` for its selected core. Paired steps must finish on both cores within 5 s (the flip is exempt).

@@ -273,7 +273,7 @@ The core of the 2027 rules is four **control positions** (`observation["position
 | High point | own high-point card | 50% defense, local exchange |
 | Central highland | central card (exclusive) | 25% defense |
 | Supply zone | own supply zone | healing, faster respawn, local exchange; the heavy robot is invulnerable inside |
-| Assembly | own assembly zone during an assembly | up to 45 s of heavy-robot invulnerability (reset by each new best assembly level) |
+| Assembly | own assembly zone | a heavy robot that is not weak is always invulnerable, whether or not an assembly is running |
 | Road crossing | low road card then high road card within 3 s | 25% defense for 5 s, 15 s cooldown |
 | Highland crossing | low highland card then central card within 5 s | 25% defense for 30 s |
 | Tunnel over | both tunnel end cards within 3 s (over the roof) | 25% defense for 30 s |

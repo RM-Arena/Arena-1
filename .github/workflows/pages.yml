@@ -2,7 +2,7 @@ name: Documentation
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'docs/**', 'package.json', 'bun.lock', 'scripts/prepare-site.cjs', '.github/workflows/pages.yml', 'LICENSE', 'THIRD_PARTY_NOTICES.md']
+    paths: ['site/**', 'docs/**', 'package.json', 'bun.lock', 'scripts/prepare-site.cjs', 'config/rules.json', 'frontend/public/assets/fonts/**', '.github/workflows/pages.yml', 'LICENSE', 'THIRD_PARTY_NOTICES.md']
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,6 +19,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # each page shows the date of its own last commit
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
