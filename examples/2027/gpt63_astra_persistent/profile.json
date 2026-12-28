@@ -6,14 +6,14 @@
   },
   "tactic": "siege",
   "tags": [
-    "base_rush",
-    "outpost_rush",
     "assembly",
-    "sniping",
     "aerial",
-    "focus_fire"
+    "sniping",
+    "focus_fire",
+    "outpost_rush",
+    "base_rush"
   ],
   "display_name": "GPT63 · Astra Persistent",
   "author": "Astra Persistent",
-  "description": "全队以摧毁基地为目标。3 号争前哨，7 号抢射位，4 号根据敌军越线记录、剩余兵力和占点情况选择留守或前压。重型先在工作台装炮，取料后争取三级装配，发射权解锁就从高地炮击。基地重新受到保护时，队友转去夺回前哨阵地。"
+  "description": "哨兵和三架无人机协同破前哨，再分攻基地正面和侧面。步兵根据基地血量变化、可见弹道和炮口朝向锁定威胁，敌军减员后立即增援。重型运料装配，解锁后炮击。"
 }

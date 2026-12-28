@@ -1,0 +1,243 @@
+{
+  "protocol": {
+    "map": "rmuc2027",
+    "engine_hash": "96485b42f48f303df5b05d3a269884c848d0959a93149340739a3510fa77a5d3",
+    "rules_hash": "bb32f218b5ab5709804368c2b043886ea8eface69b4ea862df04f255ce14c0d7",
+    "duration_s": 420,
+    "timeout_ms": 200,
+    "sandbox": "trusted-local",
+    "candidate": "gpt63_astra_persistent",
+    "previous": "gpt63_astra_persistent (previous)",
+    "teams": {
+      "gpt63_astra_persistent": {
+        "version": "03421e7d57433c99",
+        "lineup": {
+          "1": 2712,
+          "3": 305,
+          "4": 305,
+          "6": 2763,
+          "7": 2772
+        },
+        "sha256": "7324fed2689dcb13449562707254b3c88d0f70ff87e5b98ddfc42d9c0c2e0b84"
+      },
+      "claude_opus56_blitz": {
+        "version": "1b6e167370b1cc53",
+        "lineup": {
+          "1": 2712,
+          "3": 305,
+          "4": 305,
+          "6": 2761,
+          "7": 2772
+        },
+        "sha256": "6a15b038f132143f9e791edda59a41e50f13e2ee4b02185496b8d5153681e7a4"
+      },
+      "gpt63_astra_persistent (previous)": {
+        "version": "5b89dfe8c8ffa5f6",
+        "lineup": {
+          "1": 2712,
+          "3": 305,
+          "4": 305,
+          "6": 2763,
+          "7": 2772
+        },
+        "sha256": "18fe95881e22bd8f1b4383e0c73fbb30198eea7ab4eaa9a8ed9f3f0e043c5cff"
+      },
+      "step5_2027_echo": {
+        "version": "c9b5f11039649eff",
+        "lineup": {
+          "1": 2711,
+          "3": 2731,
+          "4": 2732,
+          "6": 2761,
+          "7": 2771
+        },
+        "sha256": "0e36cd28480d3d217ba719c2dbfbb07f3ee0a0f4290220cfaf352fbff098f9da"
+      },
+      "dsv41_1017_sentry_dual_arm": {
+        "version": "06039c6ce5bf0bf6",
+        "lineup": {
+          "1": 2712,
+          "3": 304,
+          "4": 302,
+          "6": 2763,
+          "7": 2772
+        },
+        "sha256": "d4faaf3971b5d673128110e691ac90471cb82a47ce94f360bfa351c5afea406a"
+      },
+      "gemini38_2027_blitz": {
+        "version": "2df2cae513752ff6",
+        "lineup": {
+          "1": 2711,
+          "3": 2731,
+          "4": 2732,
+          "6": 2761,
+          "7": 2771
+        },
+        "sha256": "b80647d31c9c6a4ecd0c4708956b6ec79dbe3111e64ac02f4847eb00a4322330"
+      },
+      "gpt61_sol_max_2027": {
+        "version": "c74822a475af24c3",
+        "lineup": {
+          "1": 2712,
+          "3": 305,
+          "4": 305,
+          "6": 2763,
+          "7": 2772
+        },
+        "sha256": "4d7d6db71e7292f05b3154ce8002c0f36a578180b271ec49151dddbfb2af67f0"
+      }
+    },
+    "comparison_seeds": [
+      42,
+      1001,
+      1002,
+      1003
+    ],
+    "holdout_seeds": [
+      197,
+      2309,
+      4117,
+      13319,
+      65537,
+      114013
+    ],
+    "crossplay_seeds": [
+      42
+    ],
+    "invalid_actions": 0,
+    "policy_errors": 0,
+    "policy_lags": 0,
+    "excluded_attempts": [
+      {
+        "opponent": "claude_opus56_blitz",
+        "seed": 13319,
+        "side": "blue",
+        "errors": 2,
+        "reason": "decision exceeded deadline"
+      },
+      {
+        "opponent": "claude_opus56_blitz",
+        "seed": 42,
+        "side": "blue",
+        "errors": 2,
+        "reason": "decision exceeded deadline"
+      },
+      {
+        "opponent": "claude_opus56_blitz",
+        "seed": 1001,
+        "side": "red",
+        "errors": 4,
+        "reason": "decision exceeded deadline"
+      },
+      {
+        "opponent": "claude_opus56_blitz",
+        "seed": 1002,
+        "side": "red",
+        "errors": 4,
+        "reason": "decision exceeded deadline"
+      },
+      {
+        "opponent": "claude_opus56_blitz",
+        "seed": 114013,
+        "side": "red",
+        "errors": 2,
+        "reason": "decision exceeded deadline"
+      },
+      {
+        "opponent": "claude_opus56_blitz",
+        "seed": 42,
+        "side": "red",
+        "errors": 1,
+        "reason": "decision exceeded deadline"
+      }
+    ],
+    "retry": "Parallel deadline misses excluded and replayed sequentially using the same seeds, sides and timeout.",
+    "note": "Damage and received arrays show base HP lost to slots 1, 3, 4, 6 and 7. Enemy sentry times count each destruction, including after a revive. Ally contacts pair identical tick, position and impulse on our vehicles."
+  },
+  "summary": {
+    "previous_vs_blitz": {
+      "games": 8,
+      "wins": 0,
+      "base_wins": 0,
+      "median_time_s": 26.6,
+      "min_own_hp": 0,
+      "avg_own_hp": 0,
+      "avg_enemy_sentry_damage": 7730,
+      "enemy_sentry_kills": 0,
+      "ally_contacts": 2
+    },
+    "candidate_vs_blitz": {
+      "games": 8,
+      "wins": 8,
+      "base_wins": 8,
+      "median_time_s": 33.375,
+      "min_own_hp": 820,
+      "avg_own_hp": 1375,
+      "avg_enemy_sentry_damage": 5840,
+      "enemy_sentry_kills": 21,
+      "ally_contacts": 0
+    },
+    "candidate_vs_blitz_holdout": {
+      "games": 12,
+      "wins": 12,
+      "base_wins": 12,
+      "median_time_s": 33.725,
+      "min_own_hp": 360,
+      "avg_own_hp": 1045,
+      "avg_enemy_sentry_damage": 6240,
+      "enemy_sentry_kills": 34,
+      "ally_contacts": 0
+    },
+    "crossplay": {
+      "games": 10,
+      "wins": 10,
+      "base_wins": 10,
+      "median_time_s": 36.15,
+      "min_own_hp": 260,
+      "avg_own_hp": 7600,
+      "avg_enemy_sentry_damage": 1492,
+      "enemy_sentry_kills": 4,
+      "ally_contacts": 0
+    }
+  },
+  "matches": [
+    {"series": "previous_vs_blitz", "opponent": "claude_opus56_blitz", "side": "red", "seed": 42, "win": false, "reason": "base_destroyed", "time_s": 26.7, "own_hp": 0, "enemy_hp": 4700, "damage": [0, 0, 0, 1400, 3900], "received": [0, 280, 360, 1600, 7760], "enemy_sentry_destroyed_s": [], "ally_contacts": 0, "digest": "28bf6dc202af3c823ba4d2ca0ceafcfa508f31462396442875481408f7f5312c"},
+    {"series": "previous_vs_blitz", "opponent": "claude_opus56_blitz", "side": "blue", "seed": 42, "win": false, "reason": "base_destroyed", "time_s": 26.5, "own_hp": 0, "enemy_hp": 3920, "damage": [0, 0, 0, 1400, 4680], "received": [0, 200, 460, 1800, 7540], "enemy_sentry_destroyed_s": [], "ally_contacts": 0, "digest": "654078d359c454734737c60c063e19b65672d4d38af223009df8d54810fe129f"},
+    {"series": "previous_vs_blitz", "opponent": "claude_opus56_blitz", "side": "red", "seed": 1001, "win": false, "reason": "base_destroyed", "time_s": 26.95, "own_hp": 0, "enemy_hp": 3200, "damage": [0, 0, 0, 1400, 5400], "received": [0, 200, 420, 1600, 7780], "enemy_sentry_destroyed_s": [], "ally_contacts": 0, "digest": "ed4206a5ff8de93317d56d9a5f3d2dfba5a5d49e78d84f65db46f63d13fc71cb"},
+    {"series": "previous_vs_blitz", "opponent": "claude_opus56_blitz", "side": "blue", "seed": 1001, "win": false, "reason": "base_destroyed", "time_s": 27.0, "own_hp": 0, "enemy_hp": 3220, "damage": [0, 60, 0, 1400, 5320], "received": [0, 300, 480, 1600, 7620], "enemy_sentry_destroyed_s": [], "ally_contacts": 1, "digest": "b7a6b499f3ca987eb30253364ae476af6ac955528b0e9acb946dd56a129c30d4"},
+    {"series": "previous_vs_blitz", "opponent": "claude_opus56_blitz", "side": "red", "seed": 1002, "win": false, "reason": "base_destroyed", "time_s": 25.45, "own_hp": 0, "enemy_hp": 3140, "damage": [0, 40, 0, 1400, 5420], "received": [0, 260, 440, 1600, 7700], "enemy_sentry_destroyed_s": [], "ally_contacts": 0, "digest": "826938a49afe79285969362e5b33e09e3cefd0c8f5e7e60b0505c64ed11d985a"},
+    {"series": "previous_vs_blitz", "opponent": "claude_opus56_blitz", "side": "blue", "seed": 1002, "win": false, "reason": "base_destroyed", "time_s": 29.2, "own_hp": 0, "enemy_hp": 2220, "damage": [0, 0, 0, 1400, 6380], "received": [0, 340, 120, 1600, 7940], "enemy_sentry_destroyed_s": [], "ally_contacts": 1, "digest": "c3c3fa62b945fea110e1f8878af5ce8f6650da58c7ab5bfdf2f43b827f9560cd"},
+    {"series": "previous_vs_blitz", "opponent": "claude_opus56_blitz", "side": "red", "seed": 1003, "win": false, "reason": "base_destroyed", "time_s": 26.3, "own_hp": 0, "enemy_hp": 3060, "damage": [0, 0, 0, 1400, 5540], "received": [0, 280, 420, 1600, 7700], "enemy_sentry_destroyed_s": [], "ally_contacts": 0, "digest": "2cc5ec7858aac9272eb7d8fdaf3881b05231de580b5e3f80d00366a38e53a3b5"},
+    {"series": "previous_vs_blitz", "opponent": "claude_opus56_blitz", "side": "blue", "seed": 1003, "win": false, "reason": "base_destroyed", "time_s": 26.3, "own_hp": 0, "enemy_hp": 3620, "damage": [0, 0, 0, 1400, 4980], "received": [0, 200, 400, 1600, 7800], "enemy_sentry_destroyed_s": [], "ally_contacts": 0, "digest": "f325703ba76028297aebd7043844b7a8a29a25ebc8085623b1961c49a5b8fd3b"},
+    {"series": "candidate_vs_blitz", "opponent": "claude_opus56_blitz", "side": "red", "seed": 42, "win": true, "reason": "base_destroyed", "time_s": 32.95, "own_hp": 980, "enemy_hp": 0, "damage": [0, 320, 100, 1600, 7980], "received": [0, 360, 520, 1600, 6540], "enemy_sentry_destroyed_s": [5.85, 15.35], "ally_contacts": 0, "digest": "528d3701107678f2783ff6b71734626b6a50933aca3d694febaa9d8514687c11"},
+    {"series": "candidate_vs_blitz", "opponent": "claude_opus56_blitz", "side": "blue", "seed": 42, "win": true, "reason": "base_destroyed", "time_s": 33.15, "own_hp": 820, "enemy_hp": 0, "damage": [0, 320, 100, 1400, 8180], "received": [0, 640, 720, 1600, 6220], "enemy_sentry_destroyed_s": [5.85, 16.25], "ally_contacts": 0, "digest": "d6da7ad0fffdaa03da9c75b9498fcc3514803df8a936724cfc34bf4082782955"},
+    {"series": "candidate_vs_blitz", "opponent": "claude_opus56_blitz", "side": "red", "seed": 1001, "win": true, "reason": "base_destroyed", "time_s": 33.6, "own_hp": 1500, "enemy_hp": 0, "damage": [0, 360, 40, 1600, 8000], "received": [0, 740, 320, 1600, 5840], "enemy_sentry_destroyed_s": [4.95, 15.35, 26.45], "ally_contacts": 0, "digest": "da5422af5df94c9bf599317b59f75fb66ba64cb4dd7287b4272e7671d15f5bef"},
+    {"series": "candidate_vs_blitz", "opponent": "claude_opus56_blitz", "side": "blue", "seed": 1001, "win": true, "reason": "base_destroyed", "time_s": 33.85, "own_hp": 1060, "enemy_hp": 0, "damage": [0, 220, 40, 1600, 8140], "received": [0, 760, 840, 1600, 5740], "enemy_sentry_destroyed_s": [5.0, 14.25, 25.15], "ally_contacts": 0, "digest": "691ea23c8ddfb5f1611faee8cd008ed007e2e0b4a34233bc63e3a0805c720385"},
+    {"series": "candidate_vs_blitz", "opponent": "claude_opus56_blitz", "side": "red", "seed": 1002, "win": true, "reason": "base_destroyed", "time_s": 33.1, "own_hp": 1540, "enemy_hp": 0, "damage": [0, 200, 0, 1600, 8200], "received": [0, 600, 760, 1600, 5500], "enemy_sentry_destroyed_s": [5.85, 16.25, 26.65], "ally_contacts": 0, "digest": "64e12c71b9bf1530edf0be099fb61a8390972e836885f48b7af164a5203ed065"},
+    {"series": "candidate_vs_blitz", "opponent": "claude_opus56_blitz", "side": "blue", "seed": 1002, "win": true, "reason": "base_destroyed", "time_s": 37.1, "own_hp": 2360, "enemy_hp": 0, "damage": [0, 500, 160, 1400, 7940], "received": [0, 600, 560, 1800, 4680], "enemy_sentry_destroyed_s": [5.05, 13.5, 23.35], "ally_contacts": 0, "digest": "40c006e0d747075c52ec1296b5147cc195c207c88f5984fcfaaa7e38196e6af9"},
+    {"series": "candidate_vs_blitz", "opponent": "claude_opus56_blitz", "side": "red", "seed": 1003, "win": true, "reason": "base_destroyed", "time_s": 34.05, "own_hp": 1620, "enemy_hp": 0, "damage": [0, 280, 40, 1600, 8080], "received": [0, 680, 360, 1600, 5740], "enemy_sentry_destroyed_s": [4.95, 15.35, 25.35], "ally_contacts": 0, "digest": "4b68ae7a0ac78a767341c56a746e06de69a89922bf7cc9712bcccf2ea920d0dc"},
+    {"series": "candidate_vs_blitz", "opponent": "claude_opus56_blitz", "side": "blue", "seed": 1003, "win": true, "reason": "base_destroyed", "time_s": 32.7, "own_hp": 1120, "enemy_hp": 0, "damage": [0, 280, 180, 1600, 7940], "received": [0, 260, 560, 1600, 6460], "enemy_sentry_destroyed_s": [5.05, 14.35], "ally_contacts": 0, "digest": "2c0a83474f8db61e6cf3f6617739b7043cc37b5c2b9bddca9847b9efa9c38a21"},
+    {"series": "candidate_vs_blitz_holdout", "opponent": "claude_opus56_blitz", "side": "red", "seed": 197, "win": true, "reason": "base_destroyed", "time_s": 33.65, "own_hp": 840, "enemy_hp": 0, "damage": [0, 340, 40, 1600, 8020], "received": [0, 600, 320, 1600, 6640], "enemy_sentry_destroyed_s": [5.0, 15.35, 23.35], "ally_contacts": 0, "digest": "f6605d5726426a161e835e11775c6355d53e0c87cbbbd8dc0659768f4fb3d3ea"},
+    {"series": "candidate_vs_blitz_holdout", "opponent": "claude_opus56_blitz", "side": "blue", "seed": 197, "win": true, "reason": "base_destroyed", "time_s": 33.35, "own_hp": 1740, "enemy_hp": 0, "damage": [0, 220, 100, 1400, 8280], "received": [0, 280, 620, 1600, 5760], "enemy_sentry_destroyed_s": [5.0, 15.1, 25.1], "ally_contacts": 0, "digest": "e7a4c58c956a01d4a4fe316c82fbb60b8fda7c6f46602991a35121a8919d4710"},
+    {"series": "candidate_vs_blitz_holdout", "opponent": "claude_opus56_blitz", "side": "red", "seed": 2309, "win": true, "reason": "base_destroyed", "time_s": 34.95, "own_hp": 1520, "enemy_hp": 0, "damage": [0, 220, 40, 1600, 8140], "received": [0, 780, 320, 1600, 5780], "enemy_sentry_destroyed_s": [4.95, 15.35, 25.35], "ally_contacts": 0, "digest": "ab108b9e08a4206989ed29ffca48cc2cddfd2c464af8376ce8ab5c2fa0ba853c"},
+    {"series": "candidate_vs_blitz_holdout", "opponent": "claude_opus56_blitz", "side": "blue", "seed": 2309, "win": true, "reason": "base_destroyed", "time_s": 33.65, "own_hp": 1220, "enemy_hp": 0, "damage": [0, 280, 200, 1400, 8120], "received": [0, 340, 600, 1600, 6240], "enemy_sentry_destroyed_s": [5.05, 15.15, 31.9], "ally_contacts": 0, "digest": "0f14cf13307210700f2dfb768b4473c79a1d2d60064b8fa60ecad979a4eba3b5"},
+    {"series": "candidate_vs_blitz_holdout", "opponent": "claude_opus56_blitz", "side": "red", "seed": 4117, "win": true, "reason": "base_destroyed", "time_s": 33.85, "own_hp": 360, "enemy_hp": 0, "damage": [0, 320, 0, 1600, 8080], "received": [0, 600, 320, 1600, 7120], "enemy_sentry_destroyed_s": [4.95, 17.0, 26.5], "ally_contacts": 0, "digest": "8d03f177698e3fc4c0d7403ede2980f7b93a0c2b0d8f8b4a97ddf4f2e04f668b"},
+    {"series": "candidate_vs_blitz_holdout", "opponent": "claude_opus56_blitz", "side": "blue", "seed": 4117, "win": true, "reason": "base_destroyed", "time_s": 34.5, "own_hp": 440, "enemy_hp": 0, "damage": [0, 180, 40, 1400, 8380], "received": [0, 580, 820, 1600, 6560], "enemy_sentry_destroyed_s": [5.1, 15.1, 25.35], "ally_contacts": 0, "digest": "a4a7a187c27523f8604a02e52cc760df0ebc5acec274e9037906528182e1597a"},
+    {"series": "candidate_vs_blitz_holdout", "opponent": "claude_opus56_blitz", "side": "red", "seed": 13319, "win": true, "reason": "base_destroyed", "time_s": 34.75, "own_hp": 1520, "enemy_hp": 0, "damage": [0, 200, 60, 1600, 8140], "received": [0, 760, 360, 1600, 5760], "enemy_sentry_destroyed_s": [4.95, 15.35, 25.35], "ally_contacts": 0, "digest": "c679d892845f9b7c33cf4ad30ef6826d1c3da23fa663f216f637de7dbb398adb"},
+    {"series": "candidate_vs_blitz_holdout", "opponent": "claude_opus56_blitz", "side": "blue", "seed": 13319, "win": true, "reason": "base_destroyed", "time_s": 31.65, "own_hp": 920, "enemy_hp": 0, "damage": [0, 280, 160, 1600, 7960], "received": [0, 520, 700, 1600, 6260], "enemy_sentry_destroyed_s": [5.05, 16.35], "ally_contacts": 0, "digest": "49b221134ae8e9158d0a6ea5f74b6d598432605a42e070ae783f313ecc358fd5"},
+    {"series": "candidate_vs_blitz_holdout", "opponent": "claude_opus56_blitz", "side": "red", "seed": 65537, "win": true, "reason": "base_destroyed", "time_s": 32.95, "own_hp": 1320, "enemy_hp": 0, "damage": [0, 200, 100, 1600, 8100], "received": [0, 660, 300, 1600, 6120], "enemy_sentry_destroyed_s": [4.95, 15.25, 27.25], "ally_contacts": 0, "digest": "f3a0c22f65eaff2b6f4b683996f9445dfe054ec47bbfb2461325596cfc568068"},
+    {"series": "candidate_vs_blitz_holdout", "opponent": "claude_opus56_blitz", "side": "blue", "seed": 65537, "win": true, "reason": "base_destroyed", "time_s": 33.8, "own_hp": 440, "enemy_hp": 0, "damage": [0, 220, 100, 1400, 8280], "received": [0, 600, 820, 1600, 6540], "enemy_sentry_destroyed_s": [5.05, 15.15, 25.35], "ally_contacts": 0, "digest": "d60edf8261311fe86ccabe7424bc218454603e34f3dfdad393383a4b68581054"},
+    {"series": "candidate_vs_blitz_holdout", "opponent": "claude_opus56_blitz", "side": "red", "seed": 114013, "win": true, "reason": "base_destroyed", "time_s": 34.05, "own_hp": 1440, "enemy_hp": 0, "damage": [0, 240, 40, 1600, 8120], "received": [0, 780, 280, 1600, 5900], "enemy_sentry_destroyed_s": [5.0, 15.35, 26.35], "ally_contacts": 0, "digest": "e02eff6b45f15042b63ea62e27a14d0e9f4dda4ca6fedc6a0dc82d84ce4207ac"},
+    {"series": "candidate_vs_blitz_holdout", "opponent": "claude_opus56_blitz", "side": "blue", "seed": 114013, "win": true, "reason": "base_destroyed", "time_s": 32.5, "own_hp": 780, "enemy_hp": 0, "damage": [0, 280, 160, 1600, 7960], "received": [0, 600, 820, 1600, 6200], "enemy_sentry_destroyed_s": [5.05, 15.1], "ally_contacts": 0, "digest": "61ea39352093ada5fbe255fa1526f09034f3811d56ef1f42fd6e03759bdde79e"},
+    {"series": "crossplay", "opponent": "gpt63_astra_persistent (previous)", "side": "red", "seed": 42, "win": true, "reason": "base_destroyed", "time_s": 41.9, "own_hp": 260, "enemy_hp": 0, "damage": [0, 0, 0, 1600, 8400], "received": [0, 400, 160, 1400, 7780], "enemy_sentry_destroyed_s": [14.1, 35.6], "ally_contacts": 0, "digest": "61962f320b3faddd5f1f5ecc102c31b4d2f11b62351baba2bed744ba15341c71"},
+    {"series": "crossplay", "opponent": "gpt63_astra_persistent (previous)", "side": "blue", "seed": 42, "win": true, "reason": "base_destroyed", "time_s": 43.15, "own_hp": 820, "enemy_hp": 0, "damage": [0, 0, 20, 1400, 8580], "received": [0, 360, 280, 1400, 7140], "enemy_sentry_destroyed_s": [7.65, 25.05], "ally_contacts": 0, "digest": "23deb91466377203671054f350aa76b3f43bbcf759c3916d91d98cb99d693bdc"},
+    {"series": "crossplay", "opponent": "step5_2027_echo", "side": "red", "seed": 42, "win": true, "reason": "base_destroyed", "time_s": 30.9, "own_hp": 10000, "enemy_hp": 0, "damage": [0, 160, 540, 1600, 7700], "received": [0, 0, 0, 0, 0], "enemy_sentry_destroyed_s": [], "ally_contacts": 0, "digest": "4c98c1f1a7e90cdb16f157a57457ce41eb93cb7004a3a91ab1f8a4e66b9f948d"},
+    {"series": "crossplay", "opponent": "step5_2027_echo", "side": "blue", "seed": 42, "win": true, "reason": "base_destroyed", "time_s": 41.65, "own_hp": 9940, "enemy_hp": 0, "damage": [0, 780, 680, 1400, 7140], "received": [0, 20, 40, 0, 0], "enemy_sentry_destroyed_s": [], "ally_contacts": 0, "digest": "c7f568b0d3ce705f62992e85315ebba7c1a9230ab2e56f8b1f87cb1c36ce9eb2"},
+    {"series": "crossplay", "opponent": "dsv41_1017_sentry_dual_arm", "side": "red", "seed": 42, "win": true, "reason": "base_destroyed", "time_s": 29.75, "own_hp": 8980, "enemy_hp": 0, "damage": [0, 220, 460, 1600, 7720], "received": [0, 0, 20, 1000, 0], "enemy_sentry_destroyed_s": [], "ally_contacts": 0, "digest": "98108c113e1ddde131603401aa45c6cde23d7a02d3c518d37246a06b3e02389a"},
+    {"series": "crossplay", "opponent": "dsv41_1017_sentry_dual_arm", "side": "blue", "seed": 42, "win": true, "reason": "base_destroyed", "time_s": 35.1, "own_hp": 9200, "enemy_hp": 0, "damage": [0, 360, 500, 1200, 7940], "received": [0, 0, 0, 800, 0], "enemy_sentry_destroyed_s": [], "ally_contacts": 0, "digest": "25906a057ed2c7ff849ac223a4a8f2b1608266b5da1bb63819cd609b2108b410"},
+    {"series": "crossplay", "opponent": "gemini38_2027_blitz", "side": "red", "seed": 42, "win": true, "reason": "base_destroyed", "time_s": 31.6, "own_hp": 9200, "enemy_hp": 0, "damage": [0, 220, 480, 1600, 7700], "received": [0, 0, 0, 800, 0], "enemy_sentry_destroyed_s": [], "ally_contacts": 0, "digest": "5418f6cb7d74e1330489a1300c40c71c61496985fb37ed56a584b00374b2b4cc"},
+    {"series": "crossplay", "opponent": "gemini38_2027_blitz", "side": "blue", "seed": 42, "win": true, "reason": "base_destroyed", "time_s": 37.2, "own_hp": 9200, "enemy_hp": 0, "damage": [0, 440, 680, 1400, 7480], "received": [0, 0, 0, 800, 0], "enemy_sentry_destroyed_s": [], "ally_contacts": 0, "digest": "ecad1a0d1591fcc77f52d9b20a88d08404543a218f364e3a21fac93387052aa9"},
+    {"series": "crossplay", "opponent": "gpt61_sol_max_2027", "side": "red", "seed": 42, "win": true, "reason": "base_destroyed", "time_s": 105.0, "own_hp": 9200, "enemy_hp": 0, "damage": [0, 80, 440, 1600, 7880], "received": [0, 0, 0, 800, 0], "enemy_sentry_destroyed_s": [], "ally_contacts": 0, "digest": "e65900f0cd456e3b5b6f0dd943ac8186bff201faa54779848cea3ddd1b3b00f9"},
+    {"series": "crossplay", "opponent": "gpt61_sol_max_2027", "side": "blue", "seed": 42, "win": true, "reason": "base_destroyed", "time_s": 34.0, "own_hp": 9200, "enemy_hp": 0, "damage": [0, 220, 460, 1400, 7920], "received": [0, 0, 0, 800, 0], "enemy_sentry_destroyed_s": [], "ally_contacts": 0, "digest": "49df042d3118b77e955c9414e9503bd87660bae2febc2b6ab29bdf340f2a8949"}
+  ]
+}

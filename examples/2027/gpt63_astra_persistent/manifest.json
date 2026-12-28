@@ -7,7 +7,7 @@
     "team": "strategy.py"
   },
   "hashes": {
-    "strategy.py": "879d1d7d351665ed6958f9523418dec0afec1ca27531934c07b2fa0b84af5023"
+    "strategy.py": "7324fed2689dcb13449562707254b3c88d0f70ff87e5b98ddfc42d9c0c2e0b84"
   },
   "team_lineup": {
     "1": 2712,
@@ -16,5 +16,5 @@
     "6": 2763,
     "7": 2772
   },
-  "version": "ba7fe38c43c6a4eb"
+  "version": "03421e7d57433c99"
 }

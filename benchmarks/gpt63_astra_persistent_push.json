@@ -1,0 +1,156 @@
+{
+  "protocol": {
+    "map": "rmuc2027",
+    "seeds": [
+      42,
+      3761
+    ],
+    "duration_s": 420,
+    "timeout_ms": 200,
+    "sandbox": "trusted-local",
+    "engine_hash": "00ded1b2a71fd9d7f3233a9d639c78ca3413a4f4e9e33f9f4a9d3b42bf21f6ce",
+    "rules_hash": "6abc616a63cc2061980a45d1a201f4bed487a905754f5a96c008e2701968744e",
+    "baseline": "9dd9618bbcacb0c1",
+    "candidate": "4afae88f4a904327",
+    "teams": [
+      {
+        "name": "local team",
+        "version": "c74822a475af24c3",
+        "lineup": {
+          "1": 2712,
+          "3": 305,
+          "4": 305,
+          "6": 2763,
+          "7": 2772
+        }
+      },
+      {
+        "name": "dsv41_1017_sentry_dual_arm",
+        "version": "06039c6ce5bf0bf6",
+        "lineup": {
+          "1": 2712,
+          "3": 304,
+          "4": 302,
+          "6": 2763,
+          "7": 2772
+        }
+      },
+      {
+        "name": "gemini38_2027_blitz",
+        "version": "2df2cae513752ff6",
+        "lineup": {
+          "1": 2711,
+          "3": 2731,
+          "4": 2732,
+          "6": 2761,
+          "7": 2771
+        }
+      },
+      {
+        "name": "step5_2027_echo",
+        "version": "c9b5f11039649eff",
+        "lineup": {
+          "1": 2711,
+          "3": 2731,
+          "4": 2732,
+          "6": 2761,
+          "7": 2771
+        }
+      },
+      {
+        "name": "gpt63_astra_persistent",
+        "version": "9dd9618bbcacb0c1",
+        "lineup": {
+          "1": 2712,
+          "3": 305,
+          "4": 305,
+          "6": 2763,
+          "7": 2772
+        }
+      },
+      {
+        "name": "gpt63_astra_persistent",
+        "version": "4afae88f4a904327",
+        "lineup": {
+          "1": 2712,
+          "3": 305,
+          "4": 305,
+          "6": 2763,
+          "7": 2772
+        }
+      }
+    ],
+    "invalid_actions": 0,
+    "policy_errors": 0,
+    "policy_lags": 0,
+    "damage_by_slot": "Base HP removed by slots 1, 3, 4, 6 and 7 respectively.",
+    "ally_contacts": "Same-team pairs of collision events with identical tick, (x, y, z) and impulse_n_s. Repeated contacts are counted per tick. Includes disabled vehicles."
+  },
+  "summary": {
+    "baseline": {
+      "matches": 16,
+      "wins": 16,
+      "base_wins": 16,
+      "median_time_s": 191.275,
+      "min_time_s": 92.05,
+      "max_time_s": 400.2,
+      "ally_contacts": 439
+    },
+    "candidate": {
+      "matches": 16,
+      "wins": 16,
+      "base_wins": 16,
+      "median_time_s": 37.15,
+      "min_time_s": 34.5,
+      "max_time_s": 53.95,
+      "ally_contacts": 0
+    },
+    "head_to_head": {
+      "matches": 4,
+      "wins": 4,
+      "base_wins": 4,
+      "median_time_s": 44.2,
+      "min_time_s": 39.0,
+      "max_time_s": 56.95,
+      "ally_contacts": 0
+    }
+  },
+  "matches": [
+    {"opponent": "c74822a475af24c3", "seed": 42, "side": "red", "astra": "9dd9618bbcacb0c1", "win": true, "reason": "base_destroyed", "time_s": 279.2, "own_hp": 9200, "enemy_hp": 0, "damage_by_slot": [1780, 780, 40, 1200, 6200], "ally_contacts": 18, "digest": "d2e048db65c96d539a4920f4ae2a02c95d6326a5ed1632a0fe24805c7c323df7"},
+    {"opponent": "c74822a475af24c3", "seed": 42, "side": "red", "astra": "4afae88f4a904327", "win": true, "reason": "base_destroyed", "time_s": 34.5, "own_hp": 9200, "enemy_hp": 0, "damage_by_slot": [0, 120, 200, 1400, 8280], "ally_contacts": 0, "digest": "d217743d507f26e477079717e159556a8afbae9ec9761f82349c70d039d846d9"},
+    {"opponent": "c74822a475af24c3", "seed": 42, "side": "blue", "astra": "9dd9618bbcacb0c1", "win": true, "reason": "base_destroyed", "time_s": 92.05, "own_hp": 9000, "enemy_hp": 0, "damage_by_slot": [0, 120, 220, 1400, 8260], "ally_contacts": 10, "digest": "b4611ae16c0f572caba6abba3048d3be83a3ebe332fc2a57407cc08182892ffe"},
+    {"opponent": "c74822a475af24c3", "seed": 42, "side": "blue", "astra": "4afae88f4a904327", "win": true, "reason": "base_destroyed", "time_s": 36.7, "own_hp": 9000, "enemy_hp": 0, "damage_by_slot": [0, 100, 100, 1400, 8400], "ally_contacts": 0, "digest": "907feb0f9ff621e0ec15328fb774115a1612ec57841e5408968070652c56baca"},
+    {"opponent": "c74822a475af24c3", "seed": 3761, "side": "red", "astra": "9dd9618bbcacb0c1", "win": true, "reason": "base_destroyed", "time_s": 126.15, "own_hp": 9200, "enemy_hp": 0, "damage_by_slot": [0, 520, 40, 800, 8640], "ally_contacts": 3, "digest": "3cb418fd1b84c0d73631e5bf752536c2f832eb2cf559bb3dca6f8be57cd103e5"},
+    {"opponent": "c74822a475af24c3", "seed": 3761, "side": "red", "astra": "4afae88f4a904327", "win": true, "reason": "base_destroyed", "time_s": 34.65, "own_hp": 9200, "enemy_hp": 0, "damage_by_slot": [0, 140, 280, 1400, 8180], "ally_contacts": 0, "digest": "508dd63a24b8c60fcd54fe540da2b25189493dc55c744d1666f957df672ac6ca"},
+    {"opponent": "c74822a475af24c3", "seed": 3761, "side": "blue", "astra": "9dd9618bbcacb0c1", "win": true, "reason": "base_destroyed", "time_s": 160.25, "own_hp": 9200, "enemy_hp": 0, "damage_by_slot": [3040, 560, 1040, 1400, 3960], "ally_contacts": 23, "digest": "45fcf7ef201388c8bb57c43d60b4766a45da8fb8f43ebf725a93547055dd7b5a"},
+    {"opponent": "c74822a475af24c3", "seed": 3761, "side": "blue", "astra": "4afae88f4a904327", "win": true, "reason": "base_destroyed", "time_s": 36.8, "own_hp": 9200, "enemy_hp": 0, "damage_by_slot": [0, 0, 0, 1400, 8600], "ally_contacts": 0, "digest": "95b49648042f574929134e1b7f6361167560f21d08f30cf50df3b11ce18bcb77"},
+    {"opponent": "06039c6ce5bf0bf6", "seed": 42, "side": "red", "astra": "9dd9618bbcacb0c1", "win": true, "reason": "base_destroyed", "time_s": 148.55, "own_hp": 3580, "enemy_hp": 0, "damage_by_slot": [2920, 40, 340, 1200, 5500], "ally_contacts": 13, "digest": "62b44533d1abb01fc6e59ad6cd3ddcff4ccbe86b39631fb4afda0451a3c386f9"},
+    {"opponent": "06039c6ce5bf0bf6", "seed": 42, "side": "red", "astra": "4afae88f4a904327", "win": true, "reason": "base_destroyed", "time_s": 35.55, "own_hp": 9200, "enemy_hp": 0, "damage_by_slot": [0, 500, 160, 1400, 7940], "ally_contacts": 0, "digest": "f2287ba5e888ff16b82b4f9fdb3d620b26a689aeaafceb886e74f90f0cd3c8cd"},
+    {"opponent": "06039c6ce5bf0bf6", "seed": 42, "side": "blue", "astra": "9dd9618bbcacb0c1", "win": true, "reason": "base_destroyed", "time_s": 155.55, "own_hp": 6980, "enemy_hp": 0, "damage_by_slot": [1660, 400, 220, 1000, 6720], "ally_contacts": 7, "digest": "1d58b32c80fb6815de65c0342ee470cfd6c961ce554d851cc9775106701c234f"},
+    {"opponent": "06039c6ce5bf0bf6", "seed": 42, "side": "blue", "astra": "4afae88f4a904327", "win": true, "reason": "base_destroyed", "time_s": 40.1, "own_hp": 9000, "enemy_hp": 0, "damage_by_slot": [0, 280, 220, 1400, 8100], "ally_contacts": 0, "digest": "eeca582441cf06ce0f4f251903caacf537c0d0d4b17fc69e86e56034c7d8e43e"},
+    {"opponent": "06039c6ce5bf0bf6", "seed": 3761, "side": "red", "astra": "9dd9618bbcacb0c1", "win": true, "reason": "base_destroyed", "time_s": 142.45, "own_hp": 8100, "enemy_hp": 0, "damage_by_slot": [2440, 240, 300, 1200, 5820], "ally_contacts": 1, "digest": "01f557aea8ab483f29a8e62fd218f2879f5e3285508862913c0e728075941e52"},
+    {"opponent": "06039c6ce5bf0bf6", "seed": 3761, "side": "red", "astra": "4afae88f4a904327", "win": true, "reason": "base_destroyed", "time_s": 35.0, "own_hp": 9200, "enemy_hp": 0, "damage_by_slot": [0, 460, 220, 1400, 7920], "ally_contacts": 0, "digest": "6951e2be02c421ac546a804019d0094ba917d10bdec11ac62746cb48b9925a64"},
+    {"opponent": "06039c6ce5bf0bf6", "seed": 3761, "side": "blue", "astra": "9dd9618bbcacb0c1", "win": true, "reason": "base_destroyed", "time_s": 183.5, "own_hp": 7400, "enemy_hp": 0, "damage_by_slot": [7400, 60, 400, 800, 1340], "ally_contacts": 28, "digest": "3f61daa76c9f2553cfabb334bc5c88451a63738ae93bd6c9860d425c21fb72ab"},
+    {"opponent": "06039c6ce5bf0bf6", "seed": 3761, "side": "blue", "astra": "4afae88f4a904327", "win": true, "reason": "base_destroyed", "time_s": 36.2, "own_hp": 9200, "enemy_hp": 0, "damage_by_slot": [0, 480, 120, 1400, 8000], "ally_contacts": 0, "digest": "05e847d62580dff35ee196f3070e18834dddf5610d6b5203a1f064788f4e32eb"},
+    {"opponent": "2df2cae513752ff6", "seed": 42, "side": "red", "astra": "9dd9618bbcacb0c1", "win": true, "reason": "base_destroyed", "time_s": 351.15, "own_hp": 8500, "enemy_hp": 0, "damage_by_slot": [4000, 640, 180, 1400, 3780], "ally_contacts": 74, "digest": "c1877534631607982c510b0fd81378f842b2e97e8c852a1dbc3cbfe434aff0d0"},
+    {"opponent": "2df2cae513752ff6", "seed": 42, "side": "red", "astra": "4afae88f4a904327", "win": true, "reason": "base_destroyed", "time_s": 38.65, "own_hp": 9200, "enemy_hp": 0, "damage_by_slot": [0, 240, 300, 1400, 8060], "ally_contacts": 0, "digest": "bd38a0ed48abf22e4a43f938648ca092a473561e72583acaf55733e658275949"},
+    {"opponent": "2df2cae513752ff6", "seed": 42, "side": "blue", "astra": "9dd9618bbcacb0c1", "win": true, "reason": "base_destroyed", "time_s": 281.3, "own_hp": 8260, "enemy_hp": 0, "damage_by_slot": [5400, 60, 780, 1200, 2560], "ally_contacts": 47, "digest": "5998544e50b2a0e5d437ca6a814c8f0a901e4aa7bcef707e10f04d1a7814ef3b"},
+    {"opponent": "2df2cae513752ff6", "seed": 42, "side": "blue", "astra": "4afae88f4a904327", "win": true, "reason": "base_destroyed", "time_s": 37.35, "own_hp": 8800, "enemy_hp": 0, "damage_by_slot": [0, 540, 180, 1400, 7880], "ally_contacts": 0, "digest": "e0cc531c964091df2fa1b53c720b49d0eaf7a79814b8a7e8c79a659e62d5a8e8"},
+    {"opponent": "2df2cae513752ff6", "seed": 3761, "side": "red", "astra": "9dd9618bbcacb0c1", "win": true, "reason": "base_destroyed", "time_s": 199.05, "own_hp": 7020, "enemy_hp": 0, "damage_by_slot": [0, 80, 280, 1000, 8640], "ally_contacts": 7, "digest": "fd61a2103a852c74702ae602ea99f3c0212fa1c0857a5d892a82a8fc290e87b1"},
+    {"opponent": "2df2cae513752ff6", "seed": 3761, "side": "red", "astra": "4afae88f4a904327", "win": true, "reason": "base_destroyed", "time_s": 38.1, "own_hp": 9200, "enemy_hp": 0, "damage_by_slot": [0, 420, 400, 1400, 7780], "ally_contacts": 0, "digest": "2830890da5ccb729b1b3dcf967d6a7738c9ec663be0afcd494819e7504af663f"},
+    {"opponent": "2df2cae513752ff6", "seed": 3761, "side": "blue", "astra": "9dd9618bbcacb0c1", "win": true, "reason": "base_destroyed", "time_s": 275.6, "own_hp": 8480, "enemy_hp": 0, "damage_by_slot": [1600, 20, 320, 1200, 6860], "ally_contacts": 33, "digest": "929a8a4ebf8709677d2bbacb5405d628e38ea4d27213aa86f931eba53107e2db"},
+    {"opponent": "2df2cae513752ff6", "seed": 3761, "side": "blue", "astra": "4afae88f4a904327", "win": true, "reason": "base_destroyed", "time_s": 36.95, "own_hp": 8800, "enemy_hp": 0, "damage_by_slot": [0, 200, 180, 1400, 8220], "ally_contacts": 0, "digest": "f983eb3cc1865cd0792fbb4672214e7772be50ac1f3093f4e0b7dbbacc0de4c1"},
+    {"opponent": "c9b5f11039649eff", "seed": 42, "side": "red", "astra": "9dd9618bbcacb0c1", "win": true, "reason": "base_destroyed", "time_s": 201.05, "own_hp": 9400, "enemy_hp": 0, "damage_by_slot": [5520, 0, 280, 1200, 3000], "ally_contacts": 8, "digest": "7c51b323dcf923b6cf8d54a47c4441b02affcdc653364feff61342782a78dbec"},
+    {"opponent": "c9b5f11039649eff", "seed": 42, "side": "red", "astra": "4afae88f4a904327", "win": true, "reason": "base_destroyed", "time_s": 42.45, "own_hp": 9400, "enemy_hp": 0, "damage_by_slot": [0, 260, 440, 1400, 7900], "ally_contacts": 0, "digest": "e93bb53e141bfb65fdf99c20081508993935ec91311dad1a68b5c080e24e0ee6"},
+    {"opponent": "c9b5f11039649eff", "seed": 42, "side": "blue", "astra": "9dd9618bbcacb0c1", "win": true, "reason": "base_destroyed", "time_s": 139.45, "own_hp": 9400, "enemy_hp": 0, "damage_by_slot": [0, 80, 420, 600, 8900], "ally_contacts": 8, "digest": "ef1dd260bad2e563711bd502daeab600984ee5e6633204a1466c5e6718fdb76b"},
+    {"opponent": "c9b5f11039649eff", "seed": 42, "side": "blue", "astra": "4afae88f4a904327", "win": true, "reason": "base_destroyed", "time_s": 53.95, "own_hp": 8600, "enemy_hp": 0, "damage_by_slot": [0, 680, 480, 1400, 7440], "ally_contacts": 0, "digest": "cb5d67ab543fcf4411cf829619558857a1474e03dd6e8e1c2e8363bdcbff3307"},
+    {"opponent": "c9b5f11039649eff", "seed": 3761, "side": "red", "astra": "9dd9618bbcacb0c1", "win": true, "reason": "base_destroyed", "time_s": 400.2, "own_hp": 9600, "enemy_hp": 0, "damage_by_slot": [1000, 420, 260, 600, 7720], "ally_contacts": 75, "digest": "ce1b4609c234496ad101cb33ea69159788f4b767139f87d2c1e7962bc8b7857b"},
+    {"opponent": "c9b5f11039649eff", "seed": 3761, "side": "red", "astra": "4afae88f4a904327", "win": true, "reason": "base_destroyed", "time_s": 37.8, "own_hp": 9000, "enemy_hp": 0, "damage_by_slot": [0, 220, 360, 1400, 8020], "ally_contacts": 0, "digest": "79160f0d1c3f949081125ba979eb8aaad052fcada990f65c65a21dc37f173ea1"},
+    {"opponent": "c9b5f11039649eff", "seed": 3761, "side": "blue", "astra": "9dd9618bbcacb0c1", "win": true, "reason": "base_destroyed", "time_s": 207.5, "own_hp": 9200, "enemy_hp": 0, "damage_by_slot": [0, 720, 280, 800, 8200], "ally_contacts": 84, "digest": "b80c09cc4a6e4e48a5faaaed3ed1247ab20ad750d7ec5f5a57d35882700be26f"},
+    {"opponent": "c9b5f11039649eff", "seed": 3761, "side": "blue", "astra": "4afae88f4a904327", "win": true, "reason": "base_destroyed", "time_s": 43.85, "own_hp": 8400, "enemy_hp": 0, "damage_by_slot": [0, 240, 360, 1400, 8000], "ally_contacts": 0, "digest": "dca3bd274d1a279b16cce0d9a553c406917547ca5837f54f3a6cd32746454160"},
+    {"opponent": "9dd9618bbcacb0c1", "seed": 42, "side": "red", "astra": "4afae88f4a904327", "win": true, "reason": "base_destroyed", "time_s": 42.05, "own_hp": 3840, "enemy_hp": 0, "damage_by_slot": [0, 0, 200, 1400, 8400], "ally_contacts": 0, "digest": "f25ecb218416e4bdc35b40a0e5648701b87fff159ae52378113259ee5d8e47ac"},
+    {"opponent": "9dd9618bbcacb0c1", "seed": 42, "side": "blue", "astra": "4afae88f4a904327", "win": true, "reason": "base_destroyed", "time_s": 56.95, "own_hp": 1900, "enemy_hp": 0, "damage_by_slot": [0, 220, 0, 1400, 8380], "ally_contacts": 0, "digest": "986f46439e4f970080ff241c0fe1fad757b9a90566c0a26cfc69c5010d1f11ad"},
+    {"opponent": "9dd9618bbcacb0c1", "seed": 3761, "side": "red", "astra": "4afae88f4a904327", "win": true, "reason": "base_destroyed", "time_s": 39.0, "own_hp": 6140, "enemy_hp": 0, "damage_by_slot": [0, 0, 100, 1400, 8500], "ally_contacts": 0, "digest": "1ad6b3c04986c4a23e36b714b1c1eacb7a4cbb7b9d7c1d57d5d7d2c743afe94b"},
+    {"opponent": "9dd9618bbcacb0c1", "seed": 3761, "side": "blue", "astra": "4afae88f4a904327", "win": true, "reason": "base_destroyed", "time_s": 46.35, "own_hp": 6900, "enemy_hp": 0, "damage_by_slot": [0, 80, 0, 1400, 8520], "ally_contacts": 0, "digest": "3e4a95c8829babe8ccc27fdb729ae8663626e76d867c4d0bbb457ab2609a0ec5"}
+  ]
+}

@@ -76,8 +76,8 @@ class AstraTests(unittest.TestCase):
             self.assertEqual(set(controls), set(LINEUP))
             self.assertEqual(set(controls["6"]["drones"]), {"1", "2", "3"})
             self.assertTrue(all(order.get("launch") for order in controls["6"]["drones"].values()))
-            for slot in ("3", "4"):
-                self.assertEqual(controls[slot]["profile"], {"chassis": "hp", "weapon": "burst"})
+            self.assertEqual(controls["3"]["profile"], {"chassis": "hp", "weapon": "cooling"})
+            self.assertEqual(controls["4"]["profile"], {"chassis": "hp", "weapon": "burst"})
             self.assertLess(len(json.dumps(state, allow_nan=False)), 256 * 1024)
             self.assertLess(len(json.dumps(controls, allow_nan=False)), 16 * 1024)
 
@@ -91,6 +91,20 @@ class AstraTests(unittest.TestCase):
         self.assertEqual(sum(b.get("amount", 0) for b in buys), 10)
         self.assertEqual(ctx.budget, 140)
         self.assertEqual(ctx.ammo_remaining, 0)
+
+    def test_pressure_response_uses_observations_without_match_identity(self):
+        obs = self.obs(time=12)
+        state = {}
+        _, state = self.team.act(obs, state)
+        obs.update(tick=248, time=12.4)
+        obs["bases"]["red"]["hp"] -= 240
+        obs["enemies"] = [
+            dict(id="blue-3", role="infantry", x=14.5, y=7.5, vx=0, vy=0, aim=math.pi, alive=True, hp=200)
+        ]
+        anonymous = copy.deepcopy(obs)
+        anonymous.pop("seed", None)
+        anonymous.pop("roster", None)
+        self.assertEqual(self.team.act(obs, copy.deepcopy(state)), self.team.act(anonymous, state))
 
     def test_paid_return_on_the_deck_does_not_restart_the_launch_sequence(self):
         for side in ("red", "blue"):
@@ -447,6 +461,164 @@ class AstraTests(unittest.TestCase):
                     report.update(alive=False, hp=0)
             early = self.team.Context(o, memory)
             self.assertTrue(early.depleted and early.commit)
+
+    def test_race_defaults_to_attack_and_releases_the_guard_after_a_recovery(self):
+        for side in ("red", "blue"):
+            enemy = self.team.other(side)
+            obs = self.obs(side, 9)
+            obs["positions"][enemy + "_outpost"].update(controller=side, control="temporary")
+            state = {}
+            early = self.team.Context(obs, state)
+            self.assertTrue(early.commit)
+            self.assertFalse(early.contained)
+            obs["bases"][side]["hp"] -= 2000
+            losing = self.team.Context(obs, state)
+            self.assertTrue(losing.defend)
+            self.assertFalse(losing.commit)
+            obs["bases"][enemy]["hp"] -= 3500
+            obs["time"] += 1
+            self.assertFalse(self.team.Context(obs, state).commit)
+            obs["time"] += 3
+            self.assertTrue(self.team.Context(obs, state).commit)
+
+    def test_long_range_barrage_redirects_rifles_without_recalling_the_sentry(self):
+        for side in ("red", "blue"):
+            enemy = self.team.other(side)
+            obs = self.obs(side, 14)
+            obs["positions"][enemy + "_outpost"].update(controller=side, control="temporary")
+            memory = {}
+            self.team.Context(obs, memory)
+            base = obs["bases"][side]
+            sign = 1 if side == "red" else -1
+            shooter = enemy + "-4"
+            x, y = self.team.local_point(side, (15, 7.5))
+            obs["enemies"] = [
+                dict(id=shooter, role="infantry", x=x, y=y, vx=0, vy=0, alive=True, hp=180),
+                dict(id=enemy + "-7", role="sentry", x=x, y=y + 1, vx=0, vy=0, alive=True, hp=60),
+            ]
+            obs["projectiles"] = [
+                dict(id=i, source=shooter, team=enemy, damage=20, x=x - i * sign, y=y, vx=-20 * sign, vy=0)
+                for i in range(1, 5)
+            ]
+            obs["projectiles"].append(dict(obs["projectiles"][0], id=5, source=enemy + "-7", vx=20 * sign))
+            obs["time"] = 14.6
+            base["hp"] -= 240
+            ctx = self.team.Context(obs, memory)
+            self.assertFalse(ctx.counter)
+            self.assertTrue(ctx.barrage)
+            self.assertEqual(ctx.gunner, shooter)
+            self.assertIsNone(ctx.guard)
+            for slot in (3, 4):
+                rifle = ctx.allies[slot]
+                rifle["x"], rifle["y"] = self.team.world_point(ctx, (11.4, 9.0))
+                rifle.update(ammo=50, grounded=True)
+                self.assertEqual(self.team.priorities(rifle, ctx, 10)[0][1]["id"], shooter)
+                self.assertIsNone(self.team.base_fire(rifle, ctx))
+            sentry = ctx.allies[7]
+            sentry["x"], sentry["y"] = self.team.world_point(ctx, (14.7, 6.0))
+            sentry.update(grounded=True, ammo=200, z=0.55)
+            self.assertIsNotNone(self.team.base_fire(sentry, ctx))
+            # Keep the bearing for a scan, never fire on the extrapolated source.
+            obs.update(time=14.7, enemies=[])
+            fog = self.team.Context(obs, memory)
+            self.assertEqual(len(memory["pressure"]["incoming"]), 4)
+            self.assertIsNone(fog.gunner)
+            self.assertIsNotNone(fog.scan)
+            self.assertFalse(self.team.weapon(rifle, fog)["fire"])
+            obs.update(time=16, projectiles=[])
+            quiet = self.team.Context(obs, memory)
+            self.assertIsNone(quiet.scan)
+            self.assertFalse(quiet.under_fire)
+
+    def test_drone_damage_does_not_send_the_rifles_after_an_unrelated_target(self):
+        obs = self.obs(time=21)
+        memory = {}
+        self.team.Context(obs, memory)
+        obs["time"] = 21.5
+        obs["bases"]["red"]["hp"] -= 200
+        obs["referee"]["events"] = [
+            dict(id="423:1", type="drone_strike", time=21.2, team="blue", target="base", damage=200)
+        ]
+        obs["enemies"] = [
+            dict(id="blue-3", role="infantry", x=16, y=7.5, vx=0, vy=0, aim=math.pi, alive=True, hp=150)
+        ]
+        ctx = self.team.Context(obs, memory)
+        self.assertEqual(ctx.base_loss, 0)
+        self.assertIsNone(ctx.gunner)
+        self.assertFalse(ctx.under_fire)
+        obs["time"] = 21.6
+        obs["bases"]["red"]["hp"] -= 180
+        self.assertTrue(self.team.Context(obs, memory).barrage)
+
+    def test_confirmed_casualties_open_a_push_even_after_a_recent_setback(self):
+        obs = self.obs(time=26)
+        obs["bases"]["red"]["hp"] -= 2400
+        state = {}
+        self.assertTrue(self.team.Context(obs, state).defend)
+        for report in obs["referee"]["robots"]:
+            if report["team"] == "blue" and report["role"] == "infantry":
+                report.update(alive=False, hp=0)
+        obs["time"] += 0.1
+        ctx = self.team.Context(obs, state)
+        self.assertTrue(ctx.surge and ctx.commit)
+        self.assertEqual(ctx.assignments[4], "support")
+        rifle = ctx.allies[4]
+        rifle.update(x=10.8, y=9.25, ammo=60)
+        with patch.object(self.team, "go_to", return_value={}) as goto:
+            self.team.siege_station(rifle, ctx)
+        self.assertGreater(goto.call_args.args[1][0], 13)
+        obs["positions"]["red_base"]["active"] = ["blue"]
+        self.assertNotEqual(self.team.Context(obs, state).assignments[4], "support")
+
+    def test_hangar_breaks_a_rotating_outpost_without_ground_fire(self):
+        # Both teams use the same three-drone hardware. No training
+        # overrides or extra fire from the ground can lift the shield.
+        with Match(42, 420, "rmuc2027", lineups=mirrored_lineups(LINEUP, "2027")) as game:
+            states = {side: {} for side in ("red", "blue")}
+            hits = {side: [] for side in states}
+            while game.time < 14:
+                if game.tick % 2 == 0:
+                    orders = {}
+                    for side in states:
+                        obs = game.observation(side)
+                        obs["controlled_ids"] = ["6"]
+                        orders[side], states[side] = self.team.act(obs, states[side])
+                        self.assertEqual(set(orders[side]), {"6"})
+                for event in game.step(orders)["events"]:
+                    self.assertNotEqual(event["type"], "invalid_action")
+                    if event["type"] == "drone_strike" and event["damage"] > 0:
+                        hits[event["team"]].append(event)
+            for side, strikes in hits.items():
+                with self.subTest(side=side):
+                    opening = [e for e in strikes if e["target"] == "outpost" and e["time"] < 5]
+                    self.assertEqual(len({e["drone"] for e in opening}), 3)
+                    self.assertEqual(sum(e["damage"] for e in opening), 1000)
+                    self.assertGreaterEqual(sum(e["damage"] for e in strikes if e["target"] == "base"), 1200)
+
+    def test_separate_firing_lanes_before_immunity_lifts(self):
+        for side in ("red", "blue"):
+            obs = self.obs(side, 5.6)
+            ctx = self.team.Context(obs, {})
+            self.assertFalse(ctx.open)
+            goals = []
+            for slot, start in ((3, (17.1, 6.0)), (7, (15.4, 5.6))):
+                r = ctx.allies[slot]
+                r["x"], r["y"] = self.team.world_point(ctx, start)
+                r["ammo"] = 60
+                with patch.object(self.team, "go_to", return_value={}) as goto:
+                    self.team.siege_station(r, ctx)
+                    goals.append(self.team.local_point(side, goto.call_args.args[1]))
+                self.assertIsNone(self.team.base_fire(r, ctx))
+            self.assertGreater(math.dist(*goals), 1.5)
+            self.assertGreater(goals[0][1], goals[1][1])
+            self.team.leg_memory(ctx.allies[7], obs, ctx.memory)["entry_done"] = True
+            fields = {"pitch": 0.05, "move": (0, 0)}
+            self.team.posture(ctx.allies[7], ctx, fields)
+            self.assertNotIn("posture", fields)
+            obs["positions"][ctx.front].update(controller=side, control="temporary")
+            self.team.posture(ctx.allies[7], self.team.Context(obs, ctx.state), fields)
+            self.assertEqual(fields["posture"], "attack")
+            self.assertTrue(fields["posture_enhanced"])
 
     def test_preloaded_42mm_waits_for_permission_and_respects_the_shield(self):
         for side in ("red", "blue"):
