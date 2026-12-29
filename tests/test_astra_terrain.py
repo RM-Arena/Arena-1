@@ -21,20 +21,30 @@ class HighlandTests(unittest.TestCase):
         with patch.dict(sys.modules, {"sdk": sdk}):
             spec.loader.exec_module(cls.team)
 
-    def test_opening_clears_kerb_before_the_first_contact(self):
+    def test_opening_clears_kerb_within_three_seconds_of_departure(self):
         # In aa81bfcc, slot 4 touched the rim at 2.95 s and never cleared it.
         lineup = {"1": 2712, "3": 305, "4": 305, "6": 2763, "7": 2772}
         sides = mirrored_lineups(lineup, "2027")
         with Match(42, 420, "rmuc2027", lineups=sides) as game:
             states = {side: None for side in sides}
-            for _ in range(30):
+            # The second rifle now stages at spawn. Keep the original
+            # three-second travel limit and check its departure separately.
+            departures = {}
+            jumps = {side: 0 for side in sides}
+            for _ in range(39):
                 orders = {}
                 for side in sides:
                     orders[side], states[side] = self.team.act(game.observation(side), states[side])
+                    rifle = orders[side]["4"]
+                    if math.hypot(*rifle["move"]) > 0.1:
+                        departures.setdefault(side, game.time)
+                    jumps[side] += bool(rifle.get("jump"))
                 game.step(orders)
                 game.step(orders)
             for robot in game.robots:
                 if robot["slot"] == 4:
+                    self.assertAlmostEqual(departures[robot["team"]], 0.9)
+                    self.assertEqual(jumps[robot["team"]], 1)
                     x, _ = self.team.local_point(robot["team"], (robot["x"], robot["y"]))
                     self.assertGreater(x, 10.4)
                     self.assertGreater(robot["upright"], 0.9)

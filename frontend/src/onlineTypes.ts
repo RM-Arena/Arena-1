@@ -8,7 +8,7 @@ export const TEAM_STRATEGIES={
   claude_opus56_blitz:{name:'Claude Opus 5.6 · 闪击',short:'闪击',
     duties:{1:'备料 · 装炮接力',3:'守控制权 · 收尾火力',4:'绕侧打基地',6:'无人机破前哨 · 撞基地',7:'主攻基地正面'}},
   gpt63_astra_persistent:{name:'Astra Persistent',short:'Astra',
-    duties:{1:'装配 · 机动炮击',3:'夺前哨 · 突袭基地',4:'前压支援 · 回防中区',6:'无人机协同突击',7:'机动增援'}},
+    duties:{1:'装配 · 机动炮击',3:'抢敌方中区 · 交叉掩护',4:'守己方中区 · 补射基地',6:'三机破前哨 · 撞基地',7:'开小能量 · 高地远射'}},
 } satisfies Record<string,{name:string;short:string;duties:Record<number,string>}>;
 type TeamKey=keyof typeof TEAM_STRATEGIES;
 export type TeamStrategy='cards'|TeamKey;

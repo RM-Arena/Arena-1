@@ -1,0 +1,229 @@
+{
+  "protocol": {
+    "map": "rmuc2027",
+    "engine_hash": "96485b42f48f303df5b05d3a269884c848d0959a93149340739a3510fa77a5d3",
+    "rules_hash": "bb32f218b5ab5709804368c2b043886ea8eface69b4ea862df04f255ce14c0d7",
+    "duration_s": 420,
+    "timeout_ms": 200,
+    "sandbox": "trusted-local",
+    "native_hardware": true,
+    "teams": {
+      "gpt63_astra_persistent": {
+        "version": "5ccc7f24d722f901",
+        "lineup": {
+          "1": 2712,
+          "3": 305,
+          "4": 305,
+          "6": 2763,
+          "7": 2772
+        },
+        "sha256": "925adda0e3bb417c9a24156dfb2525c3794139f05748c1672c4129266716a1bc"
+      },
+      "previous_astra": {
+        "version": "03421e7d57433c99",
+        "lineup": {
+          "1": 2712,
+          "3": 305,
+          "4": 305,
+          "6": 2763,
+          "7": 2772
+        },
+        "sha256": "7324fed2689dcb13449562707254b3c88d0f70ff87e5b98ddfc42d9c0c2e0b84"
+      },
+      "claude_opus56_blitz": {
+        "version": "04883b5462d22568",
+        "lineup": {
+          "1": 2712,
+          "3": 305,
+          "4": 305,
+          "6": 2761,
+          "7": 2772
+        },
+        "sha256": "ee065e41e5c7baa2b98ae40f2b934144f3fa2b9f3518187b024feddbc08e9268"
+      },
+      "gemini4_neon": {
+        "version": "52d7ae07ebe3a727",
+        "lineup": {
+          "1": 2712,
+          "3": 305,
+          "4": 305,
+          "6": 2761,
+          "7": 2772
+        },
+        "sha256": "2fce39e80a824b69896bcb9c58fc730eee58bdcd96465df7319567e31766fd16"
+      }
+    },
+    "opponents": {
+      "opus": "claude_opus56_blitz",
+      "neon": "gemini4_neon"
+    },
+    "development_seeds": [
+      42,
+      1001,
+      1002,
+      1003
+    ],
+    "holdout_seeds": [
+      1845696517,
+      1405458360,
+      136491461,
+      1974482103,
+      62009242,
+      926920753,
+      1385138116,
+      2070411227,
+      1563926529,
+      466478205,
+      656662405,
+      1304707645
+    ],
+    "groups": {
+      "previous": "previous_astra on development seeds",
+      "candidate": "gpt63_astra_persistent on development seeds",
+      "holdout": "gpt63_astra_persistent on fresh seeds drawn after freezing the candidate"
+    },
+    "metrics": "Side, outcome, base_hp and small_rune_s are from Astra’s perspective. All games ended in base destruction. base_damage and received are sums of positive base_hit events by attacking slot [1,3,4,6,7], including drone impacts only once. Warnings list robots from either team.",
+    "invalid_actions": 0,
+    "policy_errors": 0,
+    "policy_lags": 0,
+    "excluded_attempts": []
+  },
+  "summary": {
+    "previous": {
+      "opus": {
+        "games": 8,
+        "wins": 0,
+        "median_time_s": 57.2,
+        "min_base_hp": 0,
+        "small_rune_games": 0,
+        "sentry_mean_base_damage": 2931.2
+      },
+      "neon": {
+        "games": 8,
+        "wins": 0,
+        "median_time_s": 32.225,
+        "min_base_hp": 0,
+        "small_rune_games": 0,
+        "sentry_mean_base_damage": 5370
+      }
+    },
+    "candidate": {
+      "opus": {
+        "games": 8,
+        "wins": 8,
+        "median_time_s": 38.65,
+        "min_base_hp": 1555,
+        "small_rune_games": 8,
+        "sentry_mean_base_damage": 7947.5
+      },
+      "neon": {
+        "games": 8,
+        "wins": 8,
+        "median_time_s": 39.35,
+        "min_base_hp": 1450,
+        "small_rune_games": 8,
+        "sentry_mean_base_damage": 7767.5
+      }
+    },
+    "holdout": {
+      "opus": {
+        "games": 24,
+        "wins": 24,
+        "median_time_s": 37.8,
+        "min_base_hp": 880,
+        "small_rune_games": 24,
+        "sentry_mean_base_damage": 7908.3
+      },
+      "neon": {
+        "games": 24,
+        "wins": 24,
+        "median_time_s": 39.45,
+        "min_base_hp": 1015,
+        "small_rune_games": 24,
+        "sentry_mean_base_damage": 7709.2
+      }
+    }
+  },
+  "matches": [
+    {"group": "previous", "opponent": "opus", "seed": 42, "side": "red", "outcome": "loss", "time_s": 51.05, "base_hp": 0, "enemy_base_hp": 5795, "small_rune_s": null, "base_damage": [0, 0, 0, 1200, 3005], "received": [0, 540, 560, 1400, 7500], "warnings": [], "digest": "47b6936838c654dfc3243a8af32d1adddd1277644e54d0e8f510ee1aa0f2b713"},
+    {"group": "previous", "opponent": "opus", "seed": 42, "side": "blue", "outcome": "loss", "time_s": 58.25, "base_hp": 0, "enemy_base_hp": 7975, "small_rune_s": null, "base_damage": [0, 30, 0, 900, 1095], "received": [0, 640, 380, 1400, 7580], "warnings": [], "digest": "73efd5f0b4997e54cc716b9512061d0d710702183bda5cac6881f54df920d3ce"},
+    {"group": "previous", "opponent": "opus", "seed": 1001, "side": "red", "outcome": "loss", "time_s": 58.3, "base_hp": 0, "enemy_base_hp": 6150, "small_rune_s": null, "base_damage": [0, 150, 0, 1050, 2650], "received": [0, 660, 460, 1400, 7480], "warnings": [], "digest": "2ab05fc644a60a1ec8a92844bd6baced9835fe8017b3dc6baf05e34eb0642a51"},
+    {"group": "previous", "opponent": "opus", "seed": 1001, "side": "blue", "outcome": "loss", "time_s": 56.15, "base_hp": 0, "enemy_base_hp": 6595, "small_rune_s": null, "base_damage": [0, 90, 0, 1050, 2265], "received": [0, 420, 460, 1400, 7720], "warnings": [], "digest": "13e2964dbe59bc6c3c47c2ea84c93a32e31a9ee7e4cd0a3c19350a595aec6e81"},
+    {"group": "previous", "opponent": "opus", "seed": 1002, "side": "red", "outcome": "loss", "time_s": 64.9, "base_hp": 0, "enemy_base_hp": 3540, "small_rune_s": null, "base_damage": [0, 0, 0, 1200, 5260], "received": [0, 680, 620, 1400, 7300], "warnings": [], "digest": "be0d3428d6fe30c0b1ad3b10ba9cea7b55626e7763a653b92ea355df2f7b207a"},
+    {"group": "previous", "opponent": "opus", "seed": 1002, "side": "blue", "outcome": "loss", "time_s": 50.55, "base_hp": 0, "enemy_base_hp": 6035, "small_rune_s": null, "base_damage": [0, 0, 0, 1050, 2915], "received": [0, 240, 520, 1400, 7840], "warnings": [], "digest": "e470b9845a0c740b784bafaf0aa3b7ed85e1154f6b0024372602cae5b2ede3cb"},
+    {"group": "previous", "opponent": "opus", "seed": 1003, "side": "red", "outcome": "loss", "time_s": 52.05, "base_hp": 0, "enemy_base_hp": 6040, "small_rune_s": null, "base_damage": [0, 180, 0, 1050, 2730], "received": [0, 460, 720, 1400, 7420], "warnings": [], "digest": "173fc9516c6be263287799030dc9f049c13d5c606216e91b4625677d952f0d96"},
+    {"group": "previous", "opponent": "opus", "seed": 1003, "side": "blue", "outcome": "loss", "time_s": 58.8, "base_hp": 0, "enemy_base_hp": 5330, "small_rune_s": null, "base_damage": [0, 90, 0, 1050, 3530], "received": [0, 700, 800, 1400, 7100], "warnings": [], "digest": "8a22c63b8d8acfd8134f3714deafec4502aa1e00adf601a1e774f0abcf45a520"},
+    {"group": "previous", "opponent": "neon", "seed": 42, "side": "red", "outcome": "loss", "time_s": 32.4, "base_hp": 0, "enemy_base_hp": 4260, "small_rune_s": null, "base_damage": [0, 0, 0, 1600, 4140], "received": [0, 80, 80, 1600, 8240], "warnings": [], "digest": "fb760541efe987b0797ce5f576d480f1f57dd58a2fd4e77b3d7e03d0e6b99ec0"},
+    {"group": "previous", "opponent": "neon", "seed": 42, "side": "blue", "outcome": "loss", "time_s": 31.8, "base_hp": 0, "enemy_base_hp": 2840, "small_rune_s": null, "base_damage": [0, 0, 0, 1600, 5560], "received": [0, 140, 100, 1600, 8160], "warnings": [], "digest": "606a19e2403bd52879ff875dcc8f53467de6fbf80d2f65665f8bd67d11428310"},
+    {"group": "previous", "opponent": "neon", "seed": 1001, "side": "red", "outcome": "loss", "time_s": 32.05, "base_hp": 0, "enemy_base_hp": 2820, "small_rune_s": null, "base_damage": [0, 0, 0, 1600, 5580], "received": [0, 120, 140, 1600, 8140], "warnings": [], "digest": "fb5ff6c4199b1ab708c12e539c99759f221766b712be113398bfe285b5a6a576"},
+    {"group": "previous", "opponent": "neon", "seed": 1001, "side": "blue", "outcome": "loss", "time_s": 31.55, "base_hp": 0, "enemy_base_hp": 2940, "small_rune_s": null, "base_damage": [0, 0, 0, 1600, 5460], "received": [0, 140, 320, 1600, 7940], "warnings": [], "digest": "225e107fe5fe8b943723b773e184bd7bab7c40cd38d60d72706e1d26f7c0bf64"},
+    {"group": "previous", "opponent": "neon", "seed": 1002, "side": "red", "outcome": "loss", "time_s": 32.5, "base_hp": 0, "enemy_base_hp": 2780, "small_rune_s": null, "base_damage": [0, 0, 0, 1600, 5620], "received": [0, 120, 60, 1600, 8220], "warnings": [], "digest": "a9d811b51f1591fceb2451c024441476ac887bb793c8fa90491fa4ceae6bf627"},
+    {"group": "previous", "opponent": "neon", "seed": 1002, "side": "blue", "outcome": "loss", "time_s": 31.6, "base_hp": 0, "enemy_base_hp": 3180, "small_rune_s": null, "base_damage": [0, 0, 0, 1400, 5420], "received": [0, 80, 420, 1600, 7900], "warnings": [], "digest": "4e9f3be19282edd6cfc7287e15a6fac6ff3b82fb7920fd12116d33c3ddf429e0"},
+    {"group": "previous", "opponent": "neon", "seed": 1003, "side": "red", "outcome": "loss", "time_s": 37.6, "base_hp": 0, "enemy_base_hp": 2500, "small_rune_s": null, "base_damage": [0, 0, 0, 1600, 5900], "received": [0, 320, 120, 1600, 7960], "warnings": [], "digest": "f518546f64b5eef675e85fc16cb6576053093ee1d0b996d27d321318e11031e0"},
+    {"group": "previous", "opponent": "neon", "seed": 1003, "side": "blue", "outcome": "loss", "time_s": 37.15, "base_hp": 0, "enemy_base_hp": 3120, "small_rune_s": null, "base_damage": [0, 0, 0, 1600, 5280], "received": [0, 380, 160, 1600, 7860], "warnings": [], "digest": "92e0b67e4f173660caac2a8fbf8b000c153c640588af6139a5426a32391adc4c"},
+    {"group": "candidate", "opponent": "opus", "seed": 42, "side": "red", "outcome": "win", "time_s": 37.35, "base_hp": 2380, "enemy_base_hp": 0, "small_rune_s": 3.225, "base_damage": [0, 180, 660, 1400, 7760], "received": [0, 225, 420, 1050, 5925], "warnings": ["blue-4 no_progress"], "digest": "c089c51b9076b83c833674e28a1ee7176008faed3fc219562458629ee4c55047"},
+    {"group": "candidate", "opponent": "opus", "seed": 42, "side": "blue", "outcome": "win", "time_s": 38.65, "base_hp": 2140, "enemy_base_hp": 0, "small_rune_s": 3.225, "base_damage": [0, 220, 440, 1400, 7940], "received": [0, 180, 570, 1050, 6060], "warnings": ["red-4 no_progress"], "digest": "29442cae5137a7418045ecbd1a9874f83c3a70e3afa1c4f2264f8c93b761da9d"},
+    {"group": "candidate", "opponent": "opus", "seed": 1001, "side": "red", "outcome": "win", "time_s": 39.95, "base_hp": 1915, "enemy_base_hp": 0, "small_rune_s": 3.2, "base_damage": [0, 340, 680, 1200, 7780], "received": [0, 270, 495, 1050, 6270], "warnings": [], "digest": "09f7ddee96cc219bfb629c9aae7eb461f14211ddf4d2bbebc2eee8f1189b147e"},
+    {"group": "candidate", "opponent": "opus", "seed": 1001, "side": "blue", "outcome": "win", "time_s": 37.5, "base_hp": 2080, "enemy_base_hp": 0, "small_rune_s": 3.192, "base_damage": [0, 300, 640, 1400, 7660], "received": [0, 210, 465, 1200, 6045], "warnings": [], "digest": "b0f85e84241a3b1ffb0e8bd01521c1489449ed01c84171ccce824c66cfe5be28"},
+    {"group": "candidate", "opponent": "opus", "seed": 1002, "side": "red", "outcome": "win", "time_s": 38.65, "base_hp": 1690, "enemy_base_hp": 0, "small_rune_s": 3.225, "base_damage": [0, 320, 240, 1400, 8040], "received": [0, 240, 735, 1050, 6285], "warnings": [], "digest": "c5352694f07861b92548e9cd4ff377709f1f8b13b2b979cac5b29fea01c8f507"},
+    {"group": "candidate", "opponent": "opus", "seed": 1002, "side": "blue", "outcome": "win", "time_s": 39.9, "base_hp": 1930, "enemy_base_hp": 0, "small_rune_s": 3.233, "base_damage": [0, 360, 200, 1200, 8240], "received": [0, 195, 540, 1050, 6285], "warnings": ["red-4 no_progress"], "digest": "9926b545774d1081165a2fe07860cf25b2e592293d6e06662b2017c0d0cca9f5"},
+    {"group": "candidate", "opponent": "opus", "seed": 1003, "side": "red", "outcome": "win", "time_s": 38.45, "base_hp": 1780, "enemy_base_hp": 0, "small_rune_s": 3.225, "base_damage": [0, 100, 520, 1400, 7980], "received": [0, 300, 675, 1050, 6195], "warnings": [], "digest": "6395699fa158152c57e9fc2282fdb7b2b36fb9fdad29f1e75e91af1dc547838a"},
+    {"group": "candidate", "opponent": "opus", "seed": 1003, "side": "blue", "outcome": "win", "time_s": 39.3, "base_hp": 1555, "enemy_base_hp": 0, "small_rune_s": 3.233, "base_damage": [0, 260, 160, 1400, 8180], "received": [0, 210, 660, 1200, 6375], "warnings": [], "digest": "c90dc5a00ff9e66865aadfddc55c9746d4530a786bfce416d1c9cff19809072b"},
+    {"group": "candidate", "opponent": "neon", "seed": 42, "side": "red", "outcome": "win", "time_s": 45.5, "base_hp": 1450, "enemy_base_hp": 0, "small_rune_s": 3.192, "base_damage": [0, 660, 460, 1400, 7480], "received": [0, 240, 15, 1050, 7245], "warnings": [], "digest": "09dfc0df67128b196951e82d4994ce20b45c6798ab45866c1c43c35afbf945f1"},
+    {"group": "candidate", "opponent": "neon", "seed": 42, "side": "blue", "outcome": "win", "time_s": 47.2, "base_hp": 1480, "enemy_base_hp": 0, "small_rune_s": 3.233, "base_damage": [0, 720, 540, 1200, 7540], "received": [0, 150, 30, 1050, 7290], "warnings": [], "digest": "6409bc21a654632a76d3dd299c3bede957d4a94abc9fddc793640eddb4a468cf"},
+    {"group": "candidate", "opponent": "neon", "seed": 1001, "side": "red", "outcome": "win", "time_s": 42.1, "base_hp": 1465, "enemy_base_hp": 0, "small_rune_s": 3.192, "base_damage": [0, 320, 240, 1200, 8240], "received": [0, 360, 0, 1050, 7125], "warnings": [], "digest": "e822045f2e06cb93f916ed274e2c4939aefba3e915bcad084a7e9edfc7aecd2a"},
+    {"group": "candidate", "opponent": "neon", "seed": 1001, "side": "blue", "outcome": "win", "time_s": 38.8, "base_hp": 1540, "enemy_base_hp": 0, "small_rune_s": 3.192, "base_damage": [0, 640, 440, 1400, 7520], "received": [0, 0, 0, 1200, 7260], "warnings": [], "digest": "bfa4ea226bdfcf9c97caf3fbc3e6a4562796d3d3360d0ca24833ed56c645511e"},
+    {"group": "candidate", "opponent": "neon", "seed": 1002, "side": "red", "outcome": "win", "time_s": 39.6, "base_hp": 1705, "enemy_base_hp": 0, "small_rune_s": 3.208, "base_damage": [0, 400, 180, 1400, 8020], "received": [0, 240, 0, 1050, 7005], "warnings": [], "digest": "69ab96316a1a26cdd909269576a5b6868a4c73b06290f179332aff726cdf8309"},
+    {"group": "candidate", "opponent": "neon", "seed": 1002, "side": "blue", "outcome": "win", "time_s": 37.85, "base_hp": 1975, "enemy_base_hp": 0, "small_rune_s": 3.233, "base_damage": [0, 540, 340, 1400, 7720], "received": [0, 0, 0, 1050, 6975], "warnings": [], "digest": "c5c205393c2ae829706c0da7cd127071c1cd34492e29208b6473df36b4826333"},
+    {"group": "candidate", "opponent": "neon", "seed": 1003, "side": "red", "outcome": "win", "time_s": 38.75, "base_hp": 2020, "enemy_base_hp": 0, "small_rune_s": 3.233, "base_damage": [0, 480, 320, 1400, 7800], "received": [0, 0, 0, 1050, 6930], "warnings": [], "digest": "6552fb26574e75431e402fe0fd0a9d7f1f960dbfb2bec4cd8f91f7a422938422"},
+    {"group": "candidate", "opponent": "neon", "seed": 1003, "side": "blue", "outcome": "win", "time_s": 39.1, "base_hp": 2290, "enemy_base_hp": 0, "small_rune_s": 3.2, "base_damage": [0, 380, 400, 1400, 7820], "received": [0, 0, 0, 1200, 6510], "warnings": [], "digest": "e939ae0b97489f376d830b1b678d91b8758c4ec4f3c5f36ecc5498c6e5b47537"},
+    {"group": "holdout", "opponent": "opus", "seed": 1845696517, "side": "red", "outcome": "win", "time_s": 40.6, "base_hp": 880, "enemy_base_hp": 0, "small_rune_s": 3.208, "base_damage": [0, 280, 220, 1400, 8100], "received": [0, 285, 735, 1050, 7050], "warnings": [], "digest": "56be756ec0ae107ea56ac0098e9fed3067e87545b7cc9df097c501611173cf54"},
+    {"group": "holdout", "opponent": "opus", "seed": 1845696517, "side": "blue", "outcome": "win", "time_s": 37.55, "base_hp": 1600, "enemy_base_hp": 0, "small_rune_s": 3.192, "base_damage": [0, 220, 540, 1400, 7840], "received": [0, 240, 795, 1200, 6165], "warnings": [], "digest": "a31234153f713d5bc43b9a58339e5fe7bc11f1c60e4a28c779ab9f52f24fff8d"},
+    {"group": "holdout", "opponent": "opus", "seed": 1405458360, "side": "red", "outcome": "win", "time_s": 41.0, "base_hp": 1675, "enemy_base_hp": 0, "small_rune_s": 3.233, "base_damage": [0, 360, 60, 1400, 8180], "received": [0, 255, 465, 1200, 6405], "warnings": ["blue-4 no_progress"], "digest": "01131996f255c28a366f126c967c7f032c092483b2b583a8a143863901b7a6a9"},
+    {"group": "holdout", "opponent": "opus", "seed": 1405458360, "side": "blue", "outcome": "win", "time_s": 39.05, "base_hp": 2110, "enemy_base_hp": 0, "small_rune_s": 3.2, "base_damage": [0, 360, 660, 1200, 7780], "received": [0, 135, 510, 1050, 6195], "warnings": ["red-4 no_progress"], "digest": "f599358b36bd6d6a113a745b07dada14e483d5c4371f3501740f93da53421e65"},
+    {"group": "holdout", "opponent": "opus", "seed": 136491461, "side": "red", "outcome": "win", "time_s": 38.8, "base_hp": 2050, "enemy_base_hp": 0, "small_rune_s": 3.2, "base_damage": [0, 240, 480, 1200, 8080], "received": [0, 360, 375, 1050, 6165], "warnings": ["blue-4 no_progress"], "digest": "1bbb78dcde07c58612d19d59cf4fc7fd72662226c9555a716fac3c36f0853a54"},
+    {"group": "holdout", "opponent": "opus", "seed": 136491461, "side": "blue", "outcome": "win", "time_s": 37.35, "base_hp": 1690, "enemy_base_hp": 0, "small_rune_s": 3.217, "base_damage": [0, 340, 120, 1400, 8140], "received": [0, 255, 660, 1200, 6195], "warnings": [], "digest": "1cd185744680547946209a0f789bb5af3be97df25e66b16eb5cb15bcf0485b75"},
+    {"group": "holdout", "opponent": "opus", "seed": 1974482103, "side": "red", "outcome": "win", "time_s": 37.75, "base_hp": 1375, "enemy_base_hp": 0, "small_rune_s": 3.192, "base_damage": [0, 280, 160, 1400, 8160], "received": [0, 240, 645, 1050, 6690], "warnings": [], "digest": "4843b98aee5b01d88cec984f46844248d3ba6ac3b2b6f6e817441f94f2be1645"},
+    {"group": "holdout", "opponent": "opus", "seed": 1974482103, "side": "blue", "outcome": "win", "time_s": 37.0, "base_hp": 2095, "enemy_base_hp": 0, "small_rune_s": 3.217, "base_damage": [0, 300, 620, 1400, 7680], "received": [0, 195, 465, 1200, 6045], "warnings": [], "digest": "36641630e0698c5478f50da8f8f61029c6268ba684504c701384a12791639aca"},
+    {"group": "holdout", "opponent": "opus", "seed": 62009242, "side": "red", "outcome": "win", "time_s": 40.4, "base_hp": 1975, "enemy_base_hp": 0, "small_rune_s": 3.225, "base_damage": [0, 300, 460, 1400, 7840], "received": [0, 345, 645, 1200, 5835], "warnings": [], "digest": "f080e9120dcd2704f42e977f9026ee155615aaf7e406bdbe8d224183bde39ef9"},
+    {"group": "holdout", "opponent": "opus", "seed": 62009242, "side": "blue", "outcome": "win", "time_s": 39.65, "base_hp": 1960, "enemy_base_hp": 0, "small_rune_s": 3.2, "base_damage": [0, 260, 740, 1400, 7600], "received": [0, 165, 600, 1050, 6225], "warnings": ["red-4 no_progress"], "digest": "ab9ab98bbd62bda2168d64ba3607bc46c67110a7fdd8f2b964647ab7df6bec77"},
+    {"group": "holdout", "opponent": "opus", "seed": 926920753, "side": "red", "outcome": "win", "time_s": 37.0, "base_hp": 1570, "enemy_base_hp": 0, "small_rune_s": 3.192, "base_damage": [0, 280, 740, 1400, 7580], "received": [0, 135, 765, 1050, 6480], "warnings": [], "digest": "84523e103783635288f85d3d36c6b774cfb46af2471986e959ce75b57bf42adb"},
+    {"group": "holdout", "opponent": "opus", "seed": 926920753, "side": "blue", "outcome": "win", "time_s": 36.8, "base_hp": 1975, "enemy_base_hp": 0, "small_rune_s": 3.192, "base_damage": [0, 160, 620, 1400, 7820], "received": [0, 285, 615, 1200, 5925], "warnings": [], "digest": "de412d8236aff428b290d08f3e0ff8ed7878406e7bbceae2c7cb2090ca318e2a"},
+    {"group": "holdout", "opponent": "opus", "seed": 1385138116, "side": "red", "outcome": "win", "time_s": 37.05, "base_hp": 2230, "enemy_base_hp": 0, "small_rune_s": 3.192, "base_damage": [0, 280, 620, 1400, 7700], "received": [0, 255, 510, 1050, 5955], "warnings": ["blue-4 no_progress"], "digest": "e432b1550e4b9f1e06d3796c261754277ba466c78e11df46f6a5dd9cadc43b17"},
+    {"group": "holdout", "opponent": "opus", "seed": 1385138116, "side": "blue", "outcome": "win", "time_s": 37.35, "base_hp": 2410, "enemy_base_hp": 0, "small_rune_s": 3.2, "base_damage": [0, 340, 600, 1400, 7660], "received": [0, 90, 495, 1050, 5955], "warnings": ["red-4 no_progress"], "digest": "c8c95fc9eb0261011a748c11441ea0b624cf75d99085b9b0c576924867f5df42"},
+    {"group": "holdout", "opponent": "opus", "seed": 2070411227, "side": "red", "outcome": "win", "time_s": 37.55, "base_hp": 1270, "enemy_base_hp": 0, "small_rune_s": 3.2, "base_damage": [0, 340, 240, 1400, 8020], "received": [0, 195, 765, 1050, 6720], "warnings": [], "digest": "7f30d7846da42e917a767a0c9f2210e5d67a9289e45e5d170a3579c31ccdd3d6"},
+    {"group": "holdout", "opponent": "opus", "seed": 2070411227, "side": "blue", "outcome": "win", "time_s": 37.75, "base_hp": 1705, "enemy_base_hp": 0, "small_rune_s": 3.192, "base_damage": [0, 260, 340, 1400, 8000], "received": [0, 180, 705, 1200, 6210], "warnings": [], "digest": "508d794c92146bd800232f82c86c85e348e49a77705d87e2729db85ff2f57770"},
+    {"group": "holdout", "opponent": "opus", "seed": 1563926529, "side": "red", "outcome": "win", "time_s": 37.0, "base_hp": 2410, "enemy_base_hp": 0, "small_rune_s": 3.192, "base_damage": [0, 220, 640, 1400, 7740], "received": [0, 255, 420, 1050, 5865], "warnings": [], "digest": "b8bdb8444f02f58c856292b130c5ed9529aac073e8586313240b0ac6ec6deab8"},
+    {"group": "holdout", "opponent": "opus", "seed": 1563926529, "side": "blue", "outcome": "win", "time_s": 37.75, "base_hp": 1615, "enemy_base_hp": 0, "small_rune_s": 3.233, "base_damage": [0, 220, 300, 1400, 8080], "received": [0, 255, 735, 1200, 6195], "warnings": [], "digest": "f68fd81f2d70b2f70556d549ebc78d331875edbf310d6c21f700483762ad74e8"},
+    {"group": "holdout", "opponent": "opus", "seed": 466478205, "side": "red", "outcome": "win", "time_s": 44.2, "base_hp": 1465, "enemy_base_hp": 0, "small_rune_s": 3.2, "base_damage": [0, 400, 80, 1200, 8320], "received": [0, 255, 405, 1050, 6825], "warnings": [], "digest": "11298216bc5e8ba665ae32f568438c867c18a9a98d1bfe35a12d5a9d6b16c9bc"},
+    {"group": "holdout", "opponent": "opus", "seed": 466478205, "side": "blue", "outcome": "win", "time_s": 37.95, "base_hp": 1960, "enemy_base_hp": 0, "small_rune_s": 3.192, "base_damage": [0, 260, 680, 1400, 7660], "received": [0, 180, 465, 1200, 6195], "warnings": [], "digest": "71305652457389d7a4e94be50e5c9e4686906b2828e594ed376f5733a05acf65"},
+    {"group": "holdout", "opponent": "opus", "seed": 656662405, "side": "red", "outcome": "win", "time_s": 39.7, "base_hp": 1360, "enemy_base_hp": 0, "small_rune_s": 3.233, "base_damage": [0, 200, 680, 1400, 7720], "received": [0, 240, 585, 1050, 6765], "warnings": [], "digest": "8b96c53aca0f50dfb0a2de846454a274d8f6c556d5097dac9064fbe5f08a0fc6"},
+    {"group": "holdout", "opponent": "opus", "seed": 656662405, "side": "blue", "outcome": "win", "time_s": 40.1, "base_hp": 1780, "enemy_base_hp": 0, "small_rune_s": 3.192, "base_damage": [0, 400, 120, 1400, 8080], "received": [0, 270, 210, 1200, 6540], "warnings": [], "digest": "eaa6ad26c2da1e4929f0dd5a8f5de6b344781fc73d268f43385bd544b90b96d5"},
+    {"group": "holdout", "opponent": "opus", "seed": 1304707645, "side": "red", "outcome": "win", "time_s": 37.85, "base_hp": 1930, "enemy_base_hp": 0, "small_rune_s": 3.192, "base_damage": [0, 260, 680, 1200, 7860], "received": [0, 135, 240, 1050, 6645], "warnings": [], "digest": "d00b4b7114aae61324aa2205f0a2430c6f01e992fc2c3604e5ea71a23fbe6008"},
+    {"group": "holdout", "opponent": "opus", "seed": 1304707645, "side": "blue", "outcome": "win", "time_s": 38.6, "base_hp": 1540, "enemy_base_hp": 0, "small_rune_s": 3.192, "base_damage": [0, 320, 120, 1400, 8160], "received": [0, 270, 675, 1200, 6315], "warnings": [], "digest": "b6e5a4ea0f0c1b08fbfe30f57ca27a06afef6afcf5f6934b8acc58044b42d21d"},
+    {"group": "holdout", "opponent": "neon", "seed": 1845696517, "side": "red", "outcome": "win", "time_s": 38.9, "base_hp": 1495, "enemy_base_hp": 0, "small_rune_s": 3.658, "base_damage": [0, 640, 460, 1400, 7500], "received": [0, 0, 0, 1200, 7305], "warnings": [], "digest": "3b2d3d009150aa6dcc16e802ec437c80f1bce8d651e0e65a67300c8c12784861"},
+    {"group": "holdout", "opponent": "neon", "seed": 1845696517, "side": "blue", "outcome": "win", "time_s": 37.55, "base_hp": 1390, "enemy_base_hp": 0, "small_rune_s": 3.208, "base_damage": [0, 420, 360, 1400, 7820], "received": [0, 15, 165, 1200, 7230], "warnings": [], "digest": "a6d9a88408e46f4016e248729dfd648c9d94110cbf2d44809fd36f1c67e309ff"},
+    {"group": "holdout", "opponent": "neon", "seed": 1405458360, "side": "red", "outcome": "win", "time_s": 38.45, "base_hp": 1780, "enemy_base_hp": 0, "small_rune_s": 3.208, "base_damage": [0, 620, 220, 1400, 7760], "received": [0, 240, 45, 1050, 6885], "warnings": [], "digest": "07a430b99baf3fb39471e6c1c3af9028c16f579c0f302d3f2b55910a1131f567"},
+    {"group": "holdout", "opponent": "neon", "seed": 1405458360, "side": "blue", "outcome": "win", "time_s": 39.6, "base_hp": 2365, "enemy_base_hp": 0, "small_rune_s": 3.192, "base_damage": [0, 540, 340, 1400, 7720], "received": [0, 0, 0, 1050, 6585], "warnings": [], "digest": "3636bf1efffb8829c2055bcd70d7f94669060add5d80504243cf03b25d4d37c1"},
+    {"group": "holdout", "opponent": "neon", "seed": 136491461, "side": "red", "outcome": "win", "time_s": 40.35, "base_hp": 2245, "enemy_base_hp": 0, "small_rune_s": 3.208, "base_damage": [0, 540, 220, 1400, 7840], "received": [0, 30, 15, 1050, 6660], "warnings": [], "digest": "7e19ef8e9b3fda05cfd51e198d5e76a4b878490c3c18b22d08ee324c0573e210"},
+    {"group": "holdout", "opponent": "neon", "seed": 136491461, "side": "blue", "outcome": "win", "time_s": 37.2, "base_hp": 2035, "enemy_base_hp": 0, "small_rune_s": 3.233, "base_damage": [0, 460, 240, 1400, 7900], "received": [0, 0, 0, 1200, 6765], "warnings": [], "digest": "8d72fc0694aac29998ad90185b2089a8b349d0b8d7299872057edf5032102399"},
+    {"group": "holdout", "opponent": "neon", "seed": 1974482103, "side": "red", "outcome": "win", "time_s": 37.8, "base_hp": 2065, "enemy_base_hp": 0, "small_rune_s": 3.233, "base_damage": [0, 600, 440, 1400, 7560], "received": [0, 0, 15, 1050, 6870], "warnings": [], "digest": "ac00bca2b2932d0203f82730ec59f3849b987b2b42a697562955efa6022b853b"},
+    {"group": "holdout", "opponent": "neon", "seed": 1974482103, "side": "blue", "outcome": "win", "time_s": 40.95, "base_hp": 1450, "enemy_base_hp": 0, "small_rune_s": 3.2, "base_damage": [0, 480, 340, 1400, 7780], "received": [0, 0, 45, 1200, 7305], "warnings": [], "digest": "94adf134fc49dcbcb76eafb238afc84850dce933a92e6d419735de06efd5eb60"},
+    {"group": "holdout", "opponent": "neon", "seed": 62009242, "side": "red", "outcome": "win", "time_s": 40.1, "base_hp": 1990, "enemy_base_hp": 0, "small_rune_s": 3.225, "base_damage": [0, 600, 320, 1400, 7680], "received": [0, 15, 120, 1200, 6675], "warnings": [], "digest": "0ca5c971aafa88d67531d4c9e2fe4ab85e27f5f7ed774bf31f35a0a887344ebd"},
+    {"group": "holdout", "opponent": "neon", "seed": 62009242, "side": "blue", "outcome": "win", "time_s": 39.45, "base_hp": 1675, "enemy_base_hp": 0, "small_rune_s": 3.208, "base_damage": [0, 680, 320, 1400, 7600], "received": [0, 0, 45, 1200, 7080], "warnings": [], "digest": "11d9729c74661941bdc15374409fbe56d76ae10c28a80344471e74f848053d96"},
+    {"group": "holdout", "opponent": "neon", "seed": 926920753, "side": "red", "outcome": "win", "time_s": 41.05, "base_hp": 1645, "enemy_base_hp": 0, "small_rune_s": 3.225, "base_damage": [0, 820, 420, 1400, 7360], "received": [0, 0, 30, 1050, 7275], "warnings": [], "digest": "2621aa5aee884e855f74a855c68fddd80f17f09a777524e03122d2e11dab214d"},
+    {"group": "holdout", "opponent": "neon", "seed": 926920753, "side": "blue", "outcome": "win", "time_s": 37.3, "base_hp": 2080, "enemy_base_hp": 0, "small_rune_s": 3.192, "base_damage": [0, 560, 380, 1400, 7660], "received": [0, 0, 0, 1200, 6720], "warnings": [], "digest": "b1d7697ecfc43b93ce5dfbe813e6fdbec0b7b32217053fa144a89377cc1a43b7"},
+    {"group": "holdout", "opponent": "neon", "seed": 1385138116, "side": "red", "outcome": "win", "time_s": 39.45, "base_hp": 2095, "enemy_base_hp": 0, "small_rune_s": 3.225, "base_damage": [0, 600, 340, 1400, 7660], "received": [0, 15, 90, 1200, 6600], "warnings": [], "digest": "a244591320eea26b1da5acd184768ec78a26fe15d1882ff9429b2e3a9e83b576"},
+    {"group": "holdout", "opponent": "neon", "seed": 1385138116, "side": "blue", "outcome": "win", "time_s": 39.55, "base_hp": 1885, "enemy_base_hp": 0, "small_rune_s": 3.233, "base_damage": [0, 500, 340, 1200, 7960], "received": [0, 0, 0, 1050, 7065], "warnings": [], "digest": "92d4bf9f54d6d817b01994f6f47fd66621277777d9a3b104773d62150c6de268"},
+    {"group": "holdout", "opponent": "neon", "seed": 2070411227, "side": "red", "outcome": "win", "time_s": 37.9, "base_hp": 1870, "enemy_base_hp": 0, "small_rune_s": 3.208, "base_damage": [0, 320, 260, 1400, 8020], "received": [0, 270, 0, 1050, 6810], "warnings": [], "digest": "5c6ae4529afcbd056c66c9dfce93e67b0cad8005722da038812b3a322c349353"},
+    {"group": "holdout", "opponent": "neon", "seed": 2070411227, "side": "blue", "outcome": "win", "time_s": 37.5, "base_hp": 1795, "enemy_base_hp": 0, "small_rune_s": 3.208, "base_damage": [0, 420, 460, 1400, 7720], "received": [0, 75, 120, 1200, 6810], "warnings": [], "digest": "7934a1c565a92346f7539aa7992f3328bc0822df5c2b8cb0dff2f6c21155c242"},
+    {"group": "holdout", "opponent": "neon", "seed": 1563926529, "side": "red", "outcome": "win", "time_s": 37.15, "base_hp": 2005, "enemy_base_hp": 0, "small_rune_s": 3.192, "base_damage": [0, 820, 280, 1400, 7500], "received": [0, 180, 30, 1050, 6735], "warnings": [], "digest": "8bfd702e8e9ca1f036efd34edee8d9ff3186afdbd17ccfdc0c15245b56707323"},
+    {"group": "holdout", "opponent": "neon", "seed": 1563926529, "side": "blue", "outcome": "win", "time_s": 49.85, "base_hp": 1015, "enemy_base_hp": 0, "small_rune_s": 3.217, "base_damage": [0, 460, 480, 1400, 7660], "received": [0, 270, 255, 1200, 7260], "warnings": [], "digest": "3bfe645d6b2da4c3f8c5314a7efbc1eca3819e6b38d2782d673d823644f6f20f"},
+    {"group": "holdout", "opponent": "neon", "seed": 466478205, "side": "red", "outcome": "win", "time_s": 40.5, "base_hp": 1705, "enemy_base_hp": 0, "small_rune_s": 3.233, "base_damage": [0, 660, 420, 1400, 7520], "received": [0, 0, 60, 1050, 7185], "warnings": [], "digest": "56c1e0280b63d2bf843286808e496ac3f0b34c1bf70dd78a98739655cbe9deab"},
+    {"group": "holdout", "opponent": "neon", "seed": 466478205, "side": "blue", "outcome": "win", "time_s": 37.85, "base_hp": 1780, "enemy_base_hp": 0, "small_rune_s": 3.192, "base_damage": [0, 560, 480, 1400, 7560], "received": [0, 45, 120, 1200, 6855], "warnings": [], "digest": "6733b2849745ba6cd22857b9e7a62beb8b69fdcbdcfec106cec71f83b8ae896f"},
+    {"group": "holdout", "opponent": "neon", "seed": 656662405, "side": "red", "outcome": "win", "time_s": 40.6, "base_hp": 1480, "enemy_base_hp": 0, "small_rune_s": 3.208, "base_damage": [0, 420, 200, 1400, 7980], "received": [0, 300, 0, 1050, 7170], "warnings": [], "digest": "1a9111bd31474a7029f4e82f7bb5b8531eaa81575f8aa1406c6b52a0ed21cdbe"},
+    {"group": "holdout", "opponent": "neon", "seed": 656662405, "side": "blue", "outcome": "win", "time_s": 37.3, "base_hp": 1915, "enemy_base_hp": 0, "small_rune_s": 3.225, "base_damage": [0, 680, 320, 1400, 7600], "received": [0, 0, 150, 1200, 6735], "warnings": [], "digest": "525c2536bf066bf3b9842effab594a91123452fa8e2fcef3932628c5b9cf2052"},
+    {"group": "holdout", "opponent": "neon", "seed": 1304707645, "side": "red", "outcome": "win", "time_s": 40.9, "base_hp": 1705, "enemy_base_hp": 0, "small_rune_s": 3.225, "base_damage": [0, 660, 260, 1200, 7880], "received": [0, 0, 0, 1050, 7245], "warnings": [], "digest": "ba38eb6ecf68932d2aa53a41e3873fab5ef8d17c1377f66549f85a963045baf9"},
+    {"group": "holdout", "opponent": "neon", "seed": 1304707645, "side": "blue", "outcome": "win", "time_s": 40.4, "base_hp": 1435, "enemy_base_hp": 0, "small_rune_s": 3.225, "base_damage": [0, 460, 360, 1400, 7780], "received": [0, 15, 180, 1200, 7170], "warnings": [], "digest": "5b0a939aeca1f4af2f1d02b939b1bae64864e78863082904121fbd7b7401206e"}
+  ]
+}

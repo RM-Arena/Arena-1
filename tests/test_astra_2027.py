@@ -76,10 +76,98 @@ class AstraTests(unittest.TestCase):
             self.assertEqual(set(controls), set(LINEUP))
             self.assertEqual(set(controls["6"]["drones"]), {"1", "2", "3"})
             self.assertTrue(all(order.get("launch") for order in controls["6"]["drones"].values()))
-            self.assertEqual(controls["3"]["profile"], {"chassis": "hp", "weapon": "cooling"})
-            self.assertEqual(controls["4"]["profile"], {"chassis": "hp", "weapon": "burst"})
+            for slot in ("3", "4"):
+                self.assertEqual(controls[slot]["profile"], {"chassis": "hp", "weapon": "burst"})
+            self.assertTrue(controls["7"]["rune_start"])
+            self.assertFalse(controls["7"]["fire"])
+            self.assertNotIn("posture", controls["7"])
             self.assertLess(len(json.dumps(state, allow_nan=False)), 256 * 1024)
             self.assertLess(len(json.dumps(controls, allow_nan=False)), 16 * 1024)
+
+    def test_opening_sentry_lights_the_rotor_then_attacks_from_the_near_half(self):
+        for side in ("red", "blue"):
+            enemy = self.team.other(side)
+            with self.subTest(side=side), Match(
+                42, 420, "rmuc2027", lineups=mirrored_lineups(LINEUP, "2027")
+            ) as game:
+                state, lit, first_hit = {}, None, None
+                while game.time < 9:
+                    if game.tick % 2 == 0:
+                        orders, state = self.team.act(game.observation(side), state)
+                    frame = game.step({side: orders, enemy: {}})
+                    for event in frame["events"]:
+                        self.assertNotIn(event["type"], ("invalid_action", "overheat"))
+                        if event["type"] == "rune_activated" and event["team"] == side:
+                            self.assertEqual(event["mode"], "small")
+                            lit = event["time"]
+                        if event["type"] == "base_hit" and event["robot"] == side + "-7" and event["damage"] > 0:
+                            first_hit = first_hit or event["time"]
+                self.assertIsNotNone(lit)
+                self.assertLess(lit, 4)
+                self.assertIsNotNone(first_hit)
+                self.assertLess(lit, first_hit)
+                sentry = next(r for r in frame["robots"] if r["id"] == side + "-7")
+                self.assertTrue(sentry["posture_enhanced"])
+                self.assertEqual(sentry["posture"], "attack")
+                x, _ = self.team.local_point(side, (sentry["x"], sentry["y"]))
+                self.assertTrue(10.35 < x < 14)
+
+    def test_rifles_screen_visible_guns_before_the_first_base_hit(self):
+        for side in ("red", "blue"):
+            enemy = self.team.other(side)
+            obs = self.obs(side, 8)
+            obs["positions"][enemy + "_outpost"].update(controller=enemy, control="temporary")
+            ctx = self.team.Context(obs, {})
+            rifle = ctx.allies[3]
+            rifle["x"], rifle["y"] = self.team.world_point(ctx, (17.2, 8.9))
+            rifle.update(z=0.55, ammo=80, grounded=True)
+            self.assertFalse(ctx.under_fire)
+            self.assertIsNotNone(self.team.base_fire(rifle, ctx))
+            x, y = self.team.world_point(ctx, (14.1, 10.0))
+            target = dict(id=enemy + "-7", role="sentry", alive=True, x=x, y=y, z=0.55, hp=400)
+            ctx.obs["enemies"] = [target]
+            self.assertIsNone(self.team.base_fire(rifle, ctx))
+            target["invulnerable"] = True
+            self.assertIsNotNone(self.team.base_fire(rifle, ctx))
+            target["invulnerable"] = False
+            ctx.allies[7]["posture_enhanced_time"] = [15.0, 0.0, 0.0]
+            self.assertIsNotNone(self.team.base_fire(rifle, ctx))
+
+    def test_sentry_keeps_a_clear_firing_lane_after_losing_the_far_rifle(self):
+        for side in ("red", "blue"):
+            enemy = self.team.other(side)
+            obs = self.obs(side, 33)
+            obs["positions"][enemy + "_outpost"].update(controller=enemy, control="temporary")
+            ctx = self.team.Context(obs, {})
+            self.assertFalse(ctx.race or ctx.covered)
+            bot = ctx.allies[7]
+            bot["x"], bot["y"] = self.team.world_point(ctx, (11.3, 6.1))
+            bot.update(z=0.55, ammo=160, grounded=True, instant_revives=1)
+            self.assertIsNotNone(self.team.base_fire(bot, ctx))
+            self.assertEqual(self.team.join_formation(bot, ctx)["move"], (0, 0))
+            ctx.state["siege"]["7"]["blocked_until"] = 34
+            # Repositioning starts by turning the axle in place.
+            with patch.object(self.team, "go_to", wraps=self.team.go_to) as route:
+                self.team.join_formation(bot, ctx)
+            self.assertEqual(route.call_args.args[1], self.team.world_point(ctx, (16.68, 4.21)))
+
+    def test_sentry_saves_burst_time_only_when_it_can_buy_back(self):
+        obs = self.obs(time=11)
+        obs["positions"]["blue_outpost"].update(controller="blue", control="temporary")
+        ctx = self.team.Context(obs, {})
+        bot = ctx.allies[7]
+        bot.update(
+            x=11.3, y=6.1, ammo=230, grounded=True, hp=60, last_damage_time=10.9,
+            posture="attack", posture_enhanced=True, posture_enhanced_time=[6, 0, 0],
+        )
+        self.team.leg_memory(bot, ctx.obs, ctx.memory)["entry_done"] = True
+        cost = sdk.instant_revive_cost(bot, ctx.time)
+        for budget, enhanced in ((cost - 1, True), (cost, False)):
+            ctx.budget = budget
+            fields = {"pitch": 0.1}
+            self.team.posture(bot, ctx, fields)
+            self.assertEqual(fields["posture"], "attack")
+            self.assertEqual(fields["posture_enhanced"], enhanced)
 
     def test_shared_local_orders_cannot_exceed_the_budget_or_last_ten_rounds(self):
         o = self.obs(time=2)

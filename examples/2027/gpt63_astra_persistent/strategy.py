@@ -253,8 +253,8 @@ class Context:
             self.controls(self.home) or self.team in self.active[self.home]
         )
         self.open = self.enemy_base_vulnerable()
-        # A fast crossing forces a contested landing. Brake the lead
-        # rifle earlier on a clear lane so it stays on the exclusive card.
+        # A fast crossing forces a contested landing. Pause on the deck
+        # for the first burst before driving to the far central card.
         self.race = (book.get("rush", False) and now < 30) or self.under_fire
         self.finish = self.open and self.obs["bases"][self.enemy]["hp"] <= 1800
         # A single crossing should not pull every gun off a vulnerable base.
@@ -1016,17 +1016,19 @@ def launch_corridor(robot, ctx):
     if x > 10.0 and "sprint" not in m:
         return None
     m["sprint"] = True
-    # The faster rifle clears the lane first. Carry the sentry a little
-    # farther over the crest before braking so the gantry is behind it.
-    if x > 10.35:
-        cutoff = {3: 15.85 if ctx.race else 15.1, 4: 10.35, 7: 12.7}[slot]
-        if x >= cutoff or ctx.time > (4.4 if slot == 7 else 5.2):
-            m["entry_done"] = True
-            return None
-    elif x < 9.18 and ctx.time > 4.0:
+    # Stage a second wave behind the opening drone strike. Keep the
+    # sentry on level ground for its first shots at the energy mechanism.
+    if ctx.time < (1.2 if slot == 7 else 0.9):
+        return {"move": (0, 0), "brake": True, "leg_height": 0.12}
+    # Let the lead rifle cross the deck. The other two brake just over
+    # the lip, leaving the width of the highland between the riflemen.
+    if x >= (13.35 if slot == 3 else 10.35) or (x > 10.35 and ctx.time > 5.8):
+        m["entry_done"] = True
+        return None
+    if x < 9.18 and ctx.time > 5.4:
         return None
     sign = 1.0 if ctx.team == "red" else -1.0
-    pace = 1.0 if slot in (3, 7) else 0.70
+    pace = {3: 1.0, 4: 0.70, 7: 0.72}[slot]
     cmd = {
         "heading": 0.0 if sign == 1 else math.pi,
         "move": (sign * pace, 0.0),
@@ -1764,7 +1766,8 @@ def priorities(robot, ctx, reach):
         if e["role"] == "aerial" or not e["alive"] or e.get("invulnerable") or not e.get("targetable", True):
             continue
         gap = distance(e, (robot["x"], robot["y"]))
-        if gap > reach:
+        # Skip a point-blank plate below the pitch stop and try the next gun.
+        if gap > reach or (robot["role"] != "heavy" and gap < 1.15):
             continue
         key = e["id"]
         home = any(key in ctx.cards.get(ctx.team + suffix, ()) for suffix in ("_central", "_outpost"))
@@ -1800,7 +1803,7 @@ def weapon(robot, ctx, reach=10.0):
         if not clear_shot(robot, enemy, ctx):
             continue
         solution = firing_solution(robot, enemy)
-        if not solution:
+        if not solution or (robot["role"] != "heavy" and solution[1] < -0.26):
             continue
         aim, pitch = solution
         gap = distance(enemy, (robot["x"], robot["y"]))
@@ -1872,8 +1875,9 @@ def allocate_resources(robot, ctx):
         grants = int(ctx.time // 60) - robot.get("supply_grants_taken", 0) if sentry else 0
         low = 45 if local else 26
         if sentry and 2.05 < ctx.time < 2.6 and local and stock <= 300 and ctx.budget >= 350:
-            # Take the sustained-fire reserve while still inside the base release window.
-            amount = min(280, ctx.ammo_remaining // 10 * 10)
+            # Carry enough rounds for the opening burst and its follow-up,
+            # leaving coins for paid revivals after both infantry purchases.
+            amount = min(250, ctx.ammo_remaining // 10 * 10)
             if amount:
                 fields["buy_ammo"] = {"amount": amount, "remote": False}
                 ctx.ammo_remaining -= amount
@@ -1881,10 +1885,7 @@ def allocate_resources(robot, ctx):
         elif stock < low and (not sentry or grants <= 0 or not recovering):
             if local:
                 allowance = ctx.budget - (0 if stock == 0 else reserve)
-                if ctx.time < 3:
-                    wanted = 80 if robot["slot"] == 3 else 60
-                else:
-                    wanted = 80 if ctx.remaining > 65 else 50
+                wanted = 80 if ctx.remaining > 65 else 50
                 amount = min(wanted, ctx.ammo_remaining // 10 * 10, int(allowance // 10) * 10)
             else:
                 amount = (
@@ -1956,7 +1957,7 @@ def revive_fields(robot, ctx):
         reserve = max(reserve, 120)
     if 19 < ctx.time < 65 and ctx.counter:
         reserve = max(reserve, 120)
-    if slot == 1 or ctx.remaining < 60 or (slot == 7 and robot["ammo"] > 80 and ctx.open):
+    if slot == 1 or ctx.remaining < 60 or (slot == 7 and robot["ammo"] > 50 and ctx.open):
         reserve = 0
     # Keep immediate returns available for the gun carrying the burst.
     if (
@@ -3534,38 +3535,26 @@ def base_fire(robot, ctx):
         return None
     if robot["slot"] == ctx.guard or (robot["slot"] == 4 and ctx.scan and not ctx.finish):
         return None
-    # In a close race, keep suppressing the active gun until the sentry
-    # can finish in a short burst. Keep 3 on offense once incoming fire eases.
-    close_race = base["hp"] > 750 and ctx.base_lead < 800
-    if (
-        robot["role"] == "infantry"
-        and ctx.under_fire
-        and (not ctx.finish or close_race)
-        and (robot["slot"] == 4 or ctx.barrage)
-    ):
-        return None
-    if robot["slot"] == 4 and ctx.counter and not ctx.finish and not ctx.surge:
-        return None
-    if (
-        ctx.race
-        and robot["slot"] in (3, 4)
-        and not ctx.finish
-        and not ctx.surge
-        and any(
-            e["role"] == "sentry" and e["alive"] and not e.get("invulnerable") for e in ctx.obs["enemies"]
-        )
-    ):
-        return None
-    if robot["slot"] == 3 and ctx.defend and not ctx.finish:
-        if any(
-            k["alive"]
-            and k["role"] in ("infantry", "sentry")
-            and not k.get("invulnerable")
-            and distance(robot, (k["x"], k["y"])) < 5.8
-            and clear_shot(robot, k, ctx)
-            for k in ctx.obs["enemies"]
-        ):
-            return None
+    # Once the sentry is heat-limited or down, fill the gaps ourselves.
+    # Hold the first burst for a visible threat while the sentry is firing.
+    if robot["role"] == "infantry":
+        sentry = ctx.ready.get(7)
+        burst_left = sentry and sentry["ammo"] and sentry.get("posture_enhanced_time", [0])[0] < 14.6
+        if ctx.time < 8 or (burst_left and ctx.time < 25) or (ctx.base_lead < -600 and not ctx.finish):
+            if ctx.under_fire and (robot["slot"] == 4 or ctx.barrage) and base["hp"] > 750:
+                return None
+            if robot["slot"] == 4 and ctx.counter and not ctx.finish and not ctx.surge:
+                return None
+            if not ctx.finish and any(
+                e["role"] in ("sentry", "infantry")
+                and e["alive"]
+                and e.get("targetable", True)
+                and not e.get("invulnerable")
+                and 1.15 < distance(e, (robot["x"], robot["y"])) < 7.5
+                and clear_shot(robot, e, ctx)
+                for e in ctx.obs["enemies"]
+            ):
+                return None
     memo = ctx.state.setdefault("siege", {}).setdefault(str(robot["slot"]), {})
     if ctx.time < memo.get("blocked_until", 0):
         return None
@@ -3625,19 +3614,32 @@ def siege_station(robot, ctx):
     x, y = local_point(ctx.team, (robot["x"], robot["y"]))
     if not (9.85 < x < 21 and 3 < y < 10.9):
         return None
+    # At the outer edge a charging sentry can pass below the barrel.
+    # Cover it from the middle of the card, away from the north lane.
+    if slot == 4 and 10.1 < x < 13 and ctx.time < 40 and not ctx.surge and robot["ammo"]:
+        return go_to(robot, world_point(ctx, (10.77, 7.45)), ctx, 0.18)
+    if slot == 3 and 12 < x < 16.75 and ctx.time < 6 and ctx.race and not ctx.surge:
+        return {"move": (0, 0), "brake": True, "leg_height": 0.2}
     if slot == 7 and robot["ammo"]:
         blocked = ctx.state.get("siege", {}).get("7", {}).get("blocked_until", 0)
         if (
-            11 < x < 17
+            10.35 < x < 17
             and ctx.time < 50
             and ctx.time >= blocked
             and (ctx.open or ctx.time < 5)
-            and (ctx.race or ctx.covered or ctx.time < 5)
+            # A paid revival can outlast the pressure window and the
+            # rifle holding the far card. Keep an unobstructed shot here.
+            and (
+                ctx.race
+                or ctx.covered
+                or ctx.time < 12
+                or clear_shot(robot, ctx.obs["bases"][ctx.enemy], ctx, base_plate=True)
+            )
         ):
             return {"move": (0, 0), "brake": True, "leg_height": 0.245}
         return go_to(robot, world_point(ctx, (16.68, 4.21)), ctx, 0.25)
     if slot == 4 and ctx.assignments[slot] == "support":
-        target = (13.85, 9.45) if x < 13.3 else (17.22, 8.85)
+        target = (13.85, 9.45) if x < 13.3 else (16.1, 9.25)
         return go_to(robot, world_point(ctx, target), ctx, 0.2)
     if slot == 4 and 10.35 < x < 13 and ctx.time < 30 and (ctx.time < 12 or ctx.counter or ctx.under_fire):
         return {"move": (0, 0), "brake": True, "leg_height": 0.245}
@@ -3650,7 +3652,7 @@ def siege_station(robot, ctx):
         sentry = ctx.ready.get(7)
         if central.get("owner") == ctx.enemy and not sentry and not ctx.covered:
             return go_to(robot, outpost_card_spot(ctx, ctx.enemy), ctx, 0.12)
-        return go_to(robot, world_point(ctx, (17.2, 6.5)), ctx, 0.23)
+        return go_to(robot, world_point(ctx, (17.2, 8.9)), ctx, 0.23)
     if ctx.time <= 5:
         return None
     if (
@@ -3662,7 +3664,7 @@ def siege_station(robot, ctx):
     ):
         if x < 13.3:
             return go_to(robot, world_point(ctx, (13.85, 9.45)), ctx, 0.18)
-        return go_to(robot, world_point(ctx, (17.22, 8.85)), ctx, 0.12)
+        return go_to(robot, world_point(ctx, (16.1, 9.25)), ctx, 0.12)
     if not ctx.open or not robot["ammo"]:
         return None
     if slot == 4 and ctx.assignments[slot] == "home":
@@ -3787,10 +3789,8 @@ def resupply(robot, ctx):
 def posture(robot, ctx, fields):
     if robot.get("weak") or ctx.time < (robot.get("posture_ready_at") or 0):
         return
-    # Cool the opening outpost volley during the first posture cycle.
-    if ctx.obs["tick"] == 0:
-        fields.update(posture="attack", posture_enhanced=False)
-        return
+    # Stay in the default movement posture on the run-up. A switch
+    # here would lock us out of enhanced attack for five seconds.
     memory = leg_memory(robot, ctx.obs, ctx.memory)
     travel = (ctx.time < 25.0 or memory.get("entry") or memory.get("entry_wait")) and not memory.get(
         "entry_done"
@@ -3816,7 +3816,19 @@ def posture(robot, ctx, fields):
     attacking, defending, _ = robot.get("posture_enhanced_time", (0.0, 0.0, 0.0))
     health = robot["hp"] / robot["max_hp"]
     busy = math.hypot(*fields.get("move", (0, 0))) > 0.08
+    # The attack clock keeps running through a paid revival. Bank
+    # remaining time before a likely knockout if we can come right back.
     if (
+        robot.get("posture") == "attack"
+        and robot.get("posture_enhanced")
+        and attacking < 12
+        and health <= 0.20
+        and recently_hit
+        and ctx.budget >= instant_revive_cost(robot, ctx.time)
+        and not ctx.finish
+    ):
+        fields.update(posture="attack", posture_enhanced=False)
+    elif (
         ctx.enemy_base_vulnerable()
         and distance(robot, ctx.zone(ctx.enemy, "base")) < 15.6
         and robot["ammo"] > 0
@@ -4033,6 +4045,53 @@ def rune_job(robot, ctx):
     return command
 
 
+def opening_rune(robot, ctx):
+    """Sweep onto the active arm with the second pellet of a sentry burst."""
+    rune = ctx.obs["runes"][ctx.team]
+    arena = ctx.arena["rune"]
+    memo = ctx.state.setdefault("opening_rune", {})
+    lit = next((t for t in rune.get("targets") or () if t["lit"]), None)
+    waiting = lit and lit["arm"] == memo.get("arm") and ctx.time < memo.get("due", 0)
+    # Keep the barrel outside the rotor while the last pellet is in flight.
+    # Raise the waiting pitch as the chassis runs up to the highland.
+    facing = math.atan2(arena["y"] - robot["y"], arena["x"] - robot["x"])
+    fields = {"aim": wrap(facing - 0.165), "pitch": 0.33 + 0.011 * abs(robot["vx"]) ** 1.7, "fire": False}
+    if rune["status"] == "idle" and rune.get("small_chances"):
+        fields["rune_start"] = True
+    lag = 7 / 120
+    vx = robot["vx"]
+    dv = vx - memo.get("vx", vx)
+    memo["vx"] = vx
+    if not lit or waiting or ctx.time < 0.3:
+        return fields
+    # At release the pellet inherits the chassis velocity. Include acceleration
+    # during the sprint and the vertical arc if the jump has already begun.
+    flying = not robot.get("grounded", True)
+    vz = robot["vz"]
+    shooter = dict(
+        robot,
+        x=robot["x"] + lag * vx,
+        y=robot["y"] + lag * robot["vy"],
+        z=robot["z"] + (lag * vz - 4.905 * lag**2 if flying else 0.0),
+        vx=vx + 0.45 * dv,
+        vz=vz - 9.81 * lag if flying else 0.45 * vz,
+    )
+    solution = rune_solution(shooter, lit, dict(rune, _decision_time=ctx.time), arena, ctx.team, lag)
+    if not solution:
+        return fields
+    yaw, pitch, flight = solution
+    heading, elevation = barrel_angles(robot)
+    # Leave space for the first pellet to miss, yet stay inside the gimbal's
+    # seven-substep slew range so the second can hit the lamp.
+    ready = 0.098 < abs(wrap(yaw - heading)) < 0.37 and abs(elevation - pitch) < 0.136
+    if ready and can_fire(robot) and robot["heat"] + 20 <= robot["max_heat"]:
+        memo.update(arm=lit["arm"], due=ctx.time + lag + flight)
+        fields.update(aim=yaw, pitch=pitch, fire=True)
+    else:
+        fields.update(aim=wrap(yaw - 0.24), pitch=pitch)
+    return fields
+
+
 def fighter(robot, ctx):
     keep_firing = (
         (not ctx.resist or robot["slot"] == 7)
@@ -4048,10 +4107,10 @@ def fighter(robot, ctx):
             return {**allocate_resources(robot, ctx), **opportunity}
         move = join_formation(robot, ctx)
     fields = allocate_resources(robot, ctx)
-    # The lead rifle needs repeated bursts after a paid enemy revival.
-    # The rear rifle saves a large first burst to interrupt incoming fire.
+    # Both rifles need the heat capacity to interrupt a full-health
+    # gunner immediately, before it can finish its opening burst.
     if ctx.obs["tick"] == 0 and robot["role"] == "infantry":
-        fields["profile"] = {"chassis": "hp", "weapon": "cooling" if robot["slot"] == 3 else "burst"}
+        fields["profile"] = {"chassis": "hp", "weapon": "burst"}
     fields.update(move)
     # Rotate the exposed armor while the turret tracks in world space.
     # Keep the axle under route control on approaches and take-offs.
@@ -4065,13 +4124,19 @@ def fighter(robot, ctx):
         and ctx.team + "_supply" not in robot.get("last_raw_zones", ())
         and not leg_memory(robot, ctx.obs, ctx.memory).get("entry_wait")
     ):
-        fields["yaw_rate"] = 4.0
+        fields["yaw_rate"] = 3.0
+    if (
+        robot["slot"] == 7
+        and ctx.time < 3.6
+        and not robot.get("weak")
+        and ctx.obs["runes"][ctx.team]["status"] != "active"
+    ):
+        fields.update(opening_rune(robot, ctx))
+        return fields
     attack = None
     if ctx.open:
         attack = base_fire(robot, ctx)
-    elif (ctx.time < 2 and robot["slot"] == 7) or (
-        ctx.time >= 5 and not ctx.resist and (robot["slot"] != 4 or not ctx.counter)
-    ):
+    elif ctx.time >= 5 and not ctx.resist and (robot["slot"] != 4 or not ctx.counter):
         attack = breach_shot(robot, ctx)
     reach = 15.0 if ctx.under_fire and robot["role"] == "infantry" else 10.0
     fields.update(attack if attack is not None else weapon(robot, ctx, reach=reach))
@@ -4115,6 +4180,9 @@ def decide(robot, ctx):
     if robot.get("tipped"):
         return {"brake": True, "move": (0.0, 0.0), "fire": False}
     if robot["role"] == "heavy":
+        # The workbench route crosses the second rifle's starting lane.
+        if ctx.time < 1.2 and "4" in ctx.obs["controlled_ids"]:
+            return {"move": (0, 0), "brake": True}
         fields = heavy_orders(robot, ctx)
         fields.setdefault("aim", search_bearing(robot, ctx))
         return fields
