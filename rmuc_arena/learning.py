@@ -140,8 +140,11 @@ class Learning:
     def drained(self, tick):
         # After the last turn leave time to see the effect of held motion.
         with self.lock:
-            return (self.active == 0 and tick - self.last_activity >= round(2.5 / DT)
-                    and len(self.exhausted) == len(self.groups))
+            if self.active or len(self.exhausted) != len(self.groups):
+                return False
+            # Rejected credentials can exhaust every pilot before anyone
+            # moves. With no action to observe, go straight to the next stage.
+            return not self.status["applied"] or tick - self.last_activity >= round(2.5 / DT)
 
     def simulate(self, commander, args, paused, stopped):
         self.update(phase="practice")

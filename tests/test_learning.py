@@ -74,7 +74,9 @@ class LearningTests(unittest.TestCase):
         return res.json()["match_id"]
 
     def finish(self, mid):
-        self.service.thread.join(12)
+        # Includes cold startup of two separate simulators and strategy
+        # workers. Use simulation ticks, not CI host speed, for timing checks.
+        self.service.thread.join(30)
         self.assertFalse(self.service.busy)
         self.assertIsNone(self.service.error)
         path = self.service.store.replay_path(mid)
@@ -215,6 +217,17 @@ class LearningTests(unittest.TestCase):
         self.assertEqual(result.status_code, 422)
         self.assertNotIn("private-test-token", result.text)
         self.assertTrue(profile.path.exists())
+
+    def test_drain_grace_only_for_applied_actions(self):
+        for moved in (False, True):
+            session = Learning(CommanderSettings(**config()), "red", self.data)
+            session.record(dict(type="requested", tick=0, last_request=True))
+            self.assertFalse(session.drained(1))
+            if moved:
+                session.record(dict(type="applied", tick=2))
+            session.record(dict(type="completed", tick=2))
+            self.assertEqual(session.drained(2), not moved)
+            self.assertTrue(session.drained(52))
 
     def test_failed_practice_does_not_replace_memory_or_charge_reviews(self):
         async def invalid(planner, *args):
