@@ -1,0 +1,15 @@
+/* Release notes after an upgrade: a page to read, so the text sets the width. */
+.whats-new{width:min(720px,100%);outline:0}
+.whats-new .sheet-body{padding-top:22px;border-top:1px solid var(--rule);font-size:15px;line-height:1.8;color:var(--text-2);text-wrap:pretty}
+.whats-new .sheet-body:focus-visible{outline:0}
+.whats-new h3{margin:28px 0 8px;font-size:var(--t-lg);font-weight:600;color:var(--bone)}
+.whats-new p+p{margin-top:10px}
+.whats-new ul{margin:0;padding:0;list-style:none}
+.whats-new li{padding:7px 0}
+.whats-new ul+p{margin-top:14px}
+.whats-new p+ul{margin-top:8px}
+.whats-new strong{font-weight:600;color:var(--bone)}
+.whats-new code{padding:2px 6px;font-size:13px;color:var(--text);background:var(--veil)}
+.whats-new .sheet-body a{color:var(--text);text-decoration:underline;text-decoration-color:var(--rule-2);text-underline-offset:4px}
+.whats-new .sheet-body a:hover{color:var(--bone);text-decoration-color:currentColor}
+.whats-new .sheet-foot{border-top:1px solid var(--rule)}

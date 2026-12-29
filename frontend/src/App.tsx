@@ -46,6 +46,8 @@ import {ArenaAudio,BroadcastRecorder,clock,download} from './media';
 import {RecordingSession} from './recording';
 import {RecordingChoice} from './RecordingChoice';
 import {RecordingDock} from './RecordingDock';
+import {WhatsNew} from './WhatsNew';
+import type {ReleaseNotes} from './releaseNotes';
 import {audibleEvents,broadcastMusicCue} from './audioPlaylist';
 import {BroadcastDirector,BroadcastHud} from './broadcast';
 import {KillAnnouncement} from './KillAnnouncement';
@@ -232,6 +234,10 @@ export function App(){
   const refreshCatalog=useCallback(()=>Promise.all([api<Record<string,CatalogEntry>>('/api/catalog').then(setCatalog),api<Record<string,CatalogEntry>>('/api/robot-catalog').then(setRobotCards),api<{models:Record<string,RobotHardware>}>('/api/models').then(hardware=>setModels(hardware.models)),api<CustomModel[]>('/api/custom-models').then(setCustoms)]).then(()=>setGalleryKey(k=>k+1)).catch(e=>setError(e.message)),[]);
   const refreshHistory=useCallback(()=>Promise.all([api<MatchRecord[]>('/api/matches'),api<Standing[]>('/api/leaderboard')]).then(([m,s])=>{setMatches(m);setStandings(s);}).catch(e=>setError(e.message)),[]);
   savedVideo.current=()=>{void refreshHistory();audio.ui('success');};
+  // The desktop app hands over its release notes on the first run after an upgrade, until they are closed.
+  const [releaseNotes,setReleaseNotes]=useState<ReleaseNotes|null>(null);
+  useEffect(()=>{api<{notes:ReleaseNotes|null}>('/api/release-notes').then(v=>setReleaseNotes(v.notes)).catch(()=>{});},[]);
+  const closeReleaseNotes=()=>{setReleaseNotes(null);api('/api/release-notes/seen',{}).catch(()=>{});};
   const collectEvents=useCallback((events:MatchEvent[])=>{const fresh=events.filter(e=>{const key=matchEventKey(e);if(seen.current.has(key))return false;seen.current.add(key);return true;});
     // The highlight reel is cut from every event of the match, not from the short display log
     // (which only keeps the ones with a caption), so raw hits and kills are kept here.
@@ -921,6 +927,7 @@ export function App(){
     {videoMatch&&<MatchVideo key={videoMatch} id={videoMatch} onClose={()=>setVideoMatch(null)}/>}
     {showDecks&&<DeckBuilder cards={seasonCards} strategies={seasonCatalog} controllers={freeControllers} onControllers={setFreeControllers} decks={decks} onChange={setDecks} onClose={()=>setShowDecks(false)} season={season} models={models}/>}
     {showTeamLineup&&<TeamLineupDialog models={models} value={teamLineup} onChange={setTeamLineup} onClose={()=>setShowTeamLineup(false)} season={season}/>}{pendingDelete&&<DeleteMatchDialog matches={pendingDelete} onCancel={()=>setPendingDelete(null)} onConfirm={onProgress=>deleteMatches(pendingDelete,onProgress)}/>}{showSubmit&&<UploadWizard initialMode={trainingMode} models={models} teamLineup={teamLineup} season={season} onClose={()=>setShowSubmit(false)} onSave={refreshCatalog} onGallery={()=>{setGalleryTab('strategies');navigatePage('gallery');}}/>}
+    {page==='home'&&releaseNotes&&<WhatsNew notes={releaseNotes} onClose={closeReleaseNotes}/>}
     {askRecording&&<RecordingChoice onChoose={yes=>{setAskRecording(false);void start(yes);}} onCancel={()=>setAskRecording(false)}/>}
     {logSource&&<MatchLogDialog key={logSource.id||"local"} {...logSource} eventText={eventText} onClose={()=>setLogSource(null)} onLoaded={refreshHistory}/>}
     <RecordingDock session={session} onOpenHistory={()=>navigatePage('history')}/>

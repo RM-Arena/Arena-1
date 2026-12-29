@@ -80,10 +80,12 @@ else {
     if (!window || window.isDestroyed()) {
       window = new BrowserWindow({width:1600,height:1000,minWidth:1000,minHeight:680,show:false,backgroundColor:'#08090b',
         webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,backgroundThrottling:false}});
-      // Only the documentation and GitHub profile pages (strategy uploaders) leave the app, in the system browser.
+      // Only the documentation, this project's repository (release notes) and GitHub profile pages (strategy
+      // uploaders) leave the app, in the system browser.
       window.webContents.setWindowOpenHandler(({url:target}) => {
         if (target === 'https://arena-1-match.sergiudm.chatgpt.site/' ||
-            target.startsWith(docs) || /^https:\/\/github\.com\/[A-Za-z0-9-]{1,39}\/?$/.test(target)) shell.openExternal(target);
+            target.startsWith(docs) || target.startsWith('https://github.com/RM-Arena/Arena-1/') ||
+            /^https:\/\/github\.com\/[A-Za-z0-9-]{1,39}\/?$/.test(target)) shell.openExternal(target);
         return {action:'deny'};
       });
       window.webContents.on('will-navigate', (event, target) => {if (new URL(target).origin !== backend.url) event.preventDefault();});

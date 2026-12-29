@@ -771,7 +771,7 @@ class ArenaService:
             self.thread.join(timeout=30)
 
 
-def create_app(sandbox="docker",submission_root=None,data_root=None,test_mode=False,workspace_registry=None):
+def create_app(sandbox="docker",submission_root=None,data_root=None,test_mode=False,workspace_registry=None,release_notes=None):
     from .online import OnlineHub, mount_online
     hub = OnlineHub(capacity=2)
     service = ArenaService(sandbox,submission_root,data_root,test_mode,workspace_registry)
@@ -820,6 +820,17 @@ def create_app(sandbox="docker",submission_root=None,data_root=None,test_mode=Fa
     @app.get("/api/health")
     def health():
         return health_info(sandbox)
+
+    @app.get("/api/release-notes")
+    def upgrade_notes():
+        # Only the desktop launcher passes notes; they stay pending until the player closes them.
+        return {"notes": release_notes.pending if release_notes else None}
+
+    @app.post("/api/release-notes/seen")
+    def upgrade_notes_seen():
+        if release_notes and release_notes.pending:
+            release_notes.mark_seen()
+        return {"notes": None}
 
     @app.get("/api/video-export")
     def video_export_capabilities():

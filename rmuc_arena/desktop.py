@@ -39,13 +39,15 @@ def main():
     args.data_dir.mkdir(parents=True, exist_ok=True)
     os.environ["RMUC_USER_DATA"] = str(args.data_dir.resolve())
     import uvicorn
+    from .release_notes import ReleaseNotes
     from .server import create_app
 
+    release_notes = ReleaseNotes(args.data_dir)
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", args.port))
         port = listener.getsockname()[1]
         reconnect_workspaces(args.data_dir, f"http://127.0.0.1:{port}")
-        config = uvicorn.Config(create_app(sandbox=args.sandbox), log_level="warning")
+        config = uvicorn.Config(create_app(sandbox=args.sandbox, release_notes=release_notes), log_level="warning")
         server = uvicorn.Server(config)
 
         def parent_commands():
