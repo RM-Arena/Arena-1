@@ -2,12 +2,15 @@
   <img src="assets/branding/arena-1.png" width="230" alt="Arena-1" />
 </p>
 
+<p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a></p>
+
 <p align="center"><strong>同一支机器人战队，换一种指挥方式，比赛会怎么打？</strong></p>
 
 <p align="center">
   <a href="https://arena-1-match.sergiudm.chatgpt.site/"><strong>在线对战</strong></a> ·
   <a href="https://github.com/RM-Arena/Arena-1/releases/latest">下载桌面版</a> ·
   <a href="https://rm-arena.github.io/Arena-1/">使用文档</a> ·
+  <a href="https://www.bilibili.com/video/BV1112KzfEph/">1.0 视频（B 站）</a> ·
   <a href="https://rm-arena.github.io/Arena-1/demo">实战视频</a> ·
   <a href="https://github.com/RM-Arena/Arena-Strategies">策略仓库</a> ·
   <a href="#微信交流群">微信交流群</a>
@@ -21,7 +24,7 @@
 
 **26.7 秒的快攻。** 红方「闪击」先用无人机拆前哨，4 号步兵随后绕到蓝方基地侧面。蓝方是 Astra Persistent。这一局双方都运行赛前写好的程序，全程没有调用模型。[看这场快攻的剪辑](https://rm-arena.github.io/Arena-1/demo)
 
-**中文 / English**　点右上角的 **EN** 切换语言。Click **EN** in the top bar to play in English. Switch back with **中文**. Your choice is saved on this device.
+**游戏语言**　点右上角的 **EN** 切换到英文，点 **中文** 切回。游戏会在本机记住你的选择。
 
 ## 从哪里开始
 
