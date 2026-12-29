@@ -6,6 +6,9 @@ import sys
 
 here = Path(__file__).resolve().parent
 dest = Path(sys.argv[1]).resolve()
+registry = json.loads((here/'dist/client/game/models.json').read_text())
+if registry.get('realtime') == '/api/online/ws':
+    raise ValueError('Sites requires a deployed --realtime-url or an explicit --http build')
 manifest = dest / '.openai/hosting.json'
 meta = json.loads(manifest.read_text())
 assert meta['project_id'] and 'static' not in meta

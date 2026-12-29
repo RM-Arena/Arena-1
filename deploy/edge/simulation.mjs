@@ -23,7 +23,7 @@ cards.onmessage=({data})=>{
 cards.onerror=e=>fail(new Error(e.message));
 const ready=resource('arena.wasm').then(r=>r.arrayBuffer()).then(bytes=>WebAssembly.compile(bytes)).catch(fail);
 let game='',team,call,initial,previous,queue=[],manual=new Map(),cursor=0,goal=0,running=false;
-const slotOrders=['buy_ammo','revive','remote_heal'];
+const slotOrders=['buy_ammo','revive','remote_heal','assembly_extract','assembly_cancel'];
 const emit=(type,frame)=>postMessage({type,game,frame,manual:[...manual.keys()].sort().join(',')});
 function start(cmd,bytes){
   if(cmd.game===game&&initial){
@@ -46,12 +46,16 @@ function commandForTick(tick){
   while(queue.length&&queue[0].tick<=tick){
     const m=queue.shift(),value=JSON.parse(m.payload);
     if(!value.action){manual.delete(m.seat);continue;}
-    const orders=manual.get(m.seat)?.orders??{};
+    const old=manual.get(m.seat),orders=old?.orders??{};
     for(const key of slotOrders){
       if(value.action[key]!=null)orders[key]=value.action[key];
       delete value.action[key];
     }
-    manual.set(m.seat,{seat:m.seat,action:value.action,assist:value.assist,sent:m.tick,orders});
+    // Buffer a short jump across transient loss of tyre contact, not the
+    // entire held command. The engine still checks power and jump cooldown.
+    const jump=value.action.jump?{strength:value.action.jump,until:m.tick+6}:old?.jump;
+    delete value.action.jump;
+    manual.set(m.seat,{seat:m.seat,action:value.action,assist:value.assist,sent:m.tick,orders,jump,tap:value.tap});
   }
   const pilots=[];
   for(const [seat,hold] of manual){
@@ -59,6 +63,11 @@ function commandForTick(tick){
     const {action:a,assist}=hold;
     const coast=tick-hold.sent>7;
     const action=coast?{move:[0,0],fire:false,brake:true,aim:a.aim,pitch:a.pitch}:{...a};
+    if(hold.tap){action.fire=true;hold.tap=false;}
+    if(hold.jump){
+      if(tick>=hold.jump.until||previous.events.some(e=>e.type==='jump'&&e.robot===seat))hold.jump=null;
+      else action.jump=hold.jump.strength;
+    }
     if(tick%2===0){Object.assign(action,hold.orders);hold.orders={};}
     pilots.push({seat,action,assist:coast?null:assist});
   }
@@ -98,6 +107,14 @@ function controls(plan,players){
     const [team,slot]=seat.split('-');
     const live=previous.robots.find(r=>r.id===seat);
     const heavy=live.role==='heavy';
+    // Manual infantry are excluded from the AI's purchases. On the opening
+    // income tick, use a normal local order while still on the home pad.
+    // All clients derive it from the same tick, including spectators/replays.
+    if(previous.tick===20&&live.role==='infantry'&&live.alive&&!live.ammo&&!live.weak&&
+        !action.buy_ammo&&!live.pending_ammo?.length&&previous.tick-manual.get(seat).sent<=7&&
+        live.last_raw_zones?.some(z=>z===team+'_base'||z===team+'_supply')){
+      action.buy_ammo={amount:50,remote:false};
+    }
     const last=plan.aimed.find(p=>p.seat===seat);
     if((assist&&last?.assist===assist)||(action.aim_point&&last?.action.aim_point)){
       const aim=plan.pilots[seat];

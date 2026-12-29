@@ -82,6 +82,21 @@ function switchStrategy(s,{team,strategy},registry){
   s.teamStrategies[team]=strategy;
   unready(s);
 }
+// Apply the same roster changes as the host's selectors, including saving
+// the original cards for a later switch back. Only called for new web rooms.
+export function newRoom(code,registry){
+  const s={code,build:registry.build,phase:'lobby',players:[],seats:structuredClone(registry.initial),
+    host:null,game:'',round:0,seed:0,start:0};
+  if(registry.teams?.length){
+    s.teamStrategies={red:cards,blue:cards};
+    s.cardLoadouts={};
+    const defaults={red:'gpt63_astra_persistent',blue:'claude_opus56_blitz'};
+    for(const [team,strategy] of Object.entries(defaults)){
+      if(wholeTeam(registry,strategy))switchStrategy(s,{team,strategy},registry);
+    }
+  }
+  return s;
+}
 function resultReady(s){
   const pilots=s.players.filter(q=>q.connected&&seated(s,q.id));
   return pilots.length?pilots.every(q=>q.finished===s.game):s.players.some(q=>q.id===s.host&&q.finished===s.game);
@@ -186,9 +201,7 @@ export async function roomOperation(db,request,registry){
     await db.batch([q('DELETE FROM arena_rooms WHERE expires < ?').bind(now),
       q('DELETE FROM arena_actions WHERE id IN (SELECT id FROM arena_actions WHERE expires < ? LIMIT 5000)').bind(now)]);
     for(let i=0;i<6;i++){
-      const s={code:makeCode(),build:registry.build,phase:'lobby',players:[],seats:structuredClone(registry.initial),
-        host:null,game:'',round:0,seed:0,start:0};
-      if(registry.teams?.length){s.teamStrategies={red:cards,blue:cards};s.cardLoadouts={};}
+      const s=newRoom(makeCode(),registry);
       const p=enter(s,request,now);
       const inserted=await q('INSERT OR IGNORE INTO arena_rooms(code,revision,expires,state) SELECT ?,0,?,? WHERE (SELECT count(*) FROM arena_rooms)<128')
         .bind(s.code,now+grace,JSON.stringify(s)).run();
@@ -235,7 +248,7 @@ export async function roomOperation(db,request,registry){
     if(request.input&&seat&&request.game===s.game&&s.phase==='playing'){
       const m=request.input;
       validateInput(m,s.seats);
-      const serialized=JSON.stringify({action:m.action,assist:m.assist||null});
+      const serialized=JSON.stringify({action:m.action,assist:m.assist||null,...(m.action&&m.tap===true&&{tap:true})});
       // The browser restarts sequence numbers on reconnect. Check the last
       // committed sequence across ticks so a late packet cannot undo a brake
       // or replace the bot after the driver has handed over control.
@@ -249,8 +262,12 @@ export async function roomOperation(db,request,registry){
         AND ?>coalesce((SELECT seq FROM arena_actions WHERE game=? AND seat=? ORDER BY tick DESC LIMIT 1),0)
         ON CONFLICT(game,seat,tick) DO UPDATE SET seq=excluded.seq,
           payload=CASE WHEN json_type(excluded.payload,'$.action')='object'
-            THEN json_patch(json_object('action',json_object(
+            THEN json_patch(json_object('tap',max(coalesce(json_extract(arena_actions.payload,'$.tap'),0),
+              coalesce(json_extract(arena_actions.payload,'$.action.fire'),0)),'action',json_object(
               'buy_ammo',arena_actions.payload -> '$.action.buy_ammo',
+              'assembly_cancel',arena_actions.payload -> '$.action.assembly_cancel',
+              'assembly_extract',arena_actions.payload -> '$.action.assembly_extract',
+              'jump',arena_actions.payload -> '$.action.jump',
               'revive',arena_actions.payload -> '$.action.revive',
               'remote_heal',arena_actions.payload -> '$.action.remote_heal'
             )),excluded.payload) ELSE excluded.payload END
@@ -280,7 +297,9 @@ export function handle(registry){
   const json=(v,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
   return {async fetch(request,env){
     const url=new URL(request.url);
-    if(url.pathname==='/api/health')return json({season:'2027',engine:'rust-wasm',build:registry.build,online:true,simulation_hz:20,transport:'room-log',storage:!!env.DB});
+    if(url.pathname==='/api/health')return json({season:'2027',engine:'rust-wasm',build:registry.build,online:true,simulation_hz:20,
+      transport:registry.realtime?'websocket':'room-log',realtime:registry.realtime,storage:!!env.DB});
+    if(url.pathname==='/game/models.json')return json(registry);
     if(url.pathname==='/api/online/room'){
       if(request.method!=='POST')return json({error:'需要 POST'},405);
       const origin=request.headers.get('Origin');
@@ -290,6 +309,10 @@ export function handle(registry){
         const raw=await request.text();
         ensure(raw.length<=4096,'消息过长',true);
         const input=JSON.parse(raw);
+        // Older tabs may still be finishing a match. Do not start parallel
+        // HTTP rooms that new clients would be unable to join.
+        if(registry.realtime&&['create','join'].includes(input?.type))
+          return json({error:'联机版本已更新，请刷新页面后再试',fatal:true},409);
         return json(await roomOperation(env.DB,input,registry));
       }catch(e){
         if(e instanceof Invalid)return json({error:e.message,fatal:e.fatal},400);
@@ -302,3 +325,6 @@ export function handle(registry){
     return env.ASSETS.fetch(new Request(url,request));
   }};
 }
+
+// Both transports apply the same seat, strategy and input rules.
+export {Invalid,control,elect,ensure,enter,frameMs,grace,makeCode,publicRoom,random,refresh,seated,ticks,validateInput};

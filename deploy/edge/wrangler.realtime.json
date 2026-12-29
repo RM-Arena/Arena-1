@@ -1,0 +1,14 @@
+{
+  "name": "arena-1-match-realtime",
+  "main": "worker.mjs",
+  "compatibility_date": "2025-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "ALLOWED_ORIGIN": "https://arena-1-match.sergiudm.chatgpt.site"
+  },
+  "durable_objects": {
+    "bindings": [{"name": "ROOMS", "class_name": "ArenaRoom"}]
+  },
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["ArenaRoom"]}]
+}

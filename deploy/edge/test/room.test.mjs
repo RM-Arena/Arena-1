@@ -56,10 +56,28 @@ async function createRoom(t,defaults=registry){
   return {db,send,a,b,code,as,change,red:as(a.welcome),blue:as(b.welcome)};
 }
 const choose=(team,strategy=astra)=>({type:'team_strategy',team,strategy});
+test('new web rooms start Astra vs Opus and can restore the original card decks',async t=>{
+  const {a,b,red}=await createRoom(t,teamsRegistry);
+  assert.deepEqual(a.room.teamStrategies,{red:astra,blue:blitz});
+  assert.deepEqual(b.room.teamStrategies,a.room.teamStrategies);
+  assert.deepEqual(a.room.seats.filter(p=>p.slot===6).map(p=>[p.team,p.model,p.open]),
+    [['red',2763,false],['blue',2761,false]]);
+  assert.deepEqual(a.room.seats.map(p=>p.slot),[1,3,4,6,7,1,3,4,6,7]);
+  await red(choose('red','cards'));
+  const restored=await red(choose('blue','cards'));
+  assert.deepEqual(restored.room.seats,teamsRegistry.initial);
+});
+async function cardRoom(t){
+  const state=await createRoom(t,teamsRegistry);
+  await state.red(choose('red','cards'));
+  await state.red(choose('blue','cards'));
+  return state;
+}
 test('Astra is independent per side, server-picked and reversible without losing pilots or cards',async t=>{
-  const {a,b,red,blue,send}=await createRoom(t,teamsRegistry);
+  const {b,red,blue,send}=await cardRoom(t);
   await assert.rejects(send({type:'create',name:'old',teamProtocol:undefined}),/刷新/);
-  assert.deepEqual(a.room.teamStrategies,{red:'cards',blue:'cards'});
+  const initial=(await red({type:'sync'})).room;
+  assert.deepEqual(initial.teamStrategies,{red:'cards',blue:'cards'});
   await assert.rejects(blue(choose('red')),/房主/);
   await assert.rejects(red(choose('green')),/阵营/);
   await assert.rejects(red(choose('red','remote:unknown')),/策略/);
@@ -71,7 +89,7 @@ test('Astra is independent per side, server-picked and reversible without losing
   assert.deepEqual(room.teamStrategies,{red:astra,blue:'cards'});
   assert.deepEqual(room.seats.slice(0,5).map(p=>[p.slot,p.model,p.open]),[
     [1,2712,true],[3,305,true],[4,305,true],[6,2763,false],[7,2772,true]]);
-  assert.deepEqual(room.seats.slice(5),a.room.seats.slice(5));
+  assert.deepEqual(room.seats.slice(5),initial.seats.slice(5));
   assert.equal(room.seats[1].owner,b.welcome.me);
   assert.ok(room.players.every(p=>!p.ready));
   assert.equal(room.cardLoadouts,undefined);
@@ -91,7 +109,7 @@ test('Astra is independent per side, server-picked and reversible without losing
   assert.deepEqual(restored.teamStrategies,{red:'cards',blue:astra});
 });
 test('switching between bundled whole teams keeps the original deck and offers only bundled keys',async t=>{
-  const {red}=await createRoom(t,teamsRegistry);
+  const {red}=await cardRoom(t);
   await red({type:'configure',team:'red',slot:2,tactic:'assault'});
   const first=(await red(choose('red',neon))).room;
   assert.deepEqual(first.seats.slice(0,5).map(p=>[p.slot,p.model]),[[1,2712],[3,305],[4,305],[6,2761],[7,2772]]);
@@ -107,7 +125,7 @@ test('switching between bundled whole teams keeps the original deck and offers o
   await assert.rejects(red(choose('red','claude_opus55_xhigh_2027_team')),/策略/);
 });
 test('a driver must release an air row first and is never restored from an old deck',async t=>{
-  const {blue,red,b}=await createRoom(t,teamsRegistry);
+  const {blue,red,b}=await cardRoom(t);
   await blue({type:'claim',team:'red',slot:4});
   await assert.rejects(red(choose('red')),/让出/);
   assert.equal((await blue({type:'sync'})).room.seats[3].owner,b.welcome.me);
@@ -122,7 +140,7 @@ test('a driver must release an air row first and is never restored from an old d
   assert.ok(old.room.seats.every(p=>!p.owner));
 });
 test('Astra exhibition needs no drivers, persists across reset, no premature reset by spectators',async t=>{
-  const {red,blue,change}=await createRoom(t,teamsRegistry);
+  const {red,blue,change}=await cardRoom(t);
   await assert.rejects(red({type:'start'}),/入席/);
   await red(choose('blue'));
   const {game}=await red({type:'start'});
@@ -229,11 +247,14 @@ test('same-tick movement preserves one-shot orders without latching fire',async 
   const at=Date.now();
   db.prepare=text=>prepare(text.replaceAll("CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)",String(at)));
   const ammo={amount:20,remote:false};
-  await red({...sync,input:{seq:1,action:{buy_ammo:ammo,remote_heal:true,fire:true}}});
+  await red({...sync,input:{seq:1,action:{buy_ammo:ammo,remote_heal:true,fire:true,jump:.5,assembly_cancel:true}}});
   await red({...sync,input:{seq:2,action:{move:[0,1]}}});
   const rows=db.sql.prepare('SELECT payload FROM arena_actions').all();
   assert.equal(rows.length,1);
-  const {action}=JSON.parse(rows[0].payload);
+  const {action,tap}=JSON.parse(rows[0].payload);
+  assert.ok(tap);
+  assert.equal(action.jump,.5);
+  assert.equal(action.assembly_cancel,true);
   assert.equal(action.remote_heal,true);
   assert.deepEqual(action.buy_ammo,ammo);
   assert.deepEqual(action.move,[0,1]);

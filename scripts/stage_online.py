@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'build/online'
-MODULES = """__init__ action_protocol battle_settings communication decks diagnostics engine
+MODULES = """__init__ action_protocol battle_settings combat communication decks diagnostics engine
 health models online online_battle online_server paths platform_support referee robot_presets
 runner sdk seasons showcase strategy_names strategy_sources submissions worker""".split()
 SIM = """main lib interlocks penalties hardware robot_geometry physics physics/serial_legs physics/arms robot

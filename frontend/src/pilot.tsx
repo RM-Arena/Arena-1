@@ -845,6 +845,21 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
     // The canvas itself ignores pointer events while piloting, so the lock request listens on the
     // viewport instead of the canvas.
     const surface=document.querySelector('#viewport') as HTMLElement|null;
+    // A mouse down/up pair can fit entirely between two 50 ms sends. Remember
+    // the press until sampled, independently of the held trigger for bursts.
+    let triggerPressed=false;
+    const pressTrigger=(space=false)=>{
+      triggerPressed=true;
+      const r=robotRef.current;
+      if(!r)return;
+      if(space)setNotice('当前机型不支持跳跃，空格用于射击');
+      else if(r.role==='heavy'&&!lobActive(r))setNotice('需先到工位按住 J 安装 42 mm 发射机构');
+      else if(r.role==='heavy'&&!launcherUnlockedFor(frameRef.current,r))setNotice('42 mm 发射机构尚未解锁');
+      else if(!r.ammo&&ammoKind(r)){
+        if(r.pending_ammo?.length)setNotice('弹药正在配送，请等待送达');
+        else setNotice(inSupply(r,frameRef.current)?'弹药不足，按 O 购买弹药':'弹药不足，按 H 远程补给或返回己方补给区');
+      }
+    };
     const send=async()=>{
       syncFrame();
       const robot=robotRef.current,current=input.current;
@@ -858,6 +873,7 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
       // A destroyed chassis stays on the pilot's lease but takes no input: the camera keeps its
       // pose and the only thing that moves is the respawn countdown.
       if(deadRef.current){
+        triggerPressed=false;
         const heldAim=view.current??current;
         // A destroyed chassis cannot jump, so the phase machine is parked until it respawns.
         jump.current={stage:'idle',at:0,seen:false};
@@ -923,7 +939,11 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
           // leap from overpowering the arena while still clearing steps.
           legHeight=legs.nominal;
           if(!robot.grounded)jump.current.seen=true;
-          else if(jump.current.seen||now-phase.at>JUMP_TIMEOUT_MS)jump.current={stage:'land',at:now,seen:false};
+          else if(jump.current.seen)jump.current={stage:'land',at:now,seen:false};
+          else if(now-phase.at>(online?800:JUMP_TIMEOUT_MS)){
+            jump.current={stage:'idle',at:now,seen:false};
+            if(online)setNotice('未能起跳，请等双轮着地、底盘恢复供电后再按空格');
+          }
         }else if(phase.stage==='land'){
           if(now-phase.at<JUMP_LAND_MS)legHeight=legs.min+.03;
           else jump.current={stage:'idle',at:now,seen:false};
@@ -939,7 +959,8 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
       const queued=lobShot.current;
       const queuedDone=queued?(robot.ammo<queued.ammo||performance.now()-queued.at>2500):false;
       if(queuedDone)lobShot.current=null;
-      const wantsFire=(queued!==null&&!queuedDone)||keys.current.has('MouseLeft')||(!legs&&keys.current.has('Space'));
+      const wantsFire=(queued!==null&&!queuedDone)||(triggerPressed&&!openRef.current)||keys.current.has('MouseLeft')||(!legs&&keys.current.has('Space'));
+      triggerPressed=false;
       const perShot=shotBudgetFor(robot,heatRulesRef.current,String(frameRef.current.season??'2027'),shotHeat.current);
       const reserve=heatReserveFor(perShot,robot.max_heat||0);
       const heatFits=robot.overheated||robot.heat_permanent_lock
@@ -1228,6 +1249,7 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
         nudgeNow(performance.now());
         return;
       }
+      if(event.code==='Space'&&!event.repeat)pressTrigger(true);
       // Ignore synthetic repeat presses for movement and aim keys; they are already represented by the
       // current Set state. This prevents stray keydown bursts from injecting random steering input.
       if(event.repeat && /^(KeyW|KeyA|KeyS|KeyD|ArrowLeft|ArrowRight|ArrowUp|ArrowDown|ShiftLeft|ShiftRight|KeyC|KeyX|MouseLeft|MouseRight)$/.test(event.code))return;
@@ -1269,7 +1291,7 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
       // may reach the browser — even when the pointer happens to sit over a HUD chip.
       if(event.button===1||event.button===2)event.preventDefault();
       if(deadRef.current||posturePanelRef.current||interactive(event.target))return;
-      if(event.button===0){keys.current.add('MouseLeft');if(lobRef.current)lobShot.current={ammo:robotRef.current?.ammo??0,at:performance.now()};nudgeNow(performance.now());}
+      if(event.button===0){pressTrigger();keys.current.add('MouseLeft');if(lobRef.current)lobShot.current={ammo:robotRef.current?.ammo??0,at:performance.now()};nudgeNow(performance.now());}
       if(event.button===2){keys.current.add('MouseRight');nudgeNow(performance.now());}
     };
     const onUp=(event:MouseEvent)=>{
@@ -1277,7 +1299,7 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
       if(event.button===2){keys.current.delete('MouseRight');nudgeNow(performance.now());}
     };
     const onContext=(event:MouseEvent)=>event.preventDefault();
-    const onBlur=()=>{keys.current.clear();setClimbHeld(false);};
+    const onBlur=()=>{triggerPressed=false;keys.current.clear();setClimbHeld(false);};
     // The lock may sit on the canvas rather than the viewport, so any locked element counts.
     const onLockChange=()=>{quietLock.current=false;setLocked(!!document.pointerLockElement);};
     // The panel needs a free cursor, so nothing grabs the pointer back while it is open, and the
@@ -1715,7 +1737,7 @@ export function PlayerCockpit({frame,active,onEngage,onRelease,view,open,onOpen,
   const doing=[
     spinning&&`小陀螺，${spinDir} ${spinRateFor(frame,piloted,boostActive).toFixed(1)} rad/s`,
     boostActive&&'超电输出 200 W',
-    jumping&&(jump.current.stage==='crouch'?'下蹲蓄力':jump.current.stage==='air'?'腾空':'落地缓冲'),
+    jumping&&(jump.current.stage==='crouch'?'下蹲蓄力':jump.current.stage==='air'?(piloted?.grounded?'等待起跳':'腾空'):'落地缓冲'),
     climbing&&!jumping&&'登阶，抵住台阶自动抬腿',
   ].filter(Boolean);
   // A host that refuses the lock says so once; asking for a click again and again would not change it.

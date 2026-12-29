@@ -78,7 +78,7 @@ async function finishCloudMatch(pages){
   const pages=[],errors=[];
   const downloadsByPage=[[],[]];
   const cold=process.env.ARENA_TEST_COLD_START==='1';
-  let continueLoad;
+  let continueLoad,webEdition=false;
   const downloads=new Promise(resolve=>{continueLoad=resolve;});
   console.log('Screenshots',output);
   try{
@@ -102,10 +102,17 @@ async function finishCloudMatch(pages){
         if(request.method()==='POST'&&(/\/api\/(?:video-export|matches\/[^/]+\/video)/.test(route)
           ||request.headers()['content-type']?.startsWith('video/')))errors.push('Unexpected recording upload: '+route);
       });
-      page.on('websocket',ws=>ws.on('framereceived',({payload})=>{
-        if(ws.url().endsWith('/api/online/ws')&&JSON.parse(String(payload)).type==='error')errors.push(String(payload));
-      }));
-      page.on('response',r=>{if(r.status()>=400&&r.url().endsWith('.glb'))errors.push(r.url());});
+      page.on('websocket',ws=>{
+        if(new URL(ws.url()).pathname!=='/api/online/ws')return;
+        ws.on('framereceived',({payload})=>{
+          const data=JSON.parse(String(payload));
+          if(data.type==='error'||data.error)errors.push(data.error||data.message);
+        });
+      });
+      page.on('response',r=>{
+        if(new URL(r.url()).pathname==='/game/models.json')webEdition=true;
+        if(r.status()>=400&&r.url().endsWith('.glb'))errors.push(r.status()+' '+r.url());
+      });
       if(fullMatch&&i===1)continue; // Load this browser from the actual invitation.
       await page.goto(i===0&&desktop?desktop:url,{waitUntil:'domcontentloaded'});
       if(i===0&&desktop){
@@ -134,6 +141,25 @@ async function finishCloudMatch(pages){
       assert.equal(await codeInput.inputValue(),code);
     }else await codeInput.fill(code);
     await button(b,'加入房间').click();
+    await b.locator('.ol-code>span').waitFor();
+    if(webEdition){
+      for(const page of pages){
+        assert.equal(await page.getByLabel('红方指挥方式').inputValue(),astra);
+        assert.equal(await page.getByLabel('蓝方指挥方式').inputValue(),'claude_opus56_blitz');
+        for(const [team,hangar] of [['red','2763'],['blue','2761']]){
+          const models=page.locator('.ol-team.'+team+' .ol-fixed-model b');
+          assert.deepEqual(await models.allTextContents(),['2712','305','305',hangar,'2772']);
+        }
+      }
+      await a.screenshot({path:path.join(output,'defaults.png')});
+      // Exercise the card controls and seat migration below from the original decks.
+      for(const label of ['红方指挥方式','蓝方指挥方式']){
+        await a.getByLabel(label).selectOption('cards');
+        for(const page of pages)await page.waitForFunction(name=>
+          document.querySelector('[aria-label="'+name+'"]')?.value==='cards',label);
+      }
+      console.log('Default Astra vs Opus rosters and both card decks verified');
+    }
     if(!watching){
       await button(b,'加入蓝方2 号').click();
       await button(a,'加入红方2 号').click();

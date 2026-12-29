@@ -4,9 +4,11 @@
 let activeEngine=null;
 const registry=()=>fetch('/game/models.json',{cache:'no-store',priority:'high'}).then(r=>r.json());
 const transient='房间服务暂时不可用，正在重试';
+const oneShot=['buy_ammo','revive','remote_heal','assembly_extract','assembly_cancel','jump'];
 
 export class RoomLink {
-  readyState=0;bufferedAmount=0;session=null;round=0;latest=null;
+  readyState=0;socket=null;session=null;round=0;latest=null;
+  get bufferedAmount(){return this.socket?.bufferedAmount??0;}
   pending=Promise.resolve();received=0;inflight=0;lastSuccess=performance.now();
   lastInput='';lastSent=0;timer=null;after=0;game='';manual='';
   constructor(){
@@ -15,12 +17,58 @@ export class RoomLink {
     queueMicrotask(()=>{if(!this.readyState){this.readyState=1;this.onopen?.({});}});
   }
   emit(packet){if(this.readyState===1)this.onmessage?.({data:packet});}
-  close(){
+  close(code=1000){
     if(this.readyState>1)return;
     this.readyState=3;
     clearTimeout(this.timer);
+    const socket=this.socket;
+    this.socket=null;
+    socket?.close();
     if(activeEngine?.link===this)activeEngine.link=null;
-    this.onclose?.({code:1000});
+    this.onclose?.({code});
+  }
+  // Only the build's own manifest can select the realtime service. Invitations
+  // never supply an origin or a token. Resume credentials go in the first frame.
+  connectSocket(manifest,hello){
+    const endpoint=new URL(manifest.realtime,location.origin);
+    if(endpoint.origin===location.origin)endpoint.protocol=location.protocol==='https:'?'wss:':'ws:';
+    else if(endpoint.protocol!=='wss:')throw new Error('Invalid room endpoint');
+    if(hello.code)endpoint.searchParams.set('code',hello.code);
+    if(hello.type==='resume'&&activeEngine&&!activeEngine.failed&&activeEngine.token===hello.token&&activeEngine.build===manifest.build){
+      hello.game=activeEngine.game;
+      hello.after=activeEngine.after;
+    }
+    const ws=this.socket=new WebSocket(endpoint.href);
+    this.timer=setTimeout(()=>this.close(),13000);
+    ws.onopen=()=>{if(this.socket===ws)ws.send(JSON.stringify(hello));};
+    ws.onclose=event=>{if(this.socket===ws)this.close(event.code);};
+    ws.onmessage=event=>{
+      if(this.socket!==ws)return;
+      let data;
+      try{data=JSON.parse(event.data);}catch{this.close();return;}
+      if(data.error){
+        this.emit({type:'error',message:data.error,fatal:data.fatal});
+        if(data.fatal)this.close();
+        return;
+      }
+      if(data.type==='pong'){this.emit(data);return;}
+      if(data.left){this.close();return;}
+      if(data.welcome){
+        clearTimeout(this.timer);
+        this.welcome(data,manifest);
+      }
+      if(this.session)this.receive(data);
+    };
+  }
+  welcome(data,{models,build}){
+    const {token,conn,me}=data.welcome;
+    this.me=me;
+    this.session={code:data.room.code,token,conn};
+    this.emit({type:'welcome',me,token,code:data.room.code,models});
+    this.prepareEngine(build);
+  }
+  sendSocket(msg){
+    if(this.socket?.readyState===1)this.socket.send(JSON.stringify(msg));
   }
   async post(command,signal){
     const r=await fetch('/api/online/room',{method:'POST',cache:'no-store',priority:'high',
@@ -42,6 +90,15 @@ export class RoomLink {
     // a remote host changes a side while a pilot is picking a seat.
     if(msg.type==='claim'||msg.type==='configure')msg.layout=this.room?.teamStrategies?.[msg.team];
     if((msg.type==='ready'||msg.type==='start')&&!activeEngine?.loaded)return;
+    if(this.socket){
+      if(msg.type==='input'){
+        if(msg.round!==this.round||this.room?.phase!=='playing'||this.ended)return;
+        msg.game=this.game;
+      }
+      this.sendSocket(msg);
+      if(msg.type==='leave'&&activeEngine?.link===this){activeEngine.worker.terminate();activeEngine=null;}
+      return;
+    }
     if(msg.type==='ping'){
       if(performance.now()-this.lastSuccess<6000)this.emit({type:'pong'});
       return;
@@ -54,8 +111,9 @@ export class RoomLink {
     if(msg.type==='input'){
       if(msg.round!==this.round)return;
       // One-shot orders survive later movement samples in the same batch.
-      if(msg.action&&this.latest?.action)for(const k of ['buy_ammo','revive','remote_heal']){
-        if(k in this.latest.action&&!(k in msg.action))msg.action[k]=this.latest.action[k];
+      if(msg.action&&this.latest?.action){
+        for(const k of oneShot)if(k in this.latest.action&&!(k in msg.action))msg.action[k]=this.latest.action[k];
+        if(this.latest.action.fire||this.latest.tap)msg.tap=true;
       }
       this.latest=msg;
       return;
@@ -66,21 +124,15 @@ export class RoomLink {
     if(this.readyState!==1)return;
     try{
       if(!this.session){
-        const {build}=await this.registry;
+        const manifest=await this.registry;
         if(this.readyState!==1)return;
-        msg.build=build;
+        msg.build=manifest.build;
         msg.teamProtocol=1;
+        if(manifest.realtime)return this.connectSocket(manifest,msg);
       }
       const data=await this.post(msg,AbortSignal.timeout(13000));
       if(this.readyState!==1)return;
-      if(data.welcome){
-        const {token,conn,me}=data.welcome;
-        const {models,build}=await this.registry;
-        this.me=me;
-        this.session={code:data.room.code,token,conn};
-        this.emit({type:'welcome',me,token,code:data.room.code,models});
-        this.prepareEngine(build);
-      }
+      if(data.welcome)this.welcome(data,await this.registry);
       this.receive(data);
       this.poll(0);
     }catch(e){
@@ -136,7 +188,9 @@ export class RoomLink {
       if(packet.frame.status==='finished'&&!this.ended){
         this.ended=true;
         this.room.phase='finished';this.publish();
-        this.post({type:'ended',game:this.game}).catch(e=>this.failure(e));
+        const ended={type:'ended',game:this.game};
+        if(this.socket)this.sendSocket(ended);
+        else this.post(ended).catch(e=>this.failure(e));
       }
     }
   }
@@ -153,7 +207,8 @@ export class RoomLink {
     this.emit({type:'room',room});
   }
   receive(data){
-    if(!data.room||this.readyState!==1||data.now<this.received)return;
+    if(this.readyState!==1||data.now<this.received)return;
+    if(!data.room&&(!this.room||this.game!==data.game))return;
     this.received=data.now;
     if(this.game!==data.game){
       this.game=data.game;this.round=data.room.round;
@@ -166,8 +221,10 @@ export class RoomLink {
           teamStrategies:data.room.teamStrategies,team:mine?.team});
       }else activeEngine?.worker.postMessage({type:'stop'});
     }
-    this.room=data.room;
-    this.publish();
+    if(data.room){
+      this.room=data.room;
+      this.publish();
+    }
     if(this.game&&data.inputs&&data.target!==undefined){
       const entries=data.inputs.filter(m=>m.id>this.after);
       if(entries.length)this.after=entries.at(-1).id;
@@ -180,7 +237,7 @@ export class RoomLink {
     if(!sample||query.game!==this.game||this.readyState!==1)return;
     if(sample.seq<this.lastSequence)return;
     if(!this.latest)this.latest=sample;
-    else if(this.latest.action&&sample.action)for(const k of ['buy_ammo','revive','remote_heal']){
+    else if(this.latest.action&&sample.action)for(const k of oneShot){
       if(k in sample.action&&!(k in this.latest.action))this.latest.action[k]=sample.action[k];
     }
     this.lastInput='';
@@ -199,7 +256,7 @@ export class RoomLink {
     const query={type:'sync',game:this.game,after:this.after};
     if(live&&this.latest&&this.room?.phase==='playing'){
       const signature=JSON.stringify([this.latest.action,this.latest.assist]);
-      if(signature!==this.lastInput||performance.now()-this.lastSent>=175){
+      if(this.latest.tap||signature!==this.lastInput||performance.now()-this.lastSent>=175){
         query.input=this.latest;
         this.lastSequence=query.input.seq;
         this.lastInput=signature;this.lastSent=performance.now();

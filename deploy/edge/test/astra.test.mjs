@@ -77,7 +77,7 @@ test('Astra shares one decision per side, releases pilot slots and restarts with
   };
   await import('../simulation.mjs?astra-test');
   async function play(game,teamStrategies){
-    range={end:56,...Promise.withResolvers()};
+    range={end:60,...Promise.withResolvers()};
     plans.length=frames.length=0;
     await self.onmessage({data:{type:'start',game,seed:3761,seats:seats(teamStrategies),teamStrategies}});
     const action={move:[0,0],brake:true};
@@ -88,7 +88,7 @@ test('Astra shares one decision per side, releases pilot slots and restarts with
   }
   const first=await play('a',both);
   assert.equal(py.runPython('controllers.team_states["red"] is not controllers.team_states["blue"]'),true);
-  assert.equal(plans.length,28);
+  assert.equal(plans.length,30);
   for(const {tick,auto} of plans){
     assert.deepEqual(Object.keys(auto.blue),['1','3','4','6','7']);
     assert.equal('3' in auto.red,tick>=50,'silent pilot expires at tick 50');
@@ -97,7 +97,10 @@ test('Astra shares one decision per side, releases pilot slots and restarts with
   }
   assert.ok(frames.some(m=>m.manual==='red-3'));
   assert.equal(frames.at(-1).manual,'');
-  assert.ok(first.robots.find(r=>r.id==='blue-3').x<19);
+  // Astra now stages its infantry for 0.9 s behind the drone strike. Check
+  // both the delayed launch and the actual crossing in the WASM simulation.
+  assert.equal(plans.find(p=>p.auto.blue[3].move[0]<0)?.tick,18,'blue 3 leaves at 0.9 s');
+  assert.ok(first.robots.find(r=>r.id==='blue-3').x<19,'blue 3 crosses x=19 by 3 s');
   assert.deepEqual(await play('b',both),first);
   const mixed=await play('d',{red:'claude_opus56_blitz',blue:key});
   assert.ok(mixed.robots.find(r=>r.id==='red-7').x>3,'the second bundled team commands its own side');
@@ -109,4 +112,22 @@ test('Astra shares one decision per side, releases pilot slots and restarts with
   assert.deepEqual(Object.keys(plans[0].auto.blue),['1','2','3','4','5']);
   assert.deepEqual(Object.keys(plans[0].auto.red),['1','4','6','7']);
   assert.equal(py.runPython('len(controllers.team_states)'),1);
+
+  // A click merged with a release must fire just once. The next movement
+  // sample must not erase a jump, and the WASM rules must charge for ammo.
+  frames.length=0;
+  await self.onmessage({data:{type:'start',game:'controls',seed:3761,seats:seats(both),teamStrategies:both}});
+  const hold={move:[0,0],fire:false,brake:true};
+  const inputs=[[1,hold],[15,hold],[19,hold],[23,{...hold,jump:.5}],[25,hold]];
+  const entries=inputs.map(([tick,action],i)=>({tick,id:i+1,seat:'red-3',payload:JSON.stringify({action,tap:tick===23})}));
+  for(let target=1;target<=40;target++){
+    range={end:target,...Promise.withResolvers()};
+    await self.onmessage({data:{game:'controls',target,entries:entries.filter(e=>e.tick===target-1)}});
+    await range.promise;
+  }
+  const events=frames.flatMap(m=>m.frame.events.filter(e=>e.robot==='red-3'));
+  assert.deepEqual(events.filter(e=>e.type==='ammo_purchase').map(e=>[e.amount,e.cost]),[[50,50]]);
+  assert.equal(events.filter(e=>e.type==='shot').length,1);
+  assert.equal(events.filter(e=>e.type==='jump').length,1);
+  assert.equal(frames.at(-1).frame.robots.find(r=>r.id==='red-3').ammo,49);
 });

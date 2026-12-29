@@ -1,4 +1,12 @@
 {
+  "当前机型不支持跳跃，空格用于射击": "This chassis cannot jump. Space fires instead.",
+  "需先到工位按住 J 安装 42 mm 发射机构": "Hold J at the workbench to mount the 42 mm launcher first.",
+  "42 mm 发射机构尚未解锁": "The 42 mm launcher is still locked.",
+  "弹药正在配送，请等待送达": "Ammo delivery in progress.",
+  "弹药不足，按 O 购买弹药": "Out of ammo. Press O to buy more.",
+  "弹药不足，按 H 远程补给或返回己方补给区": "Out of ammo. Press H for delivery or return to your supply zone.",
+  "未能起跳，请等双轮着地、底盘恢复供电后再按空格": "Jump failed. Wait for ground contact and chassis power, then press Space again.",
+  "等待起跳": "Waiting for takeoff",
   "%，共 40 kJ": "%, 40 kJ total",
   "([13467]) 号(": "Player #$1(",
   ")时可尝试途经（([0-9]{1,3})，([0-9]{1,3})）分米。": ") can try moving via ($2, $3) dm.",
