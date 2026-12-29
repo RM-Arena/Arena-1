@@ -11,7 +11,7 @@ export interface Capture{kind:CaptureKind;matchId:string|null;startedAt:number}
 export type SaveStage='queued'|'uploading'|'transcoding'|'done'|'failed';
 export interface SaveJob{id:string;kind:CaptureKind;matchId:string|null;title:string;format:'mp4'|'webm';bytes:number;duration:number;
   stage:SaveStage;progress:number|null;encoded:number|null;eta:number|null;error:string|null;finishedAt:number|null}
-export interface RecordingSnapshot{starting:boolean;capture:Capture|null;jobs:SaveJob[]}
+export interface RecordingSnapshot{starting:boolean;afterPractice?:string|null;capture:Capture|null;jobs:SaveJob[]}
 
 const MAX_BYTES=1024*1024*1024;
 // A finished save stays in the dock this long before it folds away on its own.
@@ -61,7 +61,7 @@ export class RecordingSession{
   private set(patch:Partial<RecordingSnapshot>){this.snapshot={...this.snapshot,...patch};for(const listener of this.listeners)listener();}
   private update(id:string,patch:Partial<SaveJob>){this.set({jobs:this.snapshot.jobs.map(job=>job.id===id?{...job,...patch}:job)});}
 
-  async start(kind:CaptureKind,matchId:string|null=null){
+  async start(kind:CaptureKind,matchId:string|null=null,deferMatch=false){
     if(this.snapshot.capture||this.snapshot.starting)throw new Error('录像已经开始');
     const id=++this.startId;
     this.set({starting:true});
@@ -73,20 +73,36 @@ export class RecordingSession{
       const mp4=!!(await response.json()).mp4;
       if(id!==this.startId)throw new Error('录像准备已取消');
       if(kind==='match'&&!mp4)throw new Error('MP4 转码组件不可用，无法保存整场录像；请更新应用或重新运行环境安装。');
+      this.format=mp4?'mp4':'webm';
+      // Confirm MP4 support before a paid practice, but open the tracks only at the walk-on.
+      if(kind==='match'&&deferMatch){this.set({afterPractice:matchId});return;}
+      return this.begin(id,kind,matchId);
+    }catch(error){if(id===this.startId)this.set({starting:false});throw error;}
+  }
+  private async begin(id:number,kind:CaptureKind,matchId:string|null){
+    try{
       await this.recorder.start();
       if(id!==this.startId)throw new Error('录像准备已取消');
-      this.format=mp4?'mp4':'webm';
       this.set({starting:false,capture:{kind,matchId,startedAt:Date.now()}});
     }catch(error){if(id===this.startId)this.set({starting:false});throw error;}
   }
   // The match id is only known once the server accepted the start request.
-  attach(matchId:string){const capture=this.snapshot.capture;if(capture)this.set({capture:{...capture,matchId}});}
+  attach(matchId:string){
+    const capture=this.snapshot.capture;
+    if(capture)this.set({capture:{...capture,matchId}});
+    else if(this.snapshot.afterPractice===null)this.set({afterPractice:matchId});
+  }
+  async walkOn(matchId:string){
+    if(this.snapshot.afterPractice!==matchId)return;
+    this.set({afterPractice:undefined});
+    await this.begin(this.startId,'match',matchId);
+  }
   // Abandons the capture without saving it (the match it was meant for never started).
   async cancel(){
     if(!this.snapshot.capture&&!this.snapshot.starting)return;
     ++this.startId;
     await this.recorder.cancel();
-    this.set({capture:null,starting:false});
+    this.set({capture:null,starting:false,afterPractice:undefined});
   }
 
   // Ends the capture and queues its save; resolves as soon as the recorder has flushed.

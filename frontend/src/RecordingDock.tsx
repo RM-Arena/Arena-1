@@ -35,7 +35,7 @@ export function RecordingDock({session,onOpenHistory}:{session:RecordingSession;
   if(!state.capture&&!state.starting&&!state.jobs.length)return null;
   const capture=state.capture;
   return createPortal(<aside className="rec-dock" data-no-record="" aria-label="录像" role="status" aria-live="polite">
-    {state.starting&&!capture&&<div className="rec-row rec-capture"><div className="rec-head"><span className="rec-dot idle"/><b>准备录制…</b></div></div>}
+    {state.starting&&!capture&&<div className="rec-row rec-capture"><div className="rec-head"><span className="rec-dot idle"/><b>{state.afterPractice?'将在练习结束后开始录制':'准备录制…'}</b></div></div>}
     {capture&&<div className="rec-row rec-capture">
       <div className="rec-head"><span className="rec-dot"/><b>{capture.kind==='match'?'整场录制':'片段录制'}</b><time className="num">{clock((now-capture.startedAt)/1000)}</time>
         <button className="rec-stop" onClick={()=>void session.stop()}><Square size={11} fill="currentColor"/>{capture.kind==='match'?'提前结束':'停止并保存'}</button></div>

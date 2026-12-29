@@ -241,13 +241,20 @@ class ChatPlanner:
             raise PlannerError("invalid_response") from None
 
     async def __call__(self, scene: dict) -> dict:
+        prompt = STRATEGY_PROMPT if self.strategic else SYSTEM_PROMPT
+        if not self.strategic and "global_plan" in scene:
+            prompt += TACTICAL_CONTEXT
+        return await self._json_completion(prompt, scene)
+
+    async def review(self, scene: dict) -> dict:
+        from .reflection import REVIEW_PROMPT
+        return await self._json_completion(REVIEW_PROMPT, scene)
+
+    async def _json_completion(self, prompt, scene):
         try:
             content = json.dumps(scene, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
         except (ValueError, TypeError, RecursionError):
             raise PlannerError("invalid_scene", False) from None
-        prompt = STRATEGY_PROMPT if self.strategic else SYSTEM_PROMPT
-        if not self.strategic and "global_plan" in scene:
-            prompt += TACTICAL_CONTEXT
         body = {
             "model": self.model,
             "messages": [{"role": "system", "content": prompt}, {"role": "user", "content": content}],

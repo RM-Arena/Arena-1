@@ -1,4 +1,4 @@
-import {ChevronRight, Compass, Radio, Timer} from 'lucide-react';
+import {ChevronRight, Compass, Pause, Play, Radio, Square, Timer} from 'lucide-react';
 import {actionDetail, actionLabel, dutyName, modeName, objectiveLabel, signalName, taskLabel, taskSource,
   type CommandView, type LayerView} from './commanderTimeline';
 import {ROLE_NAMES,type Frame,type TeamId} from './types';
@@ -7,6 +7,61 @@ import {TEAM_LABEL} from './matchStats';
 
 type Props={views:Partial<Record<TeamId,CommandView>>;frame:Frame;player:string|null;
   side:TeamId;onSide:(team:TeamId)=>void;onSelect:(id:string)=>void;onSeek?:(tick:number)=>void};
+
+export function PracticeProgress({views,paused,fullscreen,control}: Pick<Props,'views'>&{
+  paused:boolean; fullscreen:boolean; control:(command:'pause'|'stop')=>void;
+}){
+  const teams=[views.red,views.blue].filter((view):view is CommandView=>!!view?.learning);
+  const reviewing=teams.some(view=>view.learning?.phase==='review')&&teams.every(view=>view.learning?.phase!=='practice');
+  return <aside className="cmd-practice" aria-label="赛前练习" data-no-record="">
+    <div className="cmd-progress">
+      <header><Timer size={21}/><h2>{reviewing?'练习复盘':'赛前练习'}</h2>
+        {paused&&<strong>已暂停</strong>}</header>
+      {teams.map(({team,model,learning})=>{
+        if(!learning)return null;
+        const {phase,elapsed,practice_seconds:seconds,calls,practice_max_calls:limit,applied,loaded,warning}=learning;
+        const pending=phase==='waiting'||phase==='practice'||phase==='review';
+        const stage=phase==='review'?'复盘中':phase==='waiting'?'准备中':phase==='practice'?'对练中'
+          :phase==='failed'?'练习失败':phase==='stopped'?'已停止':'已就绪';
+        return <section key={team} className={team} data-phase={phase}>
+          <div><b>{TEAM_LABEL[team]}</b><span title={model}>{model}</span>
+            <strong className={pending&&!paused?'cmd-pending':''}>{stage}</strong>
+            {seconds>0&&<time className="num">{clock(Math.floor(elapsed))} / {clock(seconds)}</time>}</div>
+          {seconds>0&&<progress aria-label={TEAM_LABEL[team]+'练习进度'} max={seconds} value={elapsed}/>}
+          <div className="cmd-training-stats">
+            {seconds>0&&<><span>练习调用 {calls} / {limit}</span><span>已执行 {applied} 个动作</span></>}
+            {learning.persistent_memory&&<span>载入 {loaded} 条经验</span>}
+            {learning.review_calls>0&&<span>复盘调用 {learning.review_calls} 次</span>}
+          </div>
+          {warning&&<small>{warning}</small>}
+        </section>;
+      })}
+      <p>各队独立对练，陪练为 Astra。额度用尽或基地被毁时练习会提前结束。复盘后，正式比赛从零开始计时。</p>
+      {fullscreen&&<footer>
+        <button onClick={()=>control('pause')}>{paused?<Play size={14}/>:<Pause size={14}/>}{paused?'继续':'暂停'}</button>
+        <button onClick={()=>control('stop')}><Square size={14}/>结束比赛</button>
+      </footer>}
+    </div>
+  </aside>;
+}
+
+function Lessons({view}:{view:CommandView}){
+  const info=view.learning;
+  if(!info)return null;
+  return <details className="cmd-lessons">
+    <summary>赛前经验 · {info.lessons.length} 条
+      <span>{info.phase==='saving'?'赛后复盘中':info.persistent_memory?'跨局记忆':'仅本局'}</span>
+    </summary>
+    {info.practice_seconds>0&&<p>练习 {clock(Math.floor(info.elapsed))} · 调用 {info.calls} 次 · 已执行 {info.applied} 个动作</p>}
+    {info.persistent_memory&&<p>载入 {info.loaded} 条经验{info.phase==='done'&&` · 已保存 ${info.saved} 条`}</p>}
+    {info.warning&&<small>{info.warning}</small>}
+    {!!info.lessons.length&&<ul>{info.lessons.map((note,index)=><li key={index}>{note}</li>)}</ul>}
+    {!!info.post_match?.length&&<>
+      <p>赛后复盘 · {info.post_match.length} 条</p>
+      <ul>{info.post_match.map((note,index)=><li key={index}>{note}</li>)}</ul>
+    </>}
+  </details>;
+}
 
 export function CommanderPanel({views,frame,player,side,onSide,onSelect,onSeek}:Props){
   const stamp=(tick:number)=>clock(Math.floor(tick*frame.dt))+'.'+Math.floor(tick*frame.dt*10)%10;
@@ -71,6 +126,7 @@ export function CommanderPanel({views,frame,player,side,onSide,onSelect,onSeek}:
       {strategy&&<div className="cmd-strategy">{decision(strategy,true)}</div>}
       {mode?<div className="cmd-runtime">{decision(view)}</div>
         :strategy?<div className="cmd-tactics">{decision(view)}</div>:decision(view)}
+      <Lessons view={view}/>
       <div className="cmd-list">{frame.robots.filter(r=>r.team===team).sort((a,b)=>a.slot-b.slot).map(r=>{
         const slot=String(r.slot),source=taskSource(view,r,player),mission=taskLabel(view,r,player);
         const event=source==='模型'?view.operations?.[slot]:undefined;

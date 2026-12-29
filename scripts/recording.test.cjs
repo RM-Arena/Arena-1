@@ -256,3 +256,28 @@ test('saves run one at a time and a cancelled capture leaves nothing behind',asy
   await h.session.start('match');await h.session.cancel();
   assert.equal(h.session.getSnapshot().capture,null);assert.equal(h.recorder.active,false);assert.equal(h.session.getSnapshot().jobs.length,2);
 });
+
+test('practice reserves the match recording but captures only its own walk-on and game',async()=>{
+  const {session,recorder,uploads}=sessionHarness();
+  await session.start('match',null,true);
+  session.attach('match-training');
+  assert.equal(session.busy,true);
+  assert.equal(recorder.active,false);
+  await assert.rejects(session.start('clip'),/已经开始/);
+  await session.walkOn('another-match');
+  assert.equal(recorder.active,false);
+  await Promise.all([session.walkOn('match-training'),session.walkOn('match-training')]);
+  assert.equal(recorder.active,true);
+  assert.equal(session.getSnapshot().capture.matchId,'match-training');
+  await session.cancel();
+  await session.start('match',null,true);
+  session.attach('stopped');
+  await session.cancel();
+  await session.walkOn('stopped');
+  assert.equal(recorder.active,false);
+  assert.equal(session.busy,false);
+  assert.equal(uploads.length,0);
+  const missing=sessionHarness({mp4:false});
+  await assert.rejects(missing.session.start('match',null,true),/MP4 转码组件不可用/);
+  assert.equal(missing.session.busy,false);
+});

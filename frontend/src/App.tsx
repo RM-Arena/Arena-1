@@ -2,8 +2,8 @@ import {QualitySelect} from './renderQuality';
 import {hasOnlineSession} from './onlineConnection';
 import {BattleSettings} from './BattleSettings';
 import {CommanderSetup,type CommanderConfig} from './CommanderSetup';
-import {CommanderPanel} from './CommanderPanel';
-import {commandViews,modeName} from './commanderTimeline';
+import {CommanderPanel,PracticeProgress} from './CommanderPanel';
+import {commandViews,modeName,practicing} from './commanderTimeline';
 import './commander.css';
 import {StrategyMatchmaker} from './StrategyMatchmaker';
 import {registeredLineup,strategySeason} from './strategyMatchup';
@@ -355,6 +355,7 @@ export function App(){
   const frame=replay?replayFrame:idle?readyFrame:liveMode===matchMode?live?.frame:null,metadata:Metadata|null=replay?.metadata||(idle?null:live?.metadata)||null,busy=!!live?.busy,playing=replay?replayPlaying:!live?.paused,currentSpeed=replay?replaySpeed:live?.speed||1,focus=frame?.robots.find(r=>r.id===selected);
   const commandState=commandViews(metadata,frame,replay?'':pilotTeam);
   const hasCommanders=!!(commandState.red||commandState.blue);
+  const inPractice=busy&&!replay&&!live?.prematch&&frame?.tick===0&&practicing(commandState);
   useEffect(()=>{if(!hasCommanders&&panel==='command')setPanel(null);},[hasCommanders,panel]);
   // The callback stays stable so the scene memo is not invalidated on every frame; the robot lookup
   // reads the newest frame from a ref.
@@ -485,7 +486,7 @@ export function App(){
   const countdownNumber=prematch?.stage==='countdown'?Math.ceil(prematch.remaining-1e-6):null;
   // Nothing of the in-match UI appears until the countdown is over: after the chassis is chosen the
   // field shows the lineup inspection, and the cockpit only mounts when play actually starts.
-  const started=!prematch&&!replay;
+  const started=!prematch&&!replay&&(!hasCommanders||frame?.status==='running');
   // The lineup intro drives the 3D camera: one cut per segment, each framed for its scheduled length.
   const free=isFreeBattle(metadata),robotKey=frame?.robots.map(r=>r.id).join()??'';
   // The sequence starts when the picker closes, so the self-check time already spent is frozen at that
@@ -739,6 +740,11 @@ export function App(){
   // A match recording runs from the walk-on to the MVP card. It ends eight seconds into the card, as
   // soon as the viewer leaves the card or the ceremony, or when the match fails. The save then runs in
   // the background with its progress in the dock, so no ceremony button ever waits for it.
+  useEffect(()=>{
+    if(!rec.afterPractice||live?.match_id!==rec.afterPractice)return;
+    if(!live.busy||live.frame.status==='finished')void session.cancel();
+    else if(live.prematch||live.frame.status==='running')void session.walkOn(rec.afterPractice).catch(e=>setError(e.message));
+  },[rec.afterPractice,live?.match_id,live?.busy,live?.frame.status,live?.prematch,session]);
   const ownMatch=!!matchCapture?.matchId&&matchCapture.matchId===live?.match_id;
   useEffect(()=>{if(!ownMatch||post!=='mvp'||hidden)return;const timer=window.setTimeout(()=>{void session.stop();},8000);return()=>window.clearTimeout(timer);},[ownMatch,post,hidden,session]);
   const lastPost=useRef<Post>(null);
@@ -760,7 +766,10 @@ export function App(){
     audio.preloadIntro(matchMode==='deck');
     try{
       // The match recording starts before the request so it opens on the walk-on.
-      if(saveMp4){await session.start('match');setSound(true);}
+      if(saveMp4){
+        const defer=!!(configured.red?.practice_seconds||configured.blue?.practice_seconds);
+        await session.start('match',null,defer);setSound(true);
+      }
       // A team strategy always runs its own locked lineup; the picker only fills in a side whose
       // strategy declares none. Sending both sides separately keeps two different lineups intact.
       const result=await api<{match_id:string}>('/api/start',{red,blue,seed,duration,map,save_mp4:saveMp4,mode:matchMode,red_skins:chosenSkins('red'),blue_skins:chosenSkins('blue'),...(matchMode==='standard'?{...(configured.red||configured.blue?{commanders:configured}:{}),team_lineup:teamLineup,red_lineup:catalog[red]?.team_lineup,blue_lineup:catalog[blue]?.team_lineup}:{}),...(matchMode==='deck'?{red_deck:decks.red,blue_deck:decks.blue,...freeStartOptions(freeControllers)}:{})});
@@ -853,7 +862,7 @@ export function App(){
     audio.ui('success');setPendingDelete(null);
   }
   // A capture draws the arena canvas, so it pins the page; saves continue on any page.
-  function navigatePage(value:typeof page){if(capturing&&value!=='arena'){setError(matchCapture?'整场录制进行中：MVP 展示后自动结束，也可以在右下角提前结束录制。':'正在录制片段，停止录制后可切换页面。');return;}if(value==='arena'&&page!=='arena')freshArena();else if(value!=='arena'&&page==='arena'&&postRef.current==='highlight')closeHighlights(null);setPage(value);if(value==='history'||value==='leaderboard'||value==='gallery')refreshHistory();if(value==='gallery')setGalleryKey(k=>k+1);}
+  function navigatePage(value:typeof page){if(capturing&&value!=='arena'){setError(rec.afterPractice?'已安排录制，练习期间请留在对战页面。':matchCapture?'整场录制进行中：MVP 展示后自动结束，也可以在右下角提前结束录制。':'正在录制片段，停止录制后可切换页面。');return;}if(value==='arena'&&page!=='arena')freshArena();else if(value!=='arena'&&page==='arena'&&postRef.current==='highlight')closeHighlights(null);setPage(value);if(value==='history'||value==='leaderboard'||value==='gallery')refreshHistory();if(value==='gallery')setGalleryKey(k=>k+1);}
 
   function enterBattle(mode:'standard'|'deck'){if(busy&&mode!==(isFreeBattle(live?.metadata)?'deck':'standard')){setError('当前比赛正在进行，请先结束比赛，再切换对战模式。');return;}setError('');if(replay)backToLive();if(mode!==matchMode)setPost(null);setMatchMode(mode);refreshCatalog();navigatePage('arena');}
   const uploadStrategy=()=>{setTrainingMode(matchMode==='deck'?'adaptive':'team');setShowSubmit(true);};
@@ -870,7 +879,7 @@ export function App(){
   // The empty field is where a match is prepared; everything else watches one.
   const preparing=!replay&&(idle||!frame);
   const runtimeText=[`Rapier 物理 120 Hz`,live?.sandbox==='trusted-local'?'策略在本机直接运行':'策略在 Docker 中隔离运行','Python 决策 10 Hz'].join('，');
-  const matchState=replay?'回放模式':busy&&live?.paused?'比赛已暂停':picking?'选择机体':prematch?.stage==='self_check'?'阵容展示':prematch?'开赛倒计时':!frame||frame.status==='ready'?(busy?'启动策略容器':'等待开赛'):frame.status==='finished'?'比赛结束':'比赛进行中';
+  const matchState=replay?'回放模式':inPractice?(live?.paused?'练习已暂停':'赛前练习'):busy&&live?.paused?'比赛已暂停':picking?'选择机体':prematch?.stage==='self_check'?'阵容展示':prematch?'开赛倒计时':!frame||frame.status==='ready'?(busy?'启动策略容器':'等待开赛'):frame.status==='finished'?'比赛结束':'比赛进行中';
   return <div className={`app-shell on-${page}`}>
     <AppHeader page={page} battle={matchMode==='standard'?'RM 对战':'自由对战'} connected={connected} version={APP_VERSION} sound={sound} volume={bgmVolume} onNavigate={navigatePage} onToggle={toggleAudio} onVolume={setBgmVolume}/>
     {error&&<div className="global-error" role="alert"><Shield size={16}/><span>{error}</span><button aria-label="关闭提示" onClick={()=>setError('')}><X size={16}/></button></div>}
@@ -878,7 +887,7 @@ export function App(){
     <main className={`arena-page ${preparing?'preparing':'watching'} ${pilot?'pilot-locked':''} ${panel?'panel-open':''}`}>
       <h1 className="sr">{matchMode==='standard'?`RM 对战 · ${SEASON_LABELS[season]} · ${slots.length}V${slots.length}`:`自由对战 · ${SEASON_LABELS[season]} · 阵容由你决定`}</h1>
       <section className="arena-stage">{frame?
-        <div className={`viewport ${pageFullscreen?'page-fullscreen':''} ${introShot?'intro-active':''} ${pilot?'pilot-active':''} ${pilotTeam?`pilot-team-${pilotTeam}`:''} ${post==='highlight'?'highlight-reel':''} ${pilot&&pilotPanel?'pilot-panel-open':''} ${pilot&&!pilotPanel?'pilot-aiming':''} ${pilot&&focus&&!focus.alive?'pilot-dead':''} ${picking?'pilot-picking':''} ${pickMode?'pilot-pick-active':''} ${pickStage==='side'&&pickHalfHover?`pick-half-${pickHalfHover}`:''} ${prematch?'prematch':''} ${linkMode?'link-scan':''}`} id="viewport" ref={viewportRef}>{!idle&&!prematch&&!post&&<RuntimeNotice events={(replay?replay.diagnostics:live?.diagnostics)??[]} time={frame.time} onLogs={showCurrentLogs}/>}<ArenaScene quiet={idle} frame={frame} feed={feed} homeRevision={homeRevision} onOrbitStart={onOrbitStart} mode={camera} selected={selected} audio={audio} onSelect={selectRobot} onCanvas={onCanvas} onRender={onRender} shot={introShot} pilot={pilot} pick={picking} onPick={pickRobot} onPickHalf={pickSide} onPickHalfHover={setPickHalfHover} onPickHover={setPickHover} pickView={pickView} linkPick={linkMode&&!pilot} onLinkPick={setLinkPending} onLinkHover={setLinkHover} briefs={halfBriefs}/>{!idle&&!prematch&&(!post||post==='collapse')&&<BroadcastHud commands={commandState} onCommands={fullscreen?undefined:team=>{setCommandSide(team);setPanel('command');}} frame={frame} metadata={metadata} stats={stats.current} director={director.current} images={images} selected={selected} onSelect={selectRobot} round="Round 1/1" pilot={pilot?pilot.split('-')[0] as 'red'|'blue':null} player={pilot}/>}<KillAnnouncement director={director.current} frame={frame} images={images} paused={audioPaused||!!prematch}/>
+        <div className={`viewport ${pageFullscreen?'page-fullscreen':''} ${introShot?'intro-active':''} ${pilot?'pilot-active':''} ${pilotTeam?`pilot-team-${pilotTeam}`:''} ${post==='highlight'?'highlight-reel':''} ${pilot&&pilotPanel?'pilot-panel-open':''} ${pilot&&!pilotPanel?'pilot-aiming':''} ${pilot&&focus&&!focus.alive?'pilot-dead':''} ${picking?'pilot-picking':''} ${pickMode?'pilot-pick-active':''} ${pickStage==='side'&&pickHalfHover?`pick-half-${pickHalfHover}`:''} ${prematch?'prematch':''} ${linkMode?'link-scan':''}`} id="viewport" ref={viewportRef}>{!idle&&!prematch&&!inPractice&&!post&&<RuntimeNotice events={(replay?replay.diagnostics:live?.diagnostics)??[]} time={frame.time} onLogs={showCurrentLogs}/>}<ArenaScene quiet={idle} frame={frame} feed={feed} homeRevision={homeRevision} onOrbitStart={onOrbitStart} mode={camera} selected={selected} audio={audio} onSelect={selectRobot} onCanvas={onCanvas} onRender={onRender} shot={introShot} pilot={pilot} pick={picking} onPick={pickRobot} onPickHalf={pickSide} onPickHalfHover={setPickHalfHover} onPickHover={setPickHover} pickView={pickView} linkPick={linkMode&&!pilot} onLinkPick={setLinkPending} onLinkHover={setLinkHover} briefs={halfBriefs}/>{!idle&&!prematch&&!inPractice&&(!post||post==='collapse')&&<BroadcastHud commands={commandState} onCommands={fullscreen?undefined:team=>{setCommandSide(team);setPanel('command');}} frame={frame} metadata={metadata} stats={stats.current} director={director.current} images={images} selected={selected} onSelect={selectRobot} round="Round 1/1" pilot={pilot?pilot.split('-')[0] as 'red'|'blue':null} player={pilot}/>}<KillAnnouncement director={director.current} frame={frame} images={images} paused={audioPaused||!!prematch}/>
       {linkMode&&!pilot&&!linkPending&&linkHoverRobot&&<LinkHoverCard robot={linkHoverRobot} hardware={models?.[String(linkHoverRobot.model_slot??linkHoverRobot.slot)]??frame.robot_models?.[String(linkHoverRobot.model_slot??linkHoverRobot.slot)]} image={modelImage(linkHoverRobot)}/>}
       {!prematch&&!post&&frame.status==='running'&&camera==='fpv'&&observeRobot&&<SpectatorVitals frame={frame} robot={observeRobot} portrait={modelImage(observeRobot)}/>}
       {/* The cockpit owns the pilot's HUD, so it goes away the moment the match is decided: leaving it
@@ -887,8 +896,10 @@ export function App(){
       {started&&busy&&!replay&&!post&&frame&&frame.status!=='finished'&&<PlayerCockpit frame={frame} liveFeed={feed} active={pilot} onEngage={engagePilot} onRelease={releasePilot} view={pilotView} open={pilotPanel} onOpen={setPilotPanel} paused={!!live?.paused} onError={setError} camera={camera} onCamera={setCamera} onPause={()=>void control('pause')} fullscreen={fullscreen} onFullscreen={toggleFullscreen} link={linkMode} onLink={toggleLink} linkPending={linkPending} onLinkPick={setLinkPending} linkImage={modelImage(linkPendingRobot)} portrait={modelImage(pilotRobot)}/>}
         {away&&!prematch&&!post&&!pilot&&!pilotPanel&&!linkMode&&<DefaultViewButton onReset={home}/>}
         {fullscreen&&<button className="fullscreen-toggle" title="退出全屏 (F / Esc)" aria-label="退出全屏" onClick={toggleFullscreen}><Minimize2 size={17}/></button>}
-        {fullscreen&&!controlsOpen&&<button className="fullscreen-tab" onClick={()=>setControlsOpen(true)} aria-expanded={false} aria-label="显示播放控制" title="显示播放控制（暂停 / 进度 / 音量 / 退出全屏）"><i/></button>}
-        {fullscreen&&controlsOpen&&<div className="fullscreen-controls" ref={controlsRef}><button onClick={()=>control('pause')} disabled={!busy&&!replay} aria-label={playing?'暂停':'继续'}>{playing?<Pause size={18}/>:<Play size={18}/>}</button><span>{clock(frame.time)} / {clock(frame.duration)}</span>{replay&&<input type="range" min={0} max={replay.frames.length-1} value={Math.floor(replayPosition)} onChange={e=>seek(Number(e.target.value))} aria-label="回放进度"/>}<select value={currentSpeed} onChange={e=>control('speed',Number(e.target.value))} aria-label="播放速度">{[.5,1,2,4,8].map(v=><option key={v} value={v}>{v}×</option>)}</select><QualitySelect compact/><AudioControls compact sound={sound} volume={bgmVolume} onToggle={toggleAudio} onVolume={setBgmVolume}/>{started&&busy&&!replay&&!pilot&&frame&&frame.status!=='finished'&&<button className={`pilot-entry compact ${pilotPanel?'active':''}`} onClick={()=>setPilotPanel(v=>!v)} aria-expanded={pilotPanel} aria-label="驾驶菜单" title="驾驶菜单（P）"><Gamepad2 size={17}/></button>}<button onClick={()=>setControlsOpen(false)} aria-label="收起控制条" title="收起控制条"><ChevronDown size={18}/></button><button onClick={toggleFullscreen} aria-label="退出全屏"><Minimize2 size={18}/></button></div>}{busy&&frame.status==='ready'&&!prematch&&<div className="initializing"><Activity size={16}/>正在准备隔离策略进程…</div>}
+        {fullscreen&&!inPractice&&!controlsOpen&&<button className="fullscreen-tab" onClick={()=>setControlsOpen(true)} aria-expanded={false} aria-label="显示播放控制" title="显示播放控制（暂停 / 进度 / 音量 / 退出全屏）"><i/></button>}
+        {fullscreen&&!inPractice&&controlsOpen&&<div className="fullscreen-controls" ref={controlsRef}><button onClick={()=>control('pause')} disabled={!busy&&!replay} aria-label={playing?'暂停':'继续'}>{playing?<Pause size={18}/>:<Play size={18}/>}</button><span>{clock(frame.time)} / {clock(frame.duration)}</span>{replay&&<input type="range" min={0} max={replay.frames.length-1} value={Math.floor(replayPosition)} onChange={e=>seek(Number(e.target.value))} aria-label="回放进度"/>}<select value={currentSpeed} onChange={e=>control('speed',Number(e.target.value))} aria-label="播放速度">{[.5,1,2,4,8].map(v=><option key={v} value={v}>{v}×</option>)}</select><QualitySelect compact/><AudioControls compact sound={sound} volume={bgmVolume} onToggle={toggleAudio} onVolume={setBgmVolume}/>{started&&busy&&!replay&&!pilot&&frame&&frame.status!=='finished'&&<button className={`pilot-entry compact ${pilotPanel?'active':''}`} onClick={()=>setPilotPanel(v=>!v)} aria-expanded={pilotPanel} aria-label="驾驶菜单" title="驾驶菜单（P）"><Gamepad2 size={17}/></button>}<button onClick={()=>setControlsOpen(false)} aria-label="收起控制条" title="收起控制条"><ChevronDown size={18}/></button><button onClick={toggleFullscreen} aria-label="退出全屏"><Minimize2 size={18}/></button></div>}
+        {inPractice?<PracticeProgress views={commandState} paused={!!live?.paused} fullscreen={fullscreen} control={control}/>
+          :busy&&frame.status==='ready'&&!prematch&&<div className="initializing"><Activity size={16}/>正在准备隔离策略进程…</div>}
         {prematch&&!picking&&<Prematch stage={prematch.stage} remaining={prematch.remaining} duration={prematch.duration} offset={introBaseNow} frame={frame} metadata={metadata} standings={standings} images={images} models={models} free={free} paused={replay?!replayPlaying:!!live?.paused} replay={!!replay} onCut={onIntroCut} onSkip={skipPrematch}/>}
         {pickStage==='side'&&<>
           <div className="half-seat">
@@ -931,8 +942,8 @@ export function App(){
           <section><h3>视角</h3><CameraControls mode={camera} onChange={setCamera}/><p className="panel-hint">拖动旋转，滚轮缩放。点击机器人即可跟随，跟随时可以拖动环绕。</p></section>
           <section><label className="field">跟随目标<select id="follow-select" value={selected} onChange={e=>selectRobot(e.target.value)}>{frame?.robots.map(robot=>robot.drones?.length?<optgroup key={robot.id} label={`${robot.team==='red'?'红':'蓝'}方 ${robot.slot} 号 · 空中机器人 / 机库`}><option value={robot.id}>空中机器人（自动跟随无人机）</option>{robot.drones.map(d=><option key={d.id} value={d.id}>{d.index} 号无人机 · {({docked:'待机',flying:'飞行',down:'回收',disabled:'损毁'} as Record<string,string>)[d.state]}</option>)}</optgroup>:<option key={robot.id} value={robot.id}>{robot.team==='red'?'红':'蓝'}方 {robot.slot} 号 · {ROLE_NAMES[robot.role]}{robot.model_slot?` / ${robot.model_slot} 型`:''}</option>)}</select></label><QualitySelect/></section></>
         :panel==='capture'?<>
-          <section><h3>录制</h3><button id="record" className={`row-button ${rec.capture?'recording':''}`} disabled={rec.starting||capturingMatch} onClick={toggleRecording}>{rec.capture?.kind==='clip'?<Square size={15} fill="currentColor"/>:<Video size={17}/>}<span>{rec.starting?'准备录制…':capturingMatch?'整场录制中':rec.capture?'停止并保存':'录制片段'}<small>1080p，30 帧，含比分与声音，停止后下载 MP4</small></span></button></section>
-          <section><h3>回放文件</h3><button id="download" className="row-button" disabled={idle} onClick={exportReplay}><ArrowDownToLine size={17}/><span>导出回放<small>保存为 JSON，可在任何一台机器上打开</small></span></button><button id="load" className="row-button" onClick={()=>fileInput.current?.click()}><ArrowUpFromLine size={17}/><span>载入回放<small>支持 v2、v3 和 v4，最大 512 MiB</small></span></button>{replayVideo&&<button className="row-button" onClick={()=>openVideo(replayVideo)}><Play size={17}/><span>播放 MP4<small>这场比赛录过视频</small></span></button>}</section></>:null}
+          <section><h3>录制</h3><button id="record" className={`row-button ${rec.capture?'recording':''}`} disabled={rec.starting||capturingMatch||(inPractice&&!rec.capture)} onClick={toggleRecording}>{rec.capture?.kind==='clip'?<Square size={15} fill="currentColor"/>:<Video size={17}/>}<span>{rec.starting?'准备录制…':capturingMatch?'整场录制中':rec.capture?'停止并保存':'录制片段'}<small>1080p，30 帧，含比分与声音，停止后下载 MP4</small></span></button></section>
+          <section><h3>回放文件</h3><button id="download" className="row-button" disabled={idle||inPractice} onClick={exportReplay}><ArrowDownToLine size={17}/><span>导出回放<small>保存为 JSON，可在任何一台机器上打开</small></span></button><button id="load" className="row-button" disabled={capturing} onClick={()=>fileInput.current?.click()}><ArrowUpFromLine size={17}/><span>载入回放<small>支持 v2、v3 和 v4，最大 512 MiB</small></span></button>{replayVideo&&<button className="row-button" onClick={()=>openVideo(replayVideo)}><Play size={17}/><span>播放 MP4<small>这场比赛录过视频</small></span></button>}</section></>:null}
       </ArenaRail>
       <input ref={fileInput} id="replay-file" type="file" accept=".json" hidden onChange={importReplay}/>
       {!preparing&&frame&&<div className="transport">
@@ -942,7 +953,7 @@ export function App(){
         <span className="transport-time num" id="clock">{clock(frame.time)}</span>
         <input id="timeline" type="range" aria-label={replay?'回放进度':'比赛进度'} min={0} max={replay?replay.frames.length-1:frame.duration/(frame.dt||.05)} value={replay?Math.floor(replayPosition):frame.tick} disabled={!replay} style={{'--at':`${(replay?replayPosition/Math.max(1,replay.frames.length-1):frame.time/frame.duration)*100}%`} as CSSProperties} onChange={e=>seek(Number(e.target.value))}/>
         <span className="transport-time num">{clock(frame.duration)}</span>
-        <select id="speed" aria-label="播放速度" value={currentSpeed} onChange={e=>control('speed',Number(e.target.value))}>{[.5,1,2,4,8].map(s=><option key={s} value={s}>{s}×</option>)}</select>
+        <select id="speed" disabled={inPractice} aria-label="播放速度" value={currentSpeed} onChange={e=>control('speed',Number(e.target.value))}>{[.5,1,2,4,8].map(s=><option key={s} value={s}>{s}×</option>)}</select>
         {started&&busy&&!replay&&!post&&frame.status!=='finished'&&!pilot&&<button id="pilot-open" className={`pilot-entry ${pilotPanel?'active':''}`} onClick={()=>setPilotPanel(v=>!v)} aria-expanded={pilotPanel} title="打开第一视角驾驶面板（P）"><Gamepad2 size={17}/><span>驾驶机器人</span><kbd>P</kbd></button>}
         {replay&&<button id="live" className="line" onClick={backToLive}>退出回放</button>}
       </div>}
@@ -952,7 +963,9 @@ export function App(){
       <div className="tabs" role="tablist" aria-label="策略库内容">{([['strategies','策略'],['models','机器人模型']] as const).map(([id,label])=><button key={id} role="tab" className="bars" aria-selected={galleryTab===id} onClick={()=>setGalleryTab(id)}>{label}{id==='models'&&customs.length?<b>{customs.length}</b>:null}</button>)}</div>
       {galleryTab==='strategies'?<Suspense fallback={<div className="loading-app"><Activity size={20}/>载入策略库…</div>}><StrategyGallery refreshKey={galleryKey} onBattle={entry=>{if(busy||launching||capturing){setError('请等待当前对局或录制结束');return;}if(entry.mode==='adaptive'){setMap(strategySeason(entry)==='2027'?'rmuc2027':'rmuc2026');enterBattle('deck');setShowDecks(true);return;}if(!catalog[entry.key]){setError('这份策略暂不能用于全队对战');return;}const season=strategySeason(entry);setMap(season==='2027'?'rmuc2027':'rmuc2026');setLineups(v=>({...v,[season]:registeredLineup(entry)}));setCommanders({});setRed(entry.key);setBlue(entry.key);enterBattle('standard');setShowMatchmaker(true);}} onUpload={uploadStrategy}/></Suspense>:<ModelWorkshop models={models} customs={customs} onChanged={refreshCatalog}/>}</main>:
     page==='history'?<MatchHistory onLogs={id=>setLogSource({id})} matches={matches} saving={videoSaving} onVideo={openVideo} onReplay={openReplay} onDelete={setPendingDelete} onBattle={()=>navigatePage('arena')} onRefresh={()=>void refreshHistory()}/>:<Leaderboard standings={standings} onRefresh={()=>void refreshHistory()} onBattle={()=>navigatePage('arena')}/>}
-    {commandSetup&&commanderMode&&!prepLocked&&<CommanderSetup team={commandSetup} initial={configured[commandSetup]} onApply={config=>chooseSide(commandSetup,ASTRA,config)} onDisable={()=>chooseSide(commandSetup,ASTRA)} onClose={()=>setCommandSetup(null)}/>}
+    {commandSetup&&commanderMode&&!prepLocked&&<CommanderSetup team={commandSetup} initial={configured[commandSetup]}
+      onClear={commander=>api('/api/commander/memory/clear',{team:commandSetup,commander})}
+      onApply={config=>chooseSide(commandSetup,ASTRA,config)} onDisable={()=>chooseSide(commandSetup,ASTRA)} onClose={()=>setCommandSetup(null)}/>}
     {showMatchmaker&&<StrategyMatchmaker catalog={catalog} red={red} blue={blue} season={season} onClose={()=>setShowMatchmaker(false)} onApply={(r,b,s,l)=>{setMap(s==='2027'?'rmuc2027':'rmuc2026');setLineups(v=>({...v,[s]:l}));if(r!==red)chooseSide('red',r);if(b!==blue)chooseSide('blue',b);setShowMatchmaker(false);setMatchMode('standard');navigatePage('arena');}}/>}
     {videoMatch&&<MatchVideo key={videoMatch} id={videoMatch} onClose={()=>setVideoMatch(null)}/>}
     {showDecks&&<DeckBuilder cards={seasonCards} strategies={seasonCatalog} controllers={freeControllers} onControllers={setFreeControllers} decks={decks} onChange={setDecks} onClose={()=>setShowDecks(false)} season={season} models={models}/>}

@@ -6,7 +6,7 @@ from dataclasses import replace
 import threading
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, StrictInt, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, StrictBool, StrictInt, field_validator, model_validator
 
 from .commander import astra_commander
 from .commander_api import ChatPlanner, OPENAI_BASE_URL
@@ -43,9 +43,16 @@ class CommanderSettings(_LayerSettings):
     mode: Literal["realtime", "multi", "hybrid"] | None = None
     sensor: Literal["state", "vision"] = "state"
     model_slots: list[StrictInt] | None = Field(default=None, min_length=1, max_length=3)
+    practice_seconds: StrictInt = Field(default=0, ge=0, le=300)
+    practice_max_calls: StrictInt = Field(default=60, ge=1, le=1000)
+    persistent_memory: StrictBool = False
 
     @model_validator(mode="after")
     def validate_mode(self):
+        if self.mode is None and (self.practice_seconds or self.persistent_memory):
+            raise ValueError("Practice and memory require direct control")
+        if self.mode == "multi" and self.practice_seconds and self.practice_max_calls < 5:
+            raise ValueError("Multi-agent practice needs at least one request per slot")
         if self.mode is None and (self.plan_interval < .5 or self.sensor != "state"):
             raise ValueError("Astra Commander requires state input and intervals of at least 0.5 seconds")
         if self.mode == "multi" and self.max_calls < 5:
@@ -159,7 +166,7 @@ class CommanderJournal:
 class DesktopCommander:
     """Keep credentials in the planner. Publish immutable snapshots to the arena thread."""
 
-    def __init__(self, settings: CommanderSettings):
+    def __init__(self, settings: CommanderSettings, *, team=None, directory=None):
         key = settings.api_key.get_secret_value().strip() if settings.api_key else None
         endpoint = dict(base_url=settings.base_url, api_key=key or None)
         self.options = dict(interval_s=settings.plan_interval, timeout_s=settings.plan_timeout,
@@ -186,11 +193,24 @@ class DesktopCommander:
         self._strategy = (CommanderJournal(**settings.strategy.model_dump(), strategic=True)
                           if settings.strategy is not None else None)
         self._pilots = ()
+        self.learning = None
+        if settings.practice_seconds or settings.persistent_memory:
+            from .learning import Learning
+            if team not in ("red", "blue") or directory is None:
+                raise ValueError("Learning needs a side and a local data directory")
+            self.learning = Learning(settings, team, directory)
+
+    def practice_harness(self):
+        from .realtime import realtime_commander
+        options = dict(self.options, max_calls=self.learning.limit)
+        return realtime_commander(self.planner, practice=True, on_event=self.learning.record,
+                                  experience=self.learning.experience(True), **options)
 
     def harness(self):
         if self.mode:
             from .realtime import realtime_commander
-            agent = realtime_commander(self.planner, on_event=self.record, **self.options)
+            experience = self.learning.experience(False) if self.learning else None
+            agent = realtime_commander(self.planner, on_event=self.record, experience=experience, **self.options)
         else:
             agent = astra_commander(self.planner, on_event=self.record, **self.options)
 
@@ -228,6 +248,8 @@ class DesktopCommander:
 
     def _snapshot(self, full):
         data = self._tactics.snapshot(full)
+        if self.learning:
+            data = {**data, "learning": self.learning.snapshot()}
         if self._strategy is not None:
             data = {**data, "strategy": self._strategy.snapshot(full)}
         return data

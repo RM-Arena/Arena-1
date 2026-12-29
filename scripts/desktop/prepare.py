@@ -31,7 +31,7 @@ def app_files(directory):
     if directory == "rmuc_arena":
         files.update(f"rmuc_arena/{module}.py" for module in
                      ("astra_controller", "combat", "combat_stdio", "combat_vision", "commander", "commander_api",
-                      "desktop_commander", "realtime", "realtime_codec",
+                      "desktop_commander", "realtime", "realtime_codec", "learning", "reflection",
                       "diagnostics", "health", "online", "online_battle", "online_server"))
     elif directory == "docs":
         files.update(("docs/ONLINE.md", "docs/ASTRA_2027.md", "docs/BLITZ_2027.md", "docs/NEON_2027.md"))

@@ -266,3 +266,33 @@ test('hybrid operations retain strategic lineage, script assignments and team pr
   assert.equal(commandViews({commanders:{red:rec}},{tick:32},'blue').red,undefined);
   assert.equal(actionLabel({move:[null,0],aim:NaN,fire:false}),'原地待命');
 });
+
+test('practice is per side, replay exposes only the experience carried into battle before the finish',()=>{
+  const learning={phase:'practice',practice_seconds:30,practice_max_calls:20,persistent_memory:true,
+    elapsed:15,calls:8,applied:16,review_calls:0,loaded:1,saved:0,lessons:['保护前哨']};
+  const red={mode:'realtime',model:'fast',events:[],learning};
+  const blue={mode:'multi',model:'fast',events:[],learning:{...learning,phase:'ready'}};
+  const metadata={commanders:{red,blue}};
+  const active=commandViews(metadata,{tick:0,status:'ready'},'');
+  assert.equal(scope.exports.practicing(active),true);
+  assert.equal(active.red.learning.elapsed,15);
+  assert.equal(active.red.history.length,0);
+  assert.equal(scope.exports.practicing(commandViews(metadata,{tick:0},'blue')),false);
+  learning.phase='review';
+  assert.equal(scope.exports.practicing(commandViews(metadata,{tick:0},'')),true);
+  Object.assign(learning,{phase:'done',saved:4,review_calls:2,post_match:['注意弹量'],warning:'赛后复盘失败'});
+  const early=commandViews(metadata,{tick:1,status:'running'},'');
+  assert.equal(scope.exports.practicing(early),false);
+  assert.equal(early.red.learning.lessons[0],'保护前哨');
+  assert.equal(early.red.learning.phase,'ready');
+  assert.equal(early.red.learning.saved,0);
+  assert.equal(early.red.learning.review_calls,0);
+  assert.equal(early.red.learning.warning,undefined);
+  assert.equal(early.red.learning.post_match,undefined);
+  const end=commandViews(metadata,{tick:100,status:'finished'},'');
+  assert.equal(end.red.learning.saved,4);
+  assert.equal(end.red.learning.post_match[0],'注意弹量');
+  assert.equal(end.red.learning.warning,'赛后复盘失败');
+  assert.equal(commanderAt({...red,learning:{}},'red',10).learning,undefined);
+  assert.equal(commanderAt({...red,learning:undefined},'red',10).learning,undefined);
+});

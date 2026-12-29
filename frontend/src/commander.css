@@ -84,3 +84,32 @@
 .cmd-archive time{flex:none;color:var(--cmd);font-size:14px}
 .cmd-archive span{overflow-wrap:anywhere;min-width:0}
 .cmd-archive :is(span,time) small{display:block;margin-top:3px;color:var(--text-3);font:400 12px/1.5 var(--font)}
+
+/* The opening board only covers the arena. Pause and stop stay in the transport. */
+.cmd-practice{position:absolute;inset:0;z-index:6;display:grid;place-items:center;padding:16px;background:rgba(8,9,11,.54);overflow:auto}
+.cmd-progress{width:min(540px,100%);min-width:0;padding:clamp(16px,3vw,28px);background:var(--panel);box-shadow:var(--shadow)}
+.cmd-progress header,.cmd-progress section>div,.cmd-progress footer{display:flex;align-items:center;gap:10px}
+.cmd-progress header{font-size:var(--t-sm)}
+.cmd-progress h2{font-size:var(--t-xl);letter-spacing:.04em}
+.cmd-progress section{margin-top:16px;border-top:1px solid var(--rule);padding-top:14px;--accent:var(--red-2)}
+.cmd-progress .blue{--accent:var(--blue-2)}
+.cmd-progress section>div{flex-wrap:wrap;row-gap:3px}
+.cmd-progress b{color:var(--accent)}
+.cmd-progress section>div:first-child span{max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmd-progress strong{margin-left:auto;color:var(--text-2);font-weight:500;font-size:var(--t-sm)}
+.cmd-progress time{font-size:var(--t-lg);white-space:nowrap}
+.cmd-progress progress{display:block;width:100%;height:5px;margin:10px 0;background:var(--ink-4);border:none;appearance:none}
+.cmd-progress progress::-webkit-progress-bar{background:var(--ink-4)}
+.cmd-progress progress::-webkit-progress-value{background:var(--accent)}
+.cmd-progress progress::-moz-progress-bar{background:var(--accent)}
+.cmd-training-stats,.cmd-progress p{color:var(--text-2);font-size:var(--t-sm);font-variant-numeric:tabular-nums}
+.cmd-progress p,.cmd-progress footer{margin-top:18px}
+.cmd-progress footer{justify-content:end}
+.cmd-progress small,.cmd-lessons small{display:block;color:var(--warn);margin-top:4px}
+.cmd-lessons{margin-top:8px;padding:8px 12px;background:var(--ink-2);font-size:var(--t-sm);overflow-wrap:anywhere}
+.cmd-lessons summary{cursor:pointer;color:var(--bone)}
+.cmd-lessons summary span{float:right;color:var(--text-2);font-size:var(--t-xs)}
+.cmd-lessons p{font-size:var(--t-xs);color:var(--text-2);margin-top:5px}
+.cmd-lessons ul{padding:0 0 0 16px;margin:6px 0 0}
+.cmd-lessons li+li{margin-top:5px}
+.cmd-lessons li::marker{color:var(--cmd)}

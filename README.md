@@ -82,6 +82,8 @@ uv run --locked python -m rmuc_arena replay verify replays/first.json
 
 在已设置 `OPENAI_API_KEY` 的终端启动桌面端，进入「RM 对战 → RMUC 2027 → LLM 指挥官」。选「双层指挥」即可分别设置全局和战术模型。也可以在窗口中填写密钥，或接入本地模型服务。
 
+**想让模型先练一局？** 选「端到端实时」「多智能体」或「混合控制」，设置练习时长和调用上限。模型会先和内置 Astra 单独对练，复盘后带着经验上场。勾选「保留跨局记忆」可在本机积累经验。两项默认关闭，练习与复盘会额外调用模型。[赛前练习与跨局记忆](site/guide/commanders.md)
+
 以下命令让红方 Sol 和 Luna 合作，蓝方使用原版 Astra。**会调用付费 API**，全局最多 2 次，战术最多 8 次。
 
 ```sh

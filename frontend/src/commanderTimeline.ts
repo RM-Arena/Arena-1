@@ -20,8 +20,15 @@ type LayerRecord = {
   model:string; events:CommandEvent[]; plan_interval?:number; max_calls?:number;
   calls?:number; applied?:number; failed?:number;
 };
+export type LearningRecord = {
+  phase:'waiting'|'practice'|'review'|'ready'|'saving'|'done'|'failed'|'stopped';
+  practice_seconds:number; practice_max_calls:number; persistent_memory:boolean;
+  elapsed:number; calls:number; applied:number; review_calls:number; loaded:number; saved:number;
+  lessons:string[]; post_match?:string[]; warning?:string;
+};
 export type CommanderRecord = LayerRecord & {
   strategy?:LayerRecord; mode?:RuntimeMode; sensor?:'state'|'vision'; model_slots?:number[];
+  learning?:LearningRecord;
 };
 export type LayerView = {
   model:string; status:string; summary:string; interval?:number; maxCalls?:number;
@@ -31,8 +38,25 @@ export type LayerView = {
 export type CommandView = LayerView & {
   team:TeamId; tasks:Record<string,string>; pilots:string[]; strategy?:LayerView;
   mode?:RuntimeMode; sensor?:'state'|'vision'; modelSlots?:string[];
+  learning?:LearningRecord;
   tick?:number; operations?:Record<string,CommandEvent>; issues?:Record<string,string>; radio?:Record<string,string>;
 };
+export function practicing(views:Partial<Record<TeamId,CommandView>>){
+  return Object.values(views).some(view=>view?.learning&&['waiting','practice','review'].includes(view.learning.phase));
+}
+
+// A replay can be imported. Keep malformed or future post-match counters out of the live view.
+function learningAt(record:LearningRecord|undefined,finished:boolean):LearningRecord|undefined{
+  if(!record||typeof record.phase!=='string'||!Array.isArray(record.lessons))return;
+  const {practice_seconds,practice_max_calls,persistent_memory,elapsed,calls,applied,review_calls,loaded,saved}=record;
+  if(![practice_seconds,practice_max_calls,elapsed,calls,applied,review_calls,loaded,saved].every(Number.isFinite))return;
+  const hideResult=!finished&&['done','saving','stopped'].includes(record.phase);
+  return {phase:hideResult?'ready':record.phase,practice_seconds,practice_max_calls,persistent_memory,
+    elapsed,calls,applied,loaded,saved:hideResult?0:saved,review_calls:hideResult?0:review_calls,
+    lessons:record.lessons.filter(note=>typeof note==='string'),
+    post_match:finished&&Array.isArray(record.post_match)?record.post_match.filter(note=>typeof note==='string'):undefined,
+    warning:!hideResult&&typeof record.warning==='string'?record.warning:undefined};
+}
 
 const duties:Record<string,string>={
   auto:'自主决策', relief:'回防基地', retake:'收复前哨', outpost:'争夺前哨', raid:'侧袭基地',
@@ -265,9 +289,10 @@ function runtimeAt(record:CommanderRecord,team:TeamId,tick:number):CommandView{
     interval:record.plan_interval,maxCalls:record.max_calls,status,summary,active,pending:pending.size>0,
     revision:active?.strategy_revision,notice,issues,radio,operations:Object.fromEntries(activeSlots),history,tasks,pilots};
 }
-export function commanderAt(record:CommanderRecord|undefined,team:TeamId,tick:number):CommandView|undefined{
+export function commanderAt(record:CommanderRecord|undefined,team:TeamId,tick:number,finished=false):CommandView|undefined{
   if(record&&modeName(record.mode)&&typeof record.model==='string'&&Array.isArray(record.events)){
     const view=runtimeAt(record,team,tick);
+    view.learning=learningAt(record.learning,finished);
     view.strategy=layerAt(record.strategy,tick,true);
     return view;
   }
@@ -280,7 +305,7 @@ export function commandViews(metadata:Metadata|null, frame:Frame|null|undefined,
   if(metadata?.commanders&&frame){
     for(const team of ['red','blue'] as const){
       if(pilot&&pilot!==team)continue;
-      const view=commanderAt(metadata.commanders[team],team,frame.tick);
+      const view=commanderAt(metadata.commanders[team],team,frame.tick,frame.status==='finished');
       if(view)result[team]=view;
     }
   }

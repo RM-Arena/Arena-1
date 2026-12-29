@@ -99,6 +99,12 @@ class StartRequest(BaseModel):
     blue_skins: dict[str,str] = Field(default_factory=dict)
 
 
+class ClearMemoryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    team: Literal["red", "blue"]
+    commander: CommanderSettings = Field(repr=False)
+
+
 class BattleSettingsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     season: Literal["2026", "2027"]
@@ -478,7 +484,8 @@ class ArenaService:
             choices = self.catalog(season=season)
             if args.commanders and choices.get(ASTRA_KEY, {}).get("path") != ASTRA_PATH:
                 raise ValueError("内置 Astra Persistent 不可用")
-            commanders = {team: DesktopCommander(config) for team, config in args.commanders.items()}
+            commanders = {team: DesktopCommander(config, team=team, directory=self.store.directory)
+                          for team, config in args.commanders.items()}
             args.commanders = {}
             decks, lineups, free_team_strategies = None, None, None
             if args.mode == "deck":
@@ -541,7 +548,25 @@ class ArenaService:
 
     def _run(self, match_id, red, blue, args, decks=None, free_team_strategies=None, skins=None, team_lineups=None, commanders=None):
         battle = None
+        learning = commanders and any(c.learning for c in commanders.values())
+
+        def learning_stage(practice):
+            from .learning import run_stage
+
+            def publish():
+                with self.lock:
+                    if self.match_id == match_id:
+                        # The practice game cannot become the live match, even
+                        # temporarily. Only publish progress and reviewed tips.
+                        self.metadata = publish_commanders(dict(self.metadata), commanders)
+                        self._changed()
+
+            run_stage(commanders, practice, args, lambda: self.paused,
+                      lambda: self.stopping or self.match_id != match_id, publish)
+
         try:
+            if learning:
+                learning_stage(True)
             if commanders:
                 if "red" in commanders:
                     red = commanders["red"].harness()
@@ -608,6 +633,8 @@ class ArenaService:
                         self._changed()
                 replay_path = self.store.directory / "replays" / f"{match_id}.json"
                 battle.finish_diagnostics()
+                if learning and not self.stopping and battle.match.reason != "stopped":
+                    learning_stage(False)
                 if commanders:
                     # Include cancellation/timeout events emitted during teardown.
                     with self.lock:
@@ -843,7 +870,7 @@ def create_app(sandbox="docker",submission_root=None,data_root=None,test_mode=Fa
     async def validation_error(request: Request, exc: RequestValidationError):
         # FastAPI includes raw input in 422 details, including entire nested
         # objects when validation fails before SecretStr has been constructed.
-        if request.url.path == "/api/start":
+        if request.url.path in ("/api/start", "/api/commander/memory/clear"):
             return JSONResponse({"detail": "对战配置无效，请检查阵容和指挥官参数"}, status_code=422)
         return await request_validation_exception_handler(request, exc)
     @app.get("/api/desktop/health")
@@ -1171,17 +1198,37 @@ def create_app(sandbox="docker",submission_root=None,data_root=None,test_mode=Fa
     def state(since:int=-1):
         return service.state(since)
 
+    def require_local_commander(request):
+        host = request.headers.get("host")
+        origin = request.headers.get("origin")
+        local = request.client and request.client.host in ("127.0.0.1", "::1", "testclient")
+        allowed = ("127.0.0.1", "localhost", "testserver") if test_mode else ("127.0.0.1", "localhost")
+        if (not local or request.url.hostname not in allowed
+                or (origin is not None and origin != f"http://{host}")
+                or request.headers.get("sec-fetch-site", "same-origin") != "same-origin"):
+            raise HTTPException(403, "指挥官对战仅允许从本机同源页面或本机 API 发起")
+
+    @app.post("/api/commander/memory/clear")
+    def clear_memory(data: ClearMemoryRequest, request: Request):
+        from .learning import memory_path
+        require_local_commander(request)
+        if service.sandbox != "trusted-local" or not data.commander.mode:
+            raise HTTPException(403, "仅限本机可信模式下的实时指挥官")
+        with service.lock:
+            if service.busy:
+                raise HTTPException(409, "请先结束当前比赛")
+            try:
+                memory_path(service.store.directory, data.team, data.commander).unlink()
+            except FileNotFoundError:
+                return {"removed": False}
+            except OSError:
+                raise HTTPException(409, "本地记忆无法清除") from None
+        return {"removed": True}
+
     @app.post("/api/start")
     def start(data: StartRequest, request: Request):
         if data.commanders:
-            host = request.headers.get("host")
-            origin = request.headers.get("origin")
-            local = request.client and request.client.host in ("127.0.0.1", "::1", "testclient")
-            allowed = ("127.0.0.1", "localhost", "testserver") if test_mode else ("127.0.0.1", "localhost")
-            if (not local or request.url.hostname not in allowed
-                    or (origin is not None and origin != f"http://{host}")
-                    or request.headers.get("sec-fetch-site", "same-origin") != "same-origin"):
-                raise HTTPException(403, "指挥官对战仅允许从本机同源页面或本机 API 发起")
+            require_local_commander(request)
         try:
             return {"ok":True,"match_id":service.start(data)}
         except (ValueError,RuntimeError) as exc:

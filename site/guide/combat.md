@@ -165,10 +165,13 @@ with Battle(Harness(run, name="Push"), "examples/2027/gemini4_neon",
 | 结果 `combat.teams.red` 或回放 `metadata.combat.teams.red` | `observations`、`delivered` | 竞技场发布了多少观测，控制器取走了多少 |
 | 同一位置 | `accepted`、`replaced`、`stale`、`applied` | 提交的动作包中有多少获接收、被覆盖、过期或被采样 |
 | 回放 `metadata.commanders.red` | `calls`、`failed`、`applied`、`events` | 模型发起了几次请求，实际采纳了几次战术或机位动作 |
+| 桌面回放 `metadata.commanders.red.learning`（可选） | `calls`、`applied`、`review_calls`、`lessons`、`post_match` | 练习调用数、动作数、复盘请求数、开局携带的经验和赛后建议 |
 | 回放 `metadata.commanders.red.strategy.events` | `applied` 事件中的 `revision` | 哪一版全局战略在何时生效 |
 | 回放顶层 `actions` | 每个 tick 的红蓝方动作和通信记录 | 人工接管覆盖了哪些指令，最终送给引擎的动作是什么 |
 
 蓝方对应字段为 `blue`。命令行模型汇总在结果的 `commanders` 中，完整事件随回放保存。用 `basis_tick` 找到决策使用的观测，`tick` 找到它的生效或失效时刻。双层和混合模式用 `strategy_revision` 关联全局战略。空版本表示当时独立研判。
+
+桌面端的[赛前练习与跨局记忆](./commanders#practice)由内置控制器管理。练习使用独立的仿真，正式比赛的动作序列从本局第 0 帧开始。分析服务用量时，除了正式局的 `calls` 和全局层的 `strategy.calls`，还要算上 `learning.calls` 和 `learning.review_calls`。自定义 Harness 的 JSONL v1 协议保持不变。
 
 `tasks` 记录任务变化，`pilots` 记录人工接管和交还。实时模型每次可以输出多个机位的动作，`completed.first_ms` 统计请求到首条合法指令的耗时，`completed.latency_ms` 统计整轮耗时，`rejected` 记录被拒绝行的错误码。模型已经发出操作，不代表引擎判定命中。
 

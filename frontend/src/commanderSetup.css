@@ -61,6 +61,16 @@
 .cs-timeout .cs-number{display:flex;align-items:center;flex:none;gap:12px}
 .cs-timeout .cs-number span{width:96px}
 .cs-timeout input{height:34px}
+.cs-practice .cs-schedule{margin-top:12px;padding-top:12px}
+.cs-persist{display:flex;align-items:center;justify-content:center;gap:9px;align-self:end;min-height:40px;cursor:pointer;font-size:var(--t-sm);background:var(--veil);border-radius:var(--r1)}
+.cs-persist:has(:checked){color:var(--bone);background:var(--ink-4)}
+.cs-persist input[type=checkbox]{width:16px;height:16px;padding:0;margin:0;cursor:pointer}
+.cs-practice>p,.cs-clear{font-size:var(--t-xs);line-height:1.6;color:var(--text-2)}
+.cs-practice>p{margin-top:10px}
+.cs-clear{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cs-clear span{margin-right:auto}
+.cs-clear button{font-size:var(--t-xs);padding:4px 8px}
+.cs-clear .cs-erase{color:var(--bad)}
 .cs-status{padding:4px 30px 14px}
 .cs-status.bad{color:var(--bad)}
 .commander-setup .sheet-foot{padding-top:12px;padding-bottom:16px;border-top:1px solid var(--rule)}
@@ -99,6 +109,8 @@
   .cs-endpoint,.cs-dual .cs-endpoint{grid-template-columns:1fr;gap:10px}
   .cs-schedule{margin:16px 0 8px;padding-top:14px}
   .cs-limits{gap:8px}
+  .cs-practice .cs-limits{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cs-persist{grid-column:1/-1;min-height:34px}
   .cs-number input{padding-left:8px;padding-right:24px}
   .cs-number.cs-interval input{padding-right:46px}
   .cs-number small{right:7px}

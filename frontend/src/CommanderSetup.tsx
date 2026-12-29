@@ -1,6 +1,6 @@
 import {useId, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Cable, Check, Eye, EyeOff, LockKeyhole, Monitor, Radio, X} from 'lucide-react';
+import {Cable, Check, Eye, EyeOff, LockKeyhole, Monitor, Radio, Timer, X} from 'lucide-react';
 import {AgentLogo} from './agentLogos';
 import {useDialog} from './dialogFocus';
 import type {TeamId} from './types';
@@ -20,12 +20,16 @@ export type CommanderConfig = Plan & {
   mode?: 'realtime' | 'multi' | 'hybrid';
   sensor?: 'state' | 'vision';
   model_slots?: number[];
+  practice_seconds?: number;
+  practice_max_calls?: number;
+  persistent_memory?: boolean;
 };
 
 type Props = {
   team: TeamId;
   initial?: CommanderConfig;
   onApply: (config: CommanderConfig) => void;
+  onClear: (config: CommanderConfig) => Promise<{removed: boolean}>;
   onDisable: () => void;
   onClose: () => void;
 };
@@ -91,6 +95,9 @@ function modeDraft(mode: Mode, saved?: CommanderConfig) {
     main: saved ? draft(saved) : {model: preset.model, interval: String(modes[mode].interval), calls: String(modes[mode].calls)},
     strategy: draft(saved?.strategy ?? {model: sol[0], plan_interval: 12, max_calls: 40}),
     timeout: String(saved?.plan_timeout ?? 5),
+    practice: String(saved?.practice_seconds ?? 0),
+    practiceCalls: String(saved?.practice_max_calls ?? 60),
+    persist: saved?.persistent_memory ?? false,
     sensor: saved?.sensor ?? 'state',
     slots: hybridSlots.filter(slot => !saved?.model_slots || saved.model_slots.includes(slot)),
   };
@@ -99,9 +106,9 @@ function modeDraft(mode: Mode, saved?: CommanderConfig) {
 type ModeDraft = ReturnType<typeof modeDraft>;
 
 function numericField(label: string, unit: '仿真秒' | '秒' | '次', min: number, max: number,
-                      text: string, onEdit: (value: string) => void, conflict?: string) {
-  const value = Number(text), integer = unit === '次';
-  const error = !(value >= min && value <= max) || (integer && !Number.isInteger(value))
+                      text: string, onEdit: (value: string) => void, conflict?: string, integer = unit === '次') {
+  const value = Number(text);
+  const error = !text || !(value >= min && value <= max) || (integer && !Number.isInteger(value))
     ? `${label}应为 ${min} 到 ${max} 之间的${integer ? '整数' : '数值'}。` : conflict;
   return {value, error, input: <label className={unit === '仿真秒' ? 'field cs-number cs-interval' : 'field cs-number'}>{label}
     <span><input type="number" aria-label={label} value={text} required min={min} max={max}
@@ -145,7 +152,34 @@ export function CommanderSetup(props: Props) {
   return createPortal(<SetupForm key={props.team} {...props}/>, document.fullscreenElement || document.body);
 }
 
-function SetupForm({team, initial, onApply, onDisable, onClose}: Props) {
+function ClearMemory({disabled, clear}: {disabled: boolean; clear: () => ReturnType<Props['onClear']>}) {
+  const [step, setStep] = useState<'idle' | 'confirm' | 'pending' | 'done' | 'empty' | 'error'>('idle');
+  async function remove() {
+    setStep('pending');
+    try {
+      const result = await clear();
+      setStep(result.removed ? 'done' : 'empty');
+    } catch {
+      setStep('error');
+    }
+  }
+  return <div className="cs-clear">
+    {step === 'confirm' ? <>
+      <span>清除当前配置的本机记忆？历史回放仍保留。</span>
+      <button type="button" onClick={() => setStep('idle')}>取消清除</button>
+      <button type="button" disabled={disabled} onClick={remove} className="cs-erase">确认清除</button>
+    </> : <>
+      <span role="status">{step === 'done' ? '已清除当前配置的跨局记忆。'
+        : step === 'empty' ? '当前配置没有已保存的记忆。'
+        : step === 'error' ? '清除失败，请检查模型服务设置并确认没有对局在进行。'
+        : '本机按阵营、模型、服务、模式、感知和机位区分记忆。'}</span>
+      <button type="button" className="ghost" disabled={disabled || step === 'pending'}
+        onClick={() => setStep('confirm')}>{step === 'pending' ? '正在清除…' : '清除记忆'}</button>
+    </>}
+  </div>;
+}
+
+function SetupForm({team, initial, onApply, onClear, onDisable, onClose}: Props) {
   const panel = useRef<HTMLFormElement>(null);
   useDialog(panel, onClose);
   const id = useId();
@@ -177,12 +211,24 @@ function SetupForm({team, initial, onApply, onDisable, onClose}: Props) {
   const global = layered ? planFields('strategy', active.strategy, next => edit({strategy: next}),
     {interval: main.plan.plan_interval, label: direct ? '实时' : '战术'}) : undefined;
   const timeout = numericField('推理超时', '秒', .1, 30, active.timeout, value => edit({timeout: value}));
+  const practice = numericField('练习时长', '秒', 0, 300, active.practice, value => edit({practice: value}), undefined, true);
+  const practiceCalls = numericField('练习调用上限', '次', mode === 'multi' ? 5 : 1, 1000,
+    active.practiceCalls, value => edit({practiceCalls: value}));
   const key = secret.trim();
   const keyError = !key && service === 'custom' ? '自定义远程服务需要 API Key。'
     : key.length > 4096 || /[^ -~]/.test(key) ? 'API Key 最多 4096 个可打印的 ASCII 字符。' : '';
   const slotsError = mode === 'hybrid' && !active.slots.length ? '请至少选择一个由实时模型控制的机位。' : '';
-  const error = urlError || main.error || global?.error || keyError || timeout.error || slotsError;
-  const total = main.plan.max_calls + (global?.plan.max_calls ?? 0);
+  const profileError = urlError || main.error || global?.error || timeout.error || slotsError
+    || (direct && (practice.error || practiceCalls.error));
+  const error = profileError || keyError;
+  const reviews = (mode === 'multi' ? 5 : 1) * (Number(practice.value > 0) + Number(active.persist));
+  const extra = direct ? reviews + (practice.value > 0 ? practiceCalls.value : 0) : 0;
+  const total = main.plan.max_calls + (global?.plan.max_calls ?? 0) + extra;
+  const config: CommanderConfig = {...main.plan, base_url: url,
+    plan_timeout: timeout.value, ...(global && {strategy: global.plan}),
+    ...(direct && {mode, sensor: active.sensor, practice_seconds: practice.value,
+      practice_max_calls: practiceCalls.value, persistent_memory: active.persist}),
+    ...(mode === 'hybrid' && {model_slots: active.slots})};
   const placeholder = service === 'deepseek' ? '留空读取 DEEPSEEK_API_KEY'
     : service === 'openai' ? '留空读取 OPENAI_API_KEY'
     : service === 'local' ? '本地服务无需认证时可留空' : '输入此服务的 API Key';
@@ -191,9 +237,7 @@ function SetupForm({team, initial, onApply, onDisable, onClose}: Props) {
     <form ref={panel} className={`sheet commander-setup ${team}${layered ? ' cs-dual' : ''}`} tabIndex={-1} role="dialog" aria-modal="true"
       aria-labelledby={id + '-title'} autoComplete="off" noValidate onSubmit={e => {
         e.preventDefault();
-        if (!error) onApply({...main.plan, base_url: url, ...(key && {api_key: key}),
-          plan_timeout: timeout.value, ...(global && {strategy: global.plan}),
-          ...(direct && {mode, sensor: active.sensor}), ...(mode === 'hybrid' && {model_slots: active.slots})});
+        if (!error) onApply(key ? {...config, api_key: key} : config);
       }}>
       <header className="sheet-head">
         <h2 id={id + '-title'}><span className={`bars on ${team}`}>{team === 'red' ? '红方' : '蓝方'}</span>
@@ -273,10 +317,24 @@ function SetupForm({team, initial, onApply, onDisable, onClose}: Props) {
               : direct ? '每次请求覆盖全队，决策间隔最短 0.1 仿真秒。' : '战况突变时提前调整，超时由脚本接管。'}</p></div>
           <div className="cs-limits">{main.interval}{timeout.input}{main.calls}</div>
         </>}
+        {direct && <section className="cs-practice" aria-label="赛前练习">
+          <div className="cs-schedule"><h3><Timer size={17}/>赛前练习</h3>
+            <p>独立对战 Astra，0 秒跳过，最长 300 秒。</p></div>
+          <div className="cs-limits">
+            {practice.input}{practiceCalls.input}
+            <label className="cs-persist"><input type="checkbox" checked={active.persist}
+              onChange={e => edit({persist: e.currentTarget.checked})}/>保留跨局记忆</label>
+          </div>
+          <p>{mode === 'hybrid' && '仅实时模型和脚本参加练习。'}
+            {active.persist ? '读取本机经验，练习和正式比赛结束后复盘并保存。' : '练习后复盘，经验仅供本局使用。'}
+            {!!reviews && <>复盘另计，最多 {reviews} 次。</>}</p>
+          <ClearMemory key={JSON.stringify([team, mode, url, config.model, config.sensor, config.model_slots])}
+            disabled={!!profileError} clear={() => onClear(config)}/>
+        </section>}
       </div>
       <p role="status" className={error ? 'cs-status bad' : 'cs-status'}>
         {error || <>
-          {mode !== 'single' && `全队每局最多调用 ${total} 次。`}
+          {mode !== 'single' && `全队每局最多调用 ${total} 次${extra ? practice.value ? '（含练习和复盘）' : '（含赛后复盘）' : ''}。`}
           {(mode === 'realtime' || mode === 'multi') && '额度用尽后机器人制动。'}
           战况会发给模型，云端调用可能收费。
         </>}

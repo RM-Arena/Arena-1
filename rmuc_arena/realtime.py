@@ -70,7 +70,8 @@ def _brake(slot):
 class _Pilot:
     """One consumer loop; a distributed match constructs five disjoint instances."""
 
-    def __init__(self, session, planner, mode, sensor, slots, period, budget, timeout, sink):
+    def __init__(self, session, planner, mode, sensor, slots, period, budget, timeout, sink,
+                 *, experience=None, practice=False):
         self.session = session
         self.planner = planner
         self.sink = sink
@@ -87,6 +88,14 @@ class _Pilot:
         self.age_limit = round(MAX_AGE_S / session.dt)
         self.hold = min(round(2.5 / session.dt), max(round(.5 / session.dt), period * 2))
         self.prompt = prompt_for(slots, mode, self.vision)
+        self.practice = practice
+        self.lessons, self.trace = experience if experience else ((), None)
+        if practice:
+            self.prompt += ("\nThis is a separate practice match. Freely test movement, aim and teamwork, "
+                            "observe results and adapt. A review follows. Keep the same command format.")
+        if self.lessons:
+            self.prompt += ("\nlessons are historical observations and suggestions, newest first. "
+                            "Use relevant ones only. Current telemetry and the command format take priority.")
         self.memory = CompactState()
         self.camera = None
         self.inflight = {}
@@ -96,6 +105,8 @@ class _Pilot:
 
     def event(self, kind, basis, **data):
         if self.sink:
+            if self.practice and kind == "requested":
+                data["last_request"] = self.remaining == 1
             if self.multi:
                 data.setdefault("slot", self.slots[0])
             self.sink(dict(type=kind, team=self.session.team, tick=self.tick, basis_tick=basis, **data))
@@ -104,6 +115,10 @@ class _Pilot:
         if not self.remaining or self.tick < self.next_tick or len(self.inflight) >= self.capacity:
             return
         scene = self.memory.scene(obs, self.slots, self.vision)
+        if self.practice:
+            scene["phase"] = "practice"
+        if self.lessons:
+            scene["lessons"] = self.lessons
         if script:
             scene.update(global_plan=dict(guide) if guide else None, script=dict(script.tasks))
         image = None
@@ -181,6 +196,8 @@ class _Pilot:
                 turn, action, signal, wire, latency = fresh[slot]
                 self.last_basis[slot] = turn.tick
                 self.memory.last[slot] = self.tick, wire
+                if self.trace is not None:
+                    self.trace.applied(self.tick, slot, action, latency)
                 self.held[slot] = turn.tick, self.tick, {k: v for k,v in action.items() if k in _CONTINUOUS}
                 self.event("applied", turn.tick, slot=slot, action=action, latency_ms=latency,
                            strategy_revision=turn.revision, signal=signal if self.multi else None)
@@ -219,7 +236,8 @@ class _Pilot:
 
 def realtime_commander(planner, *, mode="realtime", sensor="state", model_slots=None,
                        interval_s=1., timeout_s=5., max_calls=120, strategy_planner=None,
-                       strategy_interval_s=12., strategy_max_calls=40, on_event=None):
+                       strategy_interval_s=12., strategy_max_calls=40, on_event=None,
+                       experience=None, practice=False):
     """Build a 2027 streaming harness. Direct and multi-agent modes never run Astra."""
     if mode not in NAMES or sensor not in ("state", "vision"):
         raise ValueError("Invalid real-time agent mode or sensor")
@@ -258,14 +276,18 @@ def realtime_commander(planner, *, mode="realtime", sensor="state", model_slots=
             budget = share + (ROSTER.index(ids[0]) < extra)
         script = template.fresh() if template else None
         strategy = (_Layer(strategy_planner, strategy_interval_s, strategy_max_calls, session,
-                           timeout_s, on_event, strategic=True) if script else None)
+                           timeout_s, on_event, strategic=True) if script and not practice else None)
+        memory = experience[ids[0] if mode == "multi" else "team"] if experience else None
         pilot = _Pilot(session, planner, mode, sensor, selected if script else ids,
-                       math.ceil(interval_s / session.dt), budget, timeout_s, on_event)
+                       math.ceil(interval_s / session.dt), budget, timeout_s, on_event,
+                       experience=memory, practice=practice)
         previous = None
         async with planner.stream_client() as client:
             try:
                 async for obs in session.observations():
                     pilot.tick = obs["tick"]
+                    if pilot.trace is not None:
+                        pilot.trace.observe(obs)
                     pilot.memory.update(obs)
                     if strategy:
                         situation = _Situation.read(obs)
