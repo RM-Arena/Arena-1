@@ -1,4 +1,5 @@
 import {useEffect,useMemo,useRef,type JSX} from 'react';
+import {t as localized,useLanguage} from './i18n/locale';
 import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
 
@@ -22,7 +23,7 @@ function screenTexture(team:'red'|'blue'){
   const g=ctx.createLinearGradient(0,0,1024,512);g.addColorStop(0,team==='red'?'#3a0610':'#041a3c');g.addColorStop(1,'#07080f');ctx.fillStyle=g;ctx.fillRect(0,0,1024,512);
   ctx.strokeStyle=team==='red'?'#ff3b30':'#2f8cff';ctx.lineWidth=10;ctx.strokeRect(24,24,976,464);
   ctx.textAlign='center';ctx.fillStyle='#f4f6fb';ctx.font='italic 900 120px "SF Pro Display",system-ui,sans-serif';ctx.fillText('RMUC',512,250);
-  ctx.font='700 54px "PingFang SC",system-ui,sans-serif';ctx.fillStyle=team==='red'?'#ff8a80':'#8cc4ff';ctx.fillText(team==='red'?'红方 · RED SIDE':'蓝方 · BLUE SIDE',512,350);
+  ctx.font='700 54px "PingFang SC",system-ui,sans-serif';ctx.fillStyle=team==='red'?'#ff8a80':'#8cc4ff';ctx.fillText(localized(team==='red'?'红方 · RED SIDE':'蓝方 · BLUE SIDE'),512,350);
   const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;return t;
 }
 
@@ -78,7 +79,8 @@ function LightingRig(){
 }
 
 export function Venue({season='2027'}:{season?:string}){
-  const tiers=useRef<THREE.InstancedMesh>(null),ribbon=useMemo(()=>ribbonTexture(season),[season]),screens=useMemo(()=>({red:screenTexture('red'),blue:screenTexture('blue')}),[]);
+  const language=useLanguage();
+  const tiers=useRef<THREE.InstancedMesh>(null),ribbon=useMemo(()=>ribbonTexture(season),[season,language]),screens=useMemo(()=>({red:screenTexture('red'),blue:screenTexture('blue')}),[language]);
   const sides=useMemo(()=>[
     {pos:[0,0,H/2+GAP] as const,rot:0,len:W+2*GAP+4},{pos:[0,0,-H/2-GAP] as const,rot:Math.PI,len:W+2*GAP+4},
     {pos:[W/2+GAP,0,0] as const,rot:Math.PI/2,len:H+2*GAP},{pos:[-W/2-GAP,0,0] as const,rot:-Math.PI/2,len:H+2*GAP}],[]);

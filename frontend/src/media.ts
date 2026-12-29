@@ -1,3 +1,4 @@
+import {t} from './i18n/locale';
 import {ArenaFoley} from './arenaFoley';
 import {RecordingLayers} from './recordingLayers';
 import type {Frame,Metadata,MatchEvent,TeamId} from './types';
@@ -562,7 +563,7 @@ export class BroadcastRecorder {
       c.fillStyle=PLATE_INK;c.fillRect(x,y,116,46);
       c.textAlign='left';c.font=plate(30);c.fillStyle=out?FAINT:BONE;c.fillText(String(r.slot),x+10,y+21);
       c.textAlign='right';c.font=plate(20);c.fillStyle=DIM;
-      c.fillText(r.role==='aerial'?(r.support_active?'空援':'待命'):out?'阵亡':String(Math.ceil(r.hp)),x+106,y+21);
+      c.fillText(t(r.role==='aerial'?(r.support_active?'空援':'待命'):out?'阵亡':String(Math.ceil(r.hp))),x+106,y+21);
       c.fillStyle=SIDE[r.team];c.fillRect(x,y+40,116*(r.max_hp>0?r.hp/r.max_hp:r.support_active?1:0),6);
       c.fillStyle=BONE;c.fillRect(x,y+37,116*(r.max_heat>0?Math.min(1,r.heat/r.max_heat):0),2);
     }
@@ -575,7 +576,7 @@ export class BroadcastRecorder {
   // Ceremonies, for surfaces whose DOM cannot be captured: the same plates as on screen (broadcast.css), without motion.
   private drawOverlay(o:NonNullable<RecorderOverlay>){
     const c=this.ctx,bars=(x:number,y:number,w:number,h:number,left:string,right:string,size=14)=>{c.fillStyle=left;c.fillRect(x,y,size,h);c.fillStyle=right;c.fillRect(x+w-size,y,size,h);};
-    const say=(value:string,x:number,y:number,font:string,colour=BONE,width?:number)=>{c.font=font;c.fillStyle=colour;c.fillText(value,x,y,width);};
+    const say=(value:string,x:number,y:number,font:string,colour=BONE,width?:number)=>{c.font=font;c.fillStyle=colour;c.fillText(t(value),x,y,width);};
     c.textAlign='center';c.textBaseline='middle';
     if(o.kind==='countdown'){
       c.fillStyle='rgba(8,9,11,.56)';c.fillRect(0,90,1920,940);
@@ -627,20 +628,20 @@ export class BroadcastRecorder {
     const half=(team:TeamId,name:string,damage:number,base:Frame['bases']['red'],outpost?:{hp:number;max_hp:number}|null)=>{
       const out=team==='red'?-1:1,x=(v:number)=>960+out*v,box=(from:number,size:number,y:number,h:number)=>c.fillRect(out<0?960-from-size:960+from,y,size,h);
       const near=out<0?'right':'left',far=out<0?'left':'right';
-      c.textAlign=near;c.fillStyle=BONE;c.font=text(23,600);c.fillText(name,x(140),20,420);
-      c.textAlign=far;c.fillStyle=DIM;c.font=plate(19);c.fillText(`伤害 ${damage}`,x(690),20);
+      c.textAlign=near;c.fillStyle=BONE;c.font=text(23,600);c.fillText(t(name),x(140),20,420);
+      c.textAlign=far;c.fillStyle=DIM;c.font=plate(19);c.fillText(t(`伤害 ${damage}`),x(690),20);
       c.fillStyle='#1f2227';box(140,440,38,28);c.fillStyle=SIDE[team];box(140,440*Math.max(0,Math.min(1,base.hp/base.max_hp)),38,28);
       c.textAlign=near;c.fillStyle=BONE;c.font=plate(24);c.fillText(String(Math.ceil(base.hp)),x(150),53);
       c.fillStyle=(outpost?.hp??0)>0?DEEP[team]:'#1f2227';box(590,100,38,28);
       c.fillStyle=(outpost?.hp??0)>0?BONE:FAINT;c.fillText(String(Math.ceil(outpost?.hp||0)),x(600),53);
-      c.fillStyle=DIM;c.font=text(14);c.fillText(`基地 / ${base.max_hp}`,x(140),79);c.fillText(`前哨站 / ${outpost?.max_hp||1500}`,x(590),79);
+      c.fillStyle=DIM;c.font=text(14);c.fillText(t(`基地 / ${base.max_hp}`),x(140),79);c.fillText(t(`前哨站 / ${outpost?.max_hp||1500}`),x(590),79);
     };
     half('red',strategyDisplayName(red)||'红方',rs,rb,ro);half('blue',strategyDisplayName(blue)||'蓝方',bs,bb,bo);
     c.textAlign='center';c.font=plate(17,400);c.fillStyle=FAINT;
     const detail=frame.status==='finished'?(frame.winner?.toUpperCase()||'DRAW')+' / MATCH COMPLETE':`${redCount}v${blueCount} / RMUC ${season}`;
     c.fillText(`SEED ${frame.seed} · ${detail}`,960,1056);
     if(season==='2027'){
-      c.textAlign='center';c.fillStyle=DIM;c.font=text(15);c.fillText('控制度',960,77);
+      c.textAlign='center';c.fillStyle=DIM;c.font=text(15);c.fillText(t('控制度'),960,77);
       c.font=plate(20);c.fillStyle=BONE;c.textAlign='right';c.fillText(String(rc),922,77);c.textAlign='left';c.fillText(String(bc),998,77);
     }
   }
@@ -650,13 +651,13 @@ export class BroadcastRecorder {
     if(h.cue!=='aced'){
       c.translate(1480+24*(1-enter),112);c.fillStyle=PLATE_INK;c.fillRect(0,0,280,48);c.fillStyle=SIDE[h.team];c.fillRect(274,0,6,48);
       if(r){c.fillStyle=DEEP[h.team];c.fillRect(6,6,56,36);c.textAlign='center';c.fillStyle=BONE;c.font=plate(28);c.fillText(String(r.slot),34,25);}
-      c.textAlign='left';c.fillStyle=BONE;c.font=text(26,600);c.fillText(cue.title,80,25);c.restore();return;
+      c.textAlign='left';c.fillStyle=BONE;c.font=text(26,600);c.fillText(t(cue.title),80,25);c.restore();return;
     }
     const open=1-Math.pow(1-Math.min(1,h.age/700),3),half=70+240*open;
     c.translate(960,410);c.fillStyle=PLATE_INK;c.fillRect(-half,-95,half*2,190);
     c.fillStyle=SIDE[h.team];c.fillRect(-half,-95,8,190);c.fillRect(half-8,-95,8,190);
-    c.globalAlpha*=open;c.textAlign='center';c.fillStyle=BONE;c.font=text(92,600);c.fillText(cue.title,0,-14);
-    c.fillStyle=DIM;c.font=text(20);c.fillText(`${h.team==='red'?'蓝':'红'}方地面机器人全部阵亡`,0,62);
+    c.globalAlpha*=open;c.textAlign='center';c.fillStyle=BONE;c.font=text(92,600);c.fillText(t(cue.title),0,-14);
+    c.fillStyle=DIM;c.font=text(20);c.fillText(t(`${h.team==='red'?'蓝':'红'}方地面机器人全部阵亡`),0,62);
     c.restore();
   }
 }

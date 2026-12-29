@@ -1,3 +1,5 @@
+import {translate} from './i18n/translate';
+import {getLanguage} from './i18n/locale';
 import {useEffect,useRef,useState} from 'react';
 import {Search,X} from 'lucide-react';
 import {MODE_LABELS,SEASON_LABELS,type CatalogEntry,type Season,type StrategySummary,type TeamId,type TeamLineup} from './types';
@@ -18,7 +20,7 @@ export function StrategyMatchmaker({catalog,red,blue,season,onClose,onApply}:{ca
   const [query,setQuery]=useState(''),[filter,setFilter]=useState<Season|'all'>(season),[picks,setPicks]=useState({red,blue}),[compare,setCompare]=useState<string[]>([]),[summaries,setSummaries]=useState<Record<string,StrategySummary>>({});
   const panel=useRef<HTMLDivElement>(null);useDialog(panel,onClose);
   useEffect(()=>{let active=true;fetch('/api/strategies').then(r=>r.ok?r.json():[]).then((v:StrategySummary[])=>{if(active)setSummaries(Object.fromEntries(v.map(s=>[s.key,s])));}).catch(()=>{});return()=>{active=false;};},[]);
-  const entries=Object.entries(catalog).filter(([,s])=>(filter==='all'||strategySeason(s)===filter)&&`${strategyDisplayName(s)} ${s.name} ${s.agent?.model||''} ${lineupText(s)}`.toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>strategyDisplayName(a[1]).localeCompare(strategyDisplayName(b[1]),'zh-CN'));
+  const entries=Object.entries(catalog).filter(([,s])=>(filter==='all'||strategySeason(s)===filter)&&`${translate(strategyDisplayName(s),'en')} ${strategyDisplayName(s)} ${s.name} ${s.agent?.model||''} ${lineupText(s)}`.toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>strategyDisplayName(a[1]).localeCompare(strategyDisplayName(b[1]),getLanguage()));
   const compatible=compatibleStrategies(catalog[picks.red],catalog[picks.blue]),chosen=!!catalog[picks.red]&&!!catalog[picks.blue];
   function toggle(id:string){setCompare(old=>old.includes(id)?old.filter(v=>v!==id):old.length<3?[...old,id]:old);}
   const pick=(team:TeamId,id:string)=><button className={`mm-pick bars ${team}`} aria-pressed={picks[team]===id} onClick={()=>setPicks(v=>({...v,[team]:id}))}>{SIDE[team]}</button>;

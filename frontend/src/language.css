@@ -1,0 +1,26 @@
+.app-tools .language-switch,.oa-tools .language-switch,.whats-new .language-switch{
+  background:transparent;color:var(--text-2);border:0;display:inline-flex;align-items:center;
+  justify-content:center;white-space:nowrap;height:36px;padding:0 9px;gap:6px;font-size:13px;font-weight:600
+}
+.language-switch:hover{color:var(--bone);background:var(--veil-2)}
+html:lang(en) .app-nav button{padding-inline:clamp(7px,.85vw,15px)}
+html:lang(en) .home-menu-item{letter-spacing:-.025em}
+html:lang(en) .home-brief{line-height:1.45;max-width:min(28em,33vw)}
+html:lang(en) .home-unit dl{gap:18px}
+html:lang(en) .home-unit h2{font-size:18px}
+@media(max-width:1250px){
+  html:lang(en) .app-header{gap:14px}
+  html:lang(en) .app-nav button{padding-inline:8px;font-size:14px}
+}
+@media(max-width:980px){html:lang(en) .home-brief{max-width:100%}}
+
+html:lang(en) .arena-rail button{font-size:11px;letter-spacing:-.025em}
+html:lang(en) .arena-rail .rail-full{font-size:10px}
+html:lang(en) .cs-schedule p{line-height:1.4}
+html:lang(en) .cs-service button{letter-spacing:0}
+html:lang(en) .cs-status{line-height:1.4}
+html:lang(en) .home-unit-name{min-width:0}
+html:lang(en) .home-unit h2{white-space:normal}
+html:lang(en) .home-unit p{line-height:1.45}
+html:lang(en) .whats-new strong{font-weight:600}
+.whats-new .sheet-head>.language-switch{margin-left:auto}

@@ -1,9 +1,9 @@
 import {defineConfig} from 'vite';
-import react from '@vitejs/plugin-react';
+import {localizedReact} from './vite.locale.mjs';
 import path from 'node:path';
 
 export default defineConfig({
-  root:path.resolve('frontend'),plugins:[react()],publicDir:false,
+  root:path.resolve('frontend'),plugins:localizedReact,publicDir:false,
   build:{
     outDir:path.resolve('build/online/web'),emptyOutDir:true,
     rollupOptions:{input:path.resolve('frontend/online.html')},

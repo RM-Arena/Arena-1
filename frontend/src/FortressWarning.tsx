@@ -1,3 +1,4 @@
+import {t} from './i18n/locale';
 import {useEffect,useMemo,useRef,type MutableRefObject} from 'react';
 import {useFrame} from '@react-three/fiber';
 import {CanvasHtml} from './CanvasLoading';
@@ -35,7 +36,7 @@ export function FortressWarning({defender,feed,hidden=false}:{defender:TeamId;fe
   if(capture){
    g.position.set(capture.x-f.arena.width/2,terrainHeight(f.arena,capture.x,capture.y)+.025,capture.y-f.arena.height/2);
    if(number.current)number.current.textContent=capture.hold.toFixed(1);
-   if(total.current)total.current.textContent=`/ ${capture.holdSeconds} 秒`;
+   if(total.current)total.current.textContent=t(`/ ${capture.holdSeconds} 秒`);
    if(bar.current)bar.current.style.width=`${(capture.progress*100).toFixed(1)}%`;
    // The hexagon spins faster as the countdown closes, so the last seconds read as urgent.
    if(hex.current)hex.current.rotation.z=-f.time*(.45+1.7*capture.progress);

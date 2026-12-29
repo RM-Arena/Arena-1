@@ -27,7 +27,7 @@ function captureHarness(startFails=false,manual=false,recordingLayers={}){
     start(){if(startFails)throw new Error('encoder start failed');this.state='recording';this.ondataavailable({data:new Blob(['first-'])});}
     stop(){this.state='inactive';this.ondataavailable({data:new Blob(['last'])});this.onstop();}
   }
-  const media=compile('media',{'./recordingLayers':recordingLayers,'./arenaFoley':compile('arenaFoley',{'./foleyCues':compile('foleyCues'),'./buyback':compile('buyback')}),'./strategyIdentity':compile('strategyIdentity'),'./audioPlaylist':compile('audioPlaylist'),'./killAnnouncements':compile('killAnnouncements')},{
+  const media=compile('media',{'./i18n/locale':{t:text=>text},'./recordingLayers':recordingLayers,'./arenaFoley':compile('arenaFoley',{'./foleyCues':compile('foleyCues'),'./buyback':compile('buyback')}),'./strategyIdentity':compile('strategyIdentity'),'./audioPlaylist':compile('audioPlaylist'),'./killAnnouncements':compile('killAnnouncements')},{
     document:{createElement:()=>canvas},MediaRecorder:Recorder,window:{MediaRecorder:Recorder},
     CanvasCaptureMediaStreamTrack:manual?Track:undefined,performance:{now:()=>time.now},
   });

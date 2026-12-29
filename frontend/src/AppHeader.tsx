@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import {BookOpen,Menu,SlidersHorizontal,X} from 'lucide-react';
+import {LanguageSwitch} from './LanguageSwitch';
 import {AudioControls} from './AudioControls';
 import './shell.css';
 
@@ -18,6 +19,7 @@ export function AppHeader({page,battle,connected,version,sound,volume,onNavigate
       {places.map(([id,label])=><button key={id} className={`bars ${page===id?'active':''}`} aria-current={page===id?'page':undefined} onClick={()=>onNavigate(id)}>{label}</button>)}
     </nav>
     <div className="app-tools">
+      <LanguageSwitch/>
       {tools.map(([id,label,Icon])=><button key={id} className={`icon-button ${page===id?'active':''}`} aria-label={label} title={label} aria-current={page===id?'page':undefined} onClick={()=>onNavigate(id)}><Icon size={18}/></button>)}
       <AudioControls sound={sound} volume={volume} onToggle={onToggle} onVolume={onVolume}/>
       <div className={`connection ${connected?'online':''}`} title={`${connected?'仿真服务已连接':'正在连接仿真服务'} · v${version}`}><i/><span>{connected?'WebSocket 已连接':'正在连接'}</span><b>{version}</b></div>

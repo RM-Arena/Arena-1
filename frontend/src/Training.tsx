@@ -1,3 +1,4 @@
+import {getLanguage} from './i18n/locale';
 import {useRef,useState} from 'react';
 import {ArrowRight,Check,Copy,Layers3,Upload} from 'lucide-react';
 import {ROLE_NAMES,SEASON_LABELS,SEASON_SLOTS,type RobotHardware,type Season,type TeamLineup} from './types';
@@ -39,7 +40,7 @@ export function Training({models,lineup,onLineup,onSubmit,onBattle,season='2027'
       <h2><Check size={20}/>任务已创建</h2><p>计时已经开始，参考策略{created.references==='visible'?'可见':'不可见'}。把这个路径交给 Agent，它会用目录里的 arena.py 练习和提交，截止前最后一次有效提交进入策略库。</p>
       <p>提交时 Agent 要写上自己的模型名，赛前展示用这个名字介绍它的队伍。</p>
       <code>{created.task_file}</code>
-      <dl><dt>截止时间</dt><dd className="num">{new Date(created.deadline_utc).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})}</dd></dl>
+      <dl><dt>截止时间</dt><dd className="num">{new Date(created.deadline_utc).toLocaleString(getLanguage(),{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})}</dd></dl>
       <button className="solid" autoFocus onClick={copy}>{copied?<Check size={17}/>:<Copy size={17}/>}{copied?'已复制':'复制任务路径'}</button>
       <button className="ghost" onClick={()=>{reset();setName('');requestAnimationFrame(()=>nameField.current?.focus());}}>再建一个任务</button></>
      :<form onSubmit={e=>{e.preventDefault();void create();}}>

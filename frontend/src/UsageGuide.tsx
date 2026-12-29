@@ -1,4 +1,5 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {useLanguage} from './i18n/locale';
+import {useMemo,useEffect,useRef,useState,type ReactNode} from 'react';
 import {ArrowLeft,ArrowRight} from 'lucide-react';
 import {CAMERA_MODES} from './CameraControls';
 import './usageGuide.css';
@@ -11,9 +12,11 @@ type Topic={
   note:ReactNode;
 };
 
+function guideTopics(online:boolean){
 const start:Topic={
   id:'start',label:'本机开赛',title:'开始第一场比赛',
   rows:[
+    ['界面语言','点右上角的 EN 切换到英文，点中文切回。应用会记住你的选择。'],
     ['选对战模式',<>第一次先选 <strong>RM 对战</strong>，保留默认的 RMUC 2027 和两队策略。想逐台配卡或让两边上场数量不同，选<strong>自由对战</strong>。</>],
     ['配红蓝阵容',<>在画面下方点策略名可更换一方，点「浏览策略」可以比较两队。自由对战中点「编辑阵容」，选好型号、打法、阵营和数量，再点「完成配置」。</>],
     ['调整本局',<>打开右侧「本局」，可以调整阵容、更换机器人外观、上传策略、修改随机种子。弹丸散布、相机视野等参数在右上角「战场设置」。</>],
@@ -98,13 +101,16 @@ const shared:Topic[]=[
 ];
 const desktopTopics=[start,commander,...shared,onlinePlay];
 const onlineTopics=[onlinePlay,...shared,start];
+return online?onlineTopics:desktopTopics;
+}
 
 export function UsageGuide({onHome,backLabel='返回主页',online=false}:{
   onHome:()=>void;backLabel?:string;online?:boolean;
 }){
   const [index,setIndex]=useState(0);
   const guide=useRef<HTMLElement>(null);
-  const topics=online?onlineTopics:desktopTopics;
+  const lang=useLanguage();
+  const topics=useMemo(()=>guideTopics(online),[online,lang]);
   const current=topics[index],next=topics[(index+1)%topics.length];
   useEffect(()=>{
     if(online)guide.current?.scrollTo(0,0);

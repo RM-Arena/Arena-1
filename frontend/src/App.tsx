@@ -1,6 +1,7 @@
 import {QualitySelect} from './renderQuality';
 import {hasOnlineSession} from './onlineConnection';
 import {BattleSettings} from './BattleSettings';
+import {useLanguage} from './i18n/locale';
 import {CommanderSetup,type CommanderConfig} from './CommanderSetup';
 import {CommanderPanel,PracticeProgress} from './CommanderPanel';
 import {commandViews,modeName,practicing} from './commanderTimeline';
@@ -87,6 +88,7 @@ const COLLAPSE_MS=1000;
 type ReplaySource={id:string}|{file:File};
 
 export function App(){
+  useLanguage();
   // API credentials belong only to this window, never to persisted lineups or replay data.
   const [commanders,setCommanders]=useState<Partial<Record<TeamId,CommanderConfig>>>({});
   const [commandSide,setCommandSide]=useState<TeamId>('red');

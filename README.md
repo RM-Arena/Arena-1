@@ -20,6 +20,8 @@
 
 **26.7 秒的快攻。** 红方「闪击」先用无人机拆前哨，4 号步兵随后绕到蓝方基地侧面。蓝方是 Astra Persistent。这一局双方都运行赛前写好的程序，全程没有调用模型。[看这场快攻的剪辑](https://rm-arena.github.io/Arena-1/demo)
 
+**中文 / English**　点右上角的 **EN** 切换语言。Click **EN** in the top bar to play in English. Switch back with **中文**. Your choice is saved on this device.
+
 ## 从哪里开始
 
 | 想做什么 | 入口 |

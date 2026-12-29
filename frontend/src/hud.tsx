@@ -1,4 +1,5 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type MutableRefObject} from 'react';
+import {t,useLanguage} from './i18n/locale';
 import {useFrame} from '@react-three/fiber';
 import {CanvasHtml} from './CanvasLoading';
 import * as THREE from 'three';
@@ -19,6 +20,7 @@ const WHITE=new THREE.Color(BONE),DEAD=new THREE.Color('#8a8d94');
 // Text is centred on its own ink, not on the em box: Arena Plate and the Chinese fallback sit at different heights.
 function textTexture(text:string,{weight=700,size=84,fill=BONE,stroke=INK,width=14,pad=40}:{weight?:number;size?:number;fill?:string;stroke?:string;width?:number;pad?:number}={}){
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')!,font=`${weight} ${size}px ${PLATE_FONT}`;
+  text=t(text);
   ctx.font=font;const box=ctx.measureText(text);canvas.width=Math.ceil(box.width)+pad;canvas.height=Math.ceil(size*1.34);
   ctx.font=font;ctx.textAlign='center';ctx.lineJoin='round';
   const y=(canvas.height+box.actualBoundingBoxAscent-box.actualBoundingBoxDescent)/2;
@@ -103,7 +105,7 @@ function buybackBadge(team:TeamId,cost?:number){
   ctx.fillStyle=FLAT[team];ctx.fillRect(0,0,14,108);ctx.fillRect(418,0,14,108);
   ctx.fillStyle=BONE;ctx.font='600 62px '+PLATE_FONT;ctx.textBaseline='middle';
   const paid=cost!==undefined&&cost>0;
-  ctx.fillText('买活',paid?40:154,57);
+  ctx.textAlign='center';ctx.fillText(t('买活'),paid?105:216,57,paid?150:366);ctx.textAlign='left';
   if(paid){
     ctx.fillStyle=COIN;ctx.beginPath();ctx.arc(214,54,21,0,2*Math.PI);ctx.fill();
     ctx.fillStyle='#0c0d0f';ctx.fillRect(208,48,12,12);
@@ -118,7 +120,8 @@ function buybackBadge(team:TeamId,cost?:number){
 // The followed robot lights its bars, as its card does.
 const focusMaterial=new THREE.MeshBasicMaterial({color:BONE,transparent:true,depthTest:false,depthWrite:false,toneMapped:false,fog:false});
 export function RobotHud({id,team,feed,focus,onSelect}:{id:string;team:TeamId;feed:MutableRefObject<RenderFeed>;focus:boolean;onSelect:(id:string)=>void}){
-  const font=usePlateFont(),marker=useRef<THREE.Mesh>(null),badge=useMemo(()=>overlayMaterial(),[team,font]);
+  const language=useLanguage();
+  const font=usePlateFont(),marker=useRef<THREE.Mesh>(null),badge=useMemo(()=>overlayMaterial(),[team,font,language]);
   useEffect(()=>()=>{badge.map?.dispose();badge.dispose();},[badge]);
   const root=useRef<THREE.Group>(null),state=useRef<BarState>({hp:-1,trail:1,hold:0,flash:0}),ammoRef=useRef<THREE.Mesh>(null),buffRef=useRef<THREE.Mesh>(null),shown=useRef({text:'',at:0,buffs:''});
   useBillboard(root,fitPlate);
@@ -153,7 +156,7 @@ export function RobotHud({id,team,feed,focus,onSelect}:{id:string;team:TeamId;fe
     u.uDead.value=r.alive||!hasHp?0:1;u.uRespawn.value=r.respawn_required>0?Math.min(1,r.respawn_progress/r.respawn_required):0;u.uFocus.value=focus?1:0;u.uTime.value=clock.elapsedTime;u.uLevel.value=r.level||1;
     digitMaterial.color.copy(r.alive||!hasHp?WHITE:DEAD);
     const units=(r.carried_units||0)+(r.unit_pickup?.stage==='carrying'?1:0);
-    const text=r.role==='engineer'?(units?`◆ ${units}`:''):r.role==='heavy'&&r.launcher!=='fitted'&&r.launcher!=='installed'?(units?`◆ ${units}`:r.launcher==='installing'?`装配 ${Math.round((r.launcher_progress||0)*100)}%`:''):r.drones?`✈ ${r.drones.filter(d=>d.state==='flying').length}/${r.drones.filter(d=>d.state!=='disabled').length}`:`≡ ${r.ammo}`,now=clock.elapsedTime;
+    const text=r.role==='engineer'?(units?`◆ ${units}`:''):r.role==='heavy'&&r.launcher!=='fitted'&&r.launcher!=='installed'?(units?`◆ ${units}`:r.launcher==='installing'?t(`装配 ${Math.round((r.launcher_progress||0)*100)}%`):''):r.drones?`✈ ${r.drones.filter(d=>d.state==='flying').length}/${r.drones.filter(d=>d.state!=='disabled').length}`:`≡ ${r.ammo}`,now=clock.elapsedTime;
     if(text!==shown.current.text&&now-shown.current.at>.25){shown.current={...shown.current,text,at:now};const ctx=ammo.canvas.getContext('2d')!;ctx.clearRect(0,0,256,64);if(text){ctx.font=`700 46px ${PLATE_FONT}`;ctx.textBaseline='middle';ctx.lineJoin='round';ctx.lineWidth=9;ctx.strokeStyle=INK;ctx.strokeText(text,10,34);ctx.fillStyle=BONE;ctx.fillText(text,10,34);}ammo.texture.needsUpdate=true;}
     if(ammoRef.current)ammoRef.current.visible=!!shown.current.text;
     const x=r as typeof r&{attack_multiplier?:number;defense_buff?:number;crossing_defense?:number;cooling_multiplier?:number};
@@ -177,9 +180,10 @@ export function RobotHud({id,team,feed,focus,onSelect}:{id:string;team:TeamId;fe
 export function StructureHud({team,kind,feed}:{team:TeamId;kind:'base'|'outpost';feed:MutableRefObject<RenderFeed>}){
   const root=useRef<THREE.Group>(null),state=useRef<BarState>({hp:-1,trail:1,hold:0,flash:0}),shieldRef=useRef<THREE.Mesh>(null),labelRef=useRef<THREE.Mesh>(null),holder=useRef<TeamId>(team);
   useBillboard(root,fitStructure);
+  const language=useLanguage();
   const labels=useMemo(()=>{const style={weight:600,size:72,width:12};return {own:textTexture(kind==='base'?'基地':'前哨站',style),
-    red:textTexture('前哨站，红方占领',style),blue:textTexture('前哨站，蓝方占领',style)};},[kind]);
-  const shield=useMemo(()=>textTexture('⛨',{weight:700,size:72,width:10,pad:12}),[]);
+    red:textTexture('前哨站，红方占领',style),blue:textTexture('前哨站，蓝方占领',style)};},[kind,language]);
+  const shield=useMemo(()=>textTexture('⛨',{weight:700,size:72,width:10,pad:12}),[language]);
   const materials=useMemo(()=>({label:overlayMaterial(labels.own.texture),shield:overlayMaterial(shield.texture),bar:new THREE.ShaderMaterial({vertexShader:barVertex,fragmentShader:structureFragment,transparent:true,depthTest:false,depthWrite:false,
     uniforms:{uColor:{value:new THREE.Color(FLAT[team]).convertLinearToSRGB()},uHp:{value:1},uTrail:{value:1},uFlash:{value:0},uAspect:{value:9}}})}),[labels,shield,team]);
   useEffect(()=>()=>{Object.values(labels).forEach(l=>l.texture.dispose());shield.texture.dispose();Object.values(materials).forEach(m=>m.dispose());},[labels,shield,materials]);
@@ -226,7 +230,7 @@ export function CombatText({feed}:{feed:MutableRefObject<RenderFeed>}){
     const alpha=feedAlpha(current),p=new THREE.Vector3();
     for(const e of current.events){
       const key=e.id||`${e.tick}:${e.type}:${e.robot}:${e.x}`;if(seen.current.has(key))continue;seen.current.add(key);
-      if((e.type==='hit'||e.type==='level_up')&&e.robot){const r=f.robots.find(r=>r.id===e.robot);if(!r)continue;robotWorld(current,r,alpha,p).y+=r.role==='aerial'?.95:1.36;spawn(e.type==='hit'?`-${Math.round(e.damage||0)}`:'升级',e.type==='hit'?'damage':'level',p,e.robot);}
+      if((e.type==='hit'||e.type==='level_up')&&e.robot){const r=f.robots.find(r=>r.id===e.robot);if(!r)continue;robotWorld(current,r,alpha,p).y+=r.role==='aerial'?.95:1.36;spawn(e.type==='hit'?`-${Math.round(e.damage||0)}`:t('升级'),e.type==='hit'?'damage':'level',p,e.robot);}
       else if((e.type==='base_hit'||e.type==='outpost_hit')&&e.target_team){const s=(e.type==='base_hit'?f.bases:f.outposts)?.[e.target_team];if(!s)continue;toWorld(f.arena,s.x,s.y,(s.z||0)+(e.type==='base_hit'?2.35:2.45),p);spawn(`-${Math.round(e.damage||0)}`,'damage',p,e.type+e.target_team);}
     }
     if(seen.current.size>6000)seen.current.clear();
@@ -244,7 +248,7 @@ export function RuneBoard({feed}:{feed:MutableRefObject<RenderFeed>}){
     group.current.position.set(rune.x-f.arena.width/2,rune.z+1.25,rune.y-f.arena.height/2);
     const active=(['red','blue'] as const).filter(t=>f.runes?.[t]?.status==='activating');node.style.display=active.length?'flex':'none';if(!active.length)return;
     for(const team of ['red','blue'] as const){const s=f.runes[team],on=s?.status==='activating',el=cells.current[team];if(!el)continue;el.style.display=on?'flex':'none';if(!on)continue;
-      el.querySelector('b')!.textContent=`${Math.round(s.ring_sum||0)}环`;el.querySelector('small')!.textContent=`${s.hit_count||0}臂`;el.querySelector('i')!.textContent=`${Math.max(0,Math.ceil((s.hit_deadline||0)-f.time))}s`;}
+      el.querySelector('b')!.textContent=t(`${Math.round(s.ring_sum||0)}环`);el.querySelector('small')!.textContent=t(`${s.hit_count||0}臂`);el.querySelector('i')!.textContent=`${Math.max(0,Math.ceil((s.hit_deadline||0)-f.time))}s`;}
   });
   return <group ref={group}><CanvasHtml zIndexRange={[3,1]} center style={{pointerEvents:'none'}}><div ref={root} className="rune-board" style={{display:'none'}}>
     {(['red','blue'] as const).map(team=><div key={team} className={`rune-board-side ${team}`} ref={e=>{cells.current[team]=e;}}><b/><small/><i/></div>)}
@@ -271,7 +275,7 @@ export function PickupHud({id,feed}:{id:string;feed:MutableRefObject<RenderFeed>
   useFrame(()=>{const r=feed.current.frame?.robots.find(r=>r.id===id),s=r?.unit_pickup;if(!root.current)return;
     root.current.style.display=s?'block':'none';if(!s)return;
     const names:Record<string,string>={approaching:'对准能量单元',gripping:'夹爪闭合',lifting:'夹取抬升',stowing:'收臂入仓',carrying:'携带能量单元'};
-    if(text.current)text.current.textContent=names[s.stage]||s.stage;
+    if(text.current)text.current.textContent=t(names[s.stage]||s.stage);
     if(time.current)time.current.textContent=`${s.elapsed.toFixed(1)} s`;
     if(bar.current)bar.current.style.transform=`scaleX(${s.progress})`;
   });
@@ -291,8 +295,8 @@ export function MechanismHud({team,kind,feed}:{team:TeamId;kind:MechanismKind;fe
       const p=f.arena.assembly_frames?.[team];if(!p){node.style.display='none';return;}
       g.position.set(p.origin[0]-f.arena.width/2,(p.z0_m||0)+1.8,p.origin[1]-f.arena.height/2);
     }
-    if(label.current)label.current.textContent=display.label;
-    if(detail.current)detail.current.textContent=display.detail;
+    if(label.current)label.current.textContent=t(display.label);
+    if(detail.current)detail.current.textContent=t(display.detail);
     if(value.current)value.current.textContent=`${Math.round(display.progress*100)}%`;
     if(bar.current)bar.current.style.transform=`scaleX(${display.progress})`;
     track.current?.setAttribute('aria-valuenow',String(Math.round(display.progress*100)));

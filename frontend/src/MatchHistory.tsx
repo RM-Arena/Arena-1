@@ -1,3 +1,4 @@
+import {getLanguage} from './i18n/locale';
 import {strategyDisplayName} from './strategyIdentity';
 import {useEffect,useMemo,useState} from 'react';
 import {FileText,History,ListChecks,Play,RotateCw,Trash2,Video,X} from 'lucide-react';
@@ -7,7 +8,7 @@ import {canDeleteMatch,reconcileSelection,selectionSummary} from './matchSelecti
 import {isCleanFinish,matchStatus} from './matchDiagnostics';
 
 function clock(seconds:number){return `${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(Math.floor(seconds%60)).padStart(2,'0')}`;}
-const day=(iso:string)=>new Date(iso).toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'});
+const day=(iso:string)=>new Date(iso).toLocaleDateString(getLanguage(),{month:'long',day:'numeric',weekday:'long'});
 
 // One line per match, grouped by day. Clicking a line opens its log; ticking lines is a mode of its own, so the list
 // reads as results first and as files only when someone is cleaning up.
@@ -15,7 +16,7 @@ export function MatchHistory({matches,onReplay,onVideo,onDelete,onBattle,onLogs,
   const [selected,setSelected]=useState<Set<string>>(()=>new Set()),[managing,setManaging]=useState(false);
   const summary=selectionSummary(selected,matches);
   useEffect(()=>setSelected(old=>reconcileSelection(old,matches)),[matches]);
-  const days=useMemo(()=>{const groups:[string,MatchRecord[]][]=[];for(const m of matches){const label=day(m.created_at);if(groups.at(-1)?.[0]===label)groups.at(-1)![1].push(m);else groups.push([label,[m]]);}return groups;},[matches]);
+  const days=useMemo(()=>{const groups:[string,MatchRecord[]][]=[];for(const m of matches){const label=day(m.created_at);if(groups.at(-1)?.[0]===label)groups.at(-1)![1].push(m);else groups.push([label,[m]]);}return groups;},[matches,getLanguage()]);
   function toggle(id:string){setSelected(old=>{const next=new Set(old);if(next.has(id))next.delete(id);else next.add(id);return next;});}
   function manage(on:boolean){setManaging(on);if(!on)setSelected(new Set());}
   const used=matches.reduce((sum,m)=>sum+(m.replay_bytes||0)+(m.video_bytes||0),0);
@@ -33,7 +34,7 @@ export function MatchHistory({matches,onReplay,onVideo,onDelete,onBattle,onLogs,
       };
       const video=m.has_video?null:saving[m.id]??(m.video_status?(m.video_status==='failed'?'MP4 保存未完成':m.video_status==='processing'?'MP4 转码中':'等待 MP4 保存'):null);
       return <li key={m.id} data-match={m.id} className={`match ${winner?`won-${winner}`:''} ${selected.has(m.id)?'picked':''}`} onClick={e=>{if(!(e.target as HTMLElement).closest('button,input,a'))managing?canDeleteMatch(m)&&toggle(m.id):onLogs(m.id);}}>
-        {managing?<input type="checkbox" aria-label={`选择比赛 ${id}`} title={canDeleteMatch(m)?'选择这场比赛':'比赛或视频转码进行中，结束后才能删除'} checked={selected.has(m.id)&&canDeleteMatch(m)} disabled={!canDeleteMatch(m)} onChange={()=>toggle(m.id)}/>:<time dateTime={m.created_at}>{new Date(m.created_at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})}</time>}
+        {managing?<input type="checkbox" aria-label={`选择比赛 ${id}`} title={canDeleteMatch(m)?'选择这场比赛':'比赛或视频转码进行中，结束后才能删除'} checked={selected.has(m.id)&&canDeleteMatch(m)} disabled={!canDeleteMatch(m)} onChange={()=>toggle(m.id)}/>:<time dateTime={m.created_at}>{new Date(m.created_at).toLocaleTimeString(getLanguage(),{hour:'2-digit',minute:'2-digit',hour12:false})}</time>}
         <div className="match-sides"><strong className="red">{strategyDisplayName(red)}{commander('red')}</strong><span className="match-result"><b className="num">{m.result?clock(m.result.time):'--:--'}</b><small>{winner?(winner==='red'?'红方胜':'蓝方胜'):m.result?'平局':'无结果'}</small></span><strong className="blue">{strategyDisplayName(blue)}{commander('blue')}</strong></div>
         <div className="match-about"><button className="match-log-link" aria-label={`查看比赛 ${id} 日志`} onClick={()=>onLogs(m.id)}><span>{SEASON_LABELS[seasonOfMap(m.metadata.map)]}，种子 {m.metadata.seed}</span></button>{!clean&&<span className={`tag ${status.className==='finished'?'warn':['error','interrupted'].includes(status.className)?'bad':''}`} title={status.detail||undefined}>{status.detail||status.label}</span>}{custom&&<span className="tag" title="这场对局使用非默认战场参数，不计入 Elo">自定义参数</span>}{video&&<span className="tag" title={m.video_error||undefined}>{video}</span>}</div>
         <div className="match-actions"><button className="play" disabled={!m.has_replay} title={m.has_replay?(m.replay_bytes?`回放 ${formatBytes(m.replay_bytes)}`:'播放回放'):'回放已被清理'} onClick={()=>onReplay(m.id)}><Play size={15} fill="currentColor"/>播放</button>{m.has_video&&<button onClick={()=>onVideo(m.id)}><Video size={16}/>MP4</button>}<button className="icon-button" title="比赛日志" aria-label={`日志 ${id}`} onClick={()=>onLogs(m.id)}><FileText size={17}/></button><button className="icon-button delete-match" disabled={!canDeleteMatch(m)} title="删除比赛记录、回放与 MP4" aria-label={`删除比赛 ${id}`} onClick={()=>onDelete([m])}><Trash2 size={17}/></button></div>

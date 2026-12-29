@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
 import {ArrowRight,Check,Copy,Download,X} from 'lucide-react';
 import {ROLE_NAMES,SEASON_LABELS,SEASON_SLOTS,type Role,type RobotHardware,type Season,type TeamLineup} from './types';
+import {getLanguage} from './i18n/locale';
 import {RobotPreview} from './RobotPreview';
 import {RobotThumb} from './RobotThumb';
 import {ReferenceChoice,type References} from './ReferenceChoice';
@@ -13,7 +14,7 @@ export const DEFAULT_LINEUPS:Record<Season,TeamLineup>={'2026':DEFAULT_LINEUP,'2
 export const SEASON_ROLES:Record<Season,Record<number,Role>>={'2026':{1:'hero',2:'engineer',3:'infantry',4:'infantry',6:'aerial',7:'infantry'},'2027':{1:'heavy',3:'infantry',4:'infantry',6:'aerial',7:'sentry'}};
 /** Whether a model passes a season's construction rules (config robot_designs[*].seasons). */
 export const legalIn=(model:RobotHardware|undefined,season:Season)=>!!model&&(model.seasons?.[season]?.legal??season==='2026');
-export const legalityIssues=(model:RobotHardware,season:Season)=>(model.seasons?.[season]?.issues||[]).map(i=>i.zh).join('；');
+export const legalityIssues=(model:RobotHardware,season:Season)=>(model.seasons?.[season]?.issues||[]).map(i=>i[getLanguage()]).join('；');
 export const validLineup=(lineup:TeamLineup,models:Record<string,RobotHardware>,season:Season)=>SEASON_SLOTS[season].every(slot=>{const m=models[String(lineup[String(slot)])];return m?.role===SEASON_ROLES[season][slot]&&legalIn(m,season);})&&Object.keys(lineup).length===SEASON_SLOTS[season].length;
 const drives:Record<string,string>={mecanum:'麦克纳姆轮',swerve:'舵轮',omni:'全向轮',wheel_legged:'双轮足',quadrotor:'旋翼',hangar:'固定机库'};
 const code=(model?:RobotHardware)=>model?.name.split(' ')[0]||'—';
@@ -94,7 +95,7 @@ export function TeamLineupDialog({models,value,onChange,onClose,season='2026'}:{
   const roles=SEASON_ROLES[season],slots=SEASON_SLOTS[season];
   const [activeSlot,setActiveSlot]=useState<number>(1),[step,setStep]=useState<'selection'|'briefing'>('selection');
   const [name,setName]=useState(''),[minutes,setMinutes]=useState(90),[busy,setBusy]=useState(false),[error,setError]=useState('');
-  const [briefing,setBriefing]=useState<Briefing|null>(null),[created,setCreated]=useState<Workspace|null>(null),[language,setLanguage]=useState<'zh'|'en'>('zh'),[copied,setCopied]=useState(false),[references,setReferences]=useState<References>('hidden');
+  const [briefing,setBriefing]=useState<Briefing|null>(null),[created,setCreated]=useState<Workspace|null>(null),[language,setLanguage]=useState<'zh'|'en'>(getLanguage),[copied,setCopied]=useState(false),[references,setReferences]=useState<References>('hidden');
   const dialog=useRef<HTMLElement>(null),onCloseRef=useRef(onClose),busyRef=useRef(busy),locked=!!briefing||!!created;
   onCloseRef.current=onClose;busyRef.current=busy;
   const model=models[String(value[String(activeSlot)])];
@@ -159,7 +160,7 @@ export function TeamLineupDialog({models,value,onChange,onClose,season='2026'}:{
           <h3>开发计时已开始</h3><p>阵容已锁定。把任务文件的路径发给 Agent，里面有所选阵容的规则、硬件和练习接口。</p>
           <code>{created.task_file}</code>
           <button className="solid" onClick={async()=>{try{await navigator.clipboard.writeText(created.task_file);setCopied(true);}catch{setError('复制失败，请手动复制任务路径。');}}}>{copied?<Check size={16}/>:<Copy size={16}/>}{copied?'已复制路径':'复制任务路径'}</button>
-          <small>截止 {new Date(created.deadline_utc).toLocaleString('zh-CN',{hour12:false})}</small></>:<>
+          <small>截止 {new Date(created.deadline_utc).toLocaleString(getLanguage(),{hour12:false})}</small></>:<>
           <h3>开始开发</h3><p>开始后创建工作区并计时。阅读、编码、练习和提交共用这段时间。</p>
           <label className="field">任务名称<input value={name} onChange={e=>setName(e.target.value)} placeholder="team-tunnel-v1" maxLength={48}/></label>
           <label className="field">开发时长（分钟）<input type="number" min={1} max={1440} value={minutes} onChange={e=>setMinutes(Number(e.target.value))}/></label>

@@ -2,6 +2,12 @@
 
 第一次打开 Arena-1，先看两支内置队伍打一局。**不用写代码，也不用填 API Key。** 选「不录像」也能在赛后换镜头、慢放和查看比赛数据。
 
+## 界面语言 / Language {#language}
+
+点右上角的 **EN** 切换到英文，点 **中文** 切回。对局中和回放中都可以切换。应用会在这台设备上记住选择。玩家昵称、上传内容和模型生成的自由文本保留原文。
+
+**To play in English**, click **EN** in the top bar. Choose **RM Battle → Start match → No recording → Spectate** to watch your first match. Press **P** to take control of a robot. Open **How to play** from the book icon for the English guide.
+
 ## 1. 选一个入口
 
 | 你想做什么 | 从哪里开始 |

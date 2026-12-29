@@ -1,3 +1,5 @@
+import {translate} from './i18n/translate';
+import {getLanguage} from './i18n/locale';
 import {useEffect,useMemo,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import {Check,ChevronDown,CircleAlert,ExternalLink,Pencil,RotateCw,Search,SlidersHorizontal,Swords,TriangleAlert,Upload,X} from 'lucide-react';
@@ -22,9 +24,9 @@ const SORTS:[Sort,string][]=[['elo','Elo'],['new','最新'],['name','名称']];
 const isPreset=(s:StrategySummary)=>s.bundled&&s.mode==='adaptive'&&!!s.preset;
 const authorOf=(s:StrategySummary)=>providerOf(s.profile?.agent??s.agent);
 const stamp=(s:StrategySummary)=>{const t=s.created_at??s.profile?.created_at??0;return t&&t<1e12?t*1000:t;};
-const day=(ms:number)=>ms?new Date(ms).toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'}):'未知';
+const day=(ms:number)=>ms?new Date(ms).toLocaleDateString(getLanguage(),{year:'numeric',month:'long',day:'numeric'}):'未知';
 const bytes=(n:number)=>n<1024?`${n} B`:n<1048576?`${(n/1024).toFixed(1)} KB`:`${(n/1048576).toFixed(2)} MB`;
-const byTitle=(a:StrategySummary,b:StrategySummary)=>strategyTitle(a).localeCompare(strategyTitle(b),'zh-CN');
+const byTitle=(a:StrategySummary,b:StrategySummary)=>strategyTitle(a).localeCompare(strategyTitle(b),getLanguage());
 const SORTERS:Record<Sort,(a:StrategySummary,b:StrategySummary)=>number>={new:(a,b)=>stamp(b)-stamp(a)||Number(a.bundled)-Number(b.bundled)||byTitle(a,b),elo:(a,b)=>(b.standing?.rating??-1)-(a.standing?.rating??-1)||(b.standing?.games??0)-(a.standing?.games??0)||byTitle(a,b),name:byTitle};
 // Who uploaded the strategy: the library's own entries are RM-Arena's, an upload names its uploader.
 function Uploader({s}:{s:StrategySummary}){
@@ -34,7 +36,7 @@ function Uploader({s}:{s:StrategySummary}){
 }
 const modelOf=(s:StrategySummary)=>(s.profile?.agent??s.agent)?.model||'';
 function modelLine(s:StrategySummary){const p=authorOf(s);return modelOf(s)||(p==='human'?s.profile?.author||'人工编写':p==='unknown'?'未标注生成者':PROVIDERS[p].name);}
-function haystack(s:StrategySummary){const p=authorOf(s);return [s.name,s.key,strategyTitle(s),s.showcase?.tagline,s.profile?.description,s.profile?.author,modelOf(s),PROVIDERS[p].name,PROVIDERS[p].maker,PROVIDERS[p].examples,s.model_name,s.preset?.name,MODE_LABELS[s.mode],SEASON_LABELS[strategySeason(s)],TACTICS[tacticOf(s)].name,...(s.profile?.tags||[]).map(t=>TAGS[t])].filter(Boolean).join(' ').toLowerCase();}
+function haystack(s:StrategySummary){const p=authorOf(s);return [s.name,s.key,strategyTitle(s),s.showcase?.tagline,s.profile?.description,s.profile?.author,modelOf(s),PROVIDERS[p].name,PROVIDERS[p].maker,PROVIDERS[p].examples,s.model_name,s.preset?.name,MODE_LABELS[s.mode],SEASON_LABELS[strategySeason(s)],TACTICS[tacticOf(s)].name,...(s.profile?.tags||[]).map(t=>TAGS[t])].filter(Boolean).flatMap(item=>typeof item==='string'?[item,translate(item,'en')]:[item]).join(' ').toLowerCase();}
 
 type Facet='author'|'mode'|'tactic'|'season';
 export function StrategyGallery({onUpload,onBattle,refreshKey}:{onUpload:()=>void;onBattle?:(s:StrategySummary)=>void;refreshKey:number}){

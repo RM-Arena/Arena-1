@@ -68,6 +68,7 @@
     },
     "files": [
       "desktop/main.cjs",
+      "desktop/language.cjs",
       "desktop/backend.cjs",
       "desktop/updates.cjs",
       "desktop/update-download.cjs",

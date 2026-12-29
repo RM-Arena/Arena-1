@@ -14,7 +14,7 @@ if (typeof electron === 'string') {
   console.error('Arena-1 needs the Electron runtime, not Node. Start it with `python scripts/project.py desktop` or `bun run desktop:dev`.');
   process.exit(1);
 }
-const {app, BrowserWindow, Menu, dialog, shell, session, net} = electron;
+const {app, BrowserWindow, Menu, dialog, shell, session, net, ipcMain} = electron;
 
 app.setName('Arena-1');
 if (process.env.RMUC_DESKTOP_DATA) app.setPath('userData', path.resolve(process.env.RMUC_DESKTOP_DATA));
@@ -25,8 +25,22 @@ else {
   let window, backend, quitting = false, stopped = false, restarting = false;
   const dataDir = app.getPath('userData');
   const settingsFile = path.join(dataDir, 'desktop-settings.json');
-  let sandbox = 'trusted-local';
-  try {if (JSON.parse(fs.readFileSync(settingsFile, 'utf8')).sandbox === 'docker') sandbox = 'docker';} catch {}
+  let sandbox = 'trusted-local', language = 'zh';
+  try {
+    const saved = JSON.parse(fs.readFileSync(settingsFile,'utf8'));
+    if(saved.sandbox==='docker') sandbox='docker';
+    if(saved.language==='en') language='en';
+  } catch {}
+  const saveSettings = () => fs.writeFileSync(settingsFile, JSON.stringify({sandbox,language},null,2));
+  ipcMain.on('arena:language', event => {event.returnValue=language;});
+  ipcMain.on('arena:language:set', (event,next) => {
+    if(!window || event.sender!==window.webContents || event.senderFrame!==window.webContents.mainFrame ||
+      !backend?.url || new URL(event.senderFrame.url).origin!==backend.url || !['zh','en'].includes(next))return;
+    language=next;
+    try {saveSettings();} catch {console.warn('Unable to save language preference');}
+    menu();
+  });
+  const label = text => language==='en' ? text.split(' / ').at(-1) : text.split(' / ')[0];
   const docs = 'https://rm-arena.github.io/Arena-1/';
   const layout = runtimeLayout({packaged: app.isPackaged, resourcesPath: process.resourcesPath, projectRoot: path.resolve(__dirname, '..')});
   const refreshMenu = () => {if (!quitting && window && !window.isDestroyed()) menu();};
@@ -46,29 +60,29 @@ else {
       verifying:'正在校验更新包… / Verifying…', preparing:'正在准备安装… / Preparing…',
       installing:'正在重启… / Restarting…', ready:`重启并更新至 ${updates.ready?.version} / Restart and install`,
     }[updates.phase] || '检查更新 / Check for updates';
-    const execution = value => ({label: value === 'docker' ? 'Docker 隔离 / Container isolation' : '可信本地策略 / Trusted local policies', type: 'radio', checked: sandbox === value,
+    const execution = value => ({label: label(value === 'docker' ? 'Docker 隔离 / Container isolation' : '可信本地策略 / Trusted local policies'), type: 'radio', checked: sandbox === value,
       enabled: !updates.checking,
       click: async () => {
         if (sandbox === value || restarting) return;
         const answer = await dialog.showMessageBox(window, {type:'question', buttons:['切换并重启 / Restart','取消 / Cancel'], defaultId:1, cancelId:1,
           message:'切换执行模式会停止当前比赛。 / Switching mode stops the current match.'});
         if (answer.response !== 0) {menu(); return;}
-        sandbox = value; fs.writeFileSync(settingsFile, JSON.stringify({sandbox}, null, 2));
+        sandbox = value; saveSettings();
         restarting = true; await backend.stop(); restarting = false;
         try {await start();} catch (error) {dialog.showErrorBox('Arena-1', error.message); app.quit();}
       }});
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       ...(process.platform === 'darwin' ? [{role:'appMenu'}] : []),
-      {label:'文件 / File', submenu:[{label:'打开数据目录 / Open data folder',click:()=>shell.openPath(dataDir)}, {type:'separator'}, {role:'quit'}]},
-      {label:'执行模式 / Execution',submenu:[execution('trusted-local'), execution('docker')]},
-      {label:'编辑 / Edit',submenu:[{role:'undo'},{role:'redo'},{type:'separator'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]},
-      {label:'视图 / View',submenu:[{role:'reload'},{role:'togglefullscreen'},{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'},...(!app.isPackaged?[{role:'toggleDevTools'}]:[])]},
-      {label:'帮助 / Help',submenu:[{label:'项目文档 / Documentation',click:()=>shell.openExternal(docs)},
-        {id:'check-for-updates', label:updateLabel, enabled:!updates.checking || updates.phase==='downloading',
+      {label:label('文件 / File'), submenu:[{label:label('打开数据目录 / Open data folder'),click:()=>shell.openPath(dataDir)}, {type:'separator'}, {role:'quit'}]},
+      {label:label('执行模式 / Execution'),submenu:[execution('trusted-local'), execution('docker')]},
+      {label:label('编辑 / Edit'),submenu:[{role:'undo'},{role:'redo'},{type:'separator'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]},
+      {label:label('视图 / View'),submenu:[{role:'reload'},{role:'togglefullscreen'},{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'},...(!app.isPackaged?[{role:'toggleDevTools'}]:[])]},
+      {label:label('帮助 / Help'),submenu:[{label:label('项目文档 / Documentation'),click:()=>shell.openExternal(docs)},
+        {id:'check-for-updates', label:label(updateLabel), enabled:!updates.checking || updates.phase==='downloading',
           click:()=>void updates.check({manual:true})},
         {type:'separator'},
-        {label:'许可证 / License',click:()=>shell.openPath(path.join(layout.root,'LICENSE'))},
-        {label:'关于 / About',click:()=>dialog.showMessageBox(window,{message:`Arena-1 ${app.getVersion()}`,detail:'非商业学习专用 / Non-commercial learning only\nRust simulation · Python policies · React Three Fiber\nDefault local mode executes trusted code on this computer.'})}]},
+        {label:label('许可证 / License'),click:()=>shell.openPath(path.join(layout.root,'LICENSE'))},
+        {label:label('关于 / About'),click:()=>dialog.showMessageBox(window,{message:`Arena-1 ${app.getVersion()}`,detail:'非商业学习专用 / Non-commercial learning only\nRust simulation · Python policies · React Three Fiber\nDefault local mode executes trusted code on this computer.'})}]},
     ]));
   }
   async function start() {
@@ -79,7 +93,7 @@ else {
     const url = await backend.start();
     if (!window || window.isDestroyed()) {
       window = new BrowserWindow({width:1600,height:1000,minWidth:1000,minHeight:680,show:false,backgroundColor:'#08090b',
-        webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,backgroundThrottling:false}});
+        webPreferences:{preload:path.join(__dirname,'language.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,backgroundThrottling:false}});
       // Only the documentation, this project's repository (release notes) and GitHub profile pages (strategy
       // uploaders) leave the app, in the system browser.
       window.webContents.setWindowOpenHandler(({url:target}) => {

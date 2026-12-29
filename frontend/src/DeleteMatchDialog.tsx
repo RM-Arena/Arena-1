@@ -1,3 +1,4 @@
+import {getLanguage} from './i18n/locale';
 import {strategyDisplayName} from './strategyIdentity';
 import {useEffect,useRef,useState} from 'react';
 import {X} from 'lucide-react';
@@ -22,7 +23,7 @@ export function DeleteMatchDialog({matches,onCancel,onConfirm}:{matches:MatchRec
   return <div className="modal" onClick={e=>{if(e.target===e.currentTarget&&!busy)onCancel();}}><section ref={dialog} className="sheet delete-match-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-match-title" aria-describedby="delete-match-note">
     <div className="sheet-head"><h2 id="delete-match-title">{count===1?'删除这场比赛？':`删除选中的 ${count} 场比赛？`}</h2><button className="icon-button" onClick={onCancel} disabled={busy} aria-label="关闭"><X size={20}/></button></div>
     <div className="sheet-body">
-      <ul className="delete-list">{matches.slice(0,5).map(m=><li key={m.id}><span className="text-red">{strategyDisplayName(m.metadata.teams.red)}</span> 对 <span className="text-blue">{strategyDisplayName(m.metadata.teams.blue)}</span>{count===1&&<small>{new Date(match.created_at).toLocaleString('zh-CN',{hour12:false})}，{map}，种子 {seed}</small>}</li>)}{count>5&&<li>另有 {count-5} 场</li>}</ul>
+      <ul className="delete-list">{matches.slice(0,5).map(m=><li key={m.id}><span className="text-red">{strategyDisplayName(m.metadata.teams.red)}</span> 对 <span className="text-blue">{strategyDisplayName(m.metadata.teams.blue)}</span>{count===1&&<small>{new Date(match.created_at).toLocaleString(getLanguage(),{hour12:false})}，{map}，种子 {seed}</small>}</li>)}{count>5&&<li>另有 {count-5} 场</li>}</ul>
       <p id="delete-match-note">{count===1?'比赛记录':`这 ${count} 场比赛的记录`}{replays>0?`、${count===1?'':`${replays} 份`}回放`:''}{videos>0?`、${count===1?'':`${videos} 份`}MP4`:''}会从本机永久删除{bytes?`，腾出 ${formatBytes(bytes)}`:''}，无法恢复。排行榜积分不变。</p>
       {error&&<p className="note bad" role="alert">{error}</p>}</div>
     <div className="sheet-foot"><button onClick={onCancel} disabled={busy} autoFocus>取消</button><button className="danger" onClick={confirm} disabled={busy}>{busy?`正在删除 ${progress} / ${count}…`:count===1?'永久删除':`永久删除 ${count} 场`}</button></div>

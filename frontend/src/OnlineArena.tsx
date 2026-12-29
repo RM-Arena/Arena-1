@@ -1,4 +1,6 @@
 import './theme.css';
+import {LanguageSwitch} from './LanguageSwitch';
+import {useLanguage} from './i18n/locale';
 import './shell.css';
 import './arena.css';
 import {QualitySelect} from './renderQuality';
@@ -52,6 +54,7 @@ function Score({frame,team}:{frame:Frame;team:TeamId}){
 }
 
 export function OnlineArena({onBack,sharedAudio,muted=false,openConnection}:{openConnection?:OpenConnection;onBack?:()=>void;sharedAudio?:ArenaAudio;muted?:boolean}){
+  useLanguage();
   const audio=useMemo(()=>sharedAudio??new ArenaAudio({fieldOnly:true}),[sharedAudio]);
   const [sound,setSound]=useState(!muted);
   const c=useOnlineConnection(f=>{
@@ -172,6 +175,7 @@ export function OnlineArena({onBack,sharedAudio,muted=false,openConnection}:{ope
           <small key={s.owner}>{names[s.team]} {s.slot} 号托管</small>)}
       </div>}
       <div className="oa-tools">
+        <LanguageSwitch/>
         {recording.status}
         {status!=='idle'&&<span className={'oa-status '+status}><i/><span>{connected?'已连接':status==='reconnecting'?'正在重连':'正在连接'}</span></span>}
         {inGame&&driving&&<button onClick={()=>setPanel(p=>!p)}><Gamepad2 size={16}/>驾驶菜单 P</button>}

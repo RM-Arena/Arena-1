@@ -1,6 +1,6 @@
 import {defineConfig} from 'vite';
-import react from '@vitejs/plugin-react';
+import {localizedReact} from '../../frontend/vite.locale.mjs';
 export default defineConfig({
-  publicDir:false,plugins:[react()],build:{outDir:'dist/client',emptyOutDir:true},
+  publicDir:false,plugins:localizedReact,build:{outDir:'dist/client',emptyOutDir:true},
   resolve:{dedupe:['react','react-dom','three']},
 });

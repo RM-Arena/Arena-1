@@ -112,7 +112,7 @@ function Team({team,room,models,me,onCommand,disabled,portraits}:{team:TeamId;di
         </label>
       </div>}
       {owner?<div className="ol-owner">
-        <b title={player?.name}>{owner===room.host&&<Crown size={13} aria-label="房主"/>}<span>{player?.name}</span>{mine&&<em>我</em>}</b>
+        <b translate="no" title={player?.name}>{owner===room.host&&<Crown size={13} aria-label="房主"/>}<span translate="no">{player?.name}</span>{mine&&<em>我</em>}</b>
         <small className={!player?.connected?'offline':player.ready?'ready':''}>{!player?.connected?'等待重连':player.ready?'已准备':'未准备'}</small>
       </div>:aerial?<div className="ol-lock">{whole?'整队托管':'仅限策略卡'}</div>:hostControls?
         <div className="ol-toggle seg" role="group" aria-label={`${label}控制方式`}>
@@ -166,7 +166,7 @@ function Room(props:RoomProps){
   return <div className="ol-room">
     <div className="ol-head">
       <RoomCode code={room.code} endpoint={props.endpoint}/>
-      <div className="ol-host">房主 <b>{host?'我':room.players.find(p=>p.id===room.host)?.name}</b></div>
+      <div className="ol-host">房主 <b translate={host?"yes":"no"}>{host?'我':room.players.find(p=>p.id===room.host)?.name}</b></div>
       <button className="ghost" onClick={onLeave}><LogOut size={16}/>离开房间</button>
     </div>
     {status!=='connected'&&<div className="ol-alert note warn" role="status"><WifiOff size={17}/>{status==='idle'?<>连接已断开<button onClick={onResume}>重新连接</button></>:'连接已断开，正在重连…'}</div>}
@@ -176,7 +176,7 @@ function Room(props:RoomProps){
     </div>
     <div className="ol-notes">
       <p>{guidance}调整阵容后，全员需重新准备。</p>
-      <div>观战 <b className="num">{spectators.length}</b>{spectators.map(p=><span key={p.id} title={p.name}>{p.id===me?'我':p.name}</span>)}</div>
+      <div>观战 <b className="num">{spectators.length}</b>{spectators.map(p=><span translate={p.id===me?"yes":"no"} key={p.id} title={p.name}>{p.id===me?'我':p.name}</span>)}</div>
     </div>
     <div className="ol-actions">
       <div className="ol-self">
