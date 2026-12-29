@@ -3,6 +3,12 @@
 Everything below is computed in one "own" frame in which this team always attacks toward +x.
 The field is point symmetric, so a blue observation is turned half a turn on the way in and
 the orders are turned back on the way out. Only public observations are used.
+
+Two plans share the opening. Normally everything goes into the enemy base as fast as the plates
+can count hits. When the enemy drives straight for the highland as well, both bases are open and
+the guns that reach them decide the match: the sentry lights the energy mechanism on its run-up
+(25% less damage to our base for 45 s), all three rifles break the enemy sentry and its escort,
+and the base follows once finishing it is quicker than stopping them. See View.read_brawl.
 """
 import math
 
@@ -84,6 +90,14 @@ class Frame:
 def barrel_origin(r):
     lift = rotate(r.get("quaternion", (0, 0, 0, 1)), (0, 0, r.get("muzzle_height_m", 0.47)))
     return r["x"] + lift[0], r["y"] + lift[1], r.get("z", 0) + lift[2]
+
+
+def barrel(r):
+    """Yaw and pitch the gun really has in the world, hull tilt included."""
+    yaw, pitch = r["aim"] - r["heading"], r.get("pitch", 0.0)
+    d = rotate(r.get("quaternion", (0, 0, 0, 1)),
+               (math.cos(yaw) * math.cos(pitch), math.sin(yaw) * math.cos(pitch), math.sin(pitch)))
+    return math.atan2(d[1], d[0]), math.atan2(d[2], math.hypot(d[0], d[1]))
 
 
 def fly(origin, velocity, drag, reach):
@@ -368,6 +382,7 @@ class Swarm:
 # Upright fixtures above barrel height, own frame: x, y, half width, bottom, top.
 PILLARS = [(14.79, 6.71, 0.15, 0.5, 3.1), (13.21, 8.29, 0.15, 0.5, 3.1), (14.81, 6.69, 0.42, 0.5, 0.95),
            (13.19, 8.31, 0.42, 0.5, 0.95), (13.01, 8.49, 0.3, 1.72, 2.05), (14.99, 6.51, 0.3, 1.72, 2.05)]
+TOWERS = [(17.0, 3.6, 0.42, 0.0, 2.4), (11.0, 11.4, 0.42, 0.0, 2.4)]  # outposts, for shots at anything behind them
 
 
 # ---- Shared view ---------------------------------------------------------------------
@@ -384,7 +399,11 @@ class View:
         self.raw = {r["slot"]: r for r in obs["robots"]}
         self.foes = [f.body(r) for r in obs["enemies"]]
         self.foe_base = f.body(obs["bases"][self.enemy])
-        self.spin = 1.0 if obs["runes"][self.team]["angular_velocity"] >= 0 else -1.0
+        # Outposts and lamps turn the same way all match, but nobody reports it while our robots are all down.
+        turn = obs["runes"][self.team].get("angular_velocity")
+        if turn is not None:
+            memory["spin"] = 1.0 if turn >= 0 else -1.0
+        self.spin = memory.get("spin", 1.0)
         posts = obs["outposts"]
         site = posts[self.enemy]
         self.foe_outpost = None
@@ -393,10 +412,39 @@ class View:
         hold = obs["positions"][self.enemy + "_outpost"]
         self.base_open = not (hold["controller"] == self.enemy and hold["control"] == "full")
         self.coins = obs["teams"][self.team]["resources"]
-        self.pillars = PILLARS
+        self.pillars = PILLARS + TOWERS if self.base_open else PILLARS
         self.intruders = ()
+        self.read_brawl()
         if hold["controller"] == self.team and hold["progress"] > 0.6 and self.enemy in hold["active"]:
             self.intruders = {i for z in hold["zones"] for i in obs["zones"][z].get("occupants") or [] if i.startswith(self.enemy)}
+
+    def read_brawl(self):
+        """Is the enemy sentry racing us to a base, and does stopping it beat simply being faster?"""
+        book = self.memory.setdefault("brawl", {})
+        rival = self.rival = next((e for e in self.foes if e["role"] == "sentry"), None)
+        home = self.obs["positions"][self.team + "_outpost"]
+        self.exposed = not (home["controller"] == self.team and home["control"] == "full")
+        if rival and rival["alive"]:
+            # Only a sentry sent straight for the highland is this far forward this early.
+            if self.time < 3.3 and rival["x"] < 23.8 - 3.4 * (self.time - 1.5):
+                book["race"] = True
+            if book.get("race") and rival["x"] < (18.9 if self.time < 5 else 17.6) or self.exposed and rival["x"] < 15.8:
+                book["seen"] = self.time
+        # Its riflemen come into view first, already at full speed; nobody else drives like that.
+        if self.time < 1.6 and any(e["role"] == "infantry" and e["x"] < 23.8 and e.get("vx", 0) < -2.6 for e in self.foes):
+            book["race"] = True
+        self.racing = bool(book.get("race"))
+        self.brawl = self.time - book.get("seen", -99) < 8.0
+        if self.brawl:
+            rune = self.obs["runes"][self.team]
+            shield = rune.get("defense", 0.0) if rune["status"] == "active" else 0.0
+            free = self.free_fire_left()
+            left = self.foe_base["hp"]
+            # About 440 HP/s with free fire, 220 on the heat budget; a sentry left alone does 420 to us.
+            ours = left / 440 if left <= 440 * free else free + (left - 440 * free) / 220
+            theirs = self.obs["bases"][self.team]["hp"] / (420 * (1 - shield))
+            if ours < 0.75 * theirs:
+                self.brawl = False
 
     def rams_suffice(self):
         """Drones already on their run-in will bring the outpost down."""
@@ -445,8 +493,8 @@ class View:
 GROUND = {}  # terrain heights sampled so far, field frame
 
 
-def blocked(origin, aim, view, me):
-    """True when a teammate or a tall fixture crosses the pellet's path."""
+def blocked(origin, aim, view, me, prey=None):
+    """True when another robot, live or wrecked, or a tall fixture crosses the pellet's path."""
     ox, oy, oz = origin
     yaw, pitch, gap = aim
     c, s = math.cos(yaw), math.sin(yaw)
@@ -463,6 +511,13 @@ def blocked(origin, aim, view, me):
         along = dx * c + dy * s
         if 0.1 < along < gap and abs(-dx * s + dy * c) < 0.34 and height(along) < r.get("z", 0) + 0.62:
             return True
+    for e in view.foes:
+        if e["role"] == "aerial" or e["id"] == prey:
+            continue
+        dx, dy = e["x"] - ox, e["y"] - oy
+        along = dx * c + dy * s
+        if 0.1 < along < gap - 0.2 and abs(-dx * s + dy * c) < 0.27 and height(along) < e.get("z", 0) + 0.55:
+            return True
     for x, y, half, low, high in view.pillars:
         dx, dy = x - ox, y - oy
         along = dx * c + dy * s
@@ -472,7 +527,7 @@ def blocked(origin, aim, view, me):
 
 
 class Shot:
-    __slots__ = ("yaw", "pitch", "flight", "odds", "miss", "clear", "hold")
+    __slots__ = ("yaw", "pitch", "flight", "odds", "miss", "clear", "hold", "gap")
 
 
 def plate_shot(view, r, body, plate, turning=False):
@@ -588,7 +643,7 @@ def robot_shot(view, r, e):
     reach = math.hypot(spread, drift) + 1e-6
     wide, tall = 0.0675 * head / speed, 0.0625
     shot.odds = min(1.0, wide / reach * 0.9) * min(1.0, tall / math.hypot(spread, drift * 0.4) * 0.9)
-    shot.clear = not blocked(barrel_origin(r), (yaw, pitch, gap), view, r["slot"]) and sight(view, r, e, pitch)
+    shot.clear = not blocked(barrel_origin(r), (yaw, pitch, gap), view, r["slot"], e["id"]) and sight(view, r, e, pitch)
     return shot
 
 
@@ -632,12 +687,22 @@ def prey(view, r, reach):
 
 def on_target(r, shot):
     """The gimbal reaches the solution before the pellet leaves (it slews ahead of each shot)."""
-    yaw, pitch = r["aim"] - r["heading"], r.get("pitch", 0.0)
-    d = rotate(r.get("quaternion", (0, 0, 0, 1)),
-               (math.cos(yaw) * math.cos(pitch), math.sin(yaw) * math.cos(pitch), math.sin(pitch)))
-    dy = wrap(math.atan2(d[1], d[0]) - shot.yaw)
-    dp = math.atan2(d[2], math.hypot(d[0], d[1])) - shot.pitch
-    return abs(dy) < 0.05 and abs(dp) < 0.02
+    yaw, pitch = barrel(r)
+    return abs(wrap(yaw - shot.yaw)) < 0.05 and abs(pitch - shot.pitch) < 0.02
+
+
+def lined_up(r, shot, gap, free):
+    """`on_target` for a spinning or passing robot, whose plates never let the gun settle.
+
+    A decision holds two pellets, 1/120 s and 7/120 s in, and the gimbal slews all the while. With
+    free fire the second one alone is worth the trigger; on a heat budget both have to land.
+    """
+    yaw, pitch = barrel(r)
+    dy, dp = abs(wrap(yaw - shot.yaw)), abs(pitch - shot.pitch)
+    if free:
+        return dy < 0.30 and dp < 0.12
+    slack = 0.05 / max(0.6, gap)
+    return dy < 0.045 + slack and dp < 0.03 + slack
 
 
 def hush(view, kind, face, flight):
@@ -647,6 +712,108 @@ def hush(view, kind, face, flight):
         if run[0] == kind and run[1] == face and run[2] - 0.24 < land < run[2] + 0.02:
             return True
     return False
+
+
+# ---- Energy mechanism ----------------------------------------------------------------
+
+HUB = (14.0, 7.5, 2.896)
+ACROSS = math.sqrt(0.5)  # the shaft points along (1, 1); our face looks back toward our side
+FACE = 0.35
+
+
+def lamp_hit(r, yaw, pitch, lag):
+    """Where a pellet leaving after `lag` s crosses the plane of our lamps: (seconds, u, v)."""
+    ox, oy, oz = barrel_origin(r)
+    vx, vy, vz = r.get("vx", 0.0), r.get("vy", 0.0), r.get("vz", 0.0)
+    reach = r.get("muzzle_reach_m", 0.22)
+    cp, sp, cy, sy = math.cos(pitch), math.sin(pitch), math.cos(yaw), math.sin(yaw)
+    px, py, pz = ox + vx * lag + reach * cp * cy, oy + vy * lag + reach * cp * sy, oz + 0.5 * vz * lag + reach * sp
+    speed = muzzle_speed(r)
+    wx, wy = speed * cp * cy + vx, speed * cp * sy + vy
+    pace = math.hypot(wx, wy)
+    closing = (wx + wy) * ACROSS / pace
+    gap = (HUB[0] - px + HUB[1] - py) * ACROSS - FACE
+    if closing < 0.3 or gap < 0.5:
+        return None
+    dx, dy, z, t, v = fly((0, 0, pz), (wx, wy, speed * sp + 0.5 * vz), DRAG17, gap / closing)
+    if (v[0] + v[1]) * ACROSS < 12.6:
+        return None
+    x, y = px + dx - HUB[0], py + dy - HUB[1]
+    return lag + t, (y - x) * ACROSS, z - HUB[2]
+
+
+def on_lamp_duty(view, r):
+    """The sentry shoots lamps while it is still on the flat run-up, or a little longer to finish."""
+    if r["slot"] != 7 or not (view.racing or view.time < 1.15):
+        return False  # by then the charging riflemen would be in view: nobody is racing us
+    return r["x"] < 8.6 and view.time < 5 or view.obs["runes"][view.team]["hit_count"] >= 3 and view.time < 5.5
+
+
+def lamps_pending(view, r):
+    """Seconds of lamp shooting still to do, beyond the time the run-up takes at full speed."""
+    rune = view.obs["runes"][view.team]
+    due = 0.42 * (5 - rune["hit_count"]) if rune["status"] != "active" else 0.0
+    return due - (8.3 - r["x"]) / 4.0 - max(0.0, 3.6 - r["vx"]) * 0.14
+
+
+def light_up(view, r, note):
+    """Shoot the lit lamp exactly once per visit.
+
+    Two pellets leave per decision, and a second hit on a lamp that has just gone out resets the
+    sequence. So the gun waits beside the lamp and swings onto it between the two pellets.
+    """
+    rune = view.obs["runes"][view.team]
+    if rune["status"] == "active" or (rune["status"] != "activating" and not rune.get("small_chances")) or view.time >= 180:
+        return None
+    if rune["status"] != "activating":
+        return {"rune_start": True}
+    lamps = rune.get("targets") or []
+    lit = next((t for t in lamps if t["lit"]), None)
+    if not lit:
+        return None
+    turn = (rune.get("angular_velocity") or 0.0) * (-1.0 if view.frame.blue else 1.0)
+
+    def lamp(t, ahead):
+        x, y = view.frame.point(t["x"], t["y"])
+        u, v = (y - HUB[1] - (x - HUB[0])) * ACROSS, t["z"] - HUB[2]
+        c, s = math.cos(turn * ahead), math.sin(turn * ahead)
+        return u * c - v * s, u * s + v * c
+
+    def place(ahead):
+        u, v = lamp(lit, ahead)
+        return HUB[0] - ACROSS * (u + FACE), HUB[1] + ACROSS * (u - FACE), HUB[2] + v
+
+    def room(hit):
+        """Distance by which a stray pellet clears the nearest lamp."""
+        if hit is None:
+            return 9.0
+        return min(math.hypot(hit[1] - u, hit[2] - v) for u, v in (lamp(t, hit[0]) for t in lamps))
+
+    left = note.get("lamp_wait", -1.0) - view.time
+    if left > 0.17:
+        return None  # the pellet is still on its way: the gun is free for something else
+    if left > 1e-6:
+        return {"aim": math.atan2(HUB[1] - r["y"], HUB[0] - r["x"]), "pitch": min(0.76, note["lamp_aim"][1])}
+    slew, tilt = 7.0 / 120, 2.5 / 120  # what the gimbal turns in one physics step
+    yaw, pitch, flight, _, side, rise = solve_shot(r, place, 7 / 120)
+    now_yaw, now_pitch = barrel(r)
+    dy, dp = wrap(yaw - now_yaw), pitch - now_pitch
+    if side + rise < 0.06 and pitch < 0.76 and abs(dy) < 6.6 * slew and abs(dp) < 6.6 * tilt and r["ammo"] > 1 \
+            and r["max_heat"] - r["heat"] >= 20 and r.get("grounded") and abs(r.get("vz", 0)) < 0.3:
+        first = lamp_hit(r, now_yaw + clamp(dy, -slew, slew), now_pitch + clamp(dp, -tilt, tilt), 1 / 120)
+        if room(first) > 0.21 and not blocked(barrel_origin(r), (yaw, pitch, 2.5), view, r["slot"]):
+            note["lamp_wait"] = view.time + 7 / 120 + flight + 0.02
+            note["lamp_aim"] = [yaw, pitch]
+            return {"aim": yaw, "pitch": pitch, "fire": True}
+    # Wait beside the lamp, on the side from which the first pellet passes clear of every other lamp.
+    yaw, pitch, flight, _, _, _ = solve_shot(r, place, 19 / 120)
+    best = None
+    for side in (-0.30, 0.30):
+        first = lamp_hit(r, yaw + side * (1 - slew / 0.30), pitch, 13 / 120)
+        cost = -min(room(first), 0.4) * 4 + abs(wrap(yaw + side - now_yaw))
+        if best is None or cost < best[0]:
+            best = (cost, side)
+    return {"aim": wrap(yaw + best[1]), "pitch": min(pitch, 0.76)}
 
 
 # ---- Ground robots -------------------------------------------------------------------
@@ -709,7 +876,7 @@ def around(view, r, aim, note):
 def wriggle(view, r, order, note):
     """Pushing without moving for half a second: back off, then try the other side."""
     speed = math.hypot(r["vx"], r["vy"])
-    pushing = math.hypot(*order["move"]) > 0.45
+    pushing = math.hypot(*order["move"]) > (0.1 if 10.4 < r["x"] < 17.6 else 0.45)
     if view.time < note.get("back", -1):
         c = r["heading"] + math.pi
         return dict(order, move=(0.8 * math.cos(c), 0.8 * math.sin(c)), heading=r["heading"] + 0.5 * note.get("veer", 1.0))
@@ -722,7 +889,7 @@ def wriggle(view, r, order, note):
     return order
 
 
-def follow(view, r, path, note):
+def follow(view, r, path, note, near=None):
     """Pure pursuit along a polyline, full power on straights, easing off while the hull turns."""
     x, y = r["x"], r["y"]
     end = path[-1]
@@ -739,9 +906,9 @@ def follow(view, r, path, note):
     speed = math.hypot(r["vx"], r["vy"])
     if k == len(path) - 1:
         ahead = (end[0] - x) * math.cos(r["heading"]) + (end[1] - y) * math.sin(r["heading"])
-        near = 0.8 if r["slot"] == 7 else 0.45  # a sentry that already fires cleanly stays put
-        if left < 0.45 or left < near and speed < 0.5 or left < 1.6 and ahead < 0.5:
-            return settle(r, end[0] - x, end[1] - y, 0.0 if left < near else left)
+        near = near or (0.8 if r["slot"] == 7 else 0.45)  # a sentry that already fires cleanly stays put
+        if left < min(0.45, near) or left < near and speed < 0.5 or left < 1.6 and ahead < 0.5:
+            return settle(r, end[0] - x, end[1] - y, 0.0 if left < near else max(left, 0.45))
     reach = 0.5 + 0.16 * speed
     px, py = x, y
     aim = end
@@ -772,6 +939,10 @@ def follow(view, r, path, note):
     if r["vx"] < -0.9 and 10.2 < x < 10.95 and end[0] < 10 and r.get("grounded") and view.time - note.get("hop", -9) > 1.1:
         order["jump"] = 0.3  # the same lip on our own side, going home
         note["hop"] = view.time
+    stalled = speed < 0.9 and r.get("grounded") and view.time - note.get("hop", -9) > 1.1
+    if stalled and (17.3 < x < 18.3 and end[0] > STEP_OUT or 9.7 < x < 10.8 and end[0] < 10) and abs(error) < 0.5:
+        order["jump"] = 0.6
+        note["hop"] = view.time
     if x > 15.0 and view.time - note.get("hop", -9) < 0.5:
         order["lean"] = lean
     return wriggle(view, r, order, note)
@@ -791,14 +962,135 @@ def climb_in(view, r, row, entry, note):
     if r.get("grounded") and r["x"] < 8.7 and r["x"] + 0.1 * r["vx"] > 8.32 and view.time - note.get("hop", -9) > 1.1:
         order["jump"] = 1.0
         note["hop"] = view.time
+    slow = math.hypot(r["vx"], r["vy"]) < 0.5
+    if not slow or r["x"] < 8.7:
+        note["stuck"] = view.time
+    elif view.time - note.get("stuck", view.time) > 0.4 and r.get("grounded") and view.time - note.get("hop", -9) > 1.1:
+        order["jump"] = 0.9  # landed short, on the lower step or against the rim
+        note["hop"] = view.time
     if view.time - note.get("hop", -9) < 0.6:
         order["lean"] = 0.05 if r["slot"] == 7 else 0.09
     return order
 
 
+DOCKS = ((14.81, 6.69), (13.19, 8.31))  # assembly docks and gantry posts on the deck
+
+
+def gantry_cuts(ax, ay, bx, by, room):
+    """The straight way from a to b runs into the gantry across the middle of the deck."""
+    for k in range(1, 12):
+        u = k / 12
+        x, y = ax + (bx - ax) * u, ay + (by - ay) * u
+        along = clamp(((x - 14.0) - (y - 7.5)) * ACROSS, -1.15, 1.15)
+        if math.hypot(x - 14.0 - along * ACROSS, y - 7.5 + along * ACROSS) < room:
+            return True
+    return False
+
+
+def on_deck(x, y):
+    return 10.4 < x < 17.6 and 3.0 < y < 12.0
+
+
+def deck_drive(view, r, goal, note, near=0.3):
+    """Drive between two points of the central highland, round the gantry if it is in the way."""
+    x, y = r["x"], r["y"]
+    path = [goal]
+    if gantry_cuts(x, y, goal[0], goal[1], 0.62):
+        path = min(([c, goal] for c in ((15.8, 5.7), (12.2, 9.3))),
+                   key=lambda p: math.hypot(p[0][0] - x, p[0][1] - y) + math.hypot(p[0][0] - goal[0], p[0][1] - goal[1]))
+    way = note.setdefault("deck", {})
+    way["leg"] = 0
+    return follow(view, r, path, way, near)
+
+
+def sees(x, y, tx, ty, room=0.43):
+    """Flat line of fire that passes clear of both docks."""
+    dx, dy = tx - x, ty - y
+    size = math.hypot(dx, dy) or 1.0
+    for px, py in DOCKS:
+        along = ((px - x) * dx + (py - y) * dy) / size
+        if 0.0 < along < size and abs((px - x) * dy - (py - y) * dx) / size < room:
+            return False
+    return True
+
+
+# Stands within reach of the base, clear of the raised centre whose edge pins the wheels.
+PERCHES = [(13.2 + 0.25 * i, y) for i in range(14) for y in (4.6, 5.0, 5.4)]
+PERCHES += [(15.6, 9.6), (16.1, 9.2), (16.6, 8.4), (16.6, 7.6), (15.0, 9.9)]
+
+
+def lane_open(view, me, x, y):
+    """Nobody stands in the first metres of the line from here to the base's forward plate."""
+    dx, dy = 25.49 - x, 7.5 - y
+    size = math.hypot(dx, dy)
+    for o in [m for m in view.mine.values() if m["slot"] != me] + view.foes:
+        if o["role"] == "aerial":
+            continue
+        along = ((o["x"] - x) * dx + (o["y"] - y) * dy) / size
+        if 0.1 < along < 3.5 and abs((o["x"] - x) * dy - (o["y"] - y) * dx) / size < 0.42:
+            return False
+    return True
+
+
+def vantage(view, r, note):
+    """A sentry position that sees the enemy base and the rival sentry at once."""
+    rival = view.rival
+    if rival and rival["alive"] and on_deck(rival["x"], rival["y"]) and math.hypot(rival["vx"], rival["vy"]) < 0.8:
+        note["rival"] = [rival["x"], rival["y"]]
+    spot = note.get("rival")
+    held = note.get("perch")
+    if spot is None:
+        return held
+    here = (r["x"], r["y"])
+    blind = view.time - max(note.get("saw", view.time), r.get("last_shot_time", -99)) > 0.8
+    if held and sees(*held, *spot, 0.40) and not blind:
+        return held
+    options = []
+    for p in PERCHES:
+        if not sees(*p, *spot) or math.hypot(p[0] - spot[0], p[1] - spot[1]) < 1.3 or not lane_open(view, r["slot"], *p):
+            continue
+        if any(o["role"] != "aerial" and o["alive"] and math.hypot(o["x"] - p[0], o["y"] - p[1]) < 0.75 for o in view.foes) \
+                or any(m["slot"] in (3, 4) and math.hypot(m["x"] - p[0], m["y"] - p[1]) < 0.75 for m in view.mine.values()):
+            continue
+        way = math.hypot(p[0] - here[0], p[1] - here[1]) + (2.5 if gantry_cuts(*here, *p, 0.62) else 0.0)
+        options.append((way, p))
+    if options:
+        note["perch"] = held = min(options)[1]
+        note["saw"] = view.time
+    return held
+
+
+def depot(view, r):
+    """Nearest card on the deck where we may trade: an outpost position under our full control."""
+    out = []
+    for owner, card in ((view.enemy, (16.85, 4.42)), (view.team, (11.15, 10.65))):
+        hold = view.obs["positions"][owner + "_outpost"]
+        if hold["controller"] == view.team and hold["control"] == "full":
+            out.append((math.hypot(card[0] - r["x"], card[1] - r["y"]), card))
+    return min(out)[1] if out else None
+
+
 def advance(view, r, note):
-    path = RUNS[r["slot"]]
-    return climb_in(view, r, ROWS[r["slot"]], path[0], note) or follow(view, r, path, note)
+    slot = r["slot"]
+    path = RUNS[slot]
+    run_up = climb_in(view, r, ROWS[slot], path[0], note)
+    if run_up:
+        return run_up
+    if on_deck(r["x"], r["y"]) and not r.get("weak") and view.coins >= (10 if slot == 7 or not view.racing else 160):
+        # A quiet moment, with the rival sentry down, is the time to fill up: the card sees the base too.
+        e = view.rival
+        calm = slot == 7 and view.racing and not (e and e["alive"] and not e.get("weak") and on_deck(e["x"], e["y"]))
+        card = depot(view, r) if r["ammo"] < (120 if calm else 25) else None
+        if card:
+            return deck_drive(view, r, card, note, 0.16)
+    if (view.brawl or view.racing and slot != 3) and on_deck(r["x"], r["y"]):
+        if slot == 7 and r["x"] > 12.6:
+            spot = vantage(view, r, note)
+            if spot:
+                return deck_drive(view, r, spot, note, 0.25)
+        if slot == 4 and r["x"] > 12.0:
+            return deck_drive(view, r, POST_4, note, 0.45)
+    return follow(view, r, path, note)
 
 
 BEAT = 0.2  # tolerated phase error before the hull is nudged
@@ -822,9 +1114,14 @@ def metronome(r, shot):
     return (c * pace, s * pace)
 
 
-START_AMMO = {7: 280, 3: 50, 4: 70}
+START_AMMO = {7: 220, 3: 60, 4: 70}
 WARD_REACH = {7: 6.5, 3: 9.0, 4: 3.5}  # metres within which each robot answers enemy robots
 SPIN = 8.5  # rad/s asked for while standing; what the hull reaches stays within the gimbal's 7
+
+
+BRAWL_SPIN = 3.0  # slow enough for the gimbal to change targets while the hull turns
+POST_4 = (15.7, 9.4)  # north side of the deck: sees the enemy sentry's usual stand, blocks nobody
+STROLL = 0.4
 
 
 def soldier(view, r, note):
@@ -844,16 +1141,25 @@ def soldier(view, r, note):
     order.update(shopping(view, r, note))
     if r.get("weak"):
         return order
+    if slot == 7 and view.racing and 1.15 < view.time < 3.0 and r["x"] < 7.0 and lamps_pending(view, r) > 0.1:
+        order["move"] = tuple(v * STROLL for v in order["move"])  # from the deck the lamps are too steep
     shot = structure_shot(view, r)
+    if shot or not view.base_open or r["ammo"] == 0:
+        note["saw"] = view.time
     if math.hypot(*order["move"]) < 0.02 and r.get("grounded") and "jump" not in order and r["upright"] > 0.95:
         order.pop("heading", None)
-        order["yaw_rate"] = SPIN
+        order["yaw_rate"] = SPIN if not view.brawl else BRAWL_SPIN
         if shot and view.base_open:
             order["move"] = metronome(r, shot)
     hunted = pick_fight(view, r, shot, note)
     if hunted:
         shot = hunted
-    if shot:
+    lamps = light_up(view, r, note) if on_lamp_duty(view, r) else None
+    if lamps:
+        order.update(lamps)
+    if lamps and "aim" in lamps:
+        order.setdefault("fire", False)
+    elif shot:
         order["aim"], order["pitch"] = shot.yaw, shot.pitch
         room = r["max_heat"] - r["heat"] >= 20 or r.get("posture_enhanced")
         if not hunted:
@@ -862,8 +1168,10 @@ def soldier(view, r, note):
                 room = room and (view.lull() or view.time < 5 and slot == 3)
             elif not view.base_open and view.time < 3.9:
                 # The drones and the sentry break the outpost; bursts are kept for the base.
-                room = room and slot == 7 and not view.rams_suffice()
-        order["fire"] = bool(on_target(r, shot) and not shot.hold and r["ammo"] > 0 and room)
+                helps = slot == 7 or slot == 3 and not view.racing and view.time > 1.5 and shot.odds > 0.3
+                room = room and helps and not view.rams_suffice()
+        ready = lined_up(r, shot, shot.gap, r.get("posture_enhanced")) if hunted and view.brawl else on_target(r, shot)
+        order["fire"] = bool(ready and not shot.hold and r["ammo"] > 0 and room)
     else:
         order["aim"], order["pitch"] = 0.0, 0.05
     if slot == 7:
@@ -871,9 +1179,55 @@ def soldier(view, r, note):
     return order
 
 
+WORTH = {"sentry": 1300.0, "infantry": 900.0, "heavy": 60.0}  # base damage a kill saves
+
+
+def give_up(view, r, note):
+    """Drop a target that swallows a burst without losing health: something we cannot see is in the way."""
+    book = note.setdefault("burst", {})
+    prey = note.get("prey")
+    e = next((e for e in view.foes if e["id"] == prey), None)
+    if e is None or book.get("id") != prey or e["hp"] < book["hp"] or e["hp"] > book["hp"] + 60:
+        note["burst"] = {"id": prey, "hp": e["hp"] if e else 0, "ammo": r["ammo"]}
+    elif book["ammo"] - r["ammo"] >= 14:
+        note["skip"] = [prey, view.time + 3.0]
+        note["prey"] = None
+        note["burst"] = {}
+
+
+def brawl_target(view, r, note):
+    """In a two-sided race every kill silences guns that would otherwise reach our base or sentry."""
+    give_up(view, r, note)
+    skip = note.get("skip") or [None, 0]
+    best = None
+    for e in view.foes:
+        if e["role"] == "aerial" or not e["alive"] or e.get("invulnerable") or e.get("weak"):
+            continue
+        gap = math.hypot(e["x"] - r["x"], e["y"] - r["y"])
+        if gap > 9.0 or e["id"] == skip[0] and view.time < skip[1]:
+            continue
+        shot = robot_shot(view, r, e)
+        guard = 1 - e.get("defense_buff", 0) + e.get("vulnerability", 0)
+        if not shot.clear or shot.odds < 0.2 or guard < 0.3:
+            continue
+        rounds = math.ceil(e["hp"] / (20 * guard)) / shot.odds
+        turn = abs(wrap(shot.yaw - r["aim"])) / 6.0
+        score = WORTH.get(e["role"], 100.0) / (rounds / 20 + turn + 0.2) * (1.5 if note.get("prey") == e["id"] else 1.0)
+        if best is None or score > best[0]:
+            best = (score, e, shot)
+    note["prey"] = best[1]["id"] if best else None
+    return best
+
+
 def pick_fight(view, r, shot, note):
     """Enemy robots come first only where shooting them speeds the base kill up."""
     slot = r["slot"]
+    if view.brawl:
+        found = brawl_target(view, r, note)
+        if found:
+            found[2].gap = math.hypot(found[1]["x"] - r["x"], found[1]["y"] - r["y"])
+            return found[2]
+        return None
     options = prey(view, r, 11.0)
     for score, e, best in options:
         # Five seconds on that card and the base closes again.
@@ -904,11 +1258,11 @@ def shopping(view, r, note):
         note["bought"] = True
         return {"buy_ammo": {"amount": START_AMMO[slot], "remote": False}}
     quiet = view.time - max(r.get("last_shot_time", -99), r.get("last_damage_time", -99)) >= 6.0
-    if r["ammo"] < 25 and not r.get("weak") and view.coins >= 10:
+    if r["ammo"] < (60 if slot == 7 else 25) and not r.get("weak") and view.coins >= (10 if slot == 7 or not view.racing else 160):
         want = int(min(100 if slot == 7 else 40, view.coins // 10 * 10))
         if view.can_trade(r):
             return {"buy_ammo": {"amount": want, "remote": False}}
-        if quiet and view.coins >= 150 and not r.get("pending_ammo"):
+        if quiet and view.coins >= (350 if view.racing else 150) and not r.get("pending_ammo"):
             return {"buy_ammo": {"amount": 100, "remote": True}}
     return {}
 
@@ -918,7 +1272,7 @@ def buy_back(view, r):
     price = math.ceil(max(view.time, 0.05) / 60) * 80 + 20 * (1 if r["slot"] == 7 else r.get("level", 1))
     if view.coins < price:
         return False
-    return r["slot"] == 7 or view.coins >= price + 100
+    return r["slot"] == 7 or view.coins >= price + (200 if view.racing else 100)
 
 
 def stance(view, r, shot, note):
@@ -926,7 +1280,9 @@ def stance(view, r, shot, note):
     enhanced = r.get("posture_enhanced")
     spent = (r.get("posture_enhanced_time") or [0, 0, 0])[0]
     if view.time >= r.get("posture_ready_at", 0) - 1e-6:
-        if view.base_open and shot and shot.odds > 0.5 and spent < 14.9:
+        if enhanced and spent < 12 and r["hp"] <= 80 and view.time - r.get("last_damage_time", -99) < 0.5 and buy_back(view, r):
+            return {"posture": "attack", "posture_enhanced": False}
+        if view.base_open and shot and shot.odds > 0.5 and spent < 14.9 and r["hp"] > 80:
             if not enhanced:
                 return {"posture": "attack", "posture_enhanced": True}
         elif r.get("posture") != "attack":
@@ -966,6 +1322,14 @@ def errand(view, r, note):
     home = zone_center(view.obs["arena"], view.team + "_supply")
     stuck_weak = r.get("weak") and r.get("invulnerable_until", 0) - view.time > 3.5
     dry = r["ammo"] == 0 and not r.get("pending_ammo") and view.time > 12
+    if on_deck(r["x"], r["y"]) and not note.get("home"):
+        card = depot(view, r)
+        if card and stuck_weak:
+            order = deck_drive(view, r, card, note, 0.16)  # a card we fully hold also ends the weakness
+            order["move"], order["heading"] = view.frame.vector(*order["move"]), view.frame.angle(order.get("heading", r["heading"]))
+            return order
+        if dry and (card and view.coins >= 10 or view.racing and slot != 7):
+            return None
     if stuck_weak or note.get("home") or (dry and view.coins < 150 and (slot == 7 or view.coins >= 10)):
         note["home"] = True
         raw = view.raw[slot]
