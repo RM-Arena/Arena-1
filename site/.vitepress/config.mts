@@ -1,6 +1,7 @@
 import {existsSync,readFileSync} from 'node:fs';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {sections} from './navigation';
 import {defineConfig} from 'vitepress';
 import type MarkdownIt from 'markdown-it';
 
@@ -45,7 +46,7 @@ function arenaMarkdown(md:MarkdownIt){
 }
 
 export default defineConfig({
-  title:'Arena-1',description:'机器人策略对战平台 Arena-1 的使用文档：看懂 RMUC 2027 和 2026，亲自驾驶，编写 Python 策略指挥整队。',lang:'zh-CN',base,
+  title:'Arena-1',description:'从第一次观战到接入自己的 Agent。学习 RMUC 两季规则、在线开房、机器人驾驶、模型指挥、策略开发和对局复盘。',lang:'zh-CN',base,
   cleanUrls:true,lastUpdated:true,appearance:'dark',
   head:[
     ['link',{rel:'icon',type:'image/svg+xml',href:base+'favicon.svg'}],
@@ -62,19 +63,15 @@ export default defineConfig({
   },
   themeConfig:{
     nav:[
-      {text:'认识比赛',link:'/guide/what-is-arena',activeMatch:'^/guide/(what-is-arena|rules-2027|seasons|robots|glossary)'},
-      {text:'使用指南',link:'/guide/getting-started',activeMatch:'^/guide/(getting-started|online|matches|pilot|replays|settings|performance|features|faq)'},
-      {text:'策略开发',link:'/guide/strategies',activeMatch:'^/guide/(strategies|library|cli)'},
+      {text:'开始对战',link:'/guide/getting-started',activeMatch:'^/guide/(getting-started|online|matches|pilot|replays|settings|performance|features|faq)'},
+      {text:'看懂比赛',link:'/guide/what-is-arena',activeMatch:'^/guide/(what-is-arena|rules-2027|seasons|robots|glossary)'},
+      {text:'LLM 指挥官',link:'/guide/commanders'},
+      {text:'策略开发',link:'/guide/strategies',activeMatch:'^/guide/(strategies|library|cli|combat)'},
       {text:'参与开发',link:'/guide/development',activeMatch:'^/(guide/development|development/|license)'},
       {text:'实战演示',link:'/demo'},
       {text:'在线大厅',link:LOBBY},
     ],
-    sidebar:[
-      {text:'认识比赛',items:[{text:'从零认识 Arena-1',link:'/guide/what-is-arena'},{text:'2027 规则图解',link:'/guide/rules-2027'},{text:'2027 与 2026 对照',link:'/guide/seasons'},{text:'机器人型号',link:'/guide/robots'},{text:'术语速查',link:'/guide/glossary'}]},
-      {text:'使用指南',items:[{text:'安装与第一场比赛',link:'/guide/getting-started'},{text:'在线对战',link:'/guide/online'},{text:'对战与观战',link:'/guide/matches'},{text:'第一视角驾驶',link:'/guide/pilot'},{text:'录像、回放与复盘',link:'/guide/replays'},{text:'战场设置与自定义',link:'/guide/settings'},{text:'卡顿与比赛日志',link:'/guide/performance'},{text:'常见问题',link:'/guide/faq'},{text:'实战演示',link:'/demo'}]},
-      {text:'策略开发',items:[{text:'开发第一份策略',link:'/guide/strategies'},{text:'策略库与排行榜',link:'/guide/library'},{text:'命令行与强化学习',link:'/guide/cli'}]},
-      {text:'参与开发',items:[{text:'从源码运行',link:'/guide/development'},{text:'系统架构',link:'/development/architecture'},{text:'构建与发布',link:'/development/releases'},{text:'许可证与素材',link:'/license'}]},
-    ],
+    sidebar:sections,
     socialLinks:[{icon:{svg:'<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>'},link:'https://github.com/RM-Arena/Arena-1',ariaLabel:'GitHub 仓库'}],
     editLink:{pattern:'https://github.com/RM-Arena/Arena-1/edit/main/site/:path',text:'在 GitHub 上编辑此页'},
     search:{provider:'local',options:{

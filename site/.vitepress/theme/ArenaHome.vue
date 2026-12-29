@@ -2,22 +2,20 @@
 import {computed,ref} from 'vue';
 import {withBase} from 'vitepress';
 import {data} from './rules.data';
+import {sections} from '../navigation';
 const LOBBY='https://arena-1-match.sergiudm.chatgpt.site/',REPO='https://github.com/RM-Arena/Arena-1';
 const ways=[
-  {title:'看一局 AI 对战',text:'装好桌面版，保留默认的两支策略，点「开始对战」。不用写代码，也不用准备硬件。',link:'/guide/getting-started',go:'安装与第一场比赛',image:'/media/current/battle.jpg',alt:'比赛进行中，右侧面板列出红方各机体的血量和金币'},
-  {title:'和朋友打 5v5',text:'在浏览器里开房，把 6 位房间码发给朋友。每人开一台地面机器人，空位交给策略。',link:'/guide/online',go:'开房与入座',image:'/media/current/room.jpg',alt:'在线房间，红蓝两队的席位、型号和准备状态'},
-  {title:'自己下场开一台',text:'开赛后按 P 接管。鼠标转云台，右键辅助瞄准，队友继续按策略行动。',link:'/guide/pilot',go:'键位与驾驶',image:'/media/current/pilot.jpg',alt:'第一视角驾驶哨兵，准星锁定蓝方基地'},
-  {title:'写一份策略',text:'训练页会生成完整的任务目录，交给 Agent 或自己动手。程序每 0.1 秒看一次场上情况，再给出动作。',link:'/guide/strategies',go:'开发第一份策略',image:'/media/current/blitz-plan.jpg',alt:'策略库里闪击策略的比赛节奏、路线与分工'},
+  {title:'代码策略',caption:'代码每 0.1 秒读取一次观测',text:'编程 Agent 可以在赛前修改和测试代码。开赛后 Python 根据战况下令，无需模型服务。',link:'/guide/strategies',go:'写第一份策略',image:'/media/current/blitz-plan.jpg',alt:'策略库里展示闪击策略的阶段目标和行进路线'},
+  {title:'单层指挥',caption:'一个模型决定三台机器人的分工',text:'基地遇袭时，谁回防，谁继续前压？模型给步兵和哨兵分配任务，Astra 脚本执行移动、瞄准和补给。',link:'/guide/commanders#single',go:'查看可选任务',image:'/media/commanders/single.jpg',alt:'红方 4 号收复前哨，7 号守高地，3 号侧袭基地'},
+  {title:'双层指挥',caption:'全局模型定目标，战术模型调兵',text:'红方在第 10.9 秒改为收复己方前哨。到第 14.1 秒，前线收到第二版战略下的分工。两次决策之间，机器人照常行动。',link:'/guide/commanders#dual',go:'对照两层决策',image:'/media/commanders/dual.jpg',alt:'红方 Sol 与 Luna 的战略、战术和机位任务记录'},
+  {title:'端到端实时',caption:'模型直接操作五个机位',text:'模型可以读取紧凑的数值或一张战术图，逐台输出移动、瞄准、开火和飞行指令。程序收到完整的一行就能交给引擎采样。',link:'/guide/commanders#realtime',go:'看模型收到的画面',image:'/media/commanders/vision.jpg',alt:'红方视觉模型直接操作五个机位，右侧列出每条操作的耗时'},
+  {title:'多智能体',caption:'五个会话，各看各的视野',text:'一台机器人发现敌情，发出求援或推进信号。队友在下一轮收到消息，再根据自己的视野决定是否支援。',link:'/guide/commanders#multi',go:'了解队内通信',image:'/media/commanders/multi.jpg',alt:'蓝方五个智能体各自下令，右侧按机位列出收到和发出的信号'},
+  {title:'混合控制',caption:'让模型和脚本一起上场',text:'这场比赛里，模型直控 3 号步兵和 7 号哨兵，其他三台交给脚本。某台直控机器人的指令过期时，脚本接手该机位。',link:'/guide/commanders#hybrid',go:'选择直控机位',image:'/media/commanders/hybrid.jpg',alt:'右侧控制来源分别显示模型和脚本，3、7 号由模型直控'},
 ];
-const active=ref(0);
-const WORK:Record<string,[string,string]>={'1':['重型','搬运能量单元、装配科技核心，解锁后换上 42 mm 炮。'],'3':['步兵','抢点、交火，能登上高地台阶。'],'4':['步兵','折叠后可以穿过低矮隧道。'],'6':['空中系统','一座机库放飞 2 到 4 架飞行器，靠撞击拆前哨和基地。'],'7':['哨兵','全自动，在进攻、防御、移动三种姿态间切换。']};
+const active=ref(2);
+const way=computed(()=>ways[active.value]);
+const WORK:Record<string,[string,string]>={'1':['重型','取件、装配科技核心，发射器装好并解锁后能发射 42 mm 弹丸。'],'3':['步兵','抢点、交火，能登上高地台阶。'],'4':['步兵','折叠后可以穿过低矮隧道。'],'6':['空中系统','一座机库放飞 2 到 4 架飞行器，靠撞击拆前哨和基地。'],'7':['哨兵','在进攻、防御和移动姿态间切换，支援交火或回防。']};
 const team=computed(()=>Object.entries(data.lineup['2027']).map(([slot,model])=>({slot,robot:data.robots.find(r=>r.slot===model)!,work:WORK[slot]})));
-const map=[
-  ['认识比赛',[['从零认识 Arena-1','/guide/what-is-arena'],['2027 规则图解','/guide/rules-2027'],['2027 与 2026 对照','/guide/seasons'],['机器人型号','/guide/robots'],['术语速查','/guide/glossary']]],
-  ['使用指南',[['安装与第一场比赛','/guide/getting-started'],['在线对战','/guide/online'],['对战与观战','/guide/matches'],['第一视角驾驶','/guide/pilot'],['录像、回放与复盘','/guide/replays'],['常见问题','/guide/faq']]],
-  ['策略开发',[['开发第一份策略','/guide/strategies'],['策略库与排行榜','/guide/library'],['命令行与强化学习','/guide/cli']]],
-  ['参与开发',[['从源码运行','/guide/development'],['系统架构','/development/architecture'],['构建与发布','/development/releases'],['许可证与素材','/license']]],
-] as const;
 </script>
 
 <template>
@@ -25,60 +23,64 @@ const map=[
     <section class="hero">
       <picture><source media="(max-width:900px)" :srcset="withBase('/art/duel-tall.webp')" width="1280" height="1080"><img :src="withBase('/art/duel-wide.webp')" alt="红方 3 号轮足步兵与蓝方 1 号双臂重型隔着红蓝灯条对峙" width="2880" height="1480" fetchpriority="high"></picture>
       <div class="hero-text">
-        <h1>亲自驾驶，<br>或指挥整队</h1>
-        <p>Arena-1 是改编自 RoboMaster 超级对抗赛的机器人对战平台。和朋友在线打 5v5，或者写一份 Python 策略，让五台机器人自己打完七分钟。</p>
-        <div class="hero-go"><a class="go" :href="LOBBY" target="_blank" rel="noreferrer">打开在线大厅</a><a class="line" :href="REPO+'/releases/latest'" target="_blank" rel="noreferrer">下载桌面版</a></div>
-        <small>v{{data.version}}，支持 macOS、Windows 和 Linux。仅供非商业学习使用。</small>
+        <h1>谁来指挥<br>这支战队？</h1>
+        <p>Arena-1 改编自 RoboMaster 超级对抗赛。亲自驾驶一台机器人，或让你写的策略和实时模型同场交手。</p>
+        <div class="hero-go"><a class="go" :href="withBase('/guide/getting-started')">开始第一局</a><a class="line" :href="LOBBY" target="_blank" rel="noreferrer">在线约战</a></div>
+        <small><a :href="REPO+'/releases/latest'">下载桌面版 v{{data.version}}</a> · <a :href="withBase('/guide/development')">从源码体验模型指挥</a></small>
       </div>
     </section>
 
     <section class="ways wrap" aria-labelledby="ways">
-      <h2 id="ways">从哪里开始</h2>
-      <ol>
-        <li v-for="(w,i) in ways" :key="w.link" :class="{on:i===active}">
-          <a class="way" :href="withBase(w.link)" @mouseenter="active=i" @focus="active=i"><span class="bars" :class="{on:i===active}">{{w.title}}</span></a>
-          <div class="way-panel">
-            <img :src="withBase(w.image)" :alt="w.alt" width="1920" height="1203" loading="lazy">
-            <p>{{w.text}}</p><a class="more" :href="withBase(w.link)" tabindex="-1" aria-hidden="true">{{w.go}}</a>
-          </div>
-        </li>
-      </ol>
+      <h2 id="ways">六种指挥方式</h2>
+      <p class="lead">红蓝双方可以分别选择。第一次看比赛，直接用内置代码策略，无需 API 密钥。</p>
+      <div class="compare">
+        <div class="choices" role="group" aria-label="对照六种指挥方式">
+          <button v-for="(w,i) in ways" :key="w.link" class="bars" :aria-pressed="active===i" aria-controls="way-preview" @click="active=i">
+            <span>{{String(i+1).padStart(2,'0')}}</span>{{w.title}}
+          </button>
+        </div>
+        <div id="way-preview" class="way-panel" aria-live="polite">
+          <img :src="withBase(way.image)" :alt="way.alt" width="1580" height="990" loading="lazy">
+          <h3>{{way.caption}}</h3>
+          <p>{{way.text}}</p><a class="more" :href="withBase(way.link)">{{way.go}}</a>
+        </div>
+      </div>
     </section>
 
     <section class="match">
       <video :src="withBase('/media/current/battle-2027.mp4')" :poster="withBase('/media/current/poster-2027.jpg')" controls playsinline muted preload="none" aria-label="RMUC 2027 对局剪辑，闪击策略对 Astra Persistent"></video>
       <div class="wrap match-text">
-        <h2>一局 26.7 秒的快攻</h2>
-        <p>红方是 Claude Opus 5.6 写的「闪击」，蓝方是 GPT63 写的 Astra Persistent。无人机先撞毁蓝方前哨站，步兵在中央高地交火，红方 4 号绕到蓝方基地旁开火。比赛中没有人操作，也没有调用语言模型，场上运行的是两份写好的 Python 程序。</p>
+        <h2>26.7 秒，基地被攻破</h2>
+        <p>红方「闪击」的无人机先撞毁蓝方前哨站。蓝方 Astra 还在高地交火，红方 4 号已绕到基地侧面。双方从头到尾都由赛前写好的代码策略控制。</p>
         <a class="more" :href="withBase('/demo')">更多实战画面</a>
       </div>
     </section>
 
     <section class="team wrap" aria-labelledby="team">
-      <header><h2 id="team">每方五个位置</h2><p>编号是队内身份，每个位置都有几种型号可选。时间到先比控制度，基地被毁立即结束。</p></header>
+      <header><h2 id="team">2027 赛季的五个位置</h2><p>看机位号就能认出每台机器人的分工。七分钟到时先比控制度，基地被毁则提前结束。</p></header>
       <ul>
         <li v-for="t in team" :key="t.slot">
           <img :src="withBase(`/art/robots/${t.robot.slot}.webp`)" :alt="`${t.robot.code} ${t.robot.name}`" width="280" height="240" loading="lazy">
           <h3><b class="bars on red">{{t.slot}}</b>{{t.work[0]}}</h3><p>{{t.work[1]}}</p>
         </li>
       </ul>
-      <p class="team-more"><a class="more" :href="withBase('/guide/rules-2027')">看懂 2027 规则</a><a class="more" :href="withBase('/guide/robots')">全部机器人型号</a></p>
+      <p class="team-more"><a class="more" :href="withBase('/guide/rules-2027')">看懂 2027 规则</a><a class="more" :href="withBase('/guide/robots')">全部机器人型号</a><a class="more" :href="withBase('/guide/pilot')">自己驾驶一台</a></p>
     </section>
 
     <section class="code">
       <div class="wrap">
         <div class="code-text">
-          <h2>一个函数，指挥全队</h2>
-          <p>策略是一个 Python 函数。引擎每 0.1 秒把允许看到的情况交给它，它返回每台机器人的移动、瞄准和开火。</p>
-          <p>在训练页创建任务，把 <code>AGENT_TASK.md</code> 交给 Agent。练习、看回放、改一个问题，再提交，截止前最后一版就是参赛版本。</p>
-          <a class="more" :href="withBase('/guide/strategies')">开发第一份策略</a><a class="more" :href="withBase('/guide/cli')">命令行与强化学习</a>
+          <h2>从一条移动指令开始</h2>
+          <p>这份 Python 策略让两台步兵沿场地长边向对方推进。红蓝双方从相反的方向出发，所以先检查自己在哪一侧。</p>
+          <p>在「训练」里创建任务，把 <code>AGENT_TASK.md</code> 交给编程 Agent。练习后打开回放，找出第一处偏离计划的动作，改好再试。</p>
+          <a class="more" :href="withBase('/guide/strategies')">开发第一份策略</a><a class="more" :href="withBase('/guide/combat')">接入自己的 Agent</a>
         </div>
         <div class="vp-doc code-block"><slot/></div>
       </div>
     </section>
 
     <footer class="foot wrap">
-      <nav v-for="[title,links] in map" :key="title" :aria-label="title"><h2>{{title}}</h2><a v-for="[text,link] in links" :key="link" :href="withBase(link)">{{text}}</a></nav>
+      <nav v-for="group in sections" :key="group.text" :aria-label="group.text"><h2>{{group.text}}</h2><a v-for="{text,link} in group.items" :key="link" :href="withBase(link)">{{text}}</a></nav>
       <p>禁止商用，仅供非商业学习与教学使用。本项目独立开发，不代表赛事方或商标权利人。未实现飞镖、雷达与电子对抗。<br>策略请提交到 <a href="https://github.com/RM-Arena/Arena-Strategies">Arena-Strategies</a>，应用问题请到 <a :href="REPO+'/issues'">GitHub Issues</a> 反馈。</p>
     </footer>
   </div>
@@ -104,17 +106,19 @@ h2{font-size:clamp(28px,3vw,40px);font-weight:600;line-height:1.25}
 .hero-go .line:hover{background:rgba(255,255,255,.16)}
 .hero small{margin-top:24px;text-wrap:balance;font-size:14px;color:#96989e}
 
-.ways{padding:clamp(72px,8vw,120px) 0;position:relative}
-.ways ol{position:relative;display:grid;align-content:center;gap:4px;min-height:min(46vw,560px);margin:16px 0 0;padding:0;list-style:none}
-.way{display:inline-block;padding:9px 0;font-weight:600;font-size:clamp(28px,2.9vw,42px);line-height:1.3;color:var(--vp-c-text-3)}
-.way .bars{display:inline-block;margin-left:-22px;padding:2px 22px;--bar:5px}
-.on>.way{color:var(--strong)}
-.way-panel{position:absolute;top:0;right:0;bottom:0;width:56%;display:grid;grid-template-rows:1fr auto;grid-template-columns:1fr auto;gap:16px 28px;align-items:start;opacity:0;visibility:hidden;transition:opacity var(--mid),visibility var(--mid)}
-.on>.way-panel{opacity:1;visibility:visible}
-.way-panel img{grid-column:1/-1;width:100%;height:100%;min-height:0;object-fit:cover;object-position:50% 0}
+.hero small a:hover{color:#fff;text-decoration:underline;text-underline-offset:4px}
+.ways{padding:clamp(60px,7vw,100px) 0}
+.ways .lead{margin-top:14px;font-size:17px;color:var(--vp-c-text-2);line-height:1.75}
+.compare{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,2.4fr);gap:5%;align-items:start;margin-top:32px}
+.choices{display:grid;gap:2px}
+.choices button{display:flex;align-items:center;gap:18px;text-align:left;font-size:clamp(20px,2vw,27px);font-weight:550;line-height:1.4;padding:16px 20px;color:var(--vp-c-text-2);--bar:4px}
+.choices button span{font:500 16px var(--plate);color:var(--vp-c-text-3)}
+.choices button[aria-pressed=true],.choices button:hover{background-color:var(--panel);color:var(--strong)}
+.way-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:10px 24px}
+.way-panel img{grid-column:1/-1;display:block;width:100%;height:auto;aspect-ratio:1580/990;object-fit:contain;background:#08090b}
+.way-panel h3{grid-column:1/-1;margin-top:12px;font-size:22px}
+.way-panel p{font-size:16px;line-height:1.75;color:var(--vp-c-text-2)}
 .way-panel .more{justify-self:start}
-.way-panel p{font-size:16px;line-height:1.75;color:var(--vp-c-text-2);max-width:32em}
-
 .match{background:#08090b;color:#c6c6c8}
 .match video{display:block;width:100%;max-height:min(88vh,860px);aspect-ratio:16/9;object-fit:cover;background:#000}
 .match-text{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:12px 48px;padding:48px 0 72px}
@@ -150,9 +154,12 @@ h2{font-size:clamp(28px,3vw,40px);font-weight:600;line-height:1.25}
   .hero-text{position:relative;z-index:1;inset:auto;width:min(560px,100% - 48px);padding:0}
   .hero h1{font-size:clamp(38px,10.5vw,60px)}.hero p{margin:16px 0 24px;font-size:16px}
   .hero small{margin-top:18px}
-  .ways ol{min-height:0;gap:48px;margin-top:28px}
-  .way{padding:0 0 14px;font-size:26px;color:var(--strong)}.way .bars{background-size:4px 58%,4px 58%}
-  .way-panel{position:static;width:auto;opacity:1;visibility:visible;grid-template-columns:1fr}.way-panel img{height:auto;aspect-ratio:16/10}
+  .compare{grid-template-columns:minmax(0,1fr);gap:20px;margin-top:22px}
+  .choices{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .choices button{font-size:clamp(13px,3.6vw,18px);justify-content:center;padding:12px 2px;--bar:3px}
+  .choices button span{display:none}
+  .way-panel{grid-template-columns:1fr}
+  .way-panel h3{font-size:20px}
   .match-text,.team header,.code .wrap{grid-template-columns:minmax(0,1fr);gap:16px}.match .more{grid-column:1}
   .code .wrap{gap:32px}
   .team ul{grid-template-columns:1fr 1fr}.team li:first-child{grid-column:1/-1}.team li img{height:150px}.team li:first-child img{height:210px}

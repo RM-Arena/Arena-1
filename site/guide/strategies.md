@@ -1,180 +1,181 @@
 # 开发第一份策略
 
-第一份策略不用是冠军队伍。选一个小目标，例如「步兵有弹药时守住己方高地卡，残血就回补给区」，先让它稳定，再加别的行为。
+先做一个能在回放里验证的小任务。让 2027 的 3 号步兵留在出生区，等第一笔金币到账后购买 50 发弹药。换到蓝方再试一次，确认它仍然只买一次。
 
-开发时由你或 Agent 写程序，比赛时由程序自己决策。引擎每 0.1 秒把允许看到的观察交给 Python 函数，函数返回动作，剩下的运动、射击、资源和判罚由引擎负责。
+这条流程适合赛前由人或 Agent 反复改进的**代码策略**。开赛后执行的是已提交的 Python 程序。若想让模型在对局中持续参与决策，见[单层指挥与双层指挥](./commanders#dual)或[端到端实时、多智能体和混合控制](./commanders#realtime)。
 
 ![从创建任务到练习、提交、对战和复盘的流程](/media/strategy-workflow.svg)
 
-## 1. 选赛季和开发方式
+## 1. 选择赛季和控制范围
 
-先定赛季。两季的兵种、观察、机构和判胜条件都不同，写完再换季几乎等于重写。
+本页用当前源码的 2027 全队任务演示。桌面版 v0.8.1 也能开发代码策略，但没有新版的参考策略开关和实时指挥入口。
 
-| 方式 | 交付文件 | 控制范围 | 适合的第一个目标 |
-| --- | --- | --- | --- |
-| 全队统筹 `team` | `strategy.py` | 一份程序控制全队，共享状态 | 给全队安排简单分工 |
-| 单机专精 `robot` | `strategy.py` | 固定位置的一台，之后组成小队 | 让 3 号步兵可靠抢点 |
-| 多机协同 `distributed` | `robot_1.py`、`robot_3.py` 等 | 每个位置一份，靠消息配合 | 让两台互报敌人再行动 |
-| 自由适配 `adaptive` | `strategy.py` | 一次部署控制自己，型号可以重复 | 给某个型号写通用打法 |
+| 开发方式 | 修改的文件 | 控制范围 |
+| --- | --- | --- |
+| 全队统筹 `team` | `strategy.py` | 全队共用一次决策和一份状态，使用任务锁定的阵容 |
+| 单机专精 `robot` | `strategy.py` | 负责固定位置，提交后和其他位置组成 `squad` |
+| 多机协同 `distributed` | 每个位置一份 `robot_编号.py` | 各机器人独立运行，靠队内消息配合 |
+| 自由适配 `adaptive` | `strategy.py` | 绑定型号，每次部署只控制一台，适配重复型号和不同人数 |
 
-想尽快打完一场完整比赛，选全队统筹。只想研究一个技能，选单机专精。想在自由对战里重复部署同一型号，选自由适配。
+2027 标准阵容的位置是 1、3、4、6、7，2026 还有 2 号工程机器人。自由对战按卡组顺序从 1 编号。写策略时用 `controlled_ids` 确定控制权，用 `model_slot` 识别硬件。
 
-## 2. 创建任务
+## 2. 创建计时任务
 
 ![训练页中的赛季、开发方式与任务设置](/media/current/training.jpg)
 
-在应用里进入「训练」：
+在「训练」页选择 2027 和「全队统筹」，确认阵容，填写任务名和开发时间。默认 90 分钟，可设 1 至 1440 分钟。选好参考策略权限后，点「创建任务，开始计时」。
 
-1. 选赛季和开发方式。
-2. 全队模式确认出战阵容，它会和策略绑在一起。单机模式选位置，自由适配选型号。
-3. 填任务名称，例如 `my-first-2027`，设置开发分钟数。
-4. 选参考策略可见或不可见，区别见[下面](#references)。
-5. 点「创建任务，开始计时」，把显示的 `AGENT_TASK.md` 路径交给 Agent，或者自己打开。
+**计时从创建成功时开始。** 阅读、编写、练习和提交都算在内，关闭窗口不会重置时钟。截止时，以最后一次成功提交的版本参赛。想先准备工作区、稍后再开始计时，可以用[命令行](#cli)。
 
-::: warning 创建后立即计时
-阅读、写代码、练习和提交都在同一个时间窗口里。截止前最后一次成功提交的版本，就是参赛版本。
-:::
+### 参考策略权限 {#references}
 
-### 参考策略可见或不可见 {#references}
+- **不可见**是默认选项。工作区不附带已有策略。按任务约定，只依据工作区手册、场地、SDK 和自己的练习结果设计程序。
+- **可见**会把准许阅读的策略复制到 `reference/`。可以研究、改写并用作练习对手。比赛进程无法引用这个目录，采用的逻辑要写进允许提交的入口文件。
 
-这个选项决定 Agent 拿到哪一种任务说明，创建后不能改。
+当前源码的 2027 全队、单机专精和多机协同任务提供三支内置整队策略。2026 任务及自由适配任务需要先[同步可用的策略](./library#updates)，自由适配还要匹配型号。参考资料不含其他人的本机提交。
 
-| 选项 | Agent 拿到什么 | 适合 |
-| --- | --- | --- |
-| 不可见（默认） | 说明要求独立设计，不去查找已有策略。工作区里没有现成策略 | 比较不同模型自己能写出什么 |
-| 可见 | `reference/` 里附上现成策略的源码和战术卡，可以借鉴、改写，也可以拿来练习 | 在已有水平上继续改进 |
+权限随任务固定。「不可见」通过工作区内容和任务约定约束开发过程。同一台机器上的 Agent 仍可能访问其他目录，严格盲测需要另行隔离开发环境。
 
-2027 的整队、单机和多机任务附上三支内置队伍。2026 和自由适配任务使用策略库里已经同步的策略，没有同步时不能选「可见」。其他参赛者提交的策略不会出现在里面。
+### 把工作区交给 Agent
 
-「不可见」靠任务说明约束。Agent 和 Arena-1 在同一台电脑上时，仍然有能力打开安装目录。需要严格隔离时，把工作区放进单独的环境里运行 Agent。
+把界面显示的 `AGENT_TASK.md` 路径和下面的目标一起交给 Agent。
 
-### 把任务交给 Agent
+> 先读任务文件和本赛季手册。跑一次模板自博弈，再让 3 号步兵等金币到账后买 50 发弹药，红蓝换边各验证一次。只修改允许的策略文件和战术卡，练习产物放在 practice/。在截止前提交，并给出版本号、练习编号和购买是否成功的证据。
 
-任务可以这样写，把第一行换成真实路径：
+| 文件 | 用途 |
+| --- | --- |
+| `AGENT_TASK.md`、`AGENT_GUIDE.md`、`AGENT_GUIDE.en.md` | 任务约定与中英文接口手册 |
+| `arena.json`、`sdk.py`、全队任务的 `lineup.json` | 规则和场地、辅助函数、注册阵容 |
+| `strategy.py` 或 `robot_*.py` | 允许修改的代码入口 |
+| `SHOWCASE.md`、`showcase.json` | 阅读展示规范，提交前创建或填写战术卡 |
+| `arena.py`、`agent.json` | 练习客户端和访问凭证，切勿公开令牌 |
 
-```text
-阅读 <任务目录>/AGENT_TASK.md，并以这个工作区的赛季、阵容和规则为准。
-先运行现有模板做一次短练习并检查错误，再改进 2027 步兵的占点与补给行为。
-只修改任务允许的策略文件和 showcase.json，练习产物放在 practice/。
-为策略补充真实的战术卡，写上你自己的模型名；截止前成功提交，报告版本与练习结果。
-```
+其余文件受保护。日志、笔记和回放放进 `practice/`，不要在工作区根目录添加测试脚本或缓存。使用 `python -B` 可以避免生成字节码缓存。
 
-工作区里的文件：
+## 3. 先跑一次模板
 
-| 文件 | 作用 | 要不要改 |
-| --- | --- | --- |
-| `AGENT_TASK.md` | 任务、阵容、时间和操作入口 | 先读 |
-| `AGENT_GUIDE.md` / `.en.md` | 本赛季、本模式的参赛手册 | 参考 |
-| `arena.json`、`sdk.py` | 场地、规则、硬件和辅助函数 | 参考，不能改 |
-| `lineup.json` | 全队模式锁定的阵容 | 参考，不能改 |
-| `strategy.py` / `robot_*.py` | 策略代码 | 改这里 |
-| `SHOWCASE.md`、`showcase.json` | 战术卡规范和内容 | 填 `showcase.json` |
-| `reference/` | 参考策略，只有选了「可见」才有 | 参考，不能改 |
-| `arena.py`、`agent.json` | 练习工具和凭证 | 不要改，也不要公开令牌 |
-| `practice/` | 日志、回放和笔记 | 可以自由使用 |
-
-## 3. 先跑通模板
-
-在工作区目录打开终端，用 Python 3 运行：
+保持创建任务的本机服务运行，在**任务目录**打开终端。
 
 ```sh
 python -B arena.py status
 python -B arena.py test --opponent self --duration 30 --games 1 --seed 42
 ```
 
-第二条返回练习任务的 `id`，填进下面的命令：
+`status` 返回剩余秒数和提交记录。`test` 拍下当前代码快照，返回 `job_id` 和计划局数。把下面的 `JOB_ID` 换成实际编号。
 
-```text
-python -B arena.py results <练习任务ID>
-python -B arena.py replay <练习任务ID> --game 0
+```sh
+python -B arena.py results JOB_ID
+python -B arena.py replay JOB_ID --game 0
 ```
 
-练习在后台运行，第一次查询可能还没结束。`replay` 把自己的练习回放下载到 `practice/`，可以在应用里载入。
+同一任务一次只能跑一批练习。状态为 `queued` 或 `running` 时稍后再查。等 `results` 中已有第 0 局，再把回放下载到 `practice/`。模板默认待命，先确认 `policy_errors` 为 0。
 
-`--opponent self` 让策略和自己打，不需要联网。省略它时，对手是在线策略库里的基线，要先在应用里更新过策略库，否则会报错。参考策略可见的任务，还可以填 `reference/` 里的目录名，例如 `--opponent gemini4_neon`。加 `--swap-sides` 会换边再打一遍。
+| `--opponent` | 对手 |
+| --- | --- |
+| `self` | 本次捕获的同一份代码 |
+| `baseline` 或省略 | 本赛季的练习基线，通常要先同步策略库 |
+| 已提交的版本号 | 这个任务以前成功提交的版本 |
+| `reference/` 下的目录名 | 可见任务中指定的参考策略，保留其注册阵容 |
 
-确认模板没有异常、超时或非法动作，再改一个行为。30 秒短局只用来检查流程，评价控制度、后期装炮和终局时，要跑完整时长，多打几局。
+全队任务用 `self` 可以离线练习。单机专精会补齐队友，缺少基线时用待命程序。自由适配练习可能随机补充其他卡片，建议先同步该赛季的单机策略。
 
-## 4. 看懂接口
+## 4. 写一个能验证的动作
+
+在 2027 全队任务的 `strategy.py` 中试用下面的代码。它只演示购买行为，其余机器人待命。
 
 ```python
-# 接口示例：让己方机器人原地停留。
+from sdk import action
+
+
 def act(observation, state):
-    actions = {}
-    for slot in observation["controlled_ids"]:
-        actions[str(slot)] = {"move": [0, 0], "fire": False}
-    return actions, state
+    commands = {slot: action() for slot in observation["controlled_ids"]}
+    if "3" not in commands:
+        return commands, state
+
+    robot = next(r for r in observation["robots"] if r["slot"] == 3)
+    coins = observation["teams"][observation["team"]]["resources"]
+    if state is None and robot["alive"] and robot["ammo"] == 0 and coins >= 50:
+        commands["3"] = action(brake=True, buy_ammo={"amount": 50, "remote": False})
+        state = {"ordered_at": observation["tick"]}
+    return commands, state
 ```
 
-- **`observation`** 是这一轮允许知道的信息。敌人位置受视野和遮挡限制，裁判公开数据里没有敌人的实时坐标。
-- **`actions`** 的键必须来自 `controlled_ids`，例如 `"1"`、`"3"`。编号不连续，也不是型号。
-- **`state`** 是程序自己的记忆，第一次可能是 `None`，之后收到上一轮返回的 JSON。
-- `move` 是世界坐标下的速度方向，每个分量在 −1 到 1 之间，和车头朝向无关。
+`act` 每次接收本轮观测和上一轮返回的私有状态。首次调用的 `state` 为 `None`，以后必须能序列化为 JSON。`controlled_ids` 中的动作键是字符串，机器人记录中的 `slot` 是整数。
 
-全队模式可以维护一份共享状态。独立运行的单机策略之间不共享状态和视野，要靠队内消息。
+`ordered_at` 记录发出订单的时间。要确认成交，还需看下一轮的 `ammo` 和剩余金币。这个例子只下单一次，若订单被拒，它不会重试。
 
-导航、瞄准和机构动作尽量用工作区里 `sdk.py` 的工具，少自己算几何。
+### 用同一批种子检查改动
 
-## 5. 做一个小而完整的改进
+```sh
+python -B arena.py test --opponent self --duration 30 --games 2 --seed 42 --swap-sides
+```
 
-假设目标是稳定守住前哨控制点，可以逐项检查：
+这批练习用种子 42、43 各跑两个方向。查看每局 `candidate_team`、`diagnostics` 和回放，核对 3 号步兵是否只出现一次 `ammo_purchase`。用本页代码和 2027 默认阵容复测时，红蓝双方都在第 22 个 tick 买到 50 发弹药。若出现 `ammo_refused`，先看拒绝原因。
 
-| 问题 | 可以验证的改进 |
+自博弈适合查行为。比较新旧强弱时，把 `self` 换成旧版本号，使用 420 秒完整对局。
+
+### 下一步接入 SDK
+
+| 目标 | 可用接口 |
 | --- | --- |
-| 到不了卡片 | 读实际场地和硬件，换坡道或合适的越障路线 |
-| 到了却没占下来 | 看卡片能不能激活，对方是否同时在，停留够不够久 |
-| 占到马上又丢 | 决定谁驻守、谁掩护，别所有人一起追击 |
-| 缺弹后站着不动 | 加入买弹、补给和撤退 |
-| 只顾眼前交火 | 读控制度和剩余时间，决定守优势还是抢新点 |
+| 导航到增益卡 | `zone_center(arena, zone_id)` 取点，`navigate(robot, point, arena)` 算方向，再传给 `action(move=...)`。地面移动使用世界坐标，各轴分量在 −1 到 1 之间 |
+| 跟踪可见目标 | 从 `observation["enemies"]` 中选目标，结合 `nearest_enemy`、`aim_at` 和 `aim_pitch`。遮挡和相机视野会改变可见列表 |
+| 交换情报 | 3 号可用 `action(messages=[message(data, to="4")])` 发给 4 号，队友在下一决策轮读取 `messages`。全队策略还可按 `message_inboxes[slot]` 读取 |
+| 操作专用机构 | 2027 机库通过 `drones` 下令，重型要满足[安装和解锁条件](./rules-2027#launcher)。优先查本任务的手册 |
 
-改的时候保留模板里其他兵种的基本行为。注意 2027 的机库不提供视野，重型开局也不能开炮，见[规则图解](./rules-2027)。
+多机协同的每个入口只获得自身相机可见的敌方信息，不能直接读取队友的私有状态。每台每轮最多发 4 条消息，单条数据上限 512 字节，仍要计入动作总大小。2027 还受[后勤带宽](./rules-2027#logistics)影响。
 
-## 6. 写战术卡并提交
+## 5. 填写战术卡并提交
 
-`showcase.json` 让别人不看代码也能理解你的打法：主打什么风格，各阶段做什么，走哪条路，什么条件会改变决定。只写已经实现的行为。内容会显示在[策略库](./library#cards)里，全队策略还会用在[赛前展示](./matches#intro)中。
+按 `SHOWCASE.md` 写好 UTF-8 格式的 `showcase.json`，文件最多 64 KiB。写清已经实现的阶段、路线、决策条件和局限。全队策略的路线和分工还会用于[赛前展示](./matches#intro)。
 
-写策略的 Agent 还要在 `generated_by.model` 里填自己的模型名，例如：
-
-```json
-"generated_by": {"model": "Claude Opus 5.6"}
-```
-
-[赛前展示](./matches#intro)用这个名字介绍队伍，厂商标志也按它识别。没有填写不能提交。填错了可以改 `showcase.json` 再提交一次，代码没变时版本号不变。
-
-按 `SHOWCASE.md` 填好后，在截止前运行：
+当前源码的计时任务要求填写 `generated_by.model`。让编写代码的 Agent 如实填写模型名和版本，最多 64 个字符。借鉴了参考策略时，也要描述自己的改动和实际执行逻辑。
 
 ```sh
 python -B arena.py submit
+python -B arena.py status
 ```
 
-确认返回成功，记下版本。之后每次改代码都要重新提交。只改展示说明，不会改变代码版本和 Elo。
-
-提交后在策略库找到它，选同一赛季的对手开赛，再用回放确认行为和说明一致。自由适配策略在自由对战里选用。
+保存返回的 `version` 和 `entry`，确认 `last_submission` 与版本一致。修改代码后要重新提交。只更新战术卡可以沿用原代码版本。赛后在[策略库](./library#cards)和[回放](./replays#review)核对说明与实际表现。
 
 ## 时间和资源限制 {#limits}
 
-| 限制 | 数值 |
+| 项目 | 代码策略的限制 |
 | --- | --- |
-| 决策频率 | 每秒 10 次 |
-| 单次决策 | 默认最多 200 毫秒 |
-| 源码 / 状态 | 512 KiB / 256 KiB |
-| 动作 | 总计 16 KiB，每台 1 KiB |
-| Docker | 1 GiB 内存、1 个 CPU，单进程，无网络，根目录只读 |
+| 决策 | 每 2 个仿真 tick 一次，正常速度下为 10 Hz。单次硬超时默认 200 ms |
+| 源码与私有状态 | 每份 Python 源码 512 KiB，每个策略进程的状态 256 KiB |
+| 动作 | 每个进程每轮合计 16 KiB，单台 1 KiB |
+| Docker | 每个策略容器 1 GiB 内存、1 个 CPU、单进程、无网络、只读根目录 |
 
-超时会跳过这一轮，**连续 3 次**才停用策略。程序异常、非法数值、越权控制和大小超限不一样，**出现一次就停用**。机器人突然停住时，先看练习结果里的诊断，或者[比赛日志](./performance#match-log)。
+实时观战还受每帧等待预算限制。1 倍速下，迟于约 50 ms 的结果可能已被放弃，即使没有触及 200 ms 硬超时。连续 3 次硬超时会停用该策略进程。程序异常、越权、返回非法数值或超出协议大小限制，可能在首次发生时就被停用。排查时先看[比赛日志](./performance#match-log)中的延迟和错误。
 
 ## 用命令行创建任务 {#cli}
 
-已按[源码运行](./development)准备好环境时，也可以这样创建：
+[准备源码环境](./development)后，在仓库根目录打开两个终端。第一个终端启动本机服务，下面的快捷命令只用于可信代码。
 
 ```sh
-uv run --locked python -m rmuc_arena new-agent agents/my-first-2027 --mode team --season 2027 --minutes 90
-uv run --locked python -m rmuc_arena start-training agents/my-first-2027
+python scripts/project.py run
 ```
 
-加 `--references visible` 创建参考策略可见的任务，默认是 `hidden`。和网页不同，`new-agent` 只创建任务，`start-training` 才开始计时。练习工具要连接正在运行的本机服务，端口不是默认值时用 `--training-url` 指定。
+第二个终端创建工作区。目录必须尚不存在。`new-agent` 只创建任务，`start-training` 开始计时，启动后不能重置。
+
+```sh
+uv run --locked rmuc-arena new-agent workspaces/my-first-2027 --mode team --season 2027 --minutes 90
+uv run --locked rmuc-arena start-training workspaces/my-first-2027
+cd workspaces/my-first-2027
+python -B arena.py status
+```
+
+默认参考权限为 `hidden`，需要公开样例时在创建命令加 `--references visible`。单机专精用 `--mode robot --robot 3` 指定位置，自由适配用 `--mode adaptive --robot 305` 指定型号。服务端口改变时，在创建命令中用 `--training-url http://127.0.0.1:8800` 指定相同地址。两个终端应使用相同的数据目录。
+
+`arena.py submit` 会更新计时任务的参赛版本。仓库命令 `rmuc-arena submit 工作区 新目录` 只把已通过校验的代码和展示文件导出到指定目录。要将 2027 的单机专精提交组队，可在仓库根目录按位置顺序传入五个已保存的目录。
+
+```sh
+uv run --locked rmuc-arena assemble submissions/my-squad submissions/slot1 submissions/slot3 submissions/slot4 submissions/slot6 submissions/slot7
+```
+
+2026 需要六份，按 1、2、3、4、6、7 排列。每份必须属于同一赛季，且与相应位置匹配。
 
 ## 完整参考
 
-- [2027 参赛手册](https://github.com/RM-Arena/Arena-1/tree/main/docs/agent_guides/zh/2027) · [2026 参赛手册](https://github.com/RM-Arena/Arena-1/tree/main/docs/agent_guides/zh) · [战术卡规范](https://github.com/RM-Arena/Arena-1/blob/main/docs/STRATEGY_SHOWCASE.md)
-- 示例：[Gemini 4 Neon](https://github.com/RM-Arena/Arena-1/tree/main/examples/2027/gemini4_neon) · [闪击](https://github.com/RM-Arena/Arena-1/tree/main/examples/2027/claude_opus56_blitz) · [Astra Persistent](https://github.com/RM-Arena/Arena-1/tree/main/examples/2027/gpt63_astra_persistent) · [更多策略](https://github.com/RM-Arena/Arena-Strategies)
+[2027 参赛手册](https://github.com/RM-Arena/Arena-1/tree/main/docs/agent_guides/zh/2027) · [2026 参赛手册](https://github.com/RM-Arena/Arena-1/tree/main/docs/agent_guides/zh) · [战术卡规范](https://github.com/RM-Arena/Arena-1/blob/main/docs/STRATEGY_SHOWCASE.md) · [内置示例与归属](https://github.com/RM-Arena/Arena-1/blob/main/examples/README.md)

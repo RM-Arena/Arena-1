@@ -50,7 +50,8 @@ Common fields of each robot in `robots`:
 | `last_shot_time`, `last_damage_time` | disengaged when the current time is at least 6 s past both |
 | `pending_ammo`, `pending_heal` | remote purchases and healing on the way |
 | `launcher`, `launcher_progress` | heavy launcher state and fitting progress |
-| `carried_units`, `arm_joints`, `arm_tip`, `arm_mode` | the heavy robot's energy units and arm |
+| `carried_units`, `unit_pickup` | `carried_units` counts the occupied storage bays (0–2). Add one to the total on board if `(robot.get("unit_pickup") or {}).get("stage") == "carrying"` |
+| `arm_joints`, `arm_tip`, `arm_mode` | Joint positions, tool tip and control mode of the heavy robot’s arm |
 | `posture`, `posture_enhanced`, `posture_time`, `posture_enhanced_time`, `posture_ready_at` | sentry posture |
 | `drones` | each aerial robot of an aerial system |
 | `legs`, `transform_progress`, `upright`, `tipped` | leg lengths, folding progress, tipping |

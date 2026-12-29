@@ -161,3 +161,17 @@ html{scrollbar-color:var(--vp-c-border) transparent}
   .vp-doc div[class*=language-]{margin-inline:-24px}
   .vp-doc table{font-size:14px}.vp-doc th,.vp-doc td{padding-right:16px}.vp-doc th{white-space:normal;vertical-align:bottom}
 }
+
+/* Leave room for the sidebar, search and all seven links at tablet widths. */
+@media(min-width:768px) and (max-width:1199px){
+  .VPNavBarSearch.search{padding-left:8px}
+  .VPNavBarSearch .DocSearch-Button.DocSearch-Button{width:36px;min-width:36px;padding:0}
+  .VPNavBarSearch .DocSearch-Button-Placeholder,.VPNavBarSearch .DocSearch-Button-Keys{display:none}
+  .VPNavBarMenuLink.VPNavBarMenuLink{padding:0 2px;font-size:14px}
+  .VPNavBarMenuLink>span{padding-inline:7px}
+}
+@media(min-width:768px) and (max-width:879px){
+  .VPNavBar .wrapper.wrapper{padding-inline:16px}
+  .VPNavBarMenuLink.VPNavBarMenuLink{font-size:13px}
+  .VPNavBarMenuLink>span{padding-inline:5px}
+}

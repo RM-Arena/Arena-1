@@ -252,7 +252,7 @@
 
 ### 4.6 科技核心装配
 
-装配由**重型机器人**完成（2027 没有工程机器人）：重型在己方资源岛拾取能量单元（每队共 6 枚，最多同时携带 2 枚），开到己方装配区，用机械臂把能量单元装入科技核心。
+2027 赛季由**重型机器人**负责装配。每队资源岛有 6 枚能量单元。仿真中，重型可在两个储位各放 1 枚，再用夹爪带 1 枚，最多一次运走 3 枚。抵达己方装配区后，机械臂先把夹爪里的单元装入科技核心。
 
 - 可开始时间：1 级 0 s、2 级 60 s、3 级 120 s、4 级 180 s，且必须先完成前一级。
 - 步骤（每 0.1 s 结算一次动作）：1 级 插入 → 确认；2 级 插入 → 抬升 → 确认；3、4 级 插入 → 抬升 → 翻转 90° → 旋转到目标角度（±5°）→ 确认。每步都校验真实机械臂末端、工具方向与腕角；3、4 级旋转到位保持 0.4 s 后可确认，错误确认有 1 s 重试锁定。
@@ -401,7 +401,8 @@ def act(observation: dict, state) -> tuple[dict, object]:
 | `last_shot_time`、`last_damage_time` | 脱战判断：当前时间减去两者都不小于 6 s |
 | `pending_ammo`、`pending_heal` | 待到账的远程兑换与回血 |
 | `launcher`、`launcher_progress` | 重型发射机构状态与安装进度 |
-| `carried_units`、`arm_joints`、`arm_tip`、`arm_mode` | 重型携带的能量单元与机械臂 |
+| `carried_units`、`unit_pickup` | `carried_units` 只统计储位（0–2）。若 `(robot.get("unit_pickup") or {}).get("stage") == "carrying"`，计算车上总数时再加 1 |
+| `arm_joints`、`arm_tip`、`arm_mode` | 重型的机械臂关节、末端位置与控制模式 |
 | `posture`、`posture_enhanced`、`posture_time`、`posture_enhanced_time`、`posture_ready_at` | 哨兵姿态 |
 | `drones` | 空中机器人系统的每架空中机器人 |
 | `legs`、`transform_progress`、`upright`、`tipped` | 轮足腿长、折叠进度、翻倒状态 |

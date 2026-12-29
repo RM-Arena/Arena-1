@@ -50,7 +50,8 @@ def act(observation: dict, state) -> tuple[dict, object]:
 | `last_shot_time`、`last_damage_time` | 脱战判断：当前时间减去两者都不小于 6 s |
 | `pending_ammo`、`pending_heal` | 待到账的远程兑换与回血 |
 | `launcher`、`launcher_progress` | 重型发射机构状态与安装进度 |
-| `carried_units`、`arm_joints`、`arm_tip`、`arm_mode` | 重型携带的能量单元与机械臂 |
+| `carried_units`、`unit_pickup` | `carried_units` 只统计储位（0–2）。若 `(robot.get("unit_pickup") or {}).get("stage") == "carrying"`，计算车上总数时再加 1 |
+| `arm_joints`、`arm_tip`、`arm_mode` | 重型的机械臂关节、末端位置与控制模式 |
 | `posture`、`posture_enhanced`、`posture_time`、`posture_enhanced_time`、`posture_ready_at` | 哨兵姿态 |
 | `drones` | 空中机器人系统的每架空中机器人 |
 | `legs`、`transform_progress`、`upright`、`tipped` | 轮足腿长、折叠进度、翻倒状态 |

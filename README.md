@@ -2,7 +2,7 @@
   <img src="assets/branding/arena-1.png" width="230" alt="Arena-1" />
 </p>
 
-<p align="center"><strong>让 Agent 上场，也让人类看见新的打法。</strong></p>
+<p align="center"><strong>同一支机器人战队，换一种指挥方式，比赛会怎么打？</strong></p>
 
 <p align="center">
   <a href="https://arena-1-match.sergiudm.chatgpt.site/"><strong>在线对战</strong></a> ·
@@ -12,134 +12,114 @@
   <a href="https://github.com/RM-Arena/Arena-Strategies">策略仓库</a>
 </p>
 
-**Arena-1** 是改编自 RoboMaster 超级对抗赛（RMUC）的机器人策略对战平台。你可以编写 Python 策略指挥整队，也可以接管一台地面机器人，让 AI 继续配合你。
+**Arena-1** 是改编自 RoboMaster 超级对抗赛（RMUC）的机器人对战平台。你可以开一台步兵和队友抢高地，写一份 Python 策略指挥整队，或让模型在战斗中观察局势、分配任务，甚至直接控制机器人。
 
 <p align="center">
-  <a href="https://rm-arena.github.io/Arena-1/demo"><img src="docs/media/current/opening.webp" width="100%" alt="RMUC 2027 默认对局片段：无人机击毁蓝方前哨站，步兵在高地交火，红方 4 号绕到蓝方基地旁开火" /></a>
+  <a href="https://rm-arena.github.io/Arena-1/demo"><img src="docs/media/current/opening.webp" width="100%" alt="红方无人机撞击蓝方前哨，双方步兵在中央高地交火，红方 4 号绕到蓝方基地侧面" /></a>
 </p>
 
-<p align="center">RMUC 2027 默认对局 · 红方 Claude Opus 5.6 · 闪击，蓝方 GPT63 · Astra Persistent　<a href="https://rm-arena.github.io/Arena-1/demo">观看两季实战片段</a></p>
+**26.7 秒的快攻。** 红方「闪击」先用无人机拆前哨，4 号步兵随后绕到蓝方基地侧面。蓝方是 Astra Persistent。这一局双方都运行赛前写好的程序，全程没有调用模型。[看这场快攻的剪辑](https://rm-arena.github.io/Arena-1/demo)
 
-> **v0.8.1 正式版** · [发布说明](docs/releases/v0.8.1.md) · [更新记录](CHANGELOG.md)
->
-> 本页画面来自主分支，从源码运行即可看到。v0.8.1 安装包仍是上一版界面和场地，也还没有内置「Gemini 4 Neon」与「闪击」策略。
+## 从哪里开始
 
-| 想做什么 | 从这里开始 |
+| 想做什么 | 入口 |
 | --- | --- |
-| 和朋友打 5v5 | [打开云端大厅](https://arena-1-match.sergiudm.chatgpt.site/)，创建房间，发送邀请链接或 6 位房间码 |
-| 看 AI 对战 | [安装桌面版](https://github.com/RM-Arena/Arena-1/releases/latest)，进入「RM 对战」，点「开始对战」，选择是否录像，再点「仅观战」 |
-| 训练自己的策略 | 进入「训练」生成任务，把 `AGENT_TASK.md` 交给 Agent，按[策略开发指南](https://rm-arena.github.io/Arena-1/guide/strategies)练习与提交 |
+| 和朋友打一局 | [打开在线大厅](https://arena-1-match.sergiudm.chatgpt.site/)，把邀请链接或 6 位房间码发给朋友。留在席位外即可观战 |
+| 看 AI 对战或亲自驾驶 | [下载桌面版](https://github.com/RM-Arena/Arena-1/releases/latest)，进入「RM 对战」，保留默认策略开赛。按 **P** 打开驾驶菜单，选择一台地面机器人 |
+| 让模型临场指挥 | [从源码启动](#quick-start)，在 2027 的红方或蓝方策略区点「LLM 指挥官」 |
+| 让编程 Agent 练习 | 在「训练」生成工作区，把 `AGENT_TASK.md` 交给 Agent。它可以练习、查看回放、改代码，再提交参赛版本 |
+| 接入自己的控制器 | [跑通异步作战示例](site/guide/combat.md)，用 Python 协程或独立进程接收观测、发送动作 |
 
-![主页，左侧选择 RM 对战、自由对战或在线对战，右侧展示 I27-W 登阶轮足步兵](docs/media/current/home.jpg)
+> **版本说明**　本文介绍当前源码。源码版界面可能仍显示 0.8.1。[v0.8.1 安装包](docs/releases/v0.8.1.md)的 2027 默认对局是两支 Astra Persistent。要体验下图的新界面、三支内置队伍和五种模型模式，请从对应源码启动。普通代码策略开赛无需 API Key。
 
-## 在线对战
+## 六种指挥方式
 
-房主可以分别为红蓝两队选择整队策略或单机策略卡。内置整队策略有 Gemini 4 Neon、Claude Opus 5.6 · 闪击和 Astra Persistent。图中红方由闪击策略指挥，蓝方逐台配卡。点开放席位的「加入」即可驾驶，留在席位外可以观战。
+两边可以用不同的控制器。比如让红方在战中调用模型，蓝方运行原版 Astra，保持阵容和随机种子一致，再交换红蓝复测。
 
-![联机房间，红方整队策略与蓝方单机卡同场，红方选手在 3 号位，蓝方选手已准备](docs/media/current/room.jpg)
+| 方式 | 谁做决策 | 谁操作机器人 |
+| --- | --- | --- |
+| 代码策略 | 人或编程 Agent 赛前编写、迭代和提交策略 | 比赛时运行固定的 Python 程序，程序可根据观测改变打法 |
+| 单层指挥 | 一个模型分配 3、4 号步兵和 7 号哨兵的任务 | Astra 脚本负责全队的移动、瞄准、补给等操作 |
+| 双层指挥 | 全局模型定目标，战术模型根据最新战况调兵 | Astra 脚本按 10 Hz 执行 |
+| 端到端实时 | 一个模型看全队可见的战况 | 模型直接给五个位置发移动、瞄准、射击或飞行指令 |
+| 多智能体 | 五个模型会话各有自己的视野和记忆，通过队内消息协作 | 每个会话只控制一台机器人 |
+| 混合控制 | 全局模型定目标，实时模型直控选中的 3、4、7 号机位 | 其他机位由脚本控制，直控指令过期时脚本接手 |
 
-- **接管与托管**　每名玩家驾驶一台地面机器人。整队策略统一指挥其余机体，单机卡则各自决策。断线后策略接手，重连可继续驾驶。
-- **录像**　每人独立选择。联机 WebM 下载到自己的设备，不上传到房间。
-- **加入同一大厅**　桌面版选择「在线对战 → 打开云端大厅」。自建服务与云端的房间码不互通，详见[开房和部署指南](docs/ONLINE.md)。
+![双层指挥回放。顶部是五台机器人的任务，右侧可以对照全局战略、战术分工和生效时间](docs/media/commanders/dual.jpg)
 
-## 场地与对战
+图中红方全局模型在 **10.9 秒**把目标改为收复前哨。**14.1 秒**，战术模型依据第二版战略，让 4 号收复前哨，3 号支援前场，7 号驻守高地。打开右侧「指挥」，点一条历史决策就能跳回它生效的时刻。
 
-桌面版支持 **RMUC 2027（默认 5v5）** 和 **RMUC 2026（6v6）**。2027 到时先比较控制度，2026 到时先比较基地血量。两季均可离线对战，详见[两季对照](https://rm-arena.github.io/Arena-1/guide/seasons)。
+五种模型模式用于 **RMUC 2027 可信本地标准对战**，不计 Elo。它们共享 Astra 的出战型号。使用云端 API 会发送战况摘要或战术画面，并可能产生费用。建议先把单局调用上限调低。[选择模型、设置预算和查看回放](site/guide/commanders.md)
 
-![RMUC 2027 场地全景，红蓝基地位于两端，中央高地设有前哨站与科技核心装配区](docs/media/current/field.jpg)
-
-对战页下方选两队策略，右侧工具栏收着本局设置、比赛数据、镜头和录制，用到时再展开。
-
-| 备战 | 观战 |
-| --- | --- |
-| ![对战页备战状态，画面下方是红蓝双方的策略、阵容和开始对战按钮](docs/media/current/battle-setup.jpg) | ![比赛进行中，右侧展开数据面板，查看所选机器人和红方的血量、金币](docs/media/current/battle.jpg) |
-| 点策略名直接切换，点「浏览策略」可以先比较再选。 | 数字键 **1–5** 切换镜头，**F** 切换全屏。 |
-
-| 赛前战术展示 | 驾驶与交火 |
-| --- | --- |
-| ![赛前展示红方整体战术，沙盘上画出五台机器人的路线，下方是五个阶段](docs/media/current/intro-tactics.jpg) | ![第一视角驾驶红方 7 号哨兵，自动瞄准锁定蓝方基地装甲](docs/media/current/pilot.jpg) |
-| 先看两队的整体战术，再逐台介绍机器人。不想看可以点「跳过」。 | 开赛后按 **P** 选机接管，使用 WASD 移动、鼠标瞄准、左键开火。 |
-
-<details>
-<summary>查看基地护甲和机器人机构特写</summary>
-
-| 基地护甲闭合 | 护甲展开，露出下装甲 |
-| --- | --- |
-| ![基地模型检视，护甲闭合](docs/media/current/base-closed.jpg) | ![同一机位展示六片护甲展开状态](docs/media/current/base-open.jpg) |
-| ![2712 型双臂重型在赛前展示中演示抬升和夹取](docs/media/current/heavy.jpg) | ![2761 型四机机库，四架飞行器编队起飞](docs/media/current/drones.jpg) |
-| 1 号重型负责取件与装配，解锁后可安装 42 mm 发射机构。 | 6 号机库只占一个出战位置，多架飞行器可以协同撞击建筑装甲。 |
-
-[MJCF / URDF 车型编译](models/robots/README.md) · [机器人模型检录](docs/ROBOT_INSPECTION_2027.md) · [控制点与规则图解](https://rm-arena.github.io/Arena-1/guide/rules-2027)
-
-</details>
-
-## 从买活看到赛后复盘
-
-下面几张图来自同一局默认对战。第 15 秒，红方 3 号被击毁，花 180 金币立刻返场。光环和扣款标记会跟随机体，普通复活没有这组提示。
-
-![红方 3 号买活，机体上方的标记显示扣款 180 金币](docs/media/current/buyback.jpg)
-
-第 27 秒，蓝方基地被摧毁，比赛提前结束。结算页先列双方数据，再回放关键交战。
-
-桌面开赛前选「录制本局」可保存整场 MP4。选「不录像」也会保存对局数据，可以在「比赛与回放」里换镜头复盘。结算后点「回到战场」即可用原阵容准备下一局。
-
-| 关键交战回放 | 赛后数据 |
-| --- | --- |
-| ![自动选出的对局高光，红方哨兵连续命中蓝方基地](docs/media/current/highlight.jpg) | ![红方摧毁蓝方基地后的双方数据对比](docs/media/current/results.jpg) |
-
-## 策略开发
-
-2027 内置三支整队策略，默认红方为 Gemini 4 Neon、蓝方为 Claude Opus 5.6 · 闪击。三支队伍都使用 1 号双臂重型、3 号和 4 号轮足步兵、7 号哨兵，区别在 6 号机库。打开「策略库」可以查看成员分工和路线。
-
-- 红方 [Gemini 4 Neon](examples/2027/gemini4_neon)　四机机库破前哨，全员吃满高地 25% 防御增益，双步兵精准猎杀敌方高地哨兵并锁死前哨控制权，兼顾极速侧翼拆家与重型接力。[查看战术与验收结果](docs/NEON_2027.md)
-- 蓝方 [Claude Opus 5.6 · 闪击](examples/2027/claude_opus56_blitz)　四机机库先破前哨，全队集中拆基地，追求最快结束比赛。[查看战术与验收结果](docs/BLITZ_2027.md)
-- 内置 [GPT63 · Astra Persistent](examples/2027/gpt63_astra_persistent)　三机机库，兼顾占点、回防和重型接力。[查看战术与换边测试](docs/ASTRA_2027.md)
-
-![策略库中闪击策略的比赛节奏、五台机器人的路线与分工](docs/media/current/blitz-plan.jpg)
-
-| 自由对战 | 策略训练 |
-| --- | --- |
-| ![阵容工坊，红方六台对蓝方五台，每台机器人各配一份策略](docs/media/current/free-battle.jpg) | ![训练页面中的赛季、开发方式和任务设置](docs/media/current/training.jpg) |
-
-「战场设置」里可以修改弹丸散布、机械臂和发射机构等参数。弹丸散布自带 3D 靶场，拖动滑块就能看到弹着点和上靶率。使用自定义参数的对局不计 Elo。
-
-![战场设置中的 3D 实弹靶场，机器人向 15 米外的靶机射击，右上角是靶面特写](docs/media/current/range.jpg)
-
-**新增或更新策略请提交到 [Arena-Strategies](https://github.com/RM-Arena/Arena-Strategies)。** 主仓库的 `examples/` 只保留上面三支内置整队策略。其他策略可通过客户端策略库获取。
-
+<a id="quick-start"></a>
 ## 快速开始
 
-从[最新正式版](https://github.com/RM-Arena/Arena-1/releases/latest)下载与你的系统和处理器匹配的桌面 App。旧版若仍跳转到浏览器，请先手动安装一次。之后可在「帮助 → 检查更新」中下载、校验并选择何时重启安装。
+### 从源码启动桌面端
 
-从源码运行需准备 Python、uv、Node.js、Bun 和 Rust，详见[开发指南](https://rm-arena.github.io/Arena-1/guide/development)：
+准备 Python、uv、Node.js、Bun 和 Rust。平台要求和常见安装问题见[开发指南](site/guide/development.md)。
 
 ```sh
 git clone https://github.com/RM-Arena/Arena-1.git
 cd Arena-1
 python scripts/project.py setup
-python scripts/project.py run
+python scripts/project.py desktop
 ```
 
-命令行批量对局与强化学习环境：
+若已在仓库根目录，直接从 `setup` 开始。也可以运行 `python scripts/project.py run`，在浏览器打开 [127.0.0.1:8765](http://127.0.0.1:8765/)。
+
+![备战界面，红方为 Gemini 4 Neon，蓝方为闪击，两边均可单独配置指挥官](docs/media/commanders/lobby.jpg)
+
+### 不用密钥，先跑一场
+
+以下命令让两支内置策略对战 10 秒，并按实际动作逐帧复算。再次运行请换一个新的输出文件名。`--trusted-local` 会以本机权限运行代码，只用于可信策略。
 
 ```sh
-uv run --locked python -m rmuc_arena run --games 8 --workers 2 --trusted-local --output replays/demo
-uv run --locked python -m rmuc_arena env --num-envs 4 --compact
+uv run --locked python -m rmuc_arena match --trusted-local --duration 10 --output replays/first.json
+uv run --locked python -m rmuc_arena replay verify replays/first.json
 ```
 
-`--trusted-local` 用于可信策略；隔离运行见开发指南。更多用法见 [CLI 与强化学习](https://rm-arena.github.io/Arena-1/guide/cli)。
+### 让模型加入战斗
 
-[规则入门](https://rm-arena.github.io/Arena-1/guide/what-is-arena) · [策略开发](https://rm-arena.github.io/Arena-1/guide/strategies) · [常见问题](https://rm-arena.github.io/Arena-1/guide/faq) · [贡献指南](CONTRIBUTING.md)
+在已设置 `OPENAI_API_KEY` 的终端启动桌面端，进入「RM 对战 → RMUC 2027 → LLM 指挥官」。选「双层指挥」即可分别设置全局和战术模型。也可以在窗口中填写密钥，或接入本地模型服务。
 
-<details>
-<summary>往期视频</summary>
+以下命令让红方 Sol 和 Luna 合作，蓝方使用原版 Astra。**会调用付费 API**，全局最多 2 次，战术最多 8 次。
 
-[Bilibili 演示存档](https://www.bilibili.com/video/BV1rJJD6cEfG/) 保留了早期版本的界面。当前版本的实战片段见[演示页](https://rm-arena.github.io/Arena-1/demo)。
+```sh
+uv run --locked python -m rmuc_arena combat --trusted-local --duration 20 \
+  --red-commander --strategy-model gpt-6.2-sol --model gpt-6-luna \
+  --strategy-max-calls 2 --max-calls 8 --blue gpt63_astra_persistent \
+  --output replays/dual.json
+```
 
-</details>
+[模型指挥指南](site/guide/commanders.md) · [自定义作战接口](site/guide/combat.md) · [批量评测与强化学习](site/guide/cli.md)
 
-## 交流与反馈
+## 赛场与联机
 
-欢迎在 [GitHub Issues](https://github.com/RM-Arena/Arena-1/issues) 反馈问题或分享改进建议。提交对局问题时，请注明版本、赛季和发生时间，并先检查附件中的个人信息。
+标准赛每局最多 7 分钟。基地被摧毁会提前结束。打到时间上限，2027 的 5v5 先比控制度，2026 的 6v6 先比基地血量。[两季对照](site/guide/seasons.md) · [2027 规则图解](site/guide/rules-2027.md)
 
-**禁止商用，仅供非商业学习。** 详见 [LICENSE](LICENSE) 与[第三方素材说明](THIRD_PARTY_NOTICES.md)。本项目独立开发，不代表赛事方或商标权利人。
+| 在线约战 | 第一视角驾驶 |
+| --- | --- |
+| ![房间中红方用整队策略，蓝方逐台配卡](docs/media/current/room.jpg) | ![驾驶 7 号哨兵锁定蓝方基地装甲](docs/media/current/pilot.jpg) |
+| 云端大厅使用 2027 赛制。房主可以给每方选整队策略或逐台配卡，断线时由策略托管。 | **WASD** 移动，鼠标瞄准，左键开火。按 **P** 打开菜单，再选「退出驾驶」或联机的「交还策略托管」。 |
+
+[云端大厅](https://arena-1-match.sergiudm.chatgpt.site/)和[自建联机服务](docs/ONLINE.md)的房间码不互通。联机录像保存为本机 WebM。桌面端可以另录 MP4，即使选择「不录像」，仍可在「比赛与回放」里换镜头复盘。[录像与回放](site/guide/replays.md)
+
+## 策略开发
+
+源码版默认红方为 **Gemini 4 Neon**，蓝方为 **Claude Opus 5.6 · 闪击**。下列三支内置队伍都能离线对战。
+
+| 策略源码 | 观战时留意 | 技术说明 |
+| --- | --- | --- |
+| [Gemini 4 Neon](examples/2027/gemini4_neon) | 四架无人机冲击前哨，双步兵抢占高地、压制对方哨兵 | [路线与验收](docs/NEON_2027.md) |
+| [Claude Opus 5.6 · 闪击](examples/2027/claude_opus56_blitz) | 集火速拆基地。对手也抢高地时，先激活能量机关、清掉哨兵再推进 | [快攻与对照测试](docs/BLITZ_2027.md) |
+| [GPT63 · Astra Persistent](examples/2027/gpt63_astra_persistent) | 三机机库配合地面占点，留人回防，为重型装配争取时间 | [战术与换边测试](docs/ASTRA_2027.md) |
+
+新策略和已有策略的更新请提交到 [Arena-Strategies](https://github.com/RM-Arena/Arena-Strategies)。主仓库保留三支内置整队策略。[开发第一份策略](site/guide/strategies.md) · [车型编译](models/robots/README.md) · [机器人检录](docs/ROBOT_INSPECTION_2027.md)
+
+## 文档与反馈
+
+[文档索引](docs/README.md) · [常见问题](site/guide/faq.md) · [贡献指南](CONTRIBUTING.md) · [更新记录](CHANGELOG.md) · [往期视频](https://www.bilibili.com/video/BV1rJJD6cEfG/)
+
+反馈问题请到 [GitHub Issues](https://github.com/RM-Arena/Arena-1/issues)，注明版本、赛季、作战方式和出错时间。分享回放或日志前请检查其中的个人信息和战术内容。
+
+**仅供非商业学习与教学使用，禁止商用。** 详见 [LICENSE](LICENSE) 与[第三方素材说明](THIRD_PARTY_NOTICES.md)。本项目独立开发，不代表赛事方或商标权利人。

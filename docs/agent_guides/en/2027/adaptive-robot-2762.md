@@ -250,7 +250,7 @@ The core of the 2027 rules is four **control positions** (`observation["position
 
 ### 4.6 Tech-Core Assembly
 
-The **heavy robot** assembles (2027 has no engineer): it picks energy units at your resource hub (6 per team, at most 2 carried), drives to your assembly zone and uses its arm to install a unit into the tech core.
+The **heavy robot** handles assembly in 2027. Your resource hub starts with six energy units. In the simulator the heavy can carry three at once, one in each storage bay and one in the gripper. At the assembly zone it inserts the gripped unit into the tech core first.
 
 - Start times: level 1 at 0 s, level 2 at 60 s, level 3 at 120 s, level 4 at 180 s, each after completing the previous level.
 - Steps (commands settle every 0.1 s): level 1 insert → confirm; level 2 insert → lift → confirm; levels 3 and 4 insert → lift → flip 90° → rotate to the target angle (±5°) → confirm. Every step checks actual tool position, direction and wrist roll. Levels 3 and 4 require 0.4 s at the target rotation before confirmation; an incorrect confirmation locks retries for 1 s.
@@ -405,7 +405,8 @@ Common fields of each robot in `robots`:
 | `last_shot_time`, `last_damage_time` | disengaged when the current time is at least 6 s past both |
 | `pending_ammo`, `pending_heal` | remote purchases and healing on the way |
 | `launcher`, `launcher_progress` | heavy launcher state and fitting progress |
-| `carried_units`, `arm_joints`, `arm_tip`, `arm_mode` | the heavy robot's energy units and arm |
+| `carried_units`, `unit_pickup` | `carried_units` counts the occupied storage bays (0–2). Add one to the total on board if `(robot.get("unit_pickup") or {}).get("stage") == "carrying"` |
+| `arm_joints`, `arm_tip`, `arm_mode` | Joint positions, tool tip and control mode of the heavy robot’s arm |
 | `posture`, `posture_enhanced`, `posture_time`, `posture_enhanced_time`, `posture_ready_at` | sentry posture |
 | `drones` | each aerial robot of an aerial system |
 | `legs`, `transform_progress`, `upright`, `tipped` | leg lengths, folding progress, tipping |

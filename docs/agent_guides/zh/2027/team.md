@@ -255,7 +255,7 @@
 
 ### 4.6 科技核心装配
 
-装配由**重型机器人**完成（2027 没有工程机器人）：重型在己方资源岛拾取能量单元（每队共 6 枚，最多同时携带 2 枚），开到己方装配区，用机械臂把能量单元装入科技核心。
+2027 赛季由**重型机器人**负责装配。每队资源岛有 6 枚能量单元。仿真中，重型可在两个储位各放 1 枚，再用夹爪带 1 枚，最多一次运走 3 枚。抵达己方装配区后，机械臂先把夹爪里的单元装入科技核心。
 
 - 可开始时间：1 级 0 s、2 级 60 s、3 级 120 s、4 级 180 s，且必须先完成前一级。
 - 步骤（每 0.1 s 结算一次动作）：1 级 插入 → 确认；2 级 插入 → 抬升 → 确认；3、4 级 插入 → 抬升 → 翻转 90° → 旋转到目标角度（±5°）→ 确认。每步都校验真实机械臂末端、工具方向与腕角；3、4 级旋转到位保持 0.4 s 后可确认，错误确认有 1 s 重试锁定。
@@ -350,7 +350,7 @@
 | 完成 3 级装配或装上发射模块 | 600 | 50 | 300 | 100 |
 
 - 开局到 180 s（或装上发射机构为止）获得 50% 防御。没有虚弱时，在己方补给区内或己方装配卡上始终无敌，不要求正在装配，也没有累计时间上限。
-- **能量单元**：在己方资源岛（`zone_center(arena, "red_resource")`，蓝方对称）附近发送 `pick_unit=True` 拾取，机械臂会自动伸向最近的单元；最多同时携带 2 枚（`carried_units`）。每队一共 6 枚（`teams[己方]["energy_units_left"]`），用完不再补充。
+- **拾取能量单元。** 到己方资源岛（红方可用 `zone_center(arena, "red_resource")`，蓝方对称），持续发送 `pick_unit=True`。两个储位装满后，夹爪还可带走 1 枚。即使是双臂型号，全车也只多计这 1 枚。每队共 6 枚，查看 `teams[己方]["energy_units_left"]` 可知剩余量，用完不再补充。
 - **装配**：载着能量单元开到己方装配区，发送 `assembly=等级` 开始；核心就位后每次动作带上当前步骤的命令：`assembly_insert=True` → `assembly_lift=True` → `assembly_flip=True` → `assembly_rotate=目标角度（度）` → `assembly_confirm=True`（1 级只有插入与确认，2 级多一个抬升）。机械臂处于自动模式时会自己对准核心；确认时底盘必须停稳。`observation["assemblies"][己方]` 的 `operation`、`cores[k]["operation"]`、`target_rotation`、`blocked_reason` 告诉你当前步骤和阻碍原因。
 - 4 级需要携带 2 枚单元，`assembly_core=0` 操作自己的核心，`1` 操作借用的核心，双臂型号可用 `2` 同时操作。两个核心的目标角度独立；双臂同时工作时以 `assembly_rotate` 控制第一臂、`assembly_rotate2` 控制第二臂；单臂仍用 `assembly_rotate` 控制当前核心。成对步骤必须在 5 s 内在两个核心上完成（翻转除外）。
 - **发射机构**（`launcher`）：`locked` → `unlocked` → `installing` → `fitted` → `installed`；也可以在解锁前先装（`locked` → `installing` → `fitted`），但获得使用权前不能发射。
@@ -459,7 +459,8 @@ def act(observation: dict, state) -> tuple[dict, object]:
 | `last_shot_time`、`last_damage_time` | 脱战判断：当前时间减去两者都不小于 6 s |
 | `pending_ammo`、`pending_heal` | 待到账的远程兑换与回血 |
 | `launcher`、`launcher_progress` | 重型发射机构状态与安装进度 |
-| `carried_units`、`arm_joints`、`arm_tip`、`arm_mode` | 重型携带的能量单元与机械臂 |
+| `carried_units`、`unit_pickup` | `carried_units` 只统计储位（0–2）。若 `(robot.get("unit_pickup") or {}).get("stage") == "carrying"`，计算车上总数时再加 1 |
+| `arm_joints`、`arm_tip`、`arm_mode` | 重型的机械臂关节、末端位置与控制模式 |
 | `posture`、`posture_enhanced`、`posture_time`、`posture_enhanced_time`、`posture_ready_at` | 哨兵姿态 |
 | `drones` | 空中机器人系统的每架空中机器人 |
 | `legs`、`transform_progress`、`upright`、`tipped` | 轮足腿长、折叠进度、翻倒状态 |
