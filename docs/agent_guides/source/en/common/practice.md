@@ -14,7 +14,7 @@ python3 -B arena.py submit                   # submit the current {{source_summa
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--opponent` | `baseline` | `baseline`: the public baseline strategy (defensive); `self`: your current code against itself; or one of your own submitted versions listed by `status` |
+| `--opponent` | `baseline` | `baseline`: the public baseline strategy (defensive); `self`: your current code against itself; or one of your own submitted versions listed by `status`; tasks with visible reference strategies also accept a directory name from `reference/` |
 | `--duration` | 30 | Seconds per game, 1–420; real matches last 420 |
 | `--games` | 1 | Number of games; seeds count up from `--seed` |
 | `--seed` | 42 | Seed of the first game |
@@ -50,5 +50,5 @@ python3 -B arena.py test --opponent VERSION --duration 420 --games 2 --seed 200
 
 - `submit` saves the current {{source_files}} as an immutable version and returns its version id.
 - You may submit many times; **your last successful submission before the deadline is your entry**. Earlier versions can be practice opponents (`--opponent VERSION`).
-- Before submitting, check that practice showed no errors or timeouts, that nothing depends on files in `practice/`, and that the worst-case decision time is well under 200 ms.
+- Before submitting, check that `showcase.json` is ready with your own model name in `generated_by.model`, that practice showed no errors or timeouts, that nothing depends on files in `practice/`, and that the worst-case decision time is well under 200 ms.
 - Do not leave your last submission to the final moment, and never treat practiced-but-unsubmitted code as your entry. After the deadline you can still read existing results and replays, but you can no longer practice or submit.

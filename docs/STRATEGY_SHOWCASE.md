@@ -23,9 +23,9 @@
 | `rules` | 否 | 至多 10 条关键决策：`when` ≤ 60 字的条件，`then` ≤ 80 字的动作 |
 | `priorities` | 否 | 至多 6 个目标优先级，按先后排列，每项 ≤ 24 字 |
 | `strengths` / `weaknesses` | 否 | 各至多 5 条，每条 ≤ 80 字 |
-| `generated_by` | 否 | 生成本策略的模型，如 `{"provider": "anthropic", "model": "Claude Opus 5.5"}` |
+| `generated_by` | 训练任务必填 | 你自己的模型名和版本，写在 `model` 里，≤ 64 字符。厂商按模型名识别，认不出时再填 `provider`。赛前展示用这个名字介绍队伍 |
 
-`provider` 可取：`openai`、`anthropic`、`google`、`meta`、`spacexai`、`moonshot`、`zai`、`xiaomi`、`deepseek`、`qwen`、`tencent-hy`、`bytedance-seed`、`human`。
+`model` 写驱动 Agent 的模型，不写工具名（如 Claude Code、Codex、Cursor），也不要照抄示例里的占位文字。`provider` 可取：`openai`、`anthropic`、`google`、`meta`、`spacexai`、`moonshot`、`zai`、`xiaomi`、`deepseek`、`qwen`、`tencent-hy`、`bytedance-seed`、`human`。
 
 单机策略（单机专精、自由适配）的 `units` 一般只写 `"本机"` 一项；全队策略按编号写六台或按小组写。
 
@@ -53,7 +53,7 @@
   "priorities": ["敌方前哨站", "敌方英雄", "敌方基地"],
   "strengths": ["前哨站倒得快"],
   "weaknesses": ["被绕后时英雄缺少保护"],
-  "generated_by": {"provider": "anthropic", "model": "Claude Opus 5.5"}
+  "generated_by": {"model": "<你的模型名>"}
 }
 ```
 
@@ -70,4 +70,4 @@ The strategy gallery never shows source code. It renders `showcase.json` as a re
 
 Landmarks (own side): own outpost (11.0, 11.4), enemy outpost (17.0, 3.6), own fortress (6.6, 7.5), enemy fortress (21.4, 7.5), central rune (14.0, 7.5), own highland (9.2–10.8, 7.5), own assembly zone (13.3, 6.8), own supply zone (1.4, 12.3), own resource zone (1.0, 13.1), own fly slope (10.6–16.3, 14.4), aerial pad (1.4, 1.85).
 
-The fields are those in the Chinese table above: `format` (`"rmuc-showcase-v1"`), `title` (≤ 40), `tagline` (≤ 80), `summary` (≤ 600), `style` (six integers 0–100: `aggression`, `defense`, `economy`, `objective`, `teamwork`, `adaptability`), `phases` (1–8 ordered, non-overlapping, `from`/`to` in match seconds 0–420, `title` ≤ 24, `goal` ≤ 160, `focus` one of `attack`, `defense`, `economy`, `objective`, `support`), and the optional `units` (≤ 16 with `name` ≤ 16, `role` ≤ 20, `task` ≤ 160, `route` ≤ 12 points, optional `anchor`), `rules` (≤ 10 `when`/`then`), `priorities` (≤ 6), `strengths` and `weaknesses` (≤ 5 each) and `generated_by` (`provider` from the list above, plus `model`). Single-robot strategies usually list one unit for themselves. For whole-team strategies the pre-match lineup intro also presents `tagline`, `phases` and `units`: it draws each `route` on the field, walks through the phases, then shows every robot its own task. Give each robot its own unit, with the slot number in `name` ("3号步兵") and the robot type in `role`, so the task reaches the right robot. The example above is a complete file.
+The fields are those in the Chinese table above: `format` (`"rmuc-showcase-v1"`), `title` (≤ 40), `tagline` (≤ 80), `summary` (≤ 600), `style` (six integers 0–100: `aggression`, `defense`, `economy`, `objective`, `teamwork`, `adaptability`), `phases` (1–8 ordered, non-overlapping, `from`/`to` in match seconds 0–420, `title` ≤ 24, `goal` ≤ 160, `focus` one of `attack`, `defense`, `economy`, `objective`, `support`), and the optional `units` (≤ 16 with `name` ≤ 16, `role` ≤ 20, `task` ≤ 160, `route` ≤ 12 points, optional `anchor`), `rules` (≤ 10 `when`/`then`), `priorities` (≤ 6), `strengths` and `weaknesses` (≤ 5 each). Entries from training tasks must also sign `generated_by` with `model`: your own model name and version (≤ 64), not a tool such as Claude Code, Codex or Cursor and not the placeholder in the example. The pre-match presentation introduces the team by it. The maker is inferred from the name; add `provider` from the list above only when it cannot be. Single-robot strategies usually list one unit for themselves. For whole-team strategies the pre-match lineup intro also presents `tagline`, `phases` and `units`: it draws each `route` on the field, walks through the phases, then shows every robot its own task. Give each robot its own unit, with the slot number in `name` ("3号步兵") and the robot type in `role`, so the task reaches the right robot. The example above is a complete file.

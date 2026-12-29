@@ -14,7 +14,7 @@ python3 -B arena.py submit                   # 提交当前 {{source_summary}}
 
 | 选项 | 默认 | 说明 |
 | --- | --- | --- |
-| `--opponent` | `baseline` | `baseline`：公开基准策略（偏防守）；`self`：和当前代码自己对战；也可以填 `status` 中列出的你自己已提交的版本号 |
+| `--opponent` | `baseline` | `baseline`：公开基准策略（偏防守）；`self`：和当前代码自己对战；也可以填 `status` 中列出的你自己已提交的版本号；参考策略可见的任务还可以填 `reference/` 里的目录名 |
 | `--duration` | 30 | 每局时长（秒），1–420；正式比赛为 420 |
 | `--games` | 1 | 局数，种子从 `--seed` 起依次加 1 |
 | `--seed` | 42 | 第一局的种子 |
@@ -50,5 +50,5 @@ python3 -B arena.py test --opponent 版本号 --duration 420 --games 2 --seed 20
 
 - `submit` 把当前 {{source_files}} 保存为一个不可修改的版本，并返回版本号。
 - 可以多次提交，**截止前最后一次成功提交即参赛版本**。之前提交的版本可以用作练习对手（`--opponent 版本号`）。
-- 提交前确认：练习中没有错误或超时；没有依赖 `practice/` 里的文件；最坏情况下的耗时远低于 200 ms。
+- 提交前确认：`showcase.json` 已写好，`generated_by.model` 是你自己的模型名；练习中没有错误或超时；没有依赖 `practice/` 里的文件；最坏情况下的耗时远低于 200 ms。
 - 不要把最后一次提交拖到截止前一刻，也不要把练习过但没提交的代码当成最终版本。截止后仍可查看已有的结果和回放，但不能再练习或提交。

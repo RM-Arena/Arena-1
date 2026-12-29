@@ -6,14 +6,15 @@ import json
 from pathlib import Path
 import re
 import secrets
+import shutil
 import threading
 import time
 
 from .runner import Battle
 from .paths import data_path
 from .submissions import (ROOT, SLOT_IDS, STARTER_STRATEGY, check_training_window, load_submission, manifest_season,
-    locked_registry, save_submission, validate_workspace, workspace_entries, workspace_showcase, write_json)
-from .showcase import PROFILE_FILE, SHOWCASE_FILE, validate_profile
+    entry_profile, locked_registry, save_submission, update_entry, validate_workspace, workspace_entries, workspace_showcase, write_json)
+from . import references as reference_strategies
 from . import seasons as season_rules
 
 
@@ -118,8 +119,10 @@ class TrainingService:
     def test(self, session_id, authorization, options):
         workspace, record = self.authenticate(session_id, authorization)
         validate_workspace(workspace, self.registry)
-        if options["opponent"] not in ("self", "baseline") and options["opponent"] not in self._versions(record):
-            raise ValueError("Opponent must be baseline, self, or your own submitted version")
+        shown = {s["key"] for s in reference_strategies.of(record)["strategies"]}
+        reference = options["opponent"] in shown
+        if not reference and options["opponent"] not in ("self", "baseline") and options["opponent"] not in self._versions(record):
+            raise ValueError("Opponent must be baseline, self, your own submitted version" + (" or a strategy listed in reference/" if shown else ""))
         with self.lock:
             if self.stopping.is_set():
                 raise ValueError("Practice service is shutting down")
@@ -133,17 +136,20 @@ class TrainingService:
             candidate_mode, season = candidate_manifest["mode"], manifest_season(candidate_manifest)
             baseline_model = 3 if season == season_rules.LEGACY_SEASON else 2731
             opponent = self.example(season, f"adaptive_{baseline_model}") if options["opponent"] == "baseline" and candidate_mode == "adaptive" else self.example(season, "hold") if options["opponent"] == "baseline" else candidate
-            if options["opponent"] not in ("self", "baseline"):
+            if reference:
+                opponent = directory / "reference" / options["opponent"]
+                shutil.copytree(workspace / reference_strategies.DIRECTORY / options["opponent"], opponent, ignore=shutil.ignore_patterns("__pycache__"))
+            elif options["opponent"] not in ("self", "baseline"):
                 opponent = self._squad(self._versions(record)[options["opponent"]], directory / "opponent-squad")
             check_training_window(self.authenticate(session_id, authorization)[1])
             job = {"id": job_id, "status": "queued", "options": options, "results": [], "error": None,
                 "requested_games": options["games"] * (2 if options["swap_sides"] else 1)}
             write_json(directory / "job.json", job)
             self.active.add(session_id)
-            self.pool.submit(self._run, session_id, record["training"]["deadline_at"], directory, candidate, opponent, job)
+            self.pool.submit(self._run, session_id, record["training"]["deadline_at"], directory, candidate, opponent, job, reference)
             return {"job_id": job_id, "requested_games": job["requested_games"]}
 
-    def _run(self, session_id, deadline_at, directory, candidate, opponent, job):
+    def _run(self, session_id, deadline_at, directory, candidate, opponent, job, reference=False):
         def expired():
             return time.time() >= deadline_at or self.stopping.is_set()
         def publish():
@@ -176,7 +182,8 @@ class TrainingService:
                     with Battle(red, blue, seed, options["duration"], sandbox=self.sandbox,
                                 deadline=time.monotonic() + remaining, stop_event=self.stopping, decks=decks,
                                 team_lineup=candidate_manifest.get('team_lineup') if candidate_mode=='team' else None,
-                                practice_lineup=candidate_mode=='team') as battle:
+                                # A reference strategy was written for its own hardware and keeps it.
+                                practice_lineup=candidate_mode=='team' and not reference) as battle:
                         battle.run()
                         game = len(job["results"])
                         battle.save(directory / f"game-{game}.json")
@@ -228,20 +235,16 @@ class TrainingService:
             check_training_window(record)
             # Only explicitly submitted versions are made available to the organizer's match catalog.
             destination = self.submission_root / ("entry-" + session_id + "-" + manifest["version"])
-            profile = validate_profile({"agent": showcase.get("generated_by") or {"provider": "unknown"}, "created_at": time.time()})
             if not destination.exists():
                 _, entries = load_submission(output)
                 save_submission(destination, record["mode"], entries, record["robot"],team_lineup=record.get('team_lineup'),
-                                showcase=showcase, profile=profile, season=manifest_season(record))
+                                showcase=showcase, profile=entry_profile(showcase), season=manifest_season(record))
             else:
-                # Same code, newer presentation: the latest showcase describes the entry.
-                write_json(destination / SHOWCASE_FILE, showcase)
-                if not (destination / PROFILE_FILE).exists():
-                    write_json(destination / PROFILE_FILE, profile)
+                update_entry(destination, showcase)
             check_training_window(record)
             record["training"]["last_submission"] = {"version": manifest["version"],
                 "path": str(destination), "submitted_at": time.time()}
-            return {"version": manifest["version"], "entry": destination.name,
+            return {"version": manifest["version"], "entry": destination.name, "model": showcase["generated_by"]["model"],
                 "submitted_at_utc": self._iso(record["training"]["last_submission"]["submitted_at"])}
 
     def shutdown(self):

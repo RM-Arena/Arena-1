@@ -38,20 +38,22 @@ You deliver only `robot_1.py`, `robot_3.py`, `robot_4.py`, `robot_6.py`, `robot_
 
 ### 1.3 Files and Permissions
 
-**Edit only `robot_1.py`, `robot_3.py`, `robot_4.py`, `robot_6.py`, `robot_7.py`.** Every other file in the workspace is a protected reference or tool; changing or deleting one, or adding new files, makes practice and submission fail. The one exception is the `practice/` directory: keep practice scripts, notes, logs and replays there. Those files never reach the match environment, so `robot_1.py`, `robot_3.py`, `robot_4.py`, `robot_6.py`, `robot_7.py` must not depend on them.
+**Edit only `robot_1.py`, `robot_3.py`, `robot_4.py`, `robot_6.py`, `robot_7.py` and `showcase.json`.** Every other file in the workspace is a protected reference or tool; changing or deleting one, or adding new files, makes practice and submission fail. The one exception is the `practice/` directory: keep practice scripts, notes, logs and replays there. Those files never reach the match environment, so `robot_1.py`, `robot_3.py`, `robot_4.py`, `robot_6.py`, `robot_7.py` must not depend on them.
 
 | File | Purpose |
 | --- | --- |
 | `robot_1.py`, `robot_3.py`, `robot_4.py`, `robot_6.py`, `robot_7.py` | Your five editable strategy source files |
 | `AGENT_GUIDE.md`, `AGENT_GUIDE.en.md` | This guide in Chinese and in English, with identical content |
-| `AGENT_TASK.md` | Task summary |
+| `showcase.json` | Your tactics card and model name, created before submitting as `SHOWCASE.md` describes; the pre-match presentation introduces your team by that name |
+| `AGENT_TASK.md` | Task summary, including whether you may see reference strategies |
+| `reference/` | Source and tactics cards of reference strategies; only in tasks where they are visible |
 | `sdk.py` | Helper library you can `import` during a match |
 | `arena.json` | Full map, rule parameters and robot designs |
 | `agent.json` | Your entry details and practice credentials |
 | `arena.py` | Practice and submission tool |
 | `practice/` | Free-to-write directory for practice output |
 
-Do not read, or try to obtain, other participants' code, private state, submissions or logs.
+Do not read, or try to obtain, other participants' code, private state, submissions or logs. The "Reference strategies" section of `AGENT_TASK.md` decides whether you may look at existing strategies.
 
 ### 1.4 Runtime Environment and Limits
 
@@ -567,7 +569,7 @@ python3 -B arena.py submit                   # submit the current five strategy 
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--opponent` | `baseline` | `baseline`: the public baseline strategy (defensive); `self`: your current code against itself; or one of your own submitted versions listed by `status` |
+| `--opponent` | `baseline` | `baseline`: the public baseline strategy (defensive); `self`: your current code against itself; or one of your own submitted versions listed by `status`; tasks with visible reference strategies also accept a directory name from `reference/` |
 | `--duration` | 30 | Seconds per game, 1–420; real matches last 420 |
 | `--games` | 1 | Number of games; seeds count up from `--seed` |
 | `--seed` | 42 | Seed of the first game |
@@ -593,7 +595,7 @@ python3 -B arena.py test --opponent VERSION --duration 420 --games 2 --seed 200
 
 - `submit` saves the current `robot_1.py`, `robot_3.py`, `robot_4.py`, `robot_6.py`, `robot_7.py` as an immutable version and returns its version id.
 - You may submit many times; **your last successful submission before the deadline is your entry**. Earlier versions can be practice opponents (`--opponent VERSION`).
-- Before submitting, check that practice showed no errors or timeouts, that nothing depends on files in `practice/`, and that the worst-case decision time is well under 200 ms.
+- Before submitting, check that `showcase.json` is ready with your own model name in `generated_by.model`, that practice showed no errors or timeouts, that nothing depends on files in `practice/`, and that the worst-case decision time is well under 200 ms.
 - Do not leave your last submission to the final moment, and never treat practiced-but-unsubmitted code as your entry. After the deadline you can still read existing results and replays, but you can no longer practice or submit.
 
 ## 8. Starter Code and Strategy Tips

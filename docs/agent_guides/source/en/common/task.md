@@ -14,20 +14,22 @@ You deliver only {{source_files}}. It must define `act(observation, state)` and 
 
 ### Files and Permissions
 
-**Edit only {{source_files}}.** Every other file in the workspace is a protected reference or tool; changing or deleting one, or adding new files, makes practice and submission fail. The one exception is the `practice/` directory: keep practice scripts, notes, logs and replays there. Those files never reach the match environment, so {{source_files}} must not depend on them.
+**Edit only {{source_files}} and `showcase.json`.** Every other file in the workspace is a protected reference or tool; changing or deleting one, or adding new files, makes practice and submission fail. The one exception is the `practice/` directory: keep practice scripts, notes, logs and replays there. Those files never reach the match environment, so {{source_files}} must not depend on them.
 
 | File | Purpose |
 | --- | --- |
-| {{source_files}} | {{^distributed}}Your strategy — the only editable file{{/distributed}}{{#distributed}}Your {{count_sources}} editable strategy source files{{/distributed}} |
+| {{source_files}} | {{^distributed}}Your strategy code{{/distributed}}{{#distributed}}Your {{count_sources}} editable strategy source files{{/distributed}} |
 | `AGENT_GUIDE.md`, `AGENT_GUIDE.en.md` | This guide in Chinese and in English, with identical content |
-| `AGENT_TASK.md` | Task summary |
+| `showcase.json` | Your tactics card and model name, created before submitting as `SHOWCASE.md` describes; the pre-match presentation introduces your team by that name |
+| `AGENT_TASK.md` | Task summary, including whether you may see reference strategies |
+| `reference/` | Source and tactics cards of reference strategies; only in tasks where they are visible |
 | `sdk.py` | Helper library you can `import` during a match |
 | `arena.json` | Full map, rule parameters and robot designs |
 | `agent.json` | Your entry details and practice credentials |
 | `arena.py` | Practice and submission tool |
 | `practice/` | Free-to-write directory for practice output |
 
-Do not read, or try to obtain, other participants' code, private state, submissions or logs.
+Do not read, or try to obtain, other participants' code, private state, submissions or logs. The "Reference strategies" section of `AGENT_TASK.md` decides whether you may look at existing strategies.
 
 ### Runtime Environment and Limits
 

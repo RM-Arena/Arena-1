@@ -43,6 +43,7 @@ from .custom_models import CustomModels
 from .strategy_library import StrategyLibrary
 from .video_export import JOB_PATTERN, MAX_VIDEO_BYTES, VideoExporter, VideoExportError
 from .submissions import write_json, manifest_season
+from . import references as reference_strategies
 from . import seasons as season_rules
 
 # Keep the entire opening theme at its natural rate (156.36 / 253.91 s).
@@ -191,6 +192,8 @@ class TeamWorkspaceRequest(TeamBriefingRequest):
     name:str=Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$")
     minutes:int=Field(default=90,ge=1,le=1440)
     team_lineup:dict[str,int]
+    # Whether the task hands its agent the existing strategies to read and practise against.
+    references:Literal["visible","hidden"]="hidden"
 
 
 class TrainingWorkspaceRequest(BaseModel):
@@ -200,6 +203,7 @@ class TrainingWorkspaceRequest(BaseModel):
     robot: int | None = None
     minutes: int = Field(default=90, ge=1, le=1440)
     team_lineup: dict[str,int] | None = None
+    references: Literal["visible","hidden"] = "hidden"
     season: Literal["2026","2027"] | None = None
 
 
@@ -213,7 +217,8 @@ class RefereeRequest(BaseModel):
 
 class PracticeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    opponent: str = Field(default="baseline", pattern=r"^(baseline|self|[a-f0-9]{16})$")
+    # baseline, self, an own submitted version, or a reference strategy the task lists.
+    opponent: str = Field(default="baseline", pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$")
     duration: int = Field(default=30, ge=1, le=420)
     games: int = Field(default=1, ge=1, le=1000)
     seed: int = Field(default=42, ge=-(2**31), le=2**31-1)
@@ -917,7 +922,12 @@ def create_app(sandbox="docker",submission_root=None,data_root=None,test_mode=Fa
             season=data.season or season_rules.infer_season(data.team_lineup.keys())
             lineup=normalize_team_lineup(data.team_lineup,season)
             rules=json.loads((ROOT/'config/rules.json').read_text(encoding="utf-8"))
+            shown={'hidden':{'visibility':'hidden','strategies':[]}}
+            if found:=reference_strategies.describe_all(season,'team',library=service.strategy_library):
+                shown['visible']={'visibility':'visible','strategies':found}
             return {'team_lineup':lineup,'season':season,
+                'references':{choice:{lang:reference_strategies.instructions(lang,value,'strategy.py')+'\n'+reference_strategies.model_name_instructions(lang)
+                    for lang in ('zh','en')} for choice,value in shown.items()},
                 'task':{lang:team_task_context(lang,rules,lineup,season) for lang in ('zh','en')},
                 'guides':{lang:render(lang,team_lineup=lineup,season=season) for lang in ('zh','en')}}
         except ValueError as exc:
@@ -930,9 +940,10 @@ def create_app(sandbox="docker",submission_root=None,data_root=None,test_mode=Fa
             season=data.season or season_rules.infer_season(data.team_lineup.keys())
             lineup=normalize_team_lineup(data.team_lineup,season)
             root=service.store.directory/'workspaces' if service.test_mode else data_path('workspaces')
-            path=scaffold(root/data.name,mode='team',minutes=data.minutes,registry=service.workspace_registry,team_lineup=lineup,training_url=str(request.base_url).rstrip('/'),season=season)
+            path=scaffold(root/data.name,mode='team',minutes=data.minutes,registry=service.workspace_registry,team_lineup=lineup,training_url=str(request.base_url).rstrip('/'),season=season,
+                references=data.references,library=service.strategy_library)
             clock=start_training(path,service.workspace_registry)
-            return {'workspace':str(path),'task_file':str(path/'AGENT_TASK.md'),'team_lineup':lineup,'season':season,**clock}
+            return {'workspace':str(path),'task_file':str(path/'AGENT_TASK.md'),'team_lineup':lineup,'season':season,'references':data.references,**clock}
         except (ValueError,OSError) as exc:
             raise HTTPException(400,str(exc)) from exc
 
@@ -944,10 +955,17 @@ def create_app(sandbox="docker",submission_root=None,data_root=None,test_mode=Fa
             season=season_rules.request_season(data.season,data.mode,data.robot,data.team_lineup)
             path=scaffold(root/data.name,mode=data.mode,robot=data.robot,minutes=data.minutes,
                 registry=service.workspace_registry,team_lineup=data.team_lineup,
-                training_url=str(request.base_url).rstrip('/'),season=season)
+                training_url=str(request.base_url).rstrip('/'),season=season,references=data.references,library=service.strategy_library)
             clock=start_training(path,service.workspace_registry)
-            return {'workspace':str(path),'task_file':str(path/'AGENT_TASK.md'),'mode':data.mode,'season':season,**clock}
+            return {'workspace':str(path),'task_file':str(path/'AGENT_TASK.md'),'mode':data.mode,'season':season,'references':data.references,**clock}
         except (ValueError,OSError) as exc:
+            raise HTTPException(400,str(exc)) from exc
+
+    @app.get("/api/reference-strategies")
+    def references(mode:Literal["team","robot","distributed","adaptive"]="team",robot:int|None=None,season:Literal["2026","2027"]|None=None):
+        try:
+            return reference_strategies.describe_all(season_rules.request_season(season,mode,robot),mode,robot,service.strategy_library)
+        except ValueError as exc:
             raise HTTPException(400,str(exc)) from exc
 
     @app.get("/api/showcase-guide")

@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import shutil
 import datetime
+import re
 import secrets
 import time
 from contextlib import contextmanager
@@ -11,9 +12,10 @@ from .platform_support import file_lock
 from .paths import data_path
 import os
 from .models import model_ids, normalize_team_lineup
+from . import references as reference_strategies
 from . import seasons as season_rules
 from .worker import SOURCE_LIMIT
-from .showcase import PROFILE_FILE, SHOWCASE_FILE, SHOWCASE_LIMIT, parse_showcase, validate_profile
+from .showcase import PROFILE_FILE, SHOWCASE_FILE, SHOWCASE_LIMIT, load_showcase, parse_showcase, validate_profile
 
 from .paths import ROOT
 SDK = Path(__file__).with_name("sdk.py")
@@ -43,7 +45,33 @@ def workspace_showcase(path):
     file = Path(path) / SHOWCASE_FILE
     if file.is_symlink() or not file.is_file():
         raise ValueError("Write showcase.json before submitting; see SHOWCASE.md")
-    return parse_showcase(file.read_bytes())
+    showcase = parse_showcase(file.read_bytes())
+    model = (showcase.get("generated_by") or {}).get("model")
+    if not model or re.fullmatch(r"<.*>", model):
+        raise ValueError('showcase.json: write your own model name in generated_by.model, e.g. "generated_by": {"model": "..."}; '
+                         "the pre-match presentation introduces your team by it")
+    return showcase
+
+
+def entry_profile(showcase):
+    """An agent's entry introduces itself: its model name and the title of its tactics card."""
+    return validate_profile({"agent": showcase.get("generated_by"), "display_name": showcase["title"], "created_at": time.time()})
+
+
+def update_entry(directory, showcase):
+    """Same code, newer presentation: the latest showcase describes the entry.
+
+    Profile fields the agent reported follow the new showcase; what the organizer edited in the gallery stays.
+    """
+    directory, latest = Path(directory), entry_profile(showcase)
+    previous, file = load_showcase(directory), directory / PROFILE_FILE
+    profile = json.loads(file.read_text(encoding="utf-8")) if file.is_file() else latest
+    reported = entry_profile(previous) if previous else {}
+    for key in ("agent", "display_name"):
+        if profile.get(key) in (None, reported.get(key)):
+            profile[key] = latest[key]
+    write_json(directory / SHOWCASE_FILE, showcase)
+    write_json(file, profile)
 
 
 def workspace_entries(path, record):
@@ -161,42 +189,51 @@ def write_references(path, metadata):
         zh, en = f"单机器人赛：你只控制己方 {metadata['robot']} 号，其余{len(slots)-1}台由其他参赛者的程序控制", \
             f"Single-Robot Competition: you control only your slot {metadata['robot']}; other participants' programs control the other {len(slots)-1}"
     files = "、".join(editable_files(metadata["mode"], season))
+    references = reference_strategies.of(metadata)
     files_en = ", ".join(editable_files(metadata["mode"], season))
     lineup_context={'zh':'','en':''}
     if metadata['mode']=='team':
         from scripts.build_agent_guides import team_task_context
         lineup_context={lang:team_task_context(lang,rules,lineup,season) for lang in ('zh','en')}
+    sections = {lang: reference_strategies.instructions(lang, references, names) + "\n" + reference_strategies.model_name_instructions(lang)
+                for lang, names in (("zh", files), ("en", files_en))}
     task = f"""# 机器人策略对战任务
 
 {zh}。以 observation["controlled_ids"] 为准。
 {lineup_context['zh']}
 完整规则与接口见 AGENT_GUIDE.md；AGENT_GUIDE.en.md 是内容相同的英文版，读其中一份即可。
 在 {files} 中实现 act(observation, state)，返回 (actions, new_state)。只修改 {files} 和 showcase.json；practice/ 可保存练习产物，其他文件受保护。
-策略完成后、提交前，按 SHOWCASE.md 写 showcase.json：策略库用它直观展示你的打法（风格、阶段、路线、关键决策），不展示代码。没有合格的 showcase.json 不能提交。
+策略完成后、提交前，按 SHOWCASE.md 写 showcase.json，并填上你自己的模型名：策略库用它直观展示你的打法（风格、阶段、路线、关键决策），不展示代码。没有合格的 showcase.json 不能提交。
 组织者开始计时后，总开发时间为 {minutes} 分钟，阅读、编码、练习和提交都计入；用 python3 -B arena.py status 查看剩余时间。
 用 arena.py 的 test、results、replay、submit 练习与提交。尽早提交一次；截止前最后一次成功提交即参赛版本。
 不要查看其他参赛者的代码与私有状态。比赛中每次决策限时 200 ms。
 
+{sections['zh']}
 # Robot Strategy Battle Task
 
 {en}. Always trust observation["controlled_ids"].
 {lineup_context['en']}
 The full rules and interface are in AGENT_GUIDE.en.md; AGENT_GUIDE.md is the same guide in Chinese. Read either one.
 Implement act(observation, state) in {files_en}, returning (actions, new_state). Edit only {files_en} and showcase.json; practice/ may hold practice output, and every other file is protected.
-When the strategy is finished, before submitting, write showcase.json as described in SHOWCASE.md. The strategy gallery uses it to present how you play (style, phases, routes, key decisions) instead of your code. Submissions without a valid showcase.json are refused.
+When the strategy is finished, before submitting, write showcase.json as described in SHOWCASE.md and sign it with your own model name. The strategy gallery uses it to present how you play (style, phases, routes, key decisions) instead of your code. Submissions without a valid showcase.json are refused.
 Once the organizer starts the clock you have {minutes} minutes in total for reading, coding, practice and submitting; check the remaining time with python3 -B arena.py status.
 Use the test, results, replay and submit commands of arena.py. Submit early; your last successful submission before the deadline is your entry.
 Do not look at other participants' code or private state. Each decision in a match is limited to 200 ms.
-"""
+
+{sections['en']}"""
     (path / "AGENT_TASK.md").write_text(task,encoding="utf-8")
     (path / "practice").mkdir(exist_ok=True)
 
 
 def protected_hashes(path, editable=("strategy.py",)):
-    return {p.name:sha(p) for p in path.iterdir() if p.is_file() and p.name not in editable and p.name not in OPTIONAL_FILES}
+    hashes = {p.name:sha(p) for p in path.iterdir() if p.is_file() and p.name not in editable and p.name not in OPTIONAL_FILES}
+    # Reference strategies are protected file by file, under their path inside the workspace.
+    hashes.update({p.relative_to(path).as_posix():sha(p) for p in sorted((path / reference_strategies.DIRECTORY).glob("*/*")) if p.is_file()})
+    return hashes
 
 
-def scaffold(path, mode="team", robot=None, registry=None, minutes=90, training_url="http://127.0.0.1:8765", team_lineup=None, season=None):
+def scaffold(path, mode="team", robot=None, registry=None, minutes=90, training_url="http://127.0.0.1:8765", team_lineup=None, season=None,
+             references=reference_strategies.DEFAULT_VISIBILITY, library=None):
     path = Path(path).resolve()
     if path.exists():
         raise ValueError("Workspace already exists")
@@ -207,13 +244,16 @@ def scaffold(path, mode="team", robot=None, registry=None, minutes=90, training_
         raise ValueError(f"Use team/distributed without --robot; robot/adaptive requires --robot model legal in {season} (slots {','.join(map(str, slots))})")
     lineup=normalize_team_lineup(team_lineup,season) if mode=='team' else None
     if mode!='team' and team_lineup is not None:raise ValueError('A shared team lineup is only for team mode')
+    training = training_metadata(minutes, training_url)
+    shown, sources = reference_strategies.record(references, season, mode, robot, library)
     path.mkdir(parents=True)
     editable = editable_files(mode, season)
     for name in editable:
         (path / name).write_text(STARTER_STRATEGY, encoding='utf-8')
     metadata = {"api_version":3,"rules_profile":season_rules.rules_profile(season),"mode":mode,"robot":robot,
-        "editable":editable,"output_directories":["practice"],"training":training_metadata(minutes,training_url)}
+        "editable":editable,"output_directories":["practice"],"references":shown,"training":training}
     if mode=='team':metadata['team_lineup']=lineup
+    reference_strategies.copy_into(path, sources)
     write_references(path, metadata)
     registry = Path(registry or data_path(".arena_host") / "workspaces.json")
     registry.parent.mkdir(parents=True, exist_ok=True)
@@ -300,7 +340,7 @@ def validate_workspace(workspace, registry=None, require_window=True):
         raise ValueError("Unknown workspace; use new-agent first")
     record = records[str(path)]
     editable = editable_files(record["mode"], manifest_season(record))
-    expected = set(record["protected"]) | set(editable)
+    expected = {name.split("/")[0] for name in record["protected"]} | set(editable)
     actual = {p.name for p in path.iterdir()}
     for name in OPTIONAL_FILES:
         p = path / name
@@ -333,7 +373,7 @@ def submit(workspace, output, registry=None, profile=None):
     path = Path(workspace).resolve()
     record = validate_workspace(path,registry)
     showcase = workspace_showcase(path)
-    profile = profile or {"agent": showcase.get("generated_by") or {"provider": "unknown"}, "created_at": time.time()}
+    profile = profile or entry_profile(showcase)
     return save_submission(output, record["mode"], workspace_entries(path, record), record["robot"],team_lineup=record.get('team_lineup'),
                            showcase=showcase, profile=profile, season=manifest_season(record))
 

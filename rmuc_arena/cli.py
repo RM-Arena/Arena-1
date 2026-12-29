@@ -100,6 +100,7 @@ def build_parser():
     p=sub.add_parser('new-agent',help='Create a strategy development workspace');p.add_argument('output')
     p.add_argument('--mode',choices=['team','robot','distributed','adaptive'],default='team');p.add_argument('--robot',type=int)
     p.add_argument('--lineup');p.add_argument('--season',choices=['2027','2026']);p.add_argument('--minutes',type=int,default=90);p.add_argument('--training-url',default='http://127.0.0.1:8765')
+    p.add_argument('--references',choices=['visible','hidden'],default='hidden',help='Copy existing strategies into reference/ for the agent to read and practise against, or ask for an independent design')
     p=sub.add_parser('start-training',help='Start a development workspace clock');p.add_argument('workspace')
     p=sub.add_parser('refresh-agent',help='Refresh a workspace SDK and references');p.add_argument('workspace')
     p=sub.add_parser('submit',help='Validate and freeze a workspace submission');p.add_argument('workspace');p.add_argument('output')
@@ -249,7 +250,7 @@ def _main(argv=None):
             from .cli_options import json_value
             if args.command=='new-agent':
                 lineup=json_value(args.lineup);season=args.season or (None if lineup else '2027')
-                print(scaffold(args.output,args.mode,args.robot,minutes=args.minutes,training_url=args.training_url,team_lineup=lineup,season=season))
+                print(scaffold(args.output,args.mode,args.robot,minutes=args.minutes,training_url=args.training_url,team_lineup=lineup,season=season,references=args.references))
             elif args.command=='start-training':emit(start_training(args.workspace),True)
             elif args.command=='refresh-agent':print(refresh_workspace(args.workspace))
             elif args.command=='submit':emit(submit(args.workspace,args.output),True)

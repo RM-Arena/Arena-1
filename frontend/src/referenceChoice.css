@@ -1,0 +1,4 @@
+.reference-choice .seg{display:grid;grid-template-columns:1fr 1fr}
+.reference-choice .seg button{height:42px;padding:0;font-size:var(--t-md);font-weight:600}
+.field.reference-choice>span:first-child{color:var(--text-2)}
+.reference-choice>span:last-child{line-height:1.6;color:var(--text-3)}

@@ -48,7 +48,8 @@ class ShowcaseFormatTests(unittest.TestCase):
     def test_spec_example_and_limits(self):
         example = (ROOT / "docs/STRATEGY_SHOWCASE.md").read_text().split("```json\n")[1].split("```")[0]
         showcase = parse_showcase(example)
-        self.assertEqual(showcase["generated_by"], {"provider": "anthropic", "model": "Claude Opus 5.5"})
+        # The example must not lend its author's name to whoever copies it; submitting it unsigned is refused.
+        self.assertEqual(showcase["generated_by"], {"provider": "unknown", "model": "<你的模型名>"})
         self.assertEqual(len(showcase["phases"]), 3)
         for change, message in ((({"style": {**SHOWCASE["style"], "speed": 3}}), "style"),
                                 ({"phases": [{"from": 30, "to": 10, "title": "x", "goal": "y"}]}, "phases"),
@@ -118,9 +119,15 @@ class WorkspaceShowcaseTests(unittest.TestCase):
         start_training(workspace, self.registry)
         with self.assertRaisesRegex(ValueError, "showcase.json"):
             submit(workspace, self.root / "v0", self.registry)
-        write_showcase(workspace, generated_by={"provider": "deepseek", "model": "DeepSeek-V3.2"})
+        for unsigned in (None, {"provider": "deepseek"}, {"model": " "}, {"model": "<你的模型名>"}):
+            write_showcase(workspace, generated_by=unsigned)
+            with self.assertRaisesRegex(ValueError, "generated_by.model"):
+                submit(workspace, self.root / "unsigned", self.registry)
+        write_showcase(workspace, generated_by={"model": "DeepSeek-V3.2"})
         first = submit(workspace, self.root / "v1", self.registry)
-        self.assertEqual(json.loads((self.root / "v1/profile.json").read_text())["agent"]["provider"], "deepseek")
+        profile = json.loads((self.root / "v1/profile.json").read_text())
+        self.assertEqual(profile["agent"], {"provider": "deepseek", "model": "DeepSeek-V3.2"})
+        self.assertEqual(profile["display_name"], SHOWCASE["title"])
         self.assertEqual(json.loads((self.root / "v1/showcase.json").read_text())["title"], SHOWCASE["title"])
         write_showcase(workspace, title="另一种描述")
         self.assertEqual(submit(workspace, self.root / "v2", self.registry)["version"], first["version"])

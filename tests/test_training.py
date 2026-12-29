@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from rmuc_arena.cli import verify_replay
 from rmuc_arena.server import create_app
 from rmuc_arena.submissions import scaffold,start_training,locked_registry,submit
-from rmuc_arena.runner import Policy
+from rmuc_arena.runner import Battle, Policy
 from tests.showcase_fixture import SHOWCASE_TEXT, write_showcase
 
 
@@ -104,6 +104,33 @@ class TrainingTests(unittest.TestCase):
         job=self.wait_job(response.json()['job_id'],base=base,headers=headers)
         self.assertEqual(job['status'],'finished',job)
         self.assertEqual(job['results'][0]['policy_errors'],0)
+
+    def test_an_entry_is_introduced_by_the_model_name_its_agent_wrote(self):
+        start_training(self.workspace,self.registry)
+        submit=lambda:self.client.post(self.base+'/submit',json={},headers=self.headers)
+        write_showcase(self.workspace,generated_by=None)
+        refused=submit()
+        self.assertEqual(refused.status_code,403)
+        self.assertIn('generated_by.model',refused.json()['detail'])
+        write_showcase(self.workspace,title='高地快攻',generated_by={'model':'Kimi K3'})
+        first=submit().json()
+        self.assertEqual(first['model'],'Kimi K3')
+        # Same code with a corrected name: the entry is introduced by the new one.
+        write_showcase(self.workspace,title='高地快攻 改',generated_by={'model':'Kimi K3 Thinking'})
+        entry=submit().json()['entry']
+        self.assertEqual(entry,first['entry'])
+        with Battle(self.root/'submissions'/entry,self.root/'submissions'/entry,1,1,sandbox='trusted-local') as battle:
+            team=battle.metadata['teams']['red']
+            self.assertEqual(team['agent'],{'provider':'moonshot','model':'Kimi K3 Thinking'})
+            self.assertEqual(team['display_name'],'高地快攻 改')
+            self.assertEqual({a['model'] for a in battle.metadata['agents']['blue'].values()},{'Kimi K3 Thinking'})
+        # What the organizer edited in the gallery is not overwritten by a later submission.
+        edited={'agent':{'provider':'moonshot','model':'Kimi K3 high'},'display_name':'高地快攻 改'}
+        self.assertEqual(self.client.post(f'/api/strategies/{entry}/profile',json=edited).status_code,200)
+        write_showcase(self.workspace,title='高地快攻 终',generated_by={'model':'Kimi K3 Thinking'})
+        submit()
+        profile=json.loads((self.root/'submissions'/entry/'profile.json').read_text())
+        self.assertEqual((profile['agent']['model'],profile['display_name']),('Kimi K3 high','高地快攻 终'))
 
     def test_initializing_strategy_is_cancelled_at_the_total_deadline(self):
         path=self.root/'hang.py';path.write_text('while True: pass\n')

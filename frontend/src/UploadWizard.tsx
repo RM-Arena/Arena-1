@@ -47,7 +47,7 @@ const readText=(file:File)=>file.text();
 function previewShowcase(text:string):{ok:true;title:string;tagline:string;phases:number;units:number;provider?:string;model?:string}|{ok:false;error:string}|null{
   if(!text.trim())return null;
   try{const v=JSON.parse(text);if(v?.format!=='rmuc-showcase-v1')return {ok:false,error:'format 必须为 "rmuc-showcase-v1"'};if(!v.title||!v.tagline||!v.summary)return {ok:false,error:'缺少 title / tagline / summary'};if(!v.style||!Array.isArray(v.phases)||!v.phases.length)return {ok:false,error:'缺少 style 或 phases'};
-    return {ok:true,title:String(v.title),tagline:String(v.tagline),phases:v.phases.length,units:Array.isArray(v.units)?v.units.length:0,provider:v.generated_by?.provider,model:v.generated_by?.model};}
+    return {ok:true,title:String(v.title),tagline:String(v.tagline),phases:v.phases.length,units:Array.isArray(v.units)?v.units.length:0,provider:v.generated_by?.provider,model:/^<.*>$/.test(v.generated_by?.model||'')?undefined:v.generated_by?.model};}
   catch(e){return {ok:false,error:'不是有效的 JSON：'+(e as Error).message};}
 }
 
@@ -71,7 +71,7 @@ export function UploadWizard({onClose,onSave,onGallery,teamLineup,models,initial
   function typeModel(value:string){const found=value.trim()?detectProvider(value):null;setAgent(a=>({model:value,manual:a.manual,provider:a.manual?a.provider:found}));}
   function pick(provider:AgentProvider){setAgent(a=>({...a,provider,manual:true}));}
   // The agent's self-report in showcase.json fills an empty first answer.
-  useEffect(()=>{if(preview?.ok&&preview.provider&&!agent.provider){setAgent(a=>({...a,provider:(preview.provider as AgentProvider) in PROVIDERS?preview.provider as AgentProvider:detectProvider(preview.provider||'')??a.provider,model:a.model||preview.model||''}));}},[preview]);// eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(()=>{if(preview?.ok&&(preview.provider||preview.model)&&!agent.provider){setAgent(a=>({...a,provider:(preview.provider as AgentProvider) in PROVIDERS?preview.provider as AgentProvider:detectProvider(preview.provider||preview.model||'')??a.provider,model:a.model||preview.model||''}));}},[preview]);// eslint-disable-line react-hooks/exhaustive-deps
   async function loadCode(key:string,file?:File|null){if(!file)return;if(file.size>512*1024){setError('单份策略不能超过 512 KiB');return;}setCodes(c=>({...c,[key]:''}));const text=await readText(file);setCodes(c=>({...c,[key]:text}));setFileNames(n=>({...n,[key]:file.name}));setPasting(v=>v===key?null:v);setError('');}
   async function loadShowcase(file?:File|null){if(!file)return;setShowcase(await readText(file));setShowcaseName(file.name);setPasting(v=>v==='showcase'?null:v);}
   async function loadFiles(files:FileList|File[]){

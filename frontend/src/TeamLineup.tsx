@@ -3,6 +3,7 @@ import {ArrowRight,Check,Copy,Download,X} from 'lucide-react';
 import {ROLE_NAMES,SEASON_LABELS,SEASON_SLOTS,type Role,type RobotHardware,type Season,type TeamLineup} from './types';
 import {RobotPreview} from './RobotPreview';
 import {RobotThumb} from './RobotThumb';
+import {ReferenceChoice,type References} from './ReferenceChoice';
 import {useRobotEnvelope,millimetres} from './useRobotEnvelope';
 import './teamLineup.css';
 
@@ -41,7 +42,7 @@ function features(model:RobotHardware){
   return result;
 }
 
-interface Briefing {team_lineup:TeamLineup;task:{zh:string;en:string};guides:{zh:string;en:string}}
+interface Briefing {team_lineup:TeamLineup;task:{zh:string;en:string};references:{hidden:{zh:string;en:string};visible?:{zh:string;en:string}};guides:{zh:string;en:string}}
 interface Workspace {workspace:string;task_file:string;deadline_utc:string;team_lineup:TeamLineup}
 
 function useWide(){
@@ -93,7 +94,7 @@ export function TeamLineupDialog({models,value,onChange,onClose,season='2026'}:{
   const roles=SEASON_ROLES[season],slots=SEASON_SLOTS[season];
   const [activeSlot,setActiveSlot]=useState<number>(1),[step,setStep]=useState<'selection'|'briefing'>('selection');
   const [name,setName]=useState(''),[minutes,setMinutes]=useState(90),[busy,setBusy]=useState(false),[error,setError]=useState('');
-  const [briefing,setBriefing]=useState<Briefing|null>(null),[created,setCreated]=useState<Workspace|null>(null),[language,setLanguage]=useState<'zh'|'en'>('zh'),[copied,setCopied]=useState(false);
+  const [briefing,setBriefing]=useState<Briefing|null>(null),[created,setCreated]=useState<Workspace|null>(null),[language,setLanguage]=useState<'zh'|'en'>('zh'),[copied,setCopied]=useState(false),[references,setReferences]=useState<References>('hidden');
   const dialog=useRef<HTMLElement>(null),onCloseRef=useRef(onClose),busyRef=useRef(busy),locked=!!briefing||!!created;
   onCloseRef.current=onClose;busyRef.current=busy;
   const model=models[String(value[String(activeSlot)])];
@@ -119,7 +120,7 @@ export function TeamLineupDialog({models,value,onChange,onClose,season='2026'}:{
     if(!response.ok)throw new Error(typeof data.detail==='string'?data.detail:'阵容任务生成失败');setBriefing(data);setStep('briefing');
   }catch(e){setError((e as Error).message);}finally{setBusy(false);}}
   async function create(){if(!briefing)return;setBusy(true);setError('');try{
-    const response=await fetch('/api/team-workspaces',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,minutes,team_lineup:briefing.team_lineup,season})}),data=await response.json();
+    const response=await fetch('/api/team-workspaces',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,minutes,team_lineup:briefing.team_lineup,season,references})}),data=await response.json();
     if(!response.ok)throw new Error(typeof data.detail==='string'?data.detail:'创建失败');setCreated(data);
   }catch(e){setError((e as Error).message);}finally{setBusy(false);}}
   function download(lang:'zh'|'en'){
@@ -152,7 +153,7 @@ export function TeamLineupDialog({models,value,onChange,onClose,season='2026'}:{
       <div className="hangar-briefing">
         <ol className="hangar-roster">{roster.map(({slot,model:m})=>m&&<li key={slot} title={modelAbilities(m)}><b className="num">{slot}</b><span><strong className="num">{code(m)}</strong>{title(m)}</span></li>)}</ol>
         <section className="hangar-task"><header><h3>交给 Agent 的任务</h3><div className="seg" role="group" aria-label="任务语言"><button aria-pressed={language==='zh'} onClick={()=>setLanguage('zh')}>中文</button><button aria-pressed={language==='en'} onClick={()=>setLanguage('en')}>English</button></div></header>
-          <pre tabIndex={0} aria-label="任务内容">{briefing?.task[language]}</pre>
+          <pre tabIndex={0} aria-label="任务内容">{briefing&&`${briefing.task[language]}\n${(briefing.references[references]??briefing.references.hidden)[language]}`}</pre>
           <div className="hangar-guides">完整规则<button className="ghost" onClick={()=>download('zh')}><Download size={15}/>中文</button><button className="ghost" onClick={()=>download('en')}><Download size={15}/>English</button></div></section>
         <section className="hangar-start">{created?<>
           <h3>开发计时已开始</h3><p>阵容已锁定。把任务文件的路径发给 Agent，里面有所选阵容的规则、硬件和练习接口。</p>
@@ -162,6 +163,7 @@ export function TeamLineupDialog({models,value,onChange,onClose,season='2026'}:{
           <h3>开始开发</h3><p>开始后创建工作区并计时。阅读、编码、练习和提交共用这段时间。</p>
           <label className="field">任务名称<input value={name} onChange={e=>setName(e.target.value)} placeholder="team-tunnel-v1" maxLength={48}/></label>
           <label className="field">开发时长（分钟）<input type="number" min={1} max={1440} value={minutes} onChange={e=>setMinutes(Number(e.target.value))}/></label>
+          <ReferenceChoice value={references} onChange={setReferences} season={season} disabled={busy}/>
           <button className="solid" disabled={busy||!name||!Number.isInteger(minutes)||minutes<1||minutes>1440} onClick={create}>{busy?'正在创建工作区…':`锁定阵容，开始 ${minutes} 分钟开发`}</button></>}</section>
       </div>
       <footer className="sheet-foot"><span>{created?'':'阵容已写入任务，还没有开始计时'}</span><button className="ghost" disabled={!!created||busy} onClick={()=>{setBriefing(null);setStep('selection');setError('');}}>重新调整阵容</button><button disabled={busy} onClick={onClose}>{created?'完成':'保存阵容，稍后开始'}</button></footer></>}

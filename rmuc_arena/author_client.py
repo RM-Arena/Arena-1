@@ -31,7 +31,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("status", help="Show development time, submissions and practice jobs")
     test = commands.add_parser("test", help="Capture current strategy and run practice games")
-    test.add_argument("--opponent", default="baseline", help="baseline, self, or an own submission version")
+    test.add_argument("--opponent", default="baseline", help="baseline, self, an own submission version, or a directory name in reference/ when the task provides it")
     test.add_argument("--duration", type=int, default=30)
     test.add_argument("--games", type=int, default=1)
     test.add_argument("--seed", type=int, default=42)

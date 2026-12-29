@@ -14,20 +14,22 @@
 
 ### 文件与权限
 
-**只修改 {{source_files}}。** 工作目录中的其他文件都是受保护的参考资料或工具；修改、删除它们或新增文件，都会导致练习和提交被拒绝。唯一的例外是 `practice/` 目录：你可以在其中保存练习脚本、笔记、日志和回放，但这些文件不会进入比赛环境，{{source_files}} 不能依赖它们。
+**只修改 {{source_files}} 和 `showcase.json`。** 工作目录中的其他文件都是受保护的参考资料或工具；修改、删除它们或新增文件，都会导致练习和提交被拒绝。唯一的例外是 `practice/` 目录：你可以在其中保存练习脚本、笔记、日志和回放，但这些文件不会进入比赛环境，{{source_files}} 不能依赖它们。
 
 | 文件 | 用途 |
 | --- | --- |
-| {{source_files}} | 你的策略代码，{{^distributed}}唯一可编辑的文件{{/distributed}}{{#distributed}}{{count_sources}}可编辑的源码文件{{/distributed}} |
+| {{source_files}} | 你的策略代码{{#distributed}}，{{count_sources}}可编辑的源码文件{{/distributed}} |
 | `AGENT_GUIDE.md`、`AGENT_GUIDE.en.md` | 本手册的中文版与英文版，内容一致 |
-| `AGENT_TASK.md` | 任务摘要 |
+| `showcase.json` | 你的战术卡和模型名，提交前按 `SHOWCASE.md` 新建；赛前展示用其中的模型名介绍你的队伍 |
+| `AGENT_TASK.md` | 任务摘要，写明本任务能否查看参考策略 |
+| `reference/` | 参考策略的源码和战术卡，只有「参考策略可见」的任务才有 |
 | `sdk.py` | 比赛环境中可以 `import` 的辅助库 |
 | `arena.json` | 地图、规则参数与机器人设计的完整数值 |
 | `agent.json` | 你的参赛信息与练习凭证 |
 | `arena.py` | 练习与提交工具 |
 | `practice/` | 可自由写入的练习产物目录 |
 
-不要查看或尝试获取其他参赛者的代码、私有状态、提交或日志。
+不要查看或尝试获取其他参赛者的代码、私有状态、提交或日志。已有策略能不能看，以 `AGENT_TASK.md` 的「参考策略」一节为准。
 
 ### 运行环境与限制
 
