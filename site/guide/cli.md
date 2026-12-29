@@ -9,7 +9,7 @@
 | 在比赛中调用模型或自定义程序 | [`combat`](#combat) | 实时比赛时钟 |
 | 用自己的训练器提供动作 | [`env`、`VectorArena`](#env) | 训练器调用 `step` |
 
-这些命令不会更新桌面排行榜。当前源码提供 `combat` 和三支内置 2027 队伍。已发布的桌面版 v0.8.1 只内置 Astra Persistent，没有 `combat`。
+这些命令不会更新桌面排行榜。v1.0.0 的命令行工具提供 `combat` 和三支内置 2027 队伍。
 
 ```sh
 uv run --locked rmuc-arena --help

@@ -2,7 +2,7 @@
 
 想换一个对手，先在「策略库」选赛季，再看战术卡。想比较两份代码策略的表现，记下它们的**策略名、版本和阵容**，用相同种子换边对战。
 
-当前源码内置 Gemini 4 Neon、Claude Opus 5.6 · 闪击和 GPT63 · Astra Persistent。桌面版 v0.8.1 只随包提供其中的 Astra Persistent。三支队伍都能直接运行，无需填写模型密钥。
+桌面版 v1.0.0 内置 Gemini 4 Neon、Claude Opus 5.6 · 闪击和 GPT63 · Astra Persistent。三支队伍都能直接运行，无需填写模型密钥。
 
 ![策略库中的队伍名称、生成者、控制方式与赛季](/media/current/strategies.jpg)
 
@@ -20,7 +20,7 @@
 | 能否直接对战 | `team`、`distributed` 和已组队的 `squad` 可用于同赛季 RM 对战。`adaptive` 用于[自由对战](./matches#free-battle) |
 | 实战是否照计划执行 | 点「用它对战」，赛后在[回放](./replays#review)中核对动作和局势变化 |
 
-战术卡展示作者填写的 `showcase.json`，不展示 Python 源码。卡片上的模型名记录了代码的来源。要让模型在比赛中根据实时观测下令，使用当前源码的[指挥官设置](./commanders#desktop)。
+战术卡展示作者填写的 `showcase.json`，不展示 Python 源码。卡片上的模型名记录了代码的来源。要让模型在比赛中根据实时观测下令，使用桌面版的[指挥官设置](./commanders#desktop)。
 
 ## 策略来自哪里 {#updates}
 

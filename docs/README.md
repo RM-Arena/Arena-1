@@ -1,6 +1,6 @@
 # Arena-1 文档索引
 
-第一次使用可以直接打开[图文手册](https://rm-arena.github.io/Arena-1/)或看[两季实战演示](../site/demo.md)。下表链接指向同一份源码里的文档，便于对照当前版本。使用 v0.8.1 安装包时，请先看[版本说明](releases/v0.8.1.md)。
+第一次使用可以直接打开[图文手册](https://rm-arena.github.io/Arena-1/)或看[两季实战演示](../site/demo.md)。下表链接指向同一份源码里的文档，便于对照当前版本。升级前请看 [v1.0.0 版本说明](releases/v1.0.0.md)。
 
 ## 按任务查找
 

@@ -26,7 +26,7 @@ const team=computed(()=>Object.entries(data.lineup['2027']).map(([slot,model])=>
         <h1>谁来指挥<br>这支战队？</h1>
         <p>Arena-1 改编自 RoboMaster 超级对抗赛。亲自驾驶一台机器人，或让你写的策略和实时模型同场交手。</p>
         <div class="hero-go"><a class="go" :href="withBase('/guide/getting-started')">开始第一局</a><a class="line" :href="LOBBY" target="_blank" rel="noreferrer">在线约战</a></div>
-        <small><a :href="REPO+'/releases/latest'">下载桌面版 v{{data.version}}</a> · <a :href="withBase('/guide/development')">从源码体验模型指挥</a></small>
+        <small><a :href="REPO+'/releases/latest'">下载桌面版 v{{data.version}}</a> · <a :href="withBase('/guide/commanders#desktop')">配置 LLM 指挥官</a></small>
       </div>
     </section>
 

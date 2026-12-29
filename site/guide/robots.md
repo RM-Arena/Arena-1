@@ -35,6 +35,6 @@ aside: false
 | Gemini 4 Neon、闪击 | 2712 | 305 | 305 | 2761 | 2772 |
 | Astra Persistent | 2712 | 305 | 305 | 2763 | 2772 |
 
-在当前源码桌面端启用 [LLM 指挥官](./commanders#desktop)时，使用 Astra Persistent 的出战阵容。若只想测试某个型号，可以在[自由对战](./matches#free-battle)里给它配一张合适的策略卡，换边再试一次。
+在桌面端启用 [LLM 指挥官](./commanders#desktop)时，使用 Astra Persistent 的出战阵容。若只想测试某个型号，可以在[自由对战](./matches#free-battle)里给它配一张合适的策略卡，换边再试一次。
 
 [更换 GLB 外观](./settings#skins)只改变画面。要查质量分布、机构和底盘测试数据，请看[机器人硬件设计](https://github.com/RM-Arena/Arena-1/blob/main/docs/ROBOT_HARDWARE_DESIGNS.md)。

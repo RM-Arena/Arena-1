@@ -26,11 +26,11 @@
 | --- | --- |
 | 和朋友打一局 | [打开在线大厅](https://arena-1-match.sergiudm.chatgpt.site/)，把邀请链接或 6 位房间码发给朋友。留在席位外即可观战 |
 | 看 AI 对战或亲自驾驶 | [下载桌面版](https://github.com/RM-Arena/Arena-1/releases/latest)，进入「RM 对战」，保留默认策略开赛。按 **P** 打开驾驶菜单，选择一台地面机器人 |
-| 让模型临场指挥 | [从源码启动](#quick-start)，在 2027 的红方或蓝方策略区点「LLM 指挥官」 |
+| 让模型临场指挥 | 在桌面版「RM 对战」选 2027，在红方或蓝方策略区点 [LLM 指挥官](site/guide/commanders.md) |
 | 让编程 Agent 练习 | 在「训练」生成工作区，把 `AGENT_TASK.md` 交给 Agent。它可以练习、查看回放、改代码，再提交参赛版本 |
 | 接入自己的控制器 | [跑通异步作战示例](site/guide/combat.md)，用 Python 协程或独立进程接收观测、发送动作 |
 
-> **版本说明**　本文介绍当前源码。源码版界面可能仍显示 0.8.1。[v0.8.1 安装包](docs/releases/v0.8.1.md)的 2027 默认对局是两支 Astra Persistent。要体验下图的新界面、三支内置队伍和五种模型模式，请从对应源码启动。普通代码策略开赛无需 API Key。
+> **[Arena-1 v1.0.0](docs/releases/v1.0.0.md)** 已内置三支 2027 队伍和五种模型控制模式。普通代码策略开赛无需 API Key。macOS 版需要 Apple Silicon 和 macOS 13 或更高版本。Intel Mac 或 macOS 12 用户请保留 [v0.8.1](https://github.com/RM-Arena/Arena-1/releases/tag/v0.8.1)。
 
 ## 六种指挥方式
 
@@ -80,7 +80,7 @@ uv run --locked python -m rmuc_arena replay verify replays/first.json
 
 ### 让模型加入战斗
 
-在已设置 `OPENAI_API_KEY` 的终端启动桌面端，进入「RM 对战 → RMUC 2027 → LLM 指挥官」。选「双层指挥」即可分别设置全局和战术模型。也可以在窗口中填写密钥，或接入本地模型服务。
+打开桌面版，进入「RM 对战 → RMUC 2027 → LLM 指挥官」。选「双层指挥」即可分别设置全局和战术模型。可以在窗口中填写密钥、在已设置 `OPENAI_API_KEY` 的终端启动，或接入本地模型服务。
 
 **想让模型先练一局？** 选「端到端实时」「多智能体」或「混合控制」，设置练习时长和调用上限。模型会先和内置 Astra 单独对练，复盘后带着经验上场。勾选「保留跨局记忆」可在本机积累经验。两项默认关闭，练习与复盘会额外调用模型。[赛前练习与跨局记忆](site/guide/commanders.md)
 
@@ -108,7 +108,7 @@ uv run --locked python -m rmuc_arena combat --trusted-local --duration 20 \
 
 ## 策略开发
 
-源码版默认红方为 **Gemini 4 Neon**，蓝方为 **Claude Opus 5.6 · 闪击**。下列三支内置队伍都能离线对战。
+桌面版默认红方为 **Gemini 4 Neon**，蓝方为 **Claude Opus 5.6 · 闪击**。下列三支内置队伍都能离线对战。
 
 | 策略源码 | 观战时留意 | 技术说明 |
 | --- | --- | --- |

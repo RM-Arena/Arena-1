@@ -8,7 +8,7 @@
 
 ### 为什么我只有 Astra，截图里的按钮也找不到 {#versions}
 
-v0.8.1 安装包使用较早的场地和界面，红蓝双方默认都是 Astra Persistent。它已经支持在线对战。本文档展示的新版联机页面、三支 2027 内置队伍和「LLM 指挥官」来自源码主分支。要使用这些功能，请[从源码运行](./development)。
+v0.8.1 的 2027 赛季只内置 Astra Persistent。点「帮助 → 检查更新」或[安装 v1.0.0](./getting-started)，即可使用三支内置队伍和「LLM 指挥官」。Intel Mac 或 macOS 12 用户请继续使用 v0.8.1。
 
 ### 必须安装 Python 吗
 
@@ -30,7 +30,7 @@ v0.8.1 安装包使用较早的场地和界面，红蓝双方默认都是 Astra 
 
 ### 为什么「LLM 指挥官」没有出现
 
-逐项确认正在运行主分支、已经进入本机「RM 对战」、地图为 RMUC 2027、执行模式为「可信本地策略」。在备战页点红方或蓝方的「LLM 指挥官」。自由对战、2026、在线房间和 Docker 隔离模式都没有这个入口。见[桌面配置](./commanders#desktop)。
+逐项确认桌面版本为 v1.0.0 或更高、已经进入本机「RM 对战」、地图为 RMUC 2027、执行模式为「可信本地策略」。在备战页点红方或蓝方的「LLM 指挥官」。自由对战、2026、在线房间和 Docker 隔离模式都没有这个入口。见[桌面配置](./commanders#desktop)。
 
 ### 哪些操作会调用模型
 
@@ -138,7 +138,7 @@ RMUC 2027 每方五个位置，2026 每方六个。自由对战可自己选数�
 
 ### macOS 提示「已损坏，无法打开」 {#macos-damaged}
 
-v0.8.1 的 macOS 安装包使用临时签名，未经过 Apple 公证。v0.5.0 还存在缺少应用签名的问题。优先从[发布页](https://github.com/RM-Arena/Arena-1/releases/latest)下载适合当前机器的版本。
+v1.0.0 的 macOS 安装包使用临时签名，未经过 Apple 公证。v0.5.0 还存在缺少应用签名的问题。优先从[发布页](https://github.com/RM-Arena/Arena-1/releases/latest)下载适合当前机器的版本。
 
 ::: warning 先核对安装包
 只处理从本项目 [GitHub Releases](https://github.com/RM-Arena/Arena-1/releases) 下载、并已核对 SHA-256 的安装包。来源不明、校验不符或签名验证失败时，请停止操作并重新下载。

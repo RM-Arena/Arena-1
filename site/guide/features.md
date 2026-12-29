@@ -43,7 +43,7 @@ onMounted(()=>{const to=moved[decodeURIComponent(location.hash.slice(1))];if(to)
 
 ## 让 AI 参赛
 
-想离线看 AI 对战，选已有的代码策略即可。想让模型在战中决策，需要[从源码运行](./development)。v0.8.1 安装包没有战中模型设置。
+想离线看 AI 对战，选已有的代码策略即可。想让模型在战中决策，打开桌面版的 [LLM 指挥官](./commanders#desktop)。
 
 <div class="links">
 

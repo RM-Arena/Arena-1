@@ -1,6 +1,6 @@
 # 从源码运行
 
-想试用当前源码的三支内置队伍、[实时指挥官](./commanders#desktop)或[自定义作战接口](./combat#quick-start)，可以从这里开始。只想安装并看一场比赛，直接用 [v0.8.1 桌面版](./getting-started)。安装包只内置 Astra Persistent，未包含实时指挥功能。
+修改引擎、开发前端或接入[自定义作战接口](./combat#quick-start)，可以从这里开始。观战、驾驶和使用 [LLM 指挥官](./commanders#desktop) 都可以直接安装 [v1.0.0 桌面版](./getting-started)。
 
 ## 准备环境
 

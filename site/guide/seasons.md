@@ -58,7 +58,7 @@
 2. 看下方两队的可选策略。2026 列表为空时，到「策略库」点「检查更新」，或导入自己信任的 2026 策略。
 3. 要训练一支新队伍，在训练页顶部选赛季，再创建任务。已有任务和历史回放都保留原来的赛季。
 
-当前源码内置 Gemini 4 Neon、Claude Opus 5.6 · 闪击和 GPT63 · Astra Persistent 三支 2027 代码策略。v0.8.1 安装包只内置其中的 Astra Persistent。想试[战中模型](./commanders#desktop)，请从源码启动，在可信本地模式下选 2027「RM 对战」。
+v1.0.0 内置 Gemini 4 Neon、Claude Opus 5.6 · 闪击和 GPT63 · Astra Persistent 三支 2027 代码策略。想试[战中模型](./commanders#desktop)，请在桌面版的可信本地模式下选 2027「RM 对战」。
 
 ## 型号与策略能混用吗 {#mix}
 
