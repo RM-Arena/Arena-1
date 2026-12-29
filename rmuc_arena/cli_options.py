@@ -28,8 +28,9 @@ def resolve(value, index, base):
     return str(resolve_strategy(value,index))
 
 
-def make_spec(values, *, base=None, index=None):
-    index = strategy_index() if index is None else index
+def make_spec(values, *, base=None, index=None, external_teams=()):
+    if index is None:
+        index = {} if 'red' in external_teams and 'blue' in external_teams else strategy_index()
     if 'trusted_local' in values and not isinstance(values['trusted_local'],bool):
         raise ValueError('trusted_local must be a JSON boolean')
     mode = values.get('mode') or 'standard'
@@ -81,7 +82,7 @@ def make_spec(values, *, base=None, index=None):
         raise ValueError('Free battle has separate lineups; do not supply --lineup')
     if mode == 'standard':
         for team, default in zip(('red','blue'),DEFAULTS[season]):
-            if team not in paths:
+            if team not in paths and team not in external_teams:
                 paths[team] = resolve(default,index,base)
         lineup = normalize_team_lineup(lineup,season) if lineup is not None else None
     options = {'red':paths.get('red') if mode == 'standard' else None,

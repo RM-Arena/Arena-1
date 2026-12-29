@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react';
-import {ChevronDown,Layers} from 'lucide-react';
+import {ChevronDown,Layers,Radio} from 'lucide-react';
 import {AgentBadge} from './agentLogos';
-import {providerOf} from './agents';
+import {detectProvider,providerOf} from './agents';
 import {strategyDisplayName} from './strategyIdentity';
 import {MODE_LABELS,ROLE_NAMES,type CatalogEntry,type Frame,type Robot,type TeamId} from './types';
 
@@ -14,13 +14,16 @@ function Squad({team,robots,image,onSelect}:{team:TeamId;robots:Robot[];image:(r
     {image(r)&&<img src={image(r)} alt=""/>}<b className="num">{r.slot}</b></button>)}{robots.length>8&&<span className="num">+{robots.length-8}</span>}</div>;
 }
 
-export function StrategySide({team,entry,value,choices,record,frame,image,disabled,onChange,onBrowse,onSelect}:{team:TeamId;entry?:CatalogEntry;value:string;choices:[string,CatalogEntry][];record:SideRecord;frame:Frame|null|undefined;image:(r:Robot)=>string|undefined;disabled:boolean;onChange:(key:string)=>void;onBrowse:()=>void;onSelect:(id:string)=>void}){
+export function StrategySide({team,commander,strategist,agentLabel,onCommander,entry,value,choices,record,frame,image,disabled,onChange,onBrowse,onSelect}:{team:TeamId;commander?:string;strategist?:string;agentLabel?:string;onCommander?:()=>void;entry?:CatalogEntry;value:string;choices:[string,CatalogEntry][];record:SideRecord;frame:Frame|null|undefined;image:(r:Robot)=>string|undefined;disabled:boolean;onChange:(key:string)=>void;onBrowse:()=>void;onSelect:(id:string)=>void}){
+  const models=strategist?`${strategist} → ${commander}`:commander;
   return <section className={`side ${team}`} aria-label={`${SIDE[team]}策略`}>
-    <div className="side-head"><AgentBadge provider={providerOf(entry?.agent)} size={46} ring={`var(--${team})`}/>
-      <div className="side-pick"><small>{SIDE[team]}{entry&&<> · {MODE_LABELS[entry.mode]}</>}</small><strong><span>{strategyDisplayName(entry)||(choices.length?'选择策略':'读取策略…')}</span><ChevronDown size={18}/></strong>
-        <select id={`${team}-select`} aria-label={`${SIDE[team]}策略`} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}>{choices.map(([id,c])=><option key={id} value={id}>{strategyDisplayName(c)} · {MODE_LABELS[c.mode]}</option>)}</select></div></div>
+    <div className="side-head"><AgentBadge provider={commander?detectProvider(commander)??'unknown':providerOf(entry?.agent)} size={46} ring={`var(--${team})`}/>
+      <div className="side-pick"><small>{SIDE[team]}{agentLabel?' · LLM 作战':strategist?' · 双层指挥':commander?' · LLM 指挥官':entry&&<> · {MODE_LABELS[entry.mode]}</>}</small><strong><span>{commander?agentLabel||'Astra Commander':strategyDisplayName(entry)||(choices.length?'选择策略':'读取策略…')}</span><ChevronDown size={18}/></strong>
+        <select id={`${team}-select`} aria-label={`${SIDE[team]}策略`} value={commander?'@commander':value} disabled={disabled} onChange={e=>e.target.value==='@commander'?onCommander?.():onChange(e.target.value)}>{onCommander&&<option value="@commander">{agentLabel||'Astra Commander'} · LLM 指挥官</option>}{choices.map(([id,c])=><option key={id} value={id}>{strategyDisplayName(c)} · {MODE_LABELS[c.mode]}</option>)}</select></div></div>
     <Squad team={team} robots={(frame?.robots??[]).filter(r=>r.team===team)} image={image} onSelect={onSelect}/>
-    <div className="side-foot"><button className="ghost" disabled={disabled} onClick={onBrowse}>浏览策略</button><span>{record?.games?<>Elo <b className="num">{Math.round(record.rating)}</b>{record.wins} 胜 {record.losses} 负{record.draws?` ${record.draws} 平`:''}</>:'首次登场'}</span></div>
+    <div className="side-foot"><button className="ghost" disabled={disabled} onClick={onBrowse}>浏览策略</button>
+      {onCommander&&<button type="button" aria-label={SIDE[team]+' LLM 指挥官设置'} className="cmd-setup-button" aria-pressed={!!commander} disabled={disabled} onClick={onCommander}><Radio size={15}/>{commander?'指挥配置':'LLM 指挥官'}</button>}
+      <span className="cmd-side-detail" title={models}>{models|| (record?.games?<>Elo <b className="num">{Math.round(record.rating)}</b>{record.wins} 胜 {record.losses} 负{record.draws?` ${record.draws} 平`:''}</>:'首次登场')}</span></div>
   </section>;
 }
 

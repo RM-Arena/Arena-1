@@ -21,6 +21,25 @@ MATCH_DURATION = 420
 STATIC_FRAME_KEYS = ("arena", "rulebook_rules", "simulation_assumptions", "robot_models")
 
 
+class LiveClock:
+    """Pace fixed simulation steps without accumulating sleep jitter or replaying wall-clock stalls."""
+
+    def __init__(self):
+        self.period = None
+        self.due = 0.0
+
+    def begin(self, now, speed):
+        period = DT / speed
+        if period != self.period:
+            self.period, self.due = period, now
+        # Compensate a little for timer granularity. After a suspension or
+        # long render stall never run a string of unpaced catch-up ticks.
+        self.due = max(self.due, now - period * .25) + period
+        # Acceleration is best effort. A 15 ms container round-trip is fine
+        # at 1x and must not starve every decision when 8x asks for 6 ms.
+        return max(period, DT)
+
+
 def arena_map(name="rmuc2026"):
     try:
         return copy.deepcopy(_config["maps"][name])

@@ -1,3 +1,4 @@
+import {taskLabel,type CommandView} from './commanderTimeline';
 import {strategyDisplayName,strategyName} from './strategyIdentity';
 import {isBuyback} from './buyback';
 import {useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
@@ -108,7 +109,7 @@ function Chevrons({level}:{level:number}){const n=level>=10?3:Math.ceil(level/3)
 
 // `hidden` is a pilot looking at the other team: the card keeps its normal look, but the enemy
 // robot's health, ammunition and level are not published.
-function RobotCard({r,image,selected,onSelect,assemblies,metadata,hidden=false,player=false,buffs}:{r:Robot;image?:string;selected:boolean;onSelect:(id:string)=>void;assemblies:number[];metadata:Metadata|null;hidden?:boolean;player?:boolean;buffs:BuffChip[]}){
+function RobotCard({r,mission,image,selected,onSelect,assemblies,metadata,hidden=false,player=false,buffs}:{r:Robot;mission?:string;image?:string;selected:boolean;onSelect:(id:string)=>void;assemblies:number[];metadata:Metadata|null;hidden?:boolean;player?:boolean;buffs:BuffChip[]}){
   const agent=robotAgent(metadata,r.team,r.slot),mixed=teamEmblem(metadata,r.team)==='mixed';
   const air=r.role==='aerial',fleet=r.drones,dead=!air&&!r.alive,hp=air?(fleet?pct(fleet.reduce((sum,d)=>sum+Math.max(0,d.integrity),0),fleet.length*Math.max(1,...fleet.map(d=>d.integrity),3)):r.support_active?100:0):pct(r.hp,r.max_hp),respawn=r.respawn_required>0?Math.floor(Math.min(1,r.respawn_progress/r.respawn_required)*100):0;
   return <button className={`bc-card ${r.team} ${dead?'dead':''} ${selected?'selected':''} ${player?'player':''}`} onClick={()=>onSelect(r.id)} aria-label={`${TEAM_LABEL[r.team]}${r.slot}号${robotName(r)}${player?' · 玩家操控':agent?` · 策略来自 ${agentLabel(agent)}`:''}`}>
@@ -120,6 +121,7 @@ function RobotCard({r,image,selected,onSelect,assemblies,metadata,hidden=false,p
     {/* A pilot sees the normal card, but an enemy's health is a flat grey bar: the bar keeps the
         row's shape without publishing the value, and ammunition/level are not shown. */}
     <span className={`bc-card-hp${hidden?' muted':''}`} title={hidden?'对方血量不公开':undefined}><i style={{width:hidden?'100%':`${hp}%`}}/>{Array.from({length:4},(_,k)=><s key={k} style={{left:`${(k+1)*20}%`}}/>)}</span>
+    {mission&&<span className="bc-mission">{mission}</span>}
     <span className={`bc-card-meta${hidden?' muted':''}`}>{hidden?<span>· · ·</span>:r.role==='engineer'||(r.role==='heavy'&&r.launcher!=='installed'&&r.launcher!=='fitted')?<span className="bc-stars">{[0,1,2,3].map(k=><i key={k} className={assemblies[k]?'on':''}>★</i>)}</span>:fleet?<span>✈ {fleet.filter(d=>d.state==='flying').length}/{fleet.filter(d=>d.state!=='disabled').length}</span>:<span>≡ {r.ammo}</span>}{!hidden&&air&&!fleet&&<small>{r.support_active?'空中支援':'待命'}</small>}{!hidden&&r.role==='sentry'&&r.posture&&<small>{({attack:'进攻',defense:'防御',move:'移动'} as const)[r.posture]}{r.posture_enhanced?'·强化':''}</small>}</span>
     {/* Buffs sit under the card, one row, so the row of chassis keeps its shape. */}
     {!hidden&&<BuffChips chips={buffs} size={9} className="bc-card-buffs"/>}
@@ -158,7 +160,7 @@ function ToastIcon({kind}:{kind?:Callout['icon']}){
 }
 
 // ---------------------------------------------------------------- HUD
-export function BroadcastHud({frame,metadata,stats,director,images,selected,onSelect,round,pilot=null,player=null}:{frame:Frame;metadata:Metadata|null;stats:MatchStats;director:BroadcastDirector;images:Record<string,string>;selected:string;onSelect:(id:string)=>void;round:string;pilot?:TeamId|null;player?:string|null}){
+export function BroadcastHud({frame,metadata,commands,onCommands,stats,director,images,selected,onSelect,round,pilot=null,player=null}:{frame:Frame;metadata:Metadata|null;commands?:Partial<Record<TeamId,CommandView>>;onCommands?:(team:TeamId)=>void;stats:MatchStats;director:BroadcastDirector;images:Record<string,string>;selected:string;onSelect:(id:string)=>void;round:string;pilot?:TeamId|null;player?:string|null}){
   const now=performance.now(),[,tick]=useState(0);
   useEffect(()=>{const id=window.setInterval(()=>tick(n=>n+1),500);return()=>window.clearInterval(id);},[]);
   // The pilot's map is a team-filtered one: their own chassis comes from the live snapshot, the
@@ -179,7 +181,7 @@ export function BroadcastHud({frame,metadata,stats,director,images,selected,onSe
   const control=(t:TeamId)=>Math.floor(frame.teams[t].control??0);
   const positionLabel=(team:TeamId)=>{const p=position(team,'outpost');if(!p)return null;const mine=p.controller===team;return <small className={`bc-position ${p.controller}`} title={`前哨控制点：${p.controller==='red'?'红方':'蓝方'}${p.control==='full'?'完全':'临时'}控制`}>{mine?'⚑':'⚐'} {p.control==='full'?'完全':'临时'}{mine?'':'·失守'}</small>;};
   const invulnerable=(team:TeamId)=>baseProtected(frame,team);
-  return <Stage compactable>
+  return <Stage compactable className={commands?.red||commands?.blue?'with-command':''}>
     <div className="bc-top">
       {TEAMS.map(team=>{const base=frame.bases[team],op=frame.outposts?.[team],t=frame.teams[team] as {rebuild_credits?:number};return <div key={team} className={`bc-side ${team}`}>
         <div className="bc-outpost"><span>前哨站</span><b className={op&&op.hp<=0?'down':`held-${outpostHolder(frame,team)}`} title={outpostHolder(frame,team)===team?undefined:`已被${TEAM_LABEL[outpostHolder(frame,team)]}重建占领`}>{op?Math.ceil(Math.max(0,op.hp)):'—'}</b>{season==='2027'?positionLabel(team):<small title="可用重建次数">⚒ {t.rebuild_credits??0}</small>}</div>
@@ -198,8 +200,14 @@ export function BroadcastHud({frame,metadata,stats,director,images,selected,onSe
         <div className="bc-tally"><span>{damage('red')}</span><b>伤害</b><span>{damage('blue')}</span></div>
       </div>
     </div>
-    {TEAMS.map(team=>{const list=[...frame.robots.filter(r=>r.team===team)].sort((a,b)=>team==='red'?b.slot-a.slot:a.slot-b.slot);return <div key={team} className={`bc-cards ${team}`}>
-      {list.map(r=><RobotCard key={r.id} r={r} image={image(r)} selected={selected===r.id} onSelect={onSelect} assemblies={stats.teams[team].assemblies} metadata={metadata} hidden={pilot!==null&&pilot!==team} player={r.id===player} buffs={robotBuffs(r,frame)}/>)}
+    {TEAMS.map(team=>{const command=commands?.[team],list=[...frame.robots.filter(r=>r.team===team)].sort((a,b)=>team==='red'?b.slot-a.slot:a.slot-b.slot);return <div key={team} className={`bc-cards ${team} ${command?'directed':''}`}>
+      {list.map(r=><RobotCard key={r.id} r={r} mission={command?taskLabel(command,r,player):undefined} image={image(r)} selected={selected===r.id} onSelect={onSelect} assemblies={stats.teams[team].assemblies} metadata={metadata} hidden={pilot!==null&&pilot!==team} player={r.id===player} buffs={robotBuffs(r,frame)}/>)}
+      {command&&<button className="bc-command" type="button" disabled={!onCommands} onClick={()=>onCommands?.(team)}
+        title={command.model+' · '+command.summary} aria-label={TEAM_LABEL[team]+'战术指挥 · '+command.summary}>
+        <span className={command.pending?'cmd-pending':''}>{command.status}</span>
+        <strong>{command.summary}</strong>
+        {command.active&&<time className="num">{clock(Math.floor(command.active.tick*frame.dt))}</time>}
+      </button>}
     </div>;})}
     {TEAMS.map(team=><Tickers key={team} frame={frame} team={team}/>)}
     {banner&&<div key={banner.key} className={`bc-banner ${banner.team}`}><span>{banner.title}</span></div>}

@@ -1,6 +1,6 @@
 """Policy isolation, deadlines, action ownership, and replay recording."""
 from concurrent.futures import ThreadPoolExecutor, wait
-from collections import deque
+from collections import Counter, deque
 from collections.abc import Sequence
 from functools import partial
 import codecs
@@ -19,7 +19,8 @@ import threading
 import time
 import uuid
 
-from .engine import Match, POLICY_INTERVAL, DT, SLOT_IDS, RULES_PROFILE, STATIC_FRAME_KEYS
+from .engine import LiveClock, Match, POLICY_INTERVAL, DT, SLOT_IDS, RULES_PROFILE, STATIC_FRAME_KEYS
+from .combat import CombatPort, Harness, PROTOCOL_VERSION
 from .referee import validate_referee
 from .submissions import load_submission
 from .communication import MAX_MESSAGE_BYTES, TeamCommunication, limit_messages, message_byte_limit
@@ -709,13 +710,27 @@ def _coast(action, elapsed):
 
 
 class Battle:
+    """Each side is a saved strategy or a trusted, asynchronous Harness.
+
+    run() paces a match with any live harness at 1x. Embedders using step()
+    retain ownership of the clock, as with the desktop and online schedulers.
+    """
+
     def __init__(self, red, blue, seed=42, duration=420, map_name=None, sandbox="docker", timeout=0.2, deadline=None, stop_event=None, decks=None, team_lineup=None, team_lineups=None, practice_lineup=False, free_team_strategies=None, battle_settings=None, record=True, parallel_deck_start=False, registered_controller_slots=False):
+        sides = {"red": red, "blue": blue}
+        harnesses = {team: source for team, source in sides.items() if isinstance(source, Harness)}
+        if harnesses and sandbox != "trusted-local":
+            raise ValueError("Harnesses require sandbox='trusted-local' and run with host permissions")
+        if harnesses and decks is not None:
+            raise ValueError("Harnesses require standard battle mode")
         # The field follows the strategies' rules season unless the caller names it.
         if map_name is None:
             from .submissions import manifest_season
-            sources = [s for s in (red, blue) if s is not None] or [cards[0] for cards in (decks or {}).values() if cards]
+            sources = [s for s in (red, blue) if s is not None and not isinstance(s, Harness)] or [cards[0] for cards in (decks or {}).values() if cards]
             found = {manifest_season(load_submission(s)[0]) for s in sources}
-            map_name = season_rules.map_of(found.pop() if len(found) == 1 else season_rules.LEGACY_SEASON)
+            found.update(season_rules.infer_season(h.team_lineup) for h in harnesses.values() if h.team_lineup)
+            default = season_rules.DEFAULT_SEASON if harnesses else season_rules.LEGACY_SEASON
+            map_name = season_rules.map_of(found.pop() if len(found) == 1 else default)
         season = season_rules.season_of_map(map_name)
         self.season, rules_profile, slot_ids = season, season_rules.rules_profile(season), season_rules.slots(season)
         lineups, deck_policies, deck_metadata = prepare_decks(
@@ -724,16 +739,17 @@ class Battle:
         if decks is None:
             if free_team_strategies:raise ValueError("Free controllers require free battle")
             from .models import normalize_team_lineup,lineup_deployments
-            manifests=[load_submission(source)[0] for source in (red,blue)]
-            if any(m.get("rules_profile") != rules_profile for m in manifests):
+            submissions = {team: load_submission(source) for team, source in sides.items() if team not in harnesses}
+            if any(m.get("rules_profile") != rules_profile for m, _ in submissions.values()):
                 raise ValueError(f"Both strategies must be written for the {season} season to play on {map_name}")
             # Each side keeps the lineup its own strategy was developed on; a side without one runs
             # the requested lineup. The two sides never need the same hardware, only a complete
             # lineup for the season.
             shared=normalize_team_lineup(team_lineup,season) if team_lineup is not None else None
             chosen={}
-            for team,manifest in zip(("red","blue"),manifests):
-                locked=manifest.get('team_lineup')
+            for team in sides:
+                locked = (submissions[team][0].get("team_lineup") if team in submissions
+                          else harnesses[team].team_lineup)
                 requested=(team_lineups or {}).get(team)
                 lineup=(shared if practice_lineup and shared is not None else
                         locked if locked is not None else
@@ -745,6 +761,8 @@ class Battle:
         from .battle_settings import normalize
         battle_settings = normalize(battle_settings or {}, season)
         self.match, self.sandbox, self.policies, self.closed = Match(seed, duration, map_name, lineups=lineups, battle_settings=battle_settings), sandbox, [], False
+        self.streams = []
+        self._streams_closed = False
         self.deck_mode = decks is not None
         self.deadline, self.stop_event = deadline, stop_event
         self.pool = ThreadPoolExecutor(max_workers=24 if self.deck_mode else 12)
@@ -770,6 +788,7 @@ class Battle:
         self.held_commands = {"red": {}, "blue": {}}
         # A human pilot's live commands, keyed (team, slot) and re-applied until they go stale.
         self.manual, self.manual_lock = {}, threading.Lock()
+        self.manual_slots = {}
         # Single-use orders wait here until a tick the rulebook reads (every second tick).
         self.pending_orders = {}
         # Last published gun elevation per piloted robot: a lobbed round is only released once the
@@ -793,7 +812,9 @@ class Battle:
         self.metadata["agents"] = {}
         starting = []
         try:
-            for team, source in (("red", red), ("blue", blue)):
+            for team, source in sides.items():
+                if team in harnesses:
+                    continue
                 if self.deck_mode:
                     self.metadata["teams"][team] = deck_metadata[team]
                     controller = (free_team_strategies or {}).get(team)
@@ -812,7 +833,7 @@ class Battle:
                         else:
                             self.policies.append((team, slots, start()))
                     continue
-                manifest, entries = load_submission(source)
+                manifest, entries = submissions[team]
                 if manifest.get("api_version") != 3 or manifest.get("rules_profile") != rules_profile:
                     raise ValueError(f"This submission does not use the {season} rules; create and submit a {season} strategy workspace")
                 if manifest["mode"] not in ("team", "squad", "distributed"):
@@ -833,6 +854,20 @@ class Battle:
             if starting:
                 # Keep the original deck order regardless of which worker was ready first.
                 self.policies = [(team, slots, job.result()) for team, slots, job in starting]
+            if harnesses:
+                self.metadata["test_match"] = True
+                self.metadata["combat"] = {"protocol": PROTOCOL_VERSION, "teams": {}}
+                for team, harness in harnesses.items():
+                    self.metadata["teams"][team] = dict(name=harness.name, mode=harness.mode,
+                                                        version=f"combat-v{PROTOCOL_VERSION}", agent=None)
+                    self.metadata["agents"][team] = {str(s): {"strategy": harness.name} for s in slot_ids}
+                    groups = [None] if harness.mode == "team" else [[s] for s in slot_ids]
+                    for slots in groups:
+                        if self.cancelled():
+                            raise TimeoutError("Match cancelled before harness startup")
+                        port = CombatPort(harness, team, slots or slot_ids, season, seed)
+                        self.streams.append((team, slots, port))
+                self._publish_streams()
         except BaseException:
             if starting:
                 # Drain all starts so even workers finishing after a sibling failed are closed.
@@ -970,6 +1005,40 @@ class Battle:
         """The team's current per-message data budget (table 5-19 scales it with base HP)."""
         return message_byte_limit(self.match.bases.get(team), self.frames.static.get("rulebook_rules"))
 
+    def _publish_streams(self):
+        # A reader can skip any frame, including the first. Every payload must be
+        # self-contained. Use exactly the worker's visibility and inbox filtering.
+        for (_, _, port), obs in zip(self.streams, self.encoded_observations(self.streams, hoist_static=False)):
+            port.publish(self.match.tick, obs.payload)
+
+    def _stream_status(self):
+        totals, failures = {}, []
+        for team, slots, port in self.streams:
+            stats, error = port.status()
+            totals.setdefault(team, Counter()).update(stats)
+            if error:
+                event = dict(type="policy_error", id=f"combat:{team}:{slots}:{self.match.tick}",
+                             tick=self.match.tick, time=self.match.time, team=team, slots=slots,
+                             disabled=True, message=error)
+                self.diagnostics.append(event)
+                failures.append(event)
+        self.metadata["combat"]["teams"] = {team: dict(counts) for team, counts in totals.items()}
+        return failures
+
+    def _close_streams(self):
+        if not self.streams or self._streams_closed:
+            return
+        self._streams_closed = True
+        for _, _, port in self.streams:
+            port.stop()
+        with ThreadPoolExecutor(max_workers=len(self.streams)) as pool:
+            list(pool.map(lambda item: item[2].close(), self.streams))
+        failures = self._stream_status()
+        if failures:
+            frame = self.frames[-1]
+            frame["events"].extend(failures)
+            self.frames[-1] = frame
+
     def encoded_observations(self, policies, hoist_static=True):
         """The same observations as `observation`, fetched together and left encoded.
 
@@ -1006,11 +1075,16 @@ class Battle:
         """
         if self.match.status == "finished":
             return self.frames[-1]
-        if self.cancelled():
+        stream_errors = self._stream_status() if self.streams else []
+        if self.cancelled() or stream_errors:
             self.match.finish(None, "stopped")
-            self.frames[-1] = self.match.snapshot()
+            frame = self.match.snapshot()
+            frame["events"].extend(stream_errors)
+            self.frames[-1] = frame
+            for _, _, port in self.streams:
+                port.stop()
             return self.frames[-1]
-        policy_tick = bool(self.policies) and self.match.tick % POLICY_INTERVAL == 0
+        policy_tick = bool(self.policies or self.streams) and self.match.tick % POLICY_INTERVAL == 0
         # Disabled policies return no actions, so they need no observation. A policy that is still
         # deciding is skipped as well: `PolicyWorker` owns one subprocess and one in-flight request,
         # so a second concurrent `decide` would corrupt its protocol. Skipping keeps that invariant
@@ -1035,6 +1109,20 @@ class Battle:
                 if pending is not None:
                     continue
                 deciding.append(item)
+        # Sample at the decision boundary, before waiting for any legacy workers.
+        # Sending and receiving are independent: no request, future or wait here.
+        resolved = []
+        if policy_tick:
+            for team, slots, port in self.streams:
+                actions = port.sample(self.match.tick)
+                if actions is None:
+                    start = self.coasting_since.setdefault(port, self.match.tick)
+                    held = self.held_commands[team]
+                    actions = {s: _coast(held[s], self.match.tick - start)
+                               for s in port.session.controlled_ids if s in held}
+                else:
+                    self.coasting_since.pop(port, None)
+                resolved.append((team, actions))
         futures = []
         # A single soft deadline for the whole batch. Include observation and
         # dispatch time. Each worker still enforces its own hard deadline.
@@ -1075,14 +1163,18 @@ class Battle:
             self.inflight.pop(p, None)
             self.inflight_context.pop(p, None)
             self.coasting_since.pop(p, None)
+            resolved.append((team, actions))
+            if error:
+                failures.append(self._policy_failure(team, slots, p, error))
+        for team, actions in resolved:
             for slot, action in actions.items():
                 action = dict(action)
                 messages = action.pop("messages", [])
+                if messages and self.streams:
+                    messages = limit_messages(messages, self.message_byte_limit(team))
                 if messages:
                     outgoing.append((team, slot, messages))
                 commands[team][slot] = action
-            if error:
-                failures.append(self._policy_failure(team, slots, p, error))
         # The normal second physics tick keeps the complete command. Only
         # robots belonging to an overdue policy fall back to coasting.
         for team, slots, p in self.policies:
@@ -1099,8 +1191,13 @@ class Battle:
         # A pilot overrides the strategy for their own robot only, every tick, so the
         # policy's held actions keep driving the rest of the team.
         manual = self._manual_commands()
+        if self.streams:
+            # Only the seats that actually overrode script orders in this step.
+            self.manual_slots = {team: tuple(slots) for team, slots in manual.items()}
         if manual:
             commands = {team: {**slots, **manual.get(team, {})} for team, slots in commands.items()}
+            # Player input replaces any radio signal from the same slot too.
+            outgoing = [packet for packet in outgoing if packet[1] not in manual.get(packet[0], {})]
         communications = self.communication.route(outgoing, self.match.tick, self.match.tick + POLICY_INTERVAL) if policy_tick else []
         if self.pending_referee:
             commands = {**commands, "referee": self.pending_referee}
@@ -1118,6 +1215,12 @@ class Battle:
         # Reuse the engine's encoding unless policy errors were added to the events.
         self.raw_frame = None if failures else self.match.raw_frame
         self.frames.append(frame, self.raw_frame)
+        if self.streams:
+            if self.match.status == "finished":
+                for _, _, port in self.streams:
+                    port.stop()
+            elif self.match.tick % POLICY_INTERVAL == 0:
+                self._publish_streams()
         return frame
 
     def _policy_failure(self, team, slots, policy, error, requested=None):
@@ -1138,13 +1241,28 @@ class Battle:
         return detail
 
     def run(self):
+        clock = LiveClock() if self.streams else None
+        # Give tick zero the same head start as a freshly published frame.
+        due = time.monotonic() + DT if clock else None
         while self.match.status != "finished":
-            self.step()
+            if clock is None:
+                self.step()
+                continue
+            delay = due - time.monotonic()
+            if delay > 0:
+                if self.stop_event is not None:
+                    self.stop_event.wait(delay)
+                else:
+                    time.sleep(delay)
+            # Charge legacy work to this tick, just as in the desktop scheduler.
+            self.step(budget=clock.begin(time.monotonic(), 1))
+            due = clock.due
         self.finish_diagnostics()
         return self.result()
 
     def finish_diagnostics(self):
         """Drain the last in-flight errors before saving, without applying late actions."""
+        self._close_streams()
         failures = []
         for team, slots, policy in self.policies:
             future = self.inflight.pop(policy, None)
@@ -1189,6 +1307,7 @@ class Battle:
                 self.manual.clear()
                 self.pending_orders.clear()
             try:
+                self._close_streams()
                 self.pool.shutdown(wait=True, cancel_futures=True)
                 if self.policies:
                     with ThreadPoolExecutor(max_workers=12) as pool:

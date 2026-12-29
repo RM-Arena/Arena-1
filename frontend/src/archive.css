@@ -10,6 +10,7 @@
 .match-sides{display:grid;grid-template-columns:minmax(0,1fr) 104px minmax(0,1fr);align-items:center;gap:var(--s4)}
 .match-sides strong{padding:6px 14px;font-size:var(--t-lg);font-weight:500;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .match-sides .red{text-align:right}
+.match-sides strong small{display:block;font-size:var(--t-xs);font-weight:400;color:var(--text-3);overflow:hidden;text-overflow:ellipsis}
 /* The winner's side lights its bar. */
 .won-red .match-sides .red{color:var(--bone);font-weight:600;background:linear-gradient(var(--red),var(--red)) right/4px 100% no-repeat}
 .won-blue .match-sides .blue{color:var(--bone);font-weight:600;background:linear-gradient(var(--blue),var(--blue)) left/4px 100% no-repeat}

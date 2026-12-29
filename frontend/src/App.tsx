@@ -1,6 +1,10 @@
 import {QualitySelect} from './renderQuality';
 import {hasOnlineSession} from './onlineConnection';
 import {BattleSettings} from './BattleSettings';
+import {CommanderSetup,type CommanderConfig} from './CommanderSetup';
+import {CommanderPanel} from './CommanderPanel';
+import {commandViews,modeName} from './commanderTimeline';
+import './commander.css';
 import {StrategyMatchmaker} from './StrategyMatchmaker';
 import {registeredLineup,strategySeason} from './strategyMatchup';
 import {version as APP_VERSION} from '../../package.json';
@@ -71,6 +75,7 @@ const PREROLL={countdown:5};
 // outside a 64 px margin around it for nearly a second: the sliders are small targets at the edge of
 // the screen, and a bar that vanished on the first stray pixel was hard to use.
 const AUDIO_LEAVE_MARGIN=64,AUDIO_LEAVE_MS=900;
+const ASTRA='gpt63_astra_persistent';
 const DEFAULT_2027_TEAMS:[string,string]=['gemini4_neon','claude_opus56_blitz'];
 // A team strategy always runs the lineup it was developed on; every other mode runs the lineup
 // chosen in the picker. Both sides may field different hardware, so this only sorts the list.
@@ -82,6 +87,10 @@ const COLLAPSE_MS=1000;
 type ReplaySource={id:string}|{file:File};
 
 export function App(){
+  // API credentials belong only to this window, never to persisted lineups or replay data.
+  const [commanders,setCommanders]=useState<Partial<Record<TeamId,CommanderConfig>>>({});
+  const [commandSide,setCommandSide]=useState<TeamId>('red');
+  const [commandSetup,setCommandSetup]=useState<TeamId|null>(null);
   const [panel,setPanel]=useState<ArenaPanel|null>(null);
   const [page,setPage]=useState<AppPage>(()=>hasOnlineSession()?'online':'home'),[catalog,setCatalog]=useState<Record<string,CatalogEntry>>({}),[live,setLive]=useState<ServerState|null>(null),[connected,setConnected]=useState(false),[error,setError]=useState('');
   const [matchMode,setMatchMode]=useState<'standard'|'deck'>('standard'),[showDecks,setShowDecks]=useState(false),[robotCards,setRobotCards]=useState<Record<string,CatalogEntry>>({}),[deckSets,setDeckSets]=useState<Record<Season,Record<TeamId,string[]>>>(()=>{const load=(key:string)=>{try{const value=JSON.parse(localStorage.getItem(key)||'null');if(value&&['red','blue'].every(t=>Array.isArray(value[t])&&value[t].every((id:unknown)=>typeof id==='string')))return {red:value.red.map(canonicalStrategyKey),blue:value.blue.map(canonicalStrategyKey)};}catch{}return {red:[],blue:[]};};return {'2026':load('rmuc-decks-v1'),'2027':load('rmuc-decks-2027')};});
@@ -113,6 +122,18 @@ export function App(){
   },[seasonCatalog,teamLineup]);
   const seasonCards=useMemo(()=>Object.fromEntries(Object.entries(robotCards).filter(([,entry])=>(entry.season||'2026')===season&&(!entry.robot||legalIn(models[String(entry.robot)],season)||!Object.keys(models).length))),[robotCards,models,season]);
   const seasonDefault=season==='2027'?DEFAULT_2027_TEAMS:['claude_opus55_xhigh_team','claude_opus55_xhigh_hold'];
+  const commanderMode=season==='2027'&&matchMode==='standard'&&live?.sandbox==='trusted-local';
+  const configured=commanderMode?commanders:{};
+  useEffect(()=>{if(!commanderMode){setCommanders({});setCommandSetup(null);}},[commanderMode]);
+  function chooseSide(team:TeamId,key:string,config?:CommanderConfig){
+    (team==='red'?setRed:setBlue)(key);
+    setCommanders(current=>{
+      const next={...current};
+      if(config)next[team]=config;else delete next[team];
+      return next;
+    });
+    setCommandSetup(null);
+  }
   const {camera,setCamera,home,homeRevision,onOrbitStart,away}=useSpectatorCamera();
   const [selected,setSelected]=useState('red-1'),[sound,setSound]=useState(true),[showSubmit,setShowSubmit]=useState(false),[post,setPostState]=useState<Post>(null);
   // The robot a human is driving first person; the strategy keeps flying the rest of the team.
@@ -332,6 +353,9 @@ export function App(){
     ...previewFrame,seed,duration,remaining:duration,status:'ready' as const
   }:null,[idle,previewFrame,seed,duration]);
   const frame=replay?replayFrame:idle?readyFrame:liveMode===matchMode?live?.frame:null,metadata:Metadata|null=replay?.metadata||(idle?null:live?.metadata)||null,busy=!!live?.busy,playing=replay?replayPlaying:!live?.paused,currentSpeed=replay?replaySpeed:live?.speed||1,focus=frame?.robots.find(r=>r.id===selected);
+  const commandState=commandViews(metadata,frame,replay?'':pilotTeam);
+  const hasCommanders=!!(commandState.red||commandState.blue);
+  useEffect(()=>{if(!hasCommanders&&panel==='command')setPanel(null);},[hasCommanders,panel]);
   // The callback stays stable so the scene memo is not invalidated on every frame; the robot lookup
   // reads the newest frame from a ref.
   const liveFrameRef=useRef(frame);
@@ -739,7 +763,7 @@ export function App(){
       if(saveMp4){await session.start('match');setSound(true);}
       // A team strategy always runs its own locked lineup; the picker only fills in a side whose
       // strategy declares none. Sending both sides separately keeps two different lineups intact.
-      const result=await api<{match_id:string}>('/api/start',{red,blue,seed,duration,map,save_mp4:saveMp4,mode:matchMode,red_skins:chosenSkins('red'),blue_skins:chosenSkins('blue'),...(matchMode==='standard'?{team_lineup:teamLineup,red_lineup:catalog[red]?.team_lineup,blue_lineup:catalog[blue]?.team_lineup}:{}),...(matchMode==='deck'?{red_deck:decks.red,blue_deck:decks.blue,...freeStartOptions(freeControllers)}:{})});
+      const result=await api<{match_id:string}>('/api/start',{red,blue,seed,duration,map,save_mp4:saveMp4,mode:matchMode,red_skins:chosenSkins('red'),blue_skins:chosenSkins('blue'),...(matchMode==='standard'?{...(configured.red||configured.blue?{commanders:configured}:{}),team_lineup:teamLineup,red_lineup:catalog[red]?.team_lineup,blue_lineup:catalog[blue]?.team_lineup}:{}),...(matchMode==='deck'?{red_deck:decks.red,blue_deck:decks.blue,...freeStartOptions(freeControllers)}:{})});
       if(saveMp4)session.attach(result.match_id);
       setStartedHere(result.match_id);try{sessionStorage.setItem('rmuc-started-match',result.match_id);}catch{/* Private mode: a reload just stops pausing. */}
       replayRef.current=null;prerollRef.current=null;setPreroll(null);setReplay(null);setReplayFrame(null);seen.current.clear();allEvents.current=[];setLog([]);setPost(null);resetBroadcast();setError('');setPage('arena');feed.current.generation='live:'+result.match_id;
@@ -841,7 +865,7 @@ export function App(){
   const side=(team:TeamId)=>{
     if(matchMode==='deck')return <DeckSide team={team} control={freeControllers[team].mode==='team'?`全队策略：${strategyDisplayName(catalog[freeControllers[team].strategy])||'请选择'}`:'每台机器人各跑各的策略'} chips={summarizeDeck(decks[team]).map(({id,count})=>({id,count,label:seasonCards[id]?`${seasonCards[id].model_name||seasonCards[id].robot}，${strategyLabel(seasonCards[id])}`:`${strategyName(id)}（不可用）`}))} count={decks[team].length} robots={[]} image={modelImage} disabled={busy} onEdit={()=>setShowDecks(true)} onSelect={selectRobot}/>;
     const value=team==='red'?red:blue;
-    return <StrategySide team={team} entry={catalog[value]} value={value} choices={seasonChoices} record={standingFor(value)} frame={frame} image={modelImage} disabled={prepLocked} onChange={team==='red'?setRed:setBlue} onBrowse={()=>setShowMatchmaker(true)} onSelect={selectRobot}/>;
+    return <StrategySide team={team} entry={catalog[value]} value={value} choices={seasonChoices} record={standingFor(value)} frame={frame} image={modelImage} disabled={prepLocked} agentLabel={modeName(configured[team]?.mode)} commander={configured[team]?.model} strategist={configured[team]?.strategy?.model} onCommander={commanderMode&&seasonCatalog[ASTRA]?()=>setCommandSetup(team):undefined} onChange={key=>chooseSide(team,key)} onBrowse={()=>setShowMatchmaker(true)} onSelect={selectRobot}/>;
   };
   // The empty field is where a match is prepared; everything else watches one.
   const preparing=!replay&&(idle||!frame);
@@ -854,7 +878,7 @@ export function App(){
     <main className={`arena-page ${preparing?'preparing':'watching'} ${pilot?'pilot-locked':''} ${panel?'panel-open':''}`}>
       <h1 className="sr">{matchMode==='standard'?`RM 对战 · ${SEASON_LABELS[season]} · ${slots.length}V${slots.length}`:`自由对战 · ${SEASON_LABELS[season]} · 阵容由你决定`}</h1>
       <section className="arena-stage">{frame?
-        <div className={`viewport ${pageFullscreen?'page-fullscreen':''} ${introShot?'intro-active':''} ${pilot?'pilot-active':''} ${pilotTeam?`pilot-team-${pilotTeam}`:''} ${post==='highlight'?'highlight-reel':''} ${pilot&&pilotPanel?'pilot-panel-open':''} ${pilot&&!pilotPanel?'pilot-aiming':''} ${pilot&&focus&&!focus.alive?'pilot-dead':''} ${picking?'pilot-picking':''} ${pickMode?'pilot-pick-active':''} ${pickStage==='side'&&pickHalfHover?`pick-half-${pickHalfHover}`:''} ${prematch?'prematch':''} ${linkMode?'link-scan':''}`} id="viewport" ref={viewportRef}>{!idle&&!prematch&&!post&&<RuntimeNotice events={(replay?replay.diagnostics:live?.diagnostics)??[]} time={frame.time} onLogs={showCurrentLogs}/>}<ArenaScene quiet={idle} frame={frame} feed={feed} homeRevision={homeRevision} onOrbitStart={onOrbitStart} mode={camera} selected={selected} audio={audio} onSelect={selectRobot} onCanvas={onCanvas} onRender={onRender} shot={introShot} pilot={pilot} pick={picking} onPick={pickRobot} onPickHalf={pickSide} onPickHalfHover={setPickHalfHover} onPickHover={setPickHover} pickView={pickView} linkPick={linkMode&&!pilot} onLinkPick={setLinkPending} onLinkHover={setLinkHover} briefs={halfBriefs}/>{!idle&&!prematch&&(!post||post==='collapse')&&<BroadcastHud frame={frame} metadata={metadata} stats={stats.current} director={director.current} images={images} selected={selected} onSelect={selectRobot} round="Round 1/1" pilot={pilot?pilot.split('-')[0] as 'red'|'blue':null} player={pilot}/>}<KillAnnouncement director={director.current} frame={frame} images={images} paused={audioPaused||!!prematch}/>
+        <div className={`viewport ${pageFullscreen?'page-fullscreen':''} ${introShot?'intro-active':''} ${pilot?'pilot-active':''} ${pilotTeam?`pilot-team-${pilotTeam}`:''} ${post==='highlight'?'highlight-reel':''} ${pilot&&pilotPanel?'pilot-panel-open':''} ${pilot&&!pilotPanel?'pilot-aiming':''} ${pilot&&focus&&!focus.alive?'pilot-dead':''} ${picking?'pilot-picking':''} ${pickMode?'pilot-pick-active':''} ${pickStage==='side'&&pickHalfHover?`pick-half-${pickHalfHover}`:''} ${prematch?'prematch':''} ${linkMode?'link-scan':''}`} id="viewport" ref={viewportRef}>{!idle&&!prematch&&!post&&<RuntimeNotice events={(replay?replay.diagnostics:live?.diagnostics)??[]} time={frame.time} onLogs={showCurrentLogs}/>}<ArenaScene quiet={idle} frame={frame} feed={feed} homeRevision={homeRevision} onOrbitStart={onOrbitStart} mode={camera} selected={selected} audio={audio} onSelect={selectRobot} onCanvas={onCanvas} onRender={onRender} shot={introShot} pilot={pilot} pick={picking} onPick={pickRobot} onPickHalf={pickSide} onPickHalfHover={setPickHalfHover} onPickHover={setPickHover} pickView={pickView} linkPick={linkMode&&!pilot} onLinkPick={setLinkPending} onLinkHover={setLinkHover} briefs={halfBriefs}/>{!idle&&!prematch&&(!post||post==='collapse')&&<BroadcastHud commands={commandState} onCommands={fullscreen?undefined:team=>{setCommandSide(team);setPanel('command');}} frame={frame} metadata={metadata} stats={stats.current} director={director.current} images={images} selected={selected} onSelect={selectRobot} round="Round 1/1" pilot={pilot?pilot.split('-')[0] as 'red'|'blue':null} player={pilot}/>}<KillAnnouncement director={director.current} frame={frame} images={images} paused={audioPaused||!!prematch}/>
       {linkMode&&!pilot&&!linkPending&&linkHoverRobot&&<LinkHoverCard robot={linkHoverRobot} hardware={models?.[String(linkHoverRobot.model_slot??linkHoverRobot.slot)]??frame.robot_models?.[String(linkHoverRobot.model_slot??linkHoverRobot.slot)]} image={modelImage(linkHoverRobot)}/>}
       {!prematch&&!post&&frame.status==='running'&&camera==='fpv'&&observeRobot&&<SpectatorVitals frame={frame} robot={observeRobot} portrait={modelImage(observeRobot)}/>}
       {/* The cockpit owns the pilot's HUD, so it goes away the moment the match is decided: leaving it
@@ -893,7 +917,7 @@ export function App(){
           <button className="dock-meta ghost" onClick={()=>setPanel('setup')}><span className="num">{matchMode==='deck'?`${decks.red.length}V${decks.blue.length}`:`${slots.length}V${slots.length}`}</span><span className="num">{clock(duration)}</span>种子 <span className="num">{seed}</span></button>
         </MatchDock></>}
       </section>
-      <ArenaRail panel={panel} onPanel={setPanel} onFullscreen={toggleFullscreen}>
+      <ArenaRail command={hasCommanders} panel={panel} onPanel={setPanel} onFullscreen={toggleFullscreen}>
         {panel==='setup'?<>
           <section><h3>阵容</h3>
             {matchMode==='standard'?<button className="row-button" disabled={prepLocked} onClick={()=>setShowTeamLineup(true)}><Layers3 size={17}/><span>调整阵容<small>给未锁定阵容的策略选机体，并生成开发任务</small></span><ChevronRight size={17}/></button>:<button className="row-button" id="edit-decks" disabled={busy} onClick={()=>setShowDecks(true)}><Layers3 size={17}/><span>配置机器人与策略<small>按型号选择，每台策略随时切换</small></span><ChevronRight size={17}/></button>}
@@ -901,6 +925,7 @@ export function App(){
             <button className="row-button" id="open-submission" onClick={()=>{setTrainingMode(matchMode==='deck'?'adaptive':'team');setShowSubmit(true);}}><Code2 size={17}/><span>上传策略<small>把写好的策略放进策略库</small></span><ChevronRight size={17}/></button></section>
           <section><h3>参数</h3><div className="field-row"><label className="field">随机种子<input id="seed" type="number" value={seed} onChange={e=>setSeed(Number(e.target.value))} disabled={busy}/></label><label className="field">比赛时长<select id="duration" value={duration} onChange={e=>setDuration(Number(e.target.value))} disabled={busy}>{[420].map(s=><option key={s} value={s}>{s} 秒</option>)}</select></label></div></section>
           <section className="panel-notes"><h3>规则</h3><p>{matchMode==='standard'?(season==='2027'?'每方一台重型、两台步兵、一套空中机器人系统、一台全自动哨兵。双方可以各用不同型号，但阵容必须完整，且符合 2027 制作规范。':'每方一台英雄、一台工程、一台无人机、三台步兵。双方可以各用不同型号，但阵容必须完整。'):`每种机器人都有 3 条预置策略，红蓝自由搭配，型号可重复。只列出符合 ${SEASON_LABELS[season]} 制作规范的型号${season==='2027'?'，每方最多一套空中机器人系统':''}。`}</p><p>忽略飞镖、雷达与电子对抗{season==='2026'?'，哨兵统一为步兵':''}。</p><p>{runtimeText}。策略只提交动作，规则由引擎裁定。</p></section></>
+        :panel==='command'&&frame?<CommanderPanel side={commandSide} onSide={setCommandSide} views={commandState} frame={frame} player={pilot} onSelect={selectRobot} onSeek={replay?tick=>seek(Math.min(tick,replay.frames.length-1)):undefined}/>
         :panel==='data'?(frame?<><RobotInspector robot={focus}/><TelemetryPanel frame={frame} selected={selected} onSelect={selectRobot} replay={!!replay} events={log} eventText={eventText}/><button className="row-button" disabled={idle||!replay&&!live?.match_id} onClick={showCurrentLogs}><FileText size={17}/><span>比赛日志</span><ChevronRight size={17}/></button></>:<p className="panel-empty">开赛后这里显示双方的实时数据。</p>)
         :panel==='camera'?<>
           <section><h3>视角</h3><CameraControls mode={camera} onChange={setCamera}/><p className="panel-hint">拖动旋转，滚轮缩放。点击机器人即可跟随，跟随时可以拖动环绕。</p></section>
@@ -925,9 +950,10 @@ export function App(){
     <main className="page gallery-page"><div className="page-head"><div><h1>策略库</h1><p>{galleryTab==='strategies'?'每份策略怎么打，一张战术卡说清楚。挑一份上场，或者放进你自己的。':'上传 .glb 模型，替换某个型号的外观。硬件和规则仍按原型号计算。'}</p></div>
       {galleryTab==='strategies'&&<div className="page-actions"><button className="solid" onClick={uploadStrategy}><Upload size={16}/>上传策略</button></div>}</div>
       <div className="tabs" role="tablist" aria-label="策略库内容">{([['strategies','策略'],['models','机器人模型']] as const).map(([id,label])=><button key={id} role="tab" className="bars" aria-selected={galleryTab===id} onClick={()=>setGalleryTab(id)}>{label}{id==='models'&&customs.length?<b>{customs.length}</b>:null}</button>)}</div>
-      {galleryTab==='strategies'?<Suspense fallback={<div className="loading-app"><Activity size={20}/>载入策略库…</div>}><StrategyGallery refreshKey={galleryKey} onBattle={entry=>{if(busy||launching||capturing){setError('请等待当前对局或录制结束');return;}if(entry.mode==='adaptive'){setMap(strategySeason(entry)==='2027'?'rmuc2027':'rmuc2026');enterBattle('deck');setShowDecks(true);return;}if(!catalog[entry.key]){setError('这份策略暂不能用于全队对战');return;}const season=strategySeason(entry);setMap(season==='2027'?'rmuc2027':'rmuc2026');setLineups(v=>({...v,[season]:registeredLineup(entry)}));setRed(entry.key);setBlue(entry.key);enterBattle('standard');setShowMatchmaker(true);}} onUpload={uploadStrategy}/></Suspense>:<ModelWorkshop models={models} customs={customs} onChanged={refreshCatalog}/>}</main>:
+      {galleryTab==='strategies'?<Suspense fallback={<div className="loading-app"><Activity size={20}/>载入策略库…</div>}><StrategyGallery refreshKey={galleryKey} onBattle={entry=>{if(busy||launching||capturing){setError('请等待当前对局或录制结束');return;}if(entry.mode==='adaptive'){setMap(strategySeason(entry)==='2027'?'rmuc2027':'rmuc2026');enterBattle('deck');setShowDecks(true);return;}if(!catalog[entry.key]){setError('这份策略暂不能用于全队对战');return;}const season=strategySeason(entry);setMap(season==='2027'?'rmuc2027':'rmuc2026');setLineups(v=>({...v,[season]:registeredLineup(entry)}));setCommanders({});setRed(entry.key);setBlue(entry.key);enterBattle('standard');setShowMatchmaker(true);}} onUpload={uploadStrategy}/></Suspense>:<ModelWorkshop models={models} customs={customs} onChanged={refreshCatalog}/>}</main>:
     page==='history'?<MatchHistory onLogs={id=>setLogSource({id})} matches={matches} saving={videoSaving} onVideo={openVideo} onReplay={openReplay} onDelete={setPendingDelete} onBattle={()=>navigatePage('arena')} onRefresh={()=>void refreshHistory()}/>:<Leaderboard standings={standings} onRefresh={()=>void refreshHistory()} onBattle={()=>navigatePage('arena')}/>}
-    {showMatchmaker&&<StrategyMatchmaker catalog={catalog} red={red} blue={blue} season={season} onClose={()=>setShowMatchmaker(false)} onApply={(r,b,s,l)=>{setMap(s==='2027'?'rmuc2027':'rmuc2026');setLineups(v=>({...v,[s]:l}));setRed(r);setBlue(b);setShowMatchmaker(false);setMatchMode('standard');navigatePage('arena');}}/>}
+    {commandSetup&&commanderMode&&!prepLocked&&<CommanderSetup team={commandSetup} initial={configured[commandSetup]} onApply={config=>chooseSide(commandSetup,ASTRA,config)} onDisable={()=>chooseSide(commandSetup,ASTRA)} onClose={()=>setCommandSetup(null)}/>}
+    {showMatchmaker&&<StrategyMatchmaker catalog={catalog} red={red} blue={blue} season={season} onClose={()=>setShowMatchmaker(false)} onApply={(r,b,s,l)=>{setMap(s==='2027'?'rmuc2027':'rmuc2026');setLineups(v=>({...v,[s]:l}));if(r!==red)chooseSide('red',r);if(b!==blue)chooseSide('blue',b);setShowMatchmaker(false);setMatchMode('standard');navigatePage('arena');}}/>}
     {videoMatch&&<MatchVideo key={videoMatch} id={videoMatch} onClose={()=>setVideoMatch(null)}/>}
     {showDecks&&<DeckBuilder cards={seasonCards} strategies={seasonCatalog} controllers={freeControllers} onControllers={setFreeControllers} decks={decks} onChange={setDecks} onClose={()=>setShowDecks(false)} season={season} models={models}/>}
     {showTeamLineup&&<TeamLineupDialog models={models} value={teamLineup} onChange={setTeamLineup} onClose={()=>setShowTeamLineup(false)} season={season}/>}{pendingDelete&&<DeleteMatchDialog matches={pendingDelete} onCancel={()=>setPendingDelete(null)} onConfirm={onProgress=>deleteMatches(pendingDelete,onProgress)}/>}{showSubmit&&<UploadWizard initialMode={trainingMode} models={models} teamLineup={teamLineup} season={season} onClose={()=>setShowSubmit(false)} onSave={refreshCatalog} onGallery={()=>{setGalleryTab('strategies');navigatePage('gallery');}}/>}

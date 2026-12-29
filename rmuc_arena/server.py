@@ -1,5 +1,5 @@
 """FastAPI control plane with WebSocket broadcasts and durable match records."""
-from .strategy_sources import BUNDLED_TEAMS, DEFAULT_PAIRS, bundled_manifests
+from .strategy_sources import ASTRA_KEY, ASTRA_PATH, BUNDLED_TEAMS, DEFAULT_PAIRS, bundled_manifests
 import asyncio
 from contextlib import asynccontextmanager
 import copy
@@ -16,6 +16,8 @@ from typing import Literal
 
 from anyio import CancelScope
 from fastapi import FastAPI, Header, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -24,9 +26,10 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.background import BackgroundTask
 
 from .paths import data_path
-from .engine import DT, Match, arena_map, SLOT_IDS, RULES_PROFILE, STATIC_FRAME_KEYS
+from .engine import DT, LiveClock, Match, arena_map, SLOT_IDS, RULES_PROFILE, STATIC_FRAME_KEYS
 from .health import health_info
 from .runner import Battle
+from .desktop_commander import CommanderSettings, DesktopCommander, publish_commanders
 from .diagnostics import log_payload, normalize_log, replay_logs
 from .store import Store
 from .strategy_names import canonical_key
@@ -67,10 +70,11 @@ class PreviewRequest(BaseModel):
 
 
 class StartRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
     # Omitted strategies default to the season's bundled baseline pair.
     red: str | None = None
     blue: str | None = None
+    commanders: dict[Literal["red", "blue"], CommanderSettings] = Field(default_factory=dict, repr=False)
     seed: int = Field(default=42, ge=-(2**31), le=2**31-1)
     duration: int = Field(default=420, ge=1, le=420)
     # RMUC 2027 is the default field; RMUC 2026 stays playable with its own rules. Without a
@@ -225,25 +229,6 @@ class PracticeRequest(BaseModel):
     swap_sides: bool = False
 
 
-class LiveClock:
-    """Pace fixed simulation steps without accumulating sleep jitter or replaying wall-clock stalls."""
-
-    def __init__(self):
-        self.period = None
-        self.due = 0.0
-
-    def begin(self, now, speed):
-        period = DT / speed
-        if period != self.period:
-            self.period, self.due = period, now
-        # Compensate a little for timer granularity. After a suspension or
-        # long render stall never run a string of unpaced catch-up ticks.
-        self.due = max(self.due, now - period * .25) + period
-        # Acceleration is best effort. A 15 ms container round-trip is fine
-        # at 1x and must not starve every decision when 8x asks for 6 ms.
-        return max(period, DT)
-
-
 class ArenaService:
     def __init__(self, sandbox="docker", submission_root=None, data_root=None, test_mode=False, workspace_registry=None):
         self.sandbox = sandbox
@@ -264,6 +249,7 @@ class ArenaService:
         self._wake = threading.Event()
         self._raw_frame = None
         self.battle, self.thread, self.error = None, None, None
+        self._active_commanders = {}
         self.speed, self.paused, self.stopping, self.revision = 1, False, False, 0
         self._revision_lock = threading.Lock()
         self._revision_waiters = {}
@@ -474,7 +460,15 @@ class ArenaService:
         return controllers
 
     def start(self, data):
-        args, season = self.resolve_season(StartRequest.model_validate(data))
+        args = StartRequest.model_validate(data)
+        if args.commanders:
+            if self.sandbox != "trusted-local" or args.mode != "standard" or args.map == "rmuc2026":
+                raise ValueError("LLM 指挥官仅支持本机受信任模式下的 2027 标准对战")
+            for team in args.commanders:
+                if getattr(args, team) not in (None, ASTRA_KEY):
+                    raise ValueError("LLM 指挥官需要内置 Astra Persistent 策略")
+                setattr(args, team, ASTRA_KEY)
+        args, season = self.resolve_season(args)
         args.battle_settings = normalize_settings(args.battle_settings if args.battle_settings is not None else self.settings.get(season)["overrides"], season)
         if args.duration!=420 and not self.test_mode:
             raise ValueError("Ranked matches are 420 seconds; use CLI for unranked short test matches")
@@ -482,6 +476,10 @@ class ArenaService:
             if self.busy:
                 raise ValueError("请先结束当前比赛")
             choices = self.catalog(season=season)
+            if args.commanders and choices.get(ASTRA_KEY, {}).get("path") != ASTRA_PATH:
+                raise ValueError("内置 Astra Persistent 不可用")
+            commanders = {team: DesktopCommander(config) for team, config in args.commanders.items()}
+            args.commanders = {}
             decks, lineups, free_team_strategies = None, None, None
             if args.mode == "deck":
                 if args.team_lineup is not None or args.red_lineup is not None or args.blue_lineup is not None:
@@ -516,6 +514,9 @@ class ArenaService:
             with Match(args.seed, args.duration, args.map, lineups=lineups, battle_settings=args.battle_settings) as match:
                 self._publish(match.snapshot())
             self.error, self.paused, self.stopping, self.battle = None, False, False, None
+            self.skip_prematch, self.prematch_extra = False, 0.0
+            if commanders:
+                self.speed = 1
             self.match_id = uuid.uuid4().hex[:16]
             self.metadata = {"engine":"rust","rules":season_rules.rules_profile(season),"season":season,"roster":list(season_rules.slots(season)),"test_match":args.duration!=420,"seed":args.seed,"duration":args.duration,"map":args.map,
                              "teams":team_metadata if decks else {t:{k:v for k,v in choices[key].items() if k!="path"} for t,key in (("red",args.red),("blue",args.blue))}}
@@ -526,26 +527,38 @@ class ArenaService:
                 self.metadata.update({"lineups":lineups,"test_match":True,"match_mode":"deck"})
             if any(skins.values()):
                 self.metadata["skins"] = skins
+            self.metadata = publish_commanders(self.metadata, commanders)
             self.store.create(self.match_id, self.metadata)
             self._changed()
             self.busy = True
-            self.thread = threading.Thread(target=self._run, args=(self.match_id,None if decks else choices[args.red]["path"],None if decks else choices[args.blue]["path"],args,decks,free_team_strategies,skins,None if decks else chosen), daemon=True)
+            self.thread = threading.Thread(
+                target=self._run, daemon=True,
+                args=(self.match_id, None if decks else choices[args.red]["path"],
+                      None if decks else choices[args.blue]["path"], args, decks, free_team_strategies,
+                      skins, None if decks else chosen, commanders))
             self.thread.start()
             return self.match_id
 
-    def _run(self, match_id, red, blue, args, decks=None, free_team_strategies=None, skins=None, team_lineups=None):
+    def _run(self, match_id, red, blue, args, decks=None, free_team_strategies=None, skins=None, team_lineups=None, commanders=None):
         battle = None
         try:
+            if commanders:
+                if "red" in commanders:
+                    red = commanders["red"].harness()
+                if "blue" in commanders:
+                    blue = commanders["blue"].harness()
             with Battle(red,blue,args.seed,args.duration,args.map,self.sandbox,decks=decks,team_lineup=args.team_lineup,team_lineups=team_lineups,free_team_strategies=free_team_strategies,battle_settings=args.battle_settings) as battle:
                 battle.metadata["match_id"] = match_id
                 battle.metadata["save_mp4"] = args.save_mp4
                 if skins and any(skins.values()):
                     battle.metadata["skins"] = skins
                 with self.lock:
-                    self.battle, self.metadata = battle, battle.metadata
-                self.store.running(match_id,battle.metadata)
+                    self.battle, self.metadata = battle, publish_commanders(battle.metadata, commanders)
+                    self._active_commanders = commanders or {}
+                self.store.running(match_id,self.metadata)
                 self._prematch()
                 clock = LiveClock()
+                opening = bool(commanders)
                 while battle.match.status != "finished":
                     with self.lock:
                         # A newer match may have replaced this one; a stale thread must not keep
@@ -554,9 +567,18 @@ class ArenaService:
                             break
                         self._wake.clear()
                         paused,speed = self.paused,self.speed
+                        first_window = opening and not paused
+                        if first_window:
+                            for commander in commanders.values():
+                                commander.open(True)
+                            opening = False
                     if paused:
                         clock = LiveClock()
                         self._wake.wait(.25)
+                        continue
+                    if first_window:
+                        # Give the script the first decision window, as Battle.run does.
+                        self._wake.wait(DT)
                         continue
                     # Step outside the lock: a policy decision may take up to 200 ms and must not
                     # delay a pilot's control request. Publishing the frame stays atomic.
@@ -565,11 +587,18 @@ class ArenaService:
                     frame = battle.step(budget=clock.begin(time.monotonic(), speed))
                     with self.lock:
                         if self.match_id == match_id:
+                            if commanders:
+                                for team, commander in commanders.items():
+                                    commander.pilots(team, frame["tick"], battle.manual_slots.get(team, ()))
+                                self.metadata = publish_commanders(battle.metadata, commanders)
                             self._publish(frame, battle.raw_frame)
                         self._changed()
                     delay = clock.due - time.monotonic()
                     if delay > 0 and battle.match.status != "finished":
                         self._wake.wait(delay)
+                if opening:
+                    for commander in commanders.values():
+                        commander.open(False)
                 if self.stopping and battle.match.status != "finished":
                     battle.match.finish(None,"stopped")
                     with self.lock:
@@ -579,16 +608,26 @@ class ArenaService:
                         self._changed()
                 replay_path = self.store.directory / "replays" / f"{match_id}.json"
                 battle.finish_diagnostics()
+                if commanders:
+                    # Include cancellation/timeout events emitted during teardown.
+                    with self.lock:
+                        metadata = publish_commanders(battle.metadata, commanders, archive=True)
+                        if self.match_id == match_id:
+                            self.metadata = metadata
+                    self.store.running(match_id, metadata)
                 battle.save(replay_path)
                 self.store.finish(match_id,battle.result(),replay_path)
                 self.store.save_logs(match_id, self.match_logs(match_id, battle))
         except Exception as exc:
+            # Provider configuration and exceptions from external clients must
+            # never be copied to the desktop's public journal.
+            message = f"指挥官对战运行失败（{type(exc).__name__}）" if commanders else str(exc)
             failure = {"type": "match_error", "tick": self.frame["tick"], "time": self.frame["time"],
-                       "message": str(exc), "logs": [traceback.format_exc()]}
+                       "message": message, "logs": [] if commanders else [traceback.format_exc()]}
             with self.lock:
-                self.error = str(exc)
+                self.error = message
                 self._changed()
-            self.store.finish(match_id,{},error=str(exc))
+            self.store.finish(match_id,{},error=message)
             payload = self.match_logs(match_id, battle)
             payload["entries"].append(failure)
             self.store.save_logs(match_id, payload)
@@ -599,7 +638,15 @@ class ArenaService:
                 if self.match_id == match_id:
                     self.busy = False
                     self.prematch = None
+                    self._active_commanders = {}
                 self._changed()
+
+    def _archive_commanders(self, battle):
+        """Materialize history only on an explicit export during play. Caller holds the arena lock."""
+        if self.battle is battle and self._active_commanders:
+            battle.metadata["commanders"] = {
+                team: commander.snapshot(full=True) for team, commander in self._active_commanders.items()
+            }
 
     def match_logs(self, match_id, battle=None):
         record = self.store.match(match_id)
@@ -612,6 +659,11 @@ class ArenaService:
             with self.lock:
                 battle = self.battle if self.match_id == match_id else None
         if battle is not None:
+            if "commanders" in battle.metadata:
+                # Persist full logs independently of the bounded match listing.
+                with self.lock:
+                    self._archive_commanders(battle)
+                    record["metadata"]["commanders"] = battle.metadata["commanders"]
             with battle.frames.lock:
                 events = [event for batch in battle.frames.events for event in batch][-20000:]
             return log_payload(record, events, list(battle.diagnostics),
@@ -634,9 +686,6 @@ class ArenaService:
         Only the self-check walk-on can be skipped: the 5-4-3-2-1 countdown always runs in full, because
         the match clock and the starting BGM are both cued off it.
         """
-        with self.lock:
-            self.skip_prematch = False
-            self.prematch_extra = 0.0
         for stage, seconds in self.prematch_stages:
             if seconds is None:
                 with self.lock:
@@ -694,7 +743,8 @@ class ArenaService:
                 windows.append({"start": len(frames), "count": count, "time": at,
                                 "from": round(start * dt, 3)})
                 frames.extend(json.loads(raw) for raw in battle.frames.encoded_range(start, count))
-            return {"format": "rmuc-replay-v4", "metadata": battle.metadata,
+            self._archive_commanders(battle)
+            return {"format": "rmuc-replay-v4", "metadata": battle.metadata.copy(),
                     "static": battle.frames.static, "windows": windows, "frames": frames}
 
     def control(self, data):
@@ -789,6 +839,13 @@ def create_app(sandbox="docker",submission_root=None,data_root=None,test_mode=Fa
         await asyncio.to_thread(service.shutdown)
         await asyncio.to_thread(training.shutdown)
     app = FastAPI(title="RMUC Arena",version=__version__,lifespan=lifespan)
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError):
+        # FastAPI includes raw input in 422 details, including entire nested
+        # objects when validation fails before SecretStr has been constructed.
+        if request.url.path == "/api/start":
+            return JSONResponse({"detail": "对战配置无效，请检查阵容和指挥官参数"}, status_code=422)
+        return await request_validation_exception_handler(request, exc)
     @app.get("/api/desktop/health")
     def desktop_health():
         return {"application": "arena-1", "instance": os.environ.get("RMUC_DESKTOP_INSTANCE", ""), "engine": "rust"}
@@ -1115,9 +1172,18 @@ def create_app(sandbox="docker",submission_root=None,data_root=None,test_mode=Fa
         return service.state(since)
 
     @app.post("/api/start")
-    def start(data:StartRequest):
+    def start(data: StartRequest, request: Request):
+        if data.commanders:
+            host = request.headers.get("host")
+            origin = request.headers.get("origin")
+            local = request.client and request.client.host in ("127.0.0.1", "::1", "testclient")
+            allowed = ("127.0.0.1", "localhost", "testserver") if test_mode else ("127.0.0.1", "localhost")
+            if (not local or request.url.hostname not in allowed
+                    or (origin is not None and origin != f"http://{host}")
+                    or request.headers.get("sec-fetch-site", "same-origin") != "same-origin"):
+                raise HTTPException(403, "指挥官对战仅允许从本机同源页面或本机 API 发起")
         try:
-            return {"ok":True,"match_id":service.start(data.model_dump())}
+            return {"ok":True,"match_id":service.start(data)}
         except (ValueError,RuntimeError) as exc:
             raise HTTPException(409,str(exc)) from exc
 
@@ -1268,6 +1334,7 @@ def create_app(sandbox="docker",submission_root=None,data_root=None,test_mode=Fa
             with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as temp:
                 path = Path(temp.name)
             try:
+                service._archive_commanders(service.battle)
                 service.battle.save(path)
             except BaseException:
                 path.unlink(missing_ok=True)

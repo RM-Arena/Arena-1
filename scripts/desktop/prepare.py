@@ -30,12 +30,14 @@ def app_files(directory):
         ["git", "ls-files", "-z", directory], cwd=ROOT).decode().split("\0"))
     if directory == "rmuc_arena":
         files.update(f"rmuc_arena/{module}.py" for module in
-                     ("diagnostics", "health", "online", "online_battle", "online_server"))
+                     ("astra_controller", "combat", "combat_stdio", "combat_vision", "commander", "commander_api",
+                      "desktop_commander", "realtime", "realtime_codec",
+                      "diagnostics", "health", "online", "online_battle", "online_server"))
     elif directory == "docs":
         files.update(("docs/ONLINE.md", "docs/ASTRA_2027.md", "docs/BLITZ_2027.md", "docs/NEON_2027.md"))
     elif directory == "scripts":
         files.update(("scripts/benchmark_astra_2027.py", "scripts/benchmark_astra_sortie.py",
-                      "scripts/ground_recovery_2027.py"))
+                      "scripts/combat_demo.py", "scripts/ground_recovery_2027.py"))
     yield from sorted(files - {""})
 
 

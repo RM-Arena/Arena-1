@@ -14,6 +14,19 @@ from .paths import ROOT, data_path
 from .replays import verify_replay
 
 
+_COMMANDER_OPTIONS = {
+    'model': ('deepseek-flash', 'Chat Completions model'),
+    'base_url': ('https://api.deepseek.com', 'Provider base URL'),
+    'api_key_env': (None, 'Name of the environment variable containing the API key'),
+    'plan_interval': (4.0, 'Seconds between tactical requests'),
+    'plan_timeout': (5.0, 'Deadline in seconds for each request in either layer'),
+    'max_calls': (100, 'Maximum tactical requests per team per match'),
+    'strategy_model': (None, 'Enable global planning with this model. Dual defaults: OpenAI, gpt-6-luna tactics every 2 s, 220 tactical calls'),
+    'strategy_interval': (12.0, 'Simulation seconds between global plans'),
+    'strategy_max_calls': (40, 'Maximum global requests per team per match'),
+}
+
+
 def emit(value, pretty=False):
     print(json.dumps(value,ensure_ascii=False,allow_nan=False,indent=2 if pretty else None),flush=True)
 
@@ -26,9 +39,13 @@ def _field_options(parser):
     parser.add_argument('--settings',help='Battle settings JSON object or exported JSON file')
 
 
-def _policy_options(parser):
-    parser.add_argument('--trusted-local',action='store_true',help='Run your trusted strategy code locally; default: Docker isolation')
-    parser.add_argument('--timeout',type=float,default=.2,help='Per-policy decision deadline in seconds (default: .2)')
+def _policy_options(parser, *, combat=False):
+    parser.add_argument('--trusted-local',action='store_true',required=combat,
+                        help='Run trusted harnesses and strategies locally without Docker' if combat else
+                        'Run your trusted strategy code locally; default: Docker isolation')
+    parser.add_argument('--timeout',type=float,default=.2,
+                        help='Saved strategy decision deadline in seconds (default: .2)' if combat else
+                        'Per-policy decision deadline in seconds (default: .2)')
 
 
 def _run_options(parser, command):
@@ -70,6 +87,31 @@ def build_parser():
     p.add_argument('--max-games', type=int, default=4, help='Maximum simultaneous matches in this server process')
     for command in ('run','batch','headless','match'):
         _run_options(sub.add_parser(command,help='Parallel match scheduler' if command != 'match' else 'Run and record one match'),command)
+    p=sub.add_parser('combat',allow_abbrev=False,help='Run one real-time match with custom harnesses or model agents',
+                     description='Choose a harness, commander or agent for at least one side. An omitted opponent uses the season default.',
+                     epilog='Agents use OpenAI gpt-6-luna at 1 s intervals for up to 120 calls per team. Multi-agent uses '
+                            '2 s and 300 calls split among five robots. Hybrid adds gpt-6.2-sol for global planning. '
+                            'An explicit model and endpoint apply to both sides. Direct control brakes when commands expire.')
+    _field_options(p); _policy_options(p,combat=True)
+    for team in ('red','blue'):
+        side=p.add_mutually_exclusive_group()
+        side.add_argument('--'+team,help='Submission directory or saved strategy key')
+        side.add_argument('--'+team+'-harness',metavar='ARGV',
+                          help="""Trusted program and arguments, e.g. '["python", "scripts/combat_demo.py"]'""")
+        side.add_argument('--'+team+'-commander',action='store_true',
+                          help='Use an LLM to direct the 2027 Astra team (may incur API charges)')
+        side.add_argument('--'+team+'-agent',choices=['realtime','multi','hybrid'],
+                          help='Stream actions for the team, five independent robots, or selected Astra fighters (may incur API charges)')
+        p.add_argument('--'+team+'-harness-mode',choices=['team','distributed'],
+                       help='Launch one harness for the team (default) or one per robot')
+    p.add_argument('--seed',type=int,default=42)
+    p.add_argument('--output',type=Path,help='Save the replay to a new JSON file (default: no recording)')
+    commander=p.add_argument_group('Shared model settings (defaults below are for single-layer commanders)')
+    commander.add_argument('--sensor', choices=['state','vision'], help='Agent input: compact state or a visible-field image')
+    commander.add_argument('--model-slots', metavar='3,4,7', help='Hybrid agents only: comma-separated directly controlled slots')
+    for key,(default,description) in _COMMANDER_OPTIONS.items():
+        commander.add_argument('--'+key.replace('_','-'),type=str if default is None else type(default),
+                               help=description if default is None else f'{description} (default: {default})')
     p=sub.add_parser('env',help='Persistent parallel RL environments over stdin/stdout JSONL')
     _field_options(p); _policy_options(p)
     p.add_argument('-n','--num-envs',type=int,default=1)
@@ -172,11 +214,212 @@ def run_matches(args):
     return 130 if summary['cancelled'] else 1 if summary['failed'] or summary['policy_errors'] or summary['completed']<summary['games'] or summary.get('error') else 0
 
 
+class _CommanderLog:
+    """All independent robots and both planning layers share one team journal lock."""
+    def __init__(self, model, settings):
+        from .desktop_commander import CommanderJournal
+        self.lock = threading.Lock()
+        self.mode = settings['mode']
+        self.main = CommanderJournal(model=model, plan_interval=settings['plan_interval'], max_calls=settings['max_calls'],
+                                     mode=self.mode, sensor=settings['sensor'], model_slots=settings['model_slots'])
+        self.strategy = None
+        if settings['strategy_model']:
+            self.strategy = CommanderJournal(model=settings['strategy_model'], plan_interval=settings['strategy_interval'],
+                                             max_calls=settings['strategy_max_calls'], strategic=True)
+
+    def __call__(self, event):
+        strategic = event.get('layer') == 'strategy'
+        with self.lock:
+            (self.strategy if strategic else self.main).record(event)
+        kind = event['type']
+        if kind == 'applied' and strategic:
+            detail = f"strategy #{event['revision']} {event['objective']}/{event['risk']}  {event['plan']}"
+        elif kind == 'completed':
+            detail = f"received {event['commands']} actions in {event['latency_ms']} ms"
+        elif kind == 'applied' and not self.mode:
+            orders = ' '.join(f'{slot}={duty}' for slot, duty in event['orders'].items())
+            prefix = f"strategy #{event['strategy_revision']} · " if event.get('strategy_revision') else ''
+            detail = f"{prefix}{orders}  {event['plan']}"
+        elif kind == 'failed':
+            if strategic:
+                detail = f"global planning failed ({event['error']})"
+            elif self.mode:
+                detail = f"action stream failed ({event['error']})"
+            else:
+                detail = f"planning failed ({event['error']}), using Astra script"
+        elif kind in ('expired', 'stale'):
+            subject = 'action' if self.mode and not strategic else 'plan'
+            detail = f"{subject} {kind} ({event['reason']})"
+        else:
+            return
+        slot = f"-{event['slot']}" if event.get('slot') else ''
+        sys.stderr.write(f"[{event['team']}{slot} tick {event['tick']}] {detail}\n")
+        sys.stderr.flush()
+
+    def snapshot(self):
+        with self.lock:
+            result = self.main.snapshot(full=True).copy()
+            if self.strategy:
+                result['strategy'] = self.strategy.snapshot(full=True)
+            elif not self.mode:
+                # Keep the existing single-layer output schema.
+                result.pop('plan_interval')
+                result.pop('max_calls')
+        return result
+
+
+def _commander_summary(report):
+    return {k: _commander_summary(v) if k == 'strategy' else v for k, v in report.items() if k != 'events'}
+
+
+def _control_failure(report):
+    mode = report.get('mode')
+    applied = [e for e in report['events'] if e['type'] == 'applied']
+    if mode == 'multi':
+        missing = set(map(str, report['model_slots'])) - {str(e['slot']) for e in applied}
+        if missing:
+            return 'applied no real-time actions for slots ' + ', '.join(sorted(missing))
+    if not applied:
+        return 'applied no real-time actions' if mode else 'commander applied no orders. Astra used its scripted tactics'
+    if 'strategy' in report and not any(e.get('strategy_revision') for e in applied):
+        return ('applied no real-time actions based on a global plan' if mode else
+                'applied no tactical orders based on a global plan')
+
+
+def _combat_commander(settings):
+    from .commander import astra_commander
+    from .commander_api import ChatPlanner
+
+    endpoint = dict(base_url=settings['base_url'], api_key_env=settings['api_key_env'])
+    planner = ChatPlanner(settings['model'], **endpoint)
+    log = _CommanderLog(planner.model, settings)
+    strategy = {}
+    if settings['strategy_model']:
+        strategy = dict(strategy_planner=ChatPlanner(settings['strategy_model'], strategic=True, **endpoint),
+                        strategy_interval_s=settings['strategy_interval'], strategy_max_calls=settings['strategy_max_calls'])
+    options = dict(interval_s=settings['plan_interval'], timeout_s=settings['plan_timeout'],
+                   max_calls=settings['max_calls'], on_event=log, **strategy)
+    if settings['mode']:
+        from .realtime import realtime_commander
+        harness = realtime_commander(planner, mode=settings['mode'], sensor=settings['sensor'],
+                                     model_slots=settings['model_slots'], **options)
+    else:
+        harness = astra_commander(planner, **options)
+    return harness, log
+
+
+def _combat_settings(args):
+    modes = {team: getattr(args, team + '_agent') for team in ('red', 'blue')
+             if getattr(args, team + '_commander') or getattr(args, team + '_agent')}
+    has_agent = any(modes.values())
+    hybrid = 'hybrid' in modes.values()
+    overrides = {k: getattr(args, k) for k in _COMMANDER_OPTIONS if getattr(args, k) is not None}
+    if overrides and not modes:
+        raise ValueError(f"--{next(iter(overrides)).replace('_', '-')} requires a commander or agent")
+    if args.sensor is not None and not has_agent:
+        raise ValueError('--sensor requires --red-agent or --blue-agent')
+    slots = None
+    if args.model_slots is not None:
+        if not hybrid:
+            raise ValueError('--model-slots requires a hybrid agent')
+        selected = [s.strip() for s in args.model_slots.split(',')]
+        if len(set(selected)) != len(selected) or not set(selected) <= {'3', '4', '7'}:
+            raise ValueError('--model-slots must be distinct slots from 3,4,7')
+        slots = list(map(int, selected))
+    if args.strategy_model is not None:
+        if not args.strategy_model.strip():
+            raise ValueError('Specify a nonempty --strategy-model')
+        if not hybrid and None not in modes.values():
+            raise ValueError('--strategy-model requires an Astra commander or hybrid agent')
+    elif not hybrid and (args.strategy_interval is not None or args.strategy_max_calls is not None):
+        raise ValueError('Strategy planning options require --strategy-model or a hybrid agent')
+    if not modes:
+        return {}
+    if args.season not in (None, '2027') or args.map not in (None, 'rmuc2027'):
+        raise ValueError('Model controllers require the 2027 season and map')
+
+    defaults = {key: default for key, (default, _) in _COMMANDER_OPTIONS.items()}
+    # Both sides share a provider. Never forward one explicit API key to two default hosts.
+    if has_agent or args.strategy_model:
+        from .commander_api import OPENAI_BASE_URL
+        defaults.update(model='gpt-6-luna', base_url=OPENAI_BASE_URL)
+    per_side = {}
+    for team, mode in modes.items():
+        settings = dict(defaults, mode=mode, sensor=args.sensor or 'state', model_slots=None)
+        if mode:
+            settings.update(plan_interval=2. if mode == 'multi' else 1., max_calls=300 if mode == 'multi' else 120)
+        elif args.strategy_model:
+            settings.update(plan_interval=2., max_calls=220)
+        settings.update(overrides)
+        if mode == 'hybrid':
+            settings.update(strategy_model=args.strategy_model or 'gpt-6.2-sol', model_slots=slots)
+        elif mode:
+            settings['strategy_model'] = None
+        per_side[team] = settings
+    return per_side
+
+
+def run_combat(args):
+    from .cli_options import make_spec
+    from .combat_stdio import stdio_harness
+    from .runner import Battle
+
+    commanders = _combat_settings(args)
+    harnesses = {}
+    for team in ('red', 'blue'):
+        raw = getattr(args, team + '_harness')
+        mode = getattr(args, team + '_harness_mode')
+        if raw is None:
+            if mode:
+                raise ValueError(f'--{team}-harness-mode requires --{team}-harness')
+            continue
+        try:
+            argv = json.loads(raw)
+            harnesses[team] = stdio_harness(argv, mode=mode or 'team')
+        except (TypeError, ValueError, RecursionError) as exc:
+            raise ValueError(f'--{team}-harness requires a JSON argument array: {exc}') from exc
+        if not shutil.which(argv[0]):
+            raise ValueError(f'--{team}-harness program not found or not executable')
+    if not harnesses and not commanders:
+        raise ValueError('Specify at least one harness, commander or agent')
+    if args.output and (args.output.exists() or args.output.is_symlink()):
+        raise ValueError('Replay output exists; choose a new filename')
+    values = {**vars(args), 'season': '2027'} if commanders else vars(args)
+    options = make_spec(values, external_teams=harnesses.keys() | set(commanders))['options']
+    options.update(harnesses)
+    logs = {}
+    for team, settings in commanders.items():
+        options[team], logs[team] = _combat_commander(settings)
+    with Battle(**options, record=args.output is not None) as battle:
+        result = battle.run()
+        reports = {team: log.snapshot() for team, log in logs.items()}
+        if reports:
+            battle.metadata['commanders'] = reports
+            result['commanders'] = {team: _commander_summary(report) for team, report in reports.items()}
+        if args.output:
+            battle.save(args.output)
+    emit({**result, 'seed': args.seed, 'combat': battle.metadata['combat'],
+          'replay': str(args.output) if args.output else None})
+    unsuccessful = False
+    for team, report in reports.items():
+        if reason := _control_failure(report):
+            print(f'Error: {team} {reason}.', file=sys.stderr)
+            unsuccessful = True
+    if result['policy_errors']:
+        failure = next(d for d in battle.diagnostics if d['type'] == 'policy_error')
+        message = ' '.join(failure['message'].split())[:256]
+        print(f"Error: {failure['team']} policy at tick {failure['tick']}: {message}", file=sys.stderr)
+        return 1
+    return 1 if unsuccessful else 0
+
+
 def _main(argv=None):
     parser=build_parser();args=parser.parse_args(argv)
     try:
         if args.command in ('run','batch','headless','match'):
             return run_matches(args)
+        if args.command=='combat':
+            return run_combat(args)
         if args.command=='serve':
             from .server import serve
             serve(args.port,'trusted-local' if args.trusted_local else 'docker',args.submissions)
