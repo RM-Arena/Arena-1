@@ -9,7 +9,8 @@
   <a href="https://github.com/RM-Arena/Arena-1/releases/latest">下载桌面版</a> ·
   <a href="https://rm-arena.github.io/Arena-1/">使用文档</a> ·
   <a href="https://rm-arena.github.io/Arena-1/demo">实战视频</a> ·
-  <a href="https://github.com/RM-Arena/Arena-Strategies">策略仓库</a>
+  <a href="https://github.com/RM-Arena/Arena-Strategies">策略仓库</a> ·
+  <a href="#微信交流群">微信交流群</a>
 </p>
 
 **Arena-1** 是改编自 RoboMaster 超级对抗赛（RMUC）的机器人对战平台。你可以开一台步兵和队友抢高地，写一份 Python 策略指挥整队，或让模型在战斗中观察局势、分配任务，甚至直接控制机器人。
@@ -119,6 +120,14 @@ uv run --locked python -m rmuc_arena combat --trusted-local --duration 20 \
 | [GPT63 · Astra Persistent](examples/2027/gpt63_astra_persistent) | 三机机库配合地面占点，留人回防，为重型装配争取时间 | [战术与换边测试](docs/ASTRA_2027.md) |
 
 新策略和已有策略的更新请提交到 [Arena-Strategies](https://github.com/RM-Arena/Arena-Strategies)。主仓库保留三支内置整队策略。[开发第一份策略](site/guide/strategies.md) · [车型编译](models/robots/README.md) · [机器人检录](docs/ROBOT_INSPECTION_2027.md)
+
+## 微信交流群
+
+用微信扫码加入 **RM-Arena 交流群**，找队友约战、分享策略或讨论回放。二维码有效期至 1 月 5 日，点击图片可查看原图。
+
+<p align="center">
+  <a href="docs/media/rm-arena-wechat.jpg"><img src="docs/media/rm-arena-wechat.jpg" width="322" alt="RM-Arena 交流群微信二维码" /></a>
+</p>
 
 ## 文档与反馈
 
