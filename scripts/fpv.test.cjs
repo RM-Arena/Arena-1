@@ -89,6 +89,20 @@ test('simultaneous muzzle glints share the same light pool without displacing a 
   assert.ok(lights.every(l=>l.intensity===0));
 });
 
+test('a blast throws tapered sparks and ragged flame while tracers keep their width',()=>{
+  const fx=new FxWorld(),at=new THREE.Vector3(1,.4,2);
+  const feed={frame:{...frame,robots:[],dt:.05,projectiles:[{id:1,x:2,y:3,z:.4,vx:9,vy:0,vz:0,radius:.017}]},previous:null};
+  fx.explode(at,'red');
+  assert.ok(fx.glow.items.some(s=>s.seed>1)&&fx.glow.items.some(s=>s.seed<=1));
+  assert.equal(fx.rings.length,0);
+  assert.ok(fx.debris.length>=12&&fx.debris.every(c=>c.s<.09));
+  fx.step(.016,feed,1);
+  const width=fx.sparks.geometry.attributes.aWidth;
+  assert.ok(Math.abs(width.getX(0)-.022)<1e-6,'tracer');
+  assert.ok(fx.sparks.geometry.instanceCount>50);
+  for(let i=1;i<fx.sparks.geometry.instanceCount;i++)assert.ok(width.getX(i)<0,'spark');
+});
+
 test('buyback badges follow the match clock and clear on expiry, defeat or a new replay',()=>{
   const {buybacks,isBuyback}=load('./buyback');
   const paid={type:'respawn',robot:pilot.id,tick:40,time:2,instant:true,cost:160};

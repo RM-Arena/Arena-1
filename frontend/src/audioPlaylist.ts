@@ -43,7 +43,7 @@ export const MUSIC:Record<BgmCue,{url:string;loop:boolean;gain:number;override?:
       '/assets/audio/victory.m4a'],override:custom('highlight')},
 };
 
-export interface AudioStage {page:string;hangar:boolean;modal?:boolean;free?:boolean;picking?:boolean;prematch:'self_check'|'countdown'|null;post:'victory'|'results'|'mvp'|'highlight'|null;status?:string|null;replay?:boolean;busy?:boolean;started?:boolean}
+export interface AudioStage {page:string;hangar:boolean;modal?:boolean;free?:boolean;picking?:boolean;prematch:'self_check'|'countdown'|null;post:'collapse'|'victory'|'results'|'mvp'|'highlight'|null;status?:string|null;replay?:boolean;busy?:boolean;started?:boolean}
 export function broadcastMusicCue(stage:AudioStage):BgmCue|null{
   if(stage.hangar)return 'hangar';
   if(stage.page==='home')return 'home';
@@ -52,6 +52,8 @@ export function broadcastMusicCue(stage:AudioStage):BgmCue|null{
   if(stage.prematch==='countdown')return 'match';
   if(stage.picking)return 'setup';
   if(stage.prematch)return stage.free?'self_check_free':'pick';
+  // The match music carries on over a falling base; the victory theme belongs to the screen after it.
+  if(stage.post==='collapse')return 'match';
   if(stage.post)return stage.post;
   // A finished live match leaves its last frame (and the setup panel) on screen while the next one is
   // prepared: that stretch belongs to no cue, so the arena goes quiet instead of looping the data

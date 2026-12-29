@@ -103,7 +103,7 @@ class SparkPool{
       s.v.multiplyScalar(Math.exp(-s.drag*dt));s.v.y-=s.g*dt;s.p.addScaledVector(s.v,dt);
       if(s.p.y<s.floor){s.p.y=s.floor;if(s.v.y<0){s.v.y*=-.35;s.v.x*=.6;s.v.z*=.6;}}
       const t=s.age/s.life;for(let k=0;k<3;k++)c[k]=s.c0[k]+(s.c1[k]-s.c0[k])*Math.min(1,t*1.6);
-      tail.copy(s.p).addScaledVector(s.v,-s.tail);this.write(tail,s.p,s.w,c,s.a*(1-t*t));this.items[j++]=s;
+      tail.copy(s.p).addScaledVector(s.v,-s.tail);this.write(tail,s.p,-s.w,c,s.a*(1-t*t));this.items[j++]=s;
     }
     this.items.length=j;
   }
@@ -116,17 +116,42 @@ class SparkPool{
 
 const spriteVertex=`attribute float aSize;attribute float aAlpha;attribute vec3 aColor;attribute float aSeed;uniform float uScale;varying vec3 vColor;varying float vAlpha;varying float vSeed;
 void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=min(aSize*uScale/max(.05,-mv.z),480.);vColor=aColor;vAlpha=aAlpha;vSeed=aSeed;}`;
-const glowFragment=`varying vec3 vColor;varying float vAlpha;
-void main(){vec2 c=gl_PointCoord*2.-1.;float r=dot(c,c);if(r>1.)discard;float g=exp(-r*5.)+.35*exp(-r*1.4)*(1.-r);gl_FragColor=vec4(mix(vColor,vec3(1.),exp(-r*16.)*.6)*g*vAlpha,1.);}`;
-const smokeFragment=`varying vec3 vColor;varying float vAlpha;varying float vSeed;
-void main(){vec2 c=gl_PointCoord*2.-1.;float r=length(c);if(r>1.)discard;float a=atan(c.y,c.x),edge=.66+.12*sin(a*3.+vSeed*17.)+.08*sin(a*5.-vSeed*29.);
-float m=1.-smoothstep(edge*.35,edge,r);gl_FragColor=vec4(vColor*(.78+.36*(1.-gl_PointCoord.y)),m*vAlpha);}`;
-const sparkVertex=`attribute vec3 aStart;attribute vec3 aEnd;attribute vec4 aColor;attribute float aWidth;uniform float uScale;varying vec2 vCorner;varying vec4 vColor;
+// Fire and smoke are broken up by one small tiling cloud map: three octaves in a single fetch, where
+// computing them per pixel cost a third of a millisecond during a blast. Lattice cells are 1/8 of a tile.
+const cloud=`uniform sampler2D uNoise;float cloud(vec2 p){return texture2D(uNoise,p*.125).r;}`;
+function cloudTexture(){
+  const size=128,data=new Uint8Array(size*size);
+  const hash=(x:number,y:number,k:number)=>{const v=Math.sin(x*127.1+y*311.7+k*74.7)*43758.5453;return v-Math.floor(v);};
+  const octave=(u:number,v:number,cells:number)=>{
+    const x=u*cells,y=v*cells,i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j,s=a*a*(3-2*a),t=b*b*(3-2*b),at=(dx:number,dy:number)=>hash((i+dx)%cells,(j+dy)%cells,cells);
+    return (at(0,0)*(1-s)+at(1,0)*s)*(1-t)+(at(0,1)*(1-s)+at(1,1)*s)*t;
+  };
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++)data[y*size+x]=255*(.57*octave(x/size,y/size,8)+.29*octave(x/size,y/size,16)+.14*octave(x/size,y/size,32));
+  const texture=new THREE.DataTexture(data,size,size,THREE.RedFormat);
+  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.magFilter=THREE.LinearFilter;texture.minFilter=THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps=true;texture.needsUpdate=true;return texture;
+}
+// A seed above one marks a flame, which burns away from its ragged edge. Everything else stays a round glow.
+// Both kinds share one premultiplied draw, where alpha is how much of the background goes: none for a glow,
+// which then simply adds light, and most of it for a flame, so that a stack of them keeps its colour
+// over the pale court instead of clipping to white.
+const glowFragment=cloud+`varying vec3 vColor;varying float vAlpha;varying float vSeed;
+void main(){vec2 c=gl_PointCoord*2.-1.;float r=dot(c,c);if(r>1.)discard;float g=exp(-r*5.)+.35*exp(-r*1.4)*(1.-r),over=0.;vec3 col=mix(vColor,vec3(1.),exp(-r*16.)*.6);
+if(vSeed>1.){float n=cloud(c*1.9+vSeed*37.),e=smoothstep(.12,.62,n+.42-r*.85);g=e*(1.-r);over=.9;col=mix(vColor*vec3(.75,.42,.3),mix(vColor,vec3(1.,.93,.75),.45),smoothstep(.35,.95,e*n*1.7));}
+gl_FragColor=vec4(col*g*vAlpha,over*min(1.,g*vAlpha));}`;
+const smokeFragment=cloud+`varying vec3 vColor;varying float vAlpha;varying float vSeed;
+void main(){vec2 c=gl_PointCoord*2.-1.;float r=length(c);if(r>1.)discard;float n=cloud(c*1.6+vSeed*53.);
+float m=smoothstep(.0,.55,n+.38-r*.95)*(1.-r*r),lit=.62+.55*smoothstep(-.6,.8,-c.y*.75-c.x*.25+(n-.5)*1.3);gl_FragColor=vec4(vColor*lit,m*vAlpha);}`;
+// A negative width marks a flying spark: tapered towards its tail, and never more than a sliver of the
+// view when it passes the lens. Tracers and the buyback crown keep the width they ask for.
+const sparkVertex=`attribute vec3 aStart;attribute vec3 aEnd;attribute vec4 aColor;attribute float aWidth;uniform float uScale;varying vec2 vCorner;varying vec4 vColor;varying float vOver;
 void main(){vec3 s=(modelViewMatrix*vec4(aStart,1.)).xyz,e=(modelViewMatrix*vec4(aEnd,1.)).xyz,p=mix(s,e,position.x),d=e-s;float len=length(d);d=len>1e-5?d/len:vec3(0.,1.,0.);
-vec3 side=cross(d,normalize(p));float sl=length(side);side=sl>1e-4?side/sl:vec3(1.,0.,0.);float w=max(aWidth,1.6*max(.05,-p.z)/uScale);
-p+=side*position.y*w*.5+d*(position.x*2.-1.)*w*.5;gl_Position=projectionMatrix*vec4(p,1.);vCorner=position.xy;vColor=vec4(aColor.rgb,aColor.a*aWidth/w);}`;
-const sparkFragment=`varying vec2 vCorner;varying vec4 vColor;
-void main(){float across=1.-vCorner.y*vCorner.y,a=across*pow(vCorner.x,1.4)*vColor.a;gl_FragColor=vec4(mix(vColor.rgb,vec3(1.),smoothstep(.55,1.,across)*.55)*a,1.);}`;
+vec3 side=cross(d,normalize(p));float sl=length(side);side=sl>1e-4?side/sl:vec3(1.,0.,0.);float away=max(.05,-p.z),spark=step(aWidth,0.),wide=abs(aWidth);
+float w=max(mix(wide,min(wide,.0036*away),spark),mix(1.6,1.3,spark)*away/uScale);
+p+=side*position.y*w*.5*mix(1.,.25+.75*position.x,spark)+d*(position.x*2.-1.)*w*.5;gl_Position=projectionMatrix*vec4(p,1.);vCorner=position.xy;vOver=spark;vColor=vec4(aColor.rgb,aColor.a*min(1.,wide/w));}`;
+const sparkFragment=`varying vec2 vCorner;varying vec4 vColor;varying float vOver;
+void main(){float across=1.-vCorner.y*vCorner.y,a=across*pow(vCorner.x,1.4)*vColor.a;gl_FragColor=vec4(mix(vColor.rgb,vec3(1.),smoothstep(.55,1.,across)*.55)*a,vOver*min(1.,a));}`;
+const LIGHT={transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor} as const;
 
 function ringTexture(){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const ctx=canvas.getContext('2d')!,g=ctx.createRadialGradient(128,128,0,128,128,128);
@@ -135,7 +160,16 @@ function ringTexture(){
 }
 
 const DEBRIS=180,RINGS=32,LIGHTS=3;
-const shell=rgb('#2c333a');
+const shell=rgb('#2b3138'),STEEL=rgb('#555b63'),SCRAP:Record<TeamId,RGB>={red:rgb('#7c1f1c'),blue:rgb('#1d3f7d')};
+// One torn scrap of bent sheet: a ragged outline with a thin edge, so no two sides read as a box.
+function shard(){
+  const rim=[.5,.27,.6,.38,.22,.56,.31],bend=(x:number,z:number)=>.5*x*x-.35*z*x;
+  const p:number[]=[],tri=(...points:number[][])=>{for(const q of points)p.push(...q);};
+  const edge=(lift:number)=>rim.map((r,i)=>{const a=(i+.3*r)/rim.length*Math.PI*2,x=Math.cos(a)*r,z=Math.sin(a)*r;return [x,bend(x,z)+lift,z];});
+  const up=edge(.05),down=edge(-.05);
+  for(let i=0;i<rim.length;i++){const j=(i+1)%rim.length;tri([0,.05,0],up[j],up[i]);tri([0,-.05,0],down[i],down[j]);tri(up[i],up[j],down[i]);tri(up[j],down[j],down[i]);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.computeVertexNormals();return g;
+}
 
 class FxWorld{
   glow=new SpritePool(1100,320);smoke=new SpritePool(800,0);sparks=new SparkPool(1000,320);
@@ -193,17 +227,18 @@ class FxWorld{
     for(let i=0;i<(heavy?26:14);i++)this.sparks.add({p:p.clone(),v:randomDir(undefined,.3).multiplyScalar(rand(3,heavy?10:7)),life:rand(.25,.6),w:rand(.014,.024),tail:.04,drag:1.8,floor});
     if(heavy)this.light(p,FLAME,12,.3,7);
   }
+  // A short white core, ragged flame that cools as it spreads, smoke that lifts clear of the wreck and
+  // dust running out along the floor. The light stays low enough for the court to keep its texture.
   explode(p:THREE.Vector3,team:TeamId,k=1){
-    const floor=this.ground(p.x,p.z),q=()=>p.clone().add(randomDir().multiplyScalar(rand(0,.3*k)));
-    this.light(this.w.copy(p).setY(p.y+.5),FLAME,45*k,.7,10);
-    this.glow.add({p:p.clone(),life:.22,s0:1.2*k,s1:3.2*k,a:1});
-    this.glow.add({p:p.clone(),life:.45,s0:.8*k,s1:2.4*k,c1:FLAME,a:.9});
-    for(let i=0;i<10;i++)this.glow.add({p:q(),v:randomDir(undefined,.5).multiplyScalar(rand(.8,2.4)*k).add(this.w.set(0,1.2,0)),life:rand(.5,.95),s0:.35*k,s1:rand(.9,1.5)*k,c0:HOT,c1:EMBER,a:.85,drag:2.4,g:-.6});
-    for(let i=0;i<16;i++)this.smoke.add({p:q(),v:randomDir(undefined,.7).multiplyScalar(rand(.3,1.1)).add(this.w.set(0,rand(.5,1.3),0)),life:rand(2,3.4),s0:.5*k,s1:rand(1.6,2.4)*k,c0:SMOKE,c1:ASH,a:.6,drag:1.1,g:-.25,fadeIn:.12});
-    for(let i=0;i<48*k;i++)this.sparks.add({p:p.clone(),v:randomDir(undefined,.45).multiplyScalar(rand(4,12)),life:rand(.5,1.2),w:rand(.016,.03),tail:.045,drag:1.2,floor});
-    for(let i=0;i<14*k;i++)this.glow.add({p:q(),v:randomDir(undefined,.8).multiplyScalar(rand(1,3)),life:rand(1,1.8),s0:.06,s1:.02,c0:FLAME,c1:EMBER,a:.9,drag:.6,g:1.5});
-    for(let i=0;i<12*k;i++)this.chunk(q(),randomDir(undefined,.6).multiplyScalar(rand(2,5.5)).add(this.w.set(0,2.2,0)),rand(.035,.11),i%3===0?GLOW[team]:i%3===1?ASH:shell);
-    this.ring(p,.2,3.2*k,.6,FLAME);this.ring(p,.1,1.8*k,.9,GLOW[team],.7);
+    const floor=this.ground(p.x,p.z),q=(r=.3)=>p.clone().add(randomDir().multiplyScalar(rand(0,r*k)));
+    this.light(this.w.copy(p).setY(p.y+.6),FLAME,13*k,.5,6);
+    this.glow.add({p:p.clone(),life:.1,s0:.7*k,s1:1.5*k,a:.95});
+    for(let i=0;i<13;i++)this.glow.add({p:q(.24),v:randomDir(undefined,.55).multiplyScalar(rand(.8,2.5)*k).add(this.w.set(0,.9,0)),life:rand(.28,.62),s0:rand(.35,.6)*k,s1:rand(.8,1.35)*k,c0:FLAME,c1:EMBER,a:.8,drag:3,g:-.6,seed:1+Math.random()});
+    for(let i=0;i<13;i++)this.smoke.add({p:q(),v:randomDir(undefined,.7).multiplyScalar(rand(.3,1.2)).add(this.w.set(0,rand(.9,1.8),0)),life:rand(1.1,2.1),s0:.4*k,s1:rand(1.1,1.8)*k,c0:SMOKE,c1:ASH,a:.36,drag:1.2,g:-.22,fadeIn:.1});
+    for(let i=0;i<12;i++){const a=i/12*Math.PI*2+rand(-.2,.2);this.smoke.add({p:new THREE.Vector3(p.x,floor+.07,p.z),v:new THREE.Vector3(Math.cos(a),.09,Math.sin(a)).multiplyScalar(rand(1.8,3.2)*k),life:rand(.7,1.2),s0:.16,s1:rand(.6,.95)*k,c0:DUST,c1:ASH,a:.27,drag:3.1,fadeIn:.08});}
+    for(let i=0;i<58*k;i++)this.sparks.add({p:p.clone(),v:randomDir(undefined,.45).multiplyScalar(rand(3,11)),life:rand(.35,1.1),w:rand(.007,.015),tail:.03,drag:1.6,floor});
+    for(let i=0;i<14*k;i++)this.glow.add({p:q(),v:randomDir(undefined,.8).multiplyScalar(rand(1,3)),life:rand(1,1.8),s0:.045,s1:.014,c0:FLAME,c1:EMBER,a:.9,drag:.6,g:1.5});
+    for(let i=0;i<20*k;i++)this.chunk(q(),randomDir(undefined,.6).multiplyScalar(rand(1.8,5)).add(this.w.set(0,1.9,0)),Math.random()<.25?rand(.04,.062):rand(.014,.034),i%7===0?SCRAP[team]:i%3?shell:STEEL);
   }
   respawn(p:THREE.Vector3,team:TeamId){
     this.ring(p,1.6,.3,.5,GLOW[team]);this.ring(p,.3,2,.7,GLOW[team],.8,.45);this.light(this.w.copy(p).setY(p.y+.6),GLOW[team],8,.9,4);
@@ -362,7 +397,7 @@ class FxWorld{
       c.v.y-=9.8*dt;c.p.addScaledVector(c.v,dt);c.r.x+=c.w.x*dt;c.r.y+=c.w.y*dt;c.r.z+=c.w.z*dt;
       if(c.p.y<3){const floor=this.ground(c.p.x,c.p.z)+c.s*.5;if(c.p.y<floor){c.p.y=floor;if(c.v.y<0){c.v.y*=-.32;c.v.x*=.55;c.v.z*=.55;c.w.multiplyScalar(.5);}}}
       const fade=Math.min(1,(c.life-c.age)/.6);
-      this.dummy.position.copy(c.p);this.dummy.rotation.copy(c.r);this.dummy.scale.set(c.s*fade,c.s*.6*fade,c.s*1.4*fade);this.dummy.updateMatrix();
+      this.dummy.position.copy(c.p);this.dummy.rotation.copy(c.r);this.dummy.scale.set(c.s*fade*1.5,c.s*1.1*fade,c.s*1.9*fade);this.dummy.updateMatrix();
       mesh.setMatrixAt(j,this.dummy.matrix);mesh.setColorAt(j,c.c);this.debris[j++]=c;
     }
     this.debris.length=j;commitInstances(mesh,j);
@@ -411,16 +446,18 @@ export function Effects({feed}:{feed:MutableRefObject<RenderFeed>}){
   const dome=useMemo(()=>new THREE.SphereGeometry(1.25,48,24,0,Math.PI*2,0,Math.PI/2),[]);
   useEffect(()=>()=>{dome.dispose();domeMaterials.red.dispose();domeMaterials.blue.dispose();},[dome,domeMaterials]);
   const assets=useMemo(()=>{
-    const uniforms={uScale:{value:800}};
+    const uniforms={uScale:{value:800},uNoise:{value:cloudTexture()}};
     return {uniforms,
-      glow:new THREE.ShaderMaterial({uniforms,vertexShader:spriteVertex,fragmentShader:glowFragment,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}),
+      glow:new THREE.ShaderMaterial({uniforms,vertexShader:spriteVertex,fragmentShader:glowFragment,...LIGHT}),
       smoke:new THREE.ShaderMaterial({uniforms,vertexShader:spriteVertex,fragmentShader:smokeFragment,transparent:true,depthWrite:false}),
-      spark:new THREE.ShaderMaterial({uniforms,vertexShader:sparkVertex,fragmentShader:sparkFragment,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}),
-      chunk:new THREE.BoxGeometry(1,1,1),metal:new THREE.MeshStandardMaterial({metalness:.55,roughness:.45}),
+      spark:new THREE.ShaderMaterial({uniforms,vertexShader:sparkVertex,fragmentShader:sparkFragment,...LIGHT}),
+      chunk:shard(),metal:new THREE.MeshStandardMaterial({metalness:.55,roughness:.5}),
       ball:new THREE.SphereGeometry(1,10,6),plastic:new THREE.MeshStandardMaterial({color:'#66ee55',emissive:'#66ee55',emissiveIntensity:.25,roughness:.5}),
-      plate:new THREE.PlaneGeometry(2,2).rotateX(-Math.PI/2),ring:new THREE.MeshBasicMaterial({map:ringTexture(),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})};
+      plate:new THREE.PlaneGeometry(2,2).rotateX(-Math.PI/2),ring:new THREE.MeshBasicMaterial({map:ringTexture(),premultipliedAlpha:true,transparent:true,depthWrite:false,
+        // Screen blending closes in on white where addition clips to it: the floor stays visible inside a ring.
+        blending:THREE.CustomBlending,blendSrc:THREE.OneMinusDstColorFactor,blendDst:THREE.OneFactor,toneMapped:false,fog:false})};
   },[]);
-  useEffect(()=>()=>{for(const item of [assets.glow,assets.smoke,assets.spark,assets.chunk,assets.metal,assets.ball,assets.plastic,assets.plate,assets.ring,fx.glow.geometry,fx.smoke.geometry,fx.sparks.geometry])item.dispose();assets.ring.map?.dispose();},[assets,fx]);
+  useEffect(()=>()=>{for(const item of [assets.glow,assets.smoke,assets.spark,assets.chunk,assets.metal,assets.ball,assets.plastic,assets.plate,assets.ring,fx.glow.geometry,fx.smoke.geometry,fx.sparks.geometry])item.dispose();assets.ring.map?.dispose();assets.uniforms.uNoise.value.dispose();},[assets,fx]);
   // Allocate the instance colour attributes before Prewarm walks the scene.
   // Otherwise the first impact switches to a new shader in the middle of play.
   useLayoutEffect(()=>{
@@ -445,7 +482,9 @@ export function Effects({feed}:{feed:MutableRefObject<RenderFeed>}){
       if(!outpost||!mesh)continue;
       const where=toWorld(f.arena,base.x,base.y,base.z??0),top=toWorld(f.arena,outpost.x,outpost.y,(outpost.z??0)+1.1);
       const shield=base.hp>0&&baseProtected(f,team)?1:0;
-      if(d.hp>=0&&!current.paused){
+      // The deciding frame arrives already stopped, live and in a replay, and it is the one in which a
+      // base falls. A seek starts a new generation and resets `d`, so scrubbing to the end stays quiet.
+      if(d.hp>=0&&(!current.paused||f.status==='finished')){
         // The outpost bursts in the colour of the team that held it.
         if(d.hp>0&&outpost.hp<=0){const held=d.holder;fx.explode(top,held,1.35);for(let i=0;i<3;i++)fx.later.push({at:fx.time+.18+i*.22,run:()=>fx.burst(top.clone().add(new THREE.Vector3(rand(-.4,.4),rand(0,.8),rand(-.4,.4))),GLOW[held],22)});}
         if(d.shield===1&&!shield&&base.hp>0)Object.assign(d,{mode:'break',age:0});

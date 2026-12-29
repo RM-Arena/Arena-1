@@ -303,7 +303,7 @@ test('only supported wheels shade the floor, independent of spin',()=>{
   const arena={width:28,height:15,terrain:[]};
   const bot={grounded:true,upright:1,wheel_loads_n:[12,0]};
   patch.pose(arena,bot,.1,.025);
-  assert.equal(patch.count,1);
+  assert.equal(patch.tyres,1);
   const a=new T.Matrix4(),b=new T.Matrix4();
   patch.getMatrixAt(0,a);
   close(a.elements[14],-.22,'loaded side');
@@ -317,6 +317,35 @@ test('only supported wheels shade the floor, independent of spin',()=>{
   patch.pose(arena,{...bot,grounded:false},.1,.025);
   assert.equal(patch.visible,false);
   patch.dispose();
+});
+
+test('the hull shades flat floor under it and fades across a kerb',()=>{
+  const terrain=moduleFor('terrain'),{WheelContacts}=moduleFor('wheelContacts',{'./terrain':terrain,'./robotRig':rig});
+  const pose=(arena,bot,x=0)=>{
+    const body=new T.Group(),wheels=[new T.Group(),new T.Group()];
+    wheels[0].position.set(0,.1,.22);wheels[1].position.set(0,.1,-.22);
+    const patch=new WheelContacts(wheels);
+    body.add(...wheels,patch);body.position.x=x;
+    patch.pose(arena,{grounded:true,upright:1,wheel_loads_n:[12,12],radius:.3,...bot},.1,.025);
+    return patch;
+  };
+  const flat={width:28,height:15,terrain:[]},shaded=pose(flat);
+  assert.equal(shaded.tyres,2);
+  assert.equal(shaded.count,3);
+  assert.equal(shaded.material.uniforms.hull.value.x,2);
+  close(shaded.material.uniforms.hull.value.y,1,'full strength');
+  const m=new T.Matrix4(),x=new T.Vector3(),y=new T.Vector3(),z=new T.Vector3();
+  shaded.getMatrixAt(2,m);m.extractBasis(x,y,z);
+  assert.ok(m.elements[13]>0&&m.elements[13]<.01,'just above the floor');
+  assert.ok(x.cross(y).dot(z)>0&&z.y>.99,'faces up');
+  // The wheels stand on the floor, the hull reaches over a 200 mm step.
+  const kerb=pose({...flat,terrain:[{x:14.15,y:0,w:5,h:15,kind:'platform',elevation:.2}]});
+  assert.equal(kerb.tyres,2);
+  assert.equal(kerb.count,2);
+  assert.equal(kerb.material.uniforms.hull.value.x,-1);
+  const airborne=pose(flat,{grounded:false});
+  assert.equal(airborne.count,0);
+  for(const p of [shaded,kerb,airborne])p.dispose();
 });
 
 test('inspection view matches each ground envelope without mutating the live pose',async()=>{
@@ -369,7 +398,7 @@ test(d.slot+' measured hip, relative knee and continuous wheel phases drive the 
   }
   const averageHeight=(point(gear.wheels[0]).y+point(gear.wheels[1]).y)/2;
   close(point(get(chassis,'FieldInteractionModule')).y,averageHeight-d.wheel_radius_m+.079,'reader height');
-  assert.equal(contacts.count,1);
+  assert.equal(contacts.tyres,1);
   const patch=new T.Matrix4();contacts.getMatrixAt(0,patch);
   close(patch.elements[12],point(gear.wheels[1]).x,'contact follows measured axle');
   close(patch.elements[13],.0023,'contact lies on court');
@@ -402,7 +431,7 @@ test(d.slot+' hip wrap, walk-on pose and legacy leg lengths stay independent',as
   close(gear.wheels[0].position.y,.12,'legacy +Y length');
   contacts.update({...frame,tick:0},{...now,legs:[.2,.2]},now,1,gear);
   close(gear.wheels[1].position.y,.1012,'pre-match tyre clearance');
-  assert.equal(contacts.count,2);
+  assert.equal(contacts.tyres,2);
   contacts.dispose();
 });
 }
@@ -442,7 +471,7 @@ test('unloaded walk-on and replay wheels meet the sloped floor on both sides, in
         chassis.position.x=sign*(12.45-roll);
         for(const wheel of gear.wheels)wheel.rotation.z=-roll/d.wheel_radius_m;
         contacts.update(frame,r,r,1,gear);
-        assert.equal(contacts.count,gear.wheels.length);
+        assert.equal(contacts.tyres,gear.wheels.length);
         for(const wheel of gear.wheels){
           const gap=treadGap(wheel,arena);
           assert.ok(gap>=.00059&&gap<.004,d.slot+' '+wheel.name+' clearance '+gap);

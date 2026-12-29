@@ -98,6 +98,9 @@ test('menus, hangar, self-check, pick, countdown and each result screen select t
  assert.equal(broadcastMusicCue({...state,status:'finished',started:true}),null);
  assert.equal(broadcastMusicCue({...state,status:'finished',replay:true}),'results');
  assert.equal(broadcastMusicCue({...state,status:'finished',post:'results'}),'results');
+ // A falling base keeps the match music until the victory screen brings its own theme.
+ assert.equal(broadcastMusicCue({...state,status:'finished',post:'collapse'}),'match');
+ assert.equal(broadcastMusicCue({...state,status:'finished',post:'collapse',replay:true}),'match');
 });
 test('the settled setup screen after a finished match plays no music at all',async()=>{
  const a=harness();a.bgm('results','game-1');await a.enable();await flush();

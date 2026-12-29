@@ -137,7 +137,15 @@ export function useSightRenderer() {
   const pass = useRef<Pass | null>(null);
   const optics = useRef({mix: 0, at: 0});
   const build = () => {
-    const target = new THREE.WebGLRenderTarget(1, 1, {depthBuffer: true, stencilBuffer: false});
+    // Off the canvas three drops tone mapping and the sRGB encode, and the canvas's own MSAA does not
+    // apply, which left the view dark and jagged with the sight up. A target flagged the way an XR
+    // layer is gets exactly the canvas treatment, with the same shader programs. The format is spelled
+    // out because the multisample resolve needs both of its buffers to agree on it.
+    const target = new THREE.WebGLRenderTarget(1, 1, {
+      depthBuffer: true, stencilBuffer: false, samples: 4,
+      colorSpace: THREE.SRGBColorSpace, internalFormat: 'RGBA8',
+    });
+    Object.assign(target, {isXRRenderTarget: true});
     target.texture.minFilter = THREE.LinearFilter;
     target.texture.magFilter = THREE.LinearFilter;
     const material = new THREE.ShaderMaterial({
