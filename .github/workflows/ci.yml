@@ -29,11 +29,14 @@ jobs:
       PYTHONUTF8: '1'
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/checkout@v7
+      - name: Check out historical strategy fixtures
+        uses: actions/checkout@v7
         with:
-          repository: RM-Arena/Arena-Strategies
-          ref: a2ee3ca3971e368a3ee8d598a0d90aa108539d66
-          path: .arena_data/strategy-tests
+          repository: RM-Arena/Arena-1
+          ref: 4303d7ca38957019420b38e4b9d2d4dee6718121
+          path: .arena_data/strategy-tests/fixtures/arena1-4303d7c
+          sparse-checkout: examples
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
@@ -74,11 +77,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/checkout@v7
+      - name: Check out historical strategy fixtures
+        uses: actions/checkout@v7
         with:
-          repository: RM-Arena/Arena-Strategies
-          ref: a2ee3ca3971e368a3ee8d598a0d90aa108539d66
-          path: .arena_data/strategy-tests
+          repository: RM-Arena/Arena-1
+          ref: 4303d7ca38957019420b38e4b9d2d4dee6718121
+          path: .arena_data/strategy-tests/fixtures/arena1-4303d7c
+          sparse-checkout: examples
+          persist-credentials: false
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: '0.13.6'
