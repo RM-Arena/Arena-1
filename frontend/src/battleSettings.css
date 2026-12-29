@@ -133,6 +133,8 @@
   .fr-setup{flex-wrap:wrap}.fr-setup .bt-trial{flex-basis:100%;margin:0}
   .fr-legend :is(span,strong){margin:0;flex-basis:100%}
   .fr-foot .bt-stats{gap:20px}.fr-foot .bt-stats b{font-size:20px}
+  /* A base adds a fifth figure. The outline already shows the width of the spread. */
+  .fr-foot .bt-stats:has(>:nth-child(5))>:nth-child(4){display:none}
 }
 @media(max-width:900px){
   .settings-page{--stage:clamp(380px,62dvh,560px);padding-top:20px}

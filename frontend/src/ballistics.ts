@@ -6,9 +6,11 @@ import type {RobotHardware, Season} from './types';
 
 export type Vec = [number, number, number];
 export type Caliber = 17 | 42;
-export type Gun = {caliber:Caliber; speed:number; interval:number; pivot:number; reach:number; maxPitch:number};
+// attack multiplies the damage to a base.
+export type Gun = {caliber:Caliber; speed:number; attack:number; interval:number; pivot:number; reach:number; maxPitch:number};
 export type Plate = {center:Vec; normal:Vec; up:Vec; width:number; height:number};
-export type Impact = {kind:'plate'|'body'|'wall'|'floor'; point:Vec; normal:Vec};
+// speed is the part square to the plate, which is what the plate detects.
+export type Impact = {kind:'plate'|'body'|'wall'|'floor'; point:Vec; normal:Vec; speed?:number};
 export type Flight = {path:Vec[]; seconds:number; impact:Impact};
 // Finds the first solid part of the target between two points. The scene tests its actual mesh.
 export type Obstruction = (from:Vec, to:Vec) => {point:Vec; normal:Vec} | null;
@@ -26,26 +28,36 @@ export const WALL_GAP = 1.3;
 const BALL = {17:{radius:0.0084, mass:0.0032}, 42:{radius:0.02125, mass:0.0445}};
 // specs[role].projectile_speed, for 2026 hardware without its own muzzle speed.
 const DEFAULT_SPEED = {17:25, 42:12};
+// A deployed 2026 hero fires faster and hits a base harder. It can only deploy in its own half,
+// where the enemy base is at least 11 m from its muzzle.
+export const DEPLOYED = {speed:16.5, attack:1.5, from:12};
+export const BASE_HP: Record<Season, number> = {2026:5000, 2027:10000};
+export const DAMAGE = {17:20, 42:200};
+// A plate ignores anything slower.
+export const DETECTED_ABOVE: Record<Season, Record<Caliber, number>> = {2026:{17:12, 42:10}, 2027:{17:12, 42:8}};
 const TILT = 15 * Math.PI / 180;
 
 export const ballRadius = (caliber: Caliber) => BALL[caliber].radius;
 const dot = (a: Vec, b: Vec) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
 const lerp = (a: Vec, b: Vec, t: number): Vec => [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t];
 
-export function gunOf(model: RangeModel, caliber: Caliber): Gun {
+export function gunOf(model: RangeModel, caliber: Caliber, deployed = false): Gun {
   return {
-    caliber, speed:model.muzzle_speed_mps ?? DEFAULT_SPEED[caliber], interval:model.trigger_interval_s,
+    caliber, attack:deployed ? DEPLOYED.attack : 1,
+    speed:deployed ? DEPLOYED.speed : model.muzzle_speed_mps ?? DEFAULT_SPEED[caliber], interval:model.trigger_interval_s,
     pivot:model.muzzle_z_m, reach:model.muzzle_reach_m, maxPitch:model.pitch_limits_rad?.[1] ?? Math.PI / 4,
   };
 }
 
-// Every plate leans back 15 degrees and faces the shooter.
-function facing(x: number, z: number, width: number, height: number): Plate {
-  const c = Math.cos(TILT), s = Math.sin(TILT);
+// A plate that leans back and faces the shooter.
+function facing(x: number, z: number, width: number, height: number, tilt = TILT): Plate {
+  const c = Math.cos(tilt), s = Math.sin(tilt);
   return {center:[x, 0, z], normal:[-c, 0, s], up:[s, 0, c], width, height};
 }
 
-// The front plate of a robot, and how far its chassis centre stands behind it.
+// The front plate of a target when it stands at x, and how far the target's centre is behind it.
+export type Mount = (x: number) => {plate:Plate; setback:number};
+
 export function robotPlate(model: RangeModel, x: number) {
   const skin = model.armor_hit_face_offset_m;
   return {
@@ -54,8 +66,12 @@ export function robotPlate(model: RangeModel, x: number) {
   };
 }
 
-// structures::plates: the large module behind the opened base shells.
-export const basePlate = (x: number) => ({plate:facing(x, 0.287, 0.23, 0.125), setback:0.34});
+// structures::plates: the module on top is always exposed, the large one only behind opened shells.
+export const BASE_PLATES = {
+  top:(x: number) => ({plate:facing(x, 1.043, 0.135, 0.125, 0), setback:0.095}),
+  large:(x: number) => ({plate:facing(x, 0.287, 0.23, 0.125), setback:0.34}),
+} satisfies Record<string, Mount>;
+export type BasePlate = keyof typeof BASE_PLATES;
 export const BASE_ASSETS: Record<Season, string> = {2026:'/assets/base-ch4.glb', 2027:'/assets/base-2027.glb'};
 
 // Uniform in solid angle about the barrel, like dispersed_shot_direction.
@@ -96,7 +112,7 @@ export function fly(gun: Gun, pitch: number, direction: Vec, plate: Plate, obstr
   const wall = plate.center[0] + WALL_GAP, path: Vec[] = [[...p]];
   let impact: Impact | null = null, t = 0;
   while (!impact) {
-    const from: Vec = [...p];
+    const from: Vec = [...p], speed = -dot(v, plate.normal);
     advance(p, v, gun.caliber);
     const hit = crossPlate(plate, from, p);
     const onWall = p[0] >= wall ? (wall - from[0]) / (p[0] - from[0]) : 2;
@@ -104,7 +120,7 @@ export function fly(gun: Gun, pitch: number, direction: Vec, plate: Plate, obstr
     t = 1;
     if (hit && Math.abs(hit.right) <= plate.width / 2 && Math.abs(hit.up) <= plate.height / 2) {
       t = hit.t;
-      impact = {kind:'plate', point:hit.point, normal:plate.normal};
+      impact = {kind:'plate', point:hit.point, normal:plate.normal, speed};
     } else if (Math.min(onWall, onFloor) <= 1) {
       t = Math.min(onWall, onFloor);
       impact = {kind:onWall < onFloor ? 'wall' : 'floor', point:lerp(from, p, t), normal:onWall < onFloor ? [-1,0,0] : [0,0,1]};
@@ -192,16 +208,20 @@ export function solve(gun: Gun, plate: Plate): {pitch:number; window:Window} | n
   }};
 }
 
-export type RangeChoice = {distance:number; caliber:Caliber; wide:boolean};
+export type RangeTarget = 'infantry' | BasePlate;
+export type RangeChoice = {distance:number; target:RangeTarget};
 export type Station = ReturnType<typeof station>;
 
-// Distance is measured from the muzzle at zero elevation. The 230 mm plate is the base's.
-export function station(gun: Gun, target: RangeModel | null, distance: number) {
-  const at = (metres: number) => target ? robotPlate(target, gun.reach + metres) : basePlate(gun.reach + metres);
+export const deploys = (model: RangeModel, {distance, target}: RangeChoice) =>
+  model.deploy_allowed && target !== 'infantry' && distance >= DEPLOYED.from;
+
+// Distance is measured from the muzzle at zero elevation.
+export function station(gun: Gun, mount: Mount, distance: number) {
   const attempt = (metres: number) => {
-    const {plate, setback} = at(metres);
+    const {plate, setback} = mount(gun.reach + metres);
     const solution = solve(gun, plate);
-    return solution && {gun, plate, targetX:plate.center[0] + setback, distance:metres, ...solution};
+    return solution && {gun, plate, targetX:plate.center[0] + setback, distance:metres, ...solution,
+      strike:fly(gun, solution.pitch, disperse(solution.pitch, 0, 0, 0), plate).impact.speed ?? 0};
   };
   // Beyond the ballistic reach, stand the target at the farthest whole metre that can be hit.
   let metres = distance;
@@ -211,4 +231,9 @@ export function station(gun: Gun, target: RangeModel | null, distance: number) {
     metres = Math.ceil(metres) - 1;
   }
   return attempt(1)!;
+}
+
+// Shots it takes on average to bring down a full, undefended base when this share of them hit.
+export function shotsToDestroy(season: Season, {caliber, attack}: Gun, rate: number) {
+  return Math.ceil(Math.ceil(BASE_HP[season] / (DAMAGE[caliber] * attack)) / rate - 1e-9);
 }

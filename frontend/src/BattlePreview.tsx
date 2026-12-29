@@ -2,7 +2,7 @@ import {useMemo, useState, type CSSProperties, type ReactNode} from 'react';
 import {Check, X} from 'lucide-react';
 import {assemblyCheck, dockCheck, droneCheck, settleSeconds, type Field, type Topic, type Values} from './battleTuning';
 import {FiringRange} from './FiringRange';
-import {MAX_DISTANCE, gunOf, station, type Caliber, type RangeChoice, type RangeModel} from './ballistics';
+import {BASE_PLATES, DEPLOYED, DETECTED_ABOVE, MAX_DISTANCE, deploys, gunOf, robotPlate, station, type Caliber, type RangeChoice, type RangeModel, type RangeTarget} from './ballistics';
 import {spreadForCoverage} from './spreadPreview';
 import {DEFAULT_LINEUPS} from './TeamLineup';
 import type {RobotHardware, Season} from './types';
@@ -10,7 +10,7 @@ import type {RobotHardware, Season} from './types';
 type Models = Record<string, RobotHardware>;
 type PreviewProps = {
   topic:Topic; season:Season; values:Values; defaults:Values; level:number; invalid:Field[];
-  models:Models; range:RangeChoice; onRange:(range:RangeChoice)=>void;
+  models:Models; ranges:Record<Caliber, RangeChoice>; onRange:(caliber:Caliber, range:RangeChoice)=>void;
 };
 const format = (n: number) => Number(n.toFixed(3));
 
@@ -36,65 +36,68 @@ function Trial(props: RangeProps) {
 
 // The default lineup supplies both ends: slot 1 carries the 42 mm gun, slot 4 a 17 mm one,
 // and slot 3 stands in as the infantry target.
-function useRange(models: Models, season: Season, {distance, caliber, wide}: RangeChoice) {
+function useRange(models: Models, season: Season, caliber: Caliber, range: RangeChoice) {
   return useMemo(() => {
     const at = (slot: number) => models[DEFAULT_LINEUPS[season][slot]] as RangeModel | undefined;
-    const heavy = at(1), light = at(4), infantry = at(3);
-    if (!heavy || !light || !infantry) return null;
-    const target = wide ? null : infantry;
-    const end = (caliber: Caliber, metres: number) => {
-      const shooter = caliber === 42 ? heavy : light;
-      return {shooter, target, station:station(gunOf(shooter, caliber), target, metres)};
-    };
-    // The chosen gun may not reach the requested distance; everything then uses where it does.
-    const chosen = end(caliber, distance), other = end(caliber === 42 ? 17 : 42, chosen.station.distance);
-    return {chosen, other};
-  }, [models, season, distance, caliber, wide]);
+    const shooter = at(caliber === 42 ? 1 : 4), infantry = at(3);
+    if (!shooter || !infantry) return null;
+    const {distance, target} = range, deployed = deploys(shooter, range);
+    const mount = target === 'infantry' ? (x: number) => robotPlate(infantry, x) : BASE_PLATES[target];
+    return {shooter, deployed, target:target === 'infantry' ? infantry : target,
+      station:station(gunOf(shooter, caliber, deployed), mount, distance)};
+  }, [models, season, caliber, range]);
 }
 
-export function SpreadGoal({models, season, range, max, onApply, disabled}: {
-  models:Models; season:Season; range:RangeChoice; max:number; onApply:(degrees:number)=>void; disabled:boolean;
+export function SpreadGoal({models, season, caliber, range, max, onApply, disabled}: {
+  models:Models; season:Season; caliber:Caliber; range:RangeChoice; max:number; onApply:(degrees:number)=>void; disabled:boolean;
 }) {
   const [goal, setGoal] = useState(90);
-  const ends = useRange(models, season, range);
-  if (!ends) return null;
-  // One angle serves both guns, so the harder one decides. A gun that cannot reach has no say.
-  const {distance} = ends.chosen.station;
-  const reached = [ends.chosen, ends.other].filter(end => end.station.distance === distance);
-  const angle = Math.min(...reached.map(end => spreadForCoverage(goal / 100, end.station.window, max)));
+  const end = useRange(models, season, caliber, range);
+  if (!end) return null;
+  const {distance, window} = end.station, angle = spreadForCoverage(goal / 100, window, max);
   return <div className="bt-goal">
     <Trial label="目标上靶率" value={goal} onChange={setGoal} unit="%" min={10} max={100}/>
     <div>
       <span>{distance} m 处半角上限 <b>{angle}°</b></span>
-      <button disabled={disabled} onClick={() => onApply(angle)}>应用到两种口径</button>
+      <button disabled={disabled} onClick={() => onApply(angle)}>应用这个半角</button>
     </div>
   </div>;
 }
 
-function Spread({season, values, defaults, models, range, onRange}: PreviewProps) {
-  const {caliber, wide} = range;
-  const end = useRange(models, season, range)?.chosen;
+const TARGETS: Record<Caliber, [RangeTarget, string][]> = {
+  17:[['infantry', '步兵 135 mm'], ['large', '基地 230 mm']],
+  42:[['top', '基地顶部 135 mm'], ['large', '基地展开后 230 mm'], ['infantry', '步兵 135 mm']],
+};
+
+function Spread({caliber, season, values, defaults, models, ranges, onRange}: PreviewProps & {caliber:Caliber}) {
+  const range = ranges[caliber], end = useRange(models, season, caliber, range);
   const path = `projectile_spread_half_angle_deg.${caliber}mm`;
-  const short = end && end.station.distance < range.distance;
+  const slowest = DETECTED_ABOVE[season][caliber];
+  function note() {
+    if (!end) return null;
+    const {shooter, deployed, station:{distance, strike}} = end;
+    if (distance < range.distance) return <strong>{shooter.name}的 {caliber} mm 弹丸最远打到 {distance} m。</strong>;
+    if (strike <= slowest) return <strong>垂直命中速度 {strike.toFixed(1)} m/s，要超过 {slowest} m/s 才算伤害。</strong>;
+    return <span>{range.target === 'infantry' ? '弹道与比赛一致，计入重力和空气阻力。机器人静止，不计热量和弹量。'
+      : <>{deployed && `部署模式，初速 ${DEPLOYED.speed} m/s。`}弹道与比赛一致，不计热量和弹量。击毁发数按基地满血、无防御计算。</>}</span>;
+  }
   return <>
     <h2 className="sr">实弹靶场</h2>
     {end ? <FiringRange {...end} season={season} spread={values[path]} baseline={defaults[path]}/>
       : <div className="fr-stage fr-waiting">正在载入机器人…</div>}
     <div className="fr-setup">
-      <div className="seg" role="group" aria-label="弹丸口径">
-        {([17,42] as const).map(n => <button key={n} className="bars" aria-pressed={caliber === n} onClick={() => onRange({...range, caliber:n})}>{n} mm</button>)}
-      </div>
       <div className="seg" role="group" aria-label="射击目标">
-        <button className="bars" aria-pressed={!wide} onClick={() => onRange({...range, wide:false})}>步兵 135 mm</button>
-        <button className="bars" aria-pressed={wide} onClick={() => onRange({...range, wide:true})}>基地 230 mm</button>
+        {TARGETS[caliber].map(([target, label]) => <button key={target} className="bars" aria-pressed={range.target === target}
+          onClick={() => onRange(caliber, {...range, target})}>{label}</button>)}
       </div>
-      <Trial label="靶距" value={end?.station.distance ?? range.distance} onChange={n => onRange({...range, distance:n})} min={1} max={MAX_DISTANCE} unit="m"/>
+      <Trial label="靶距" value={end?.station.distance ?? range.distance} onChange={distance => onRange(caliber, {...range, distance})} min={1} max={MAX_DISTANCE} unit="m"/>
     </div>
     <p className="fr-legend"><i className="hit"/>上靶 <i className="miss"/>脱靶 <i className="ring"/>当前散布边界{values[path] !== defaults[path] && <> <i className="ring usual"/>默认边界</>}
-      {short ? <strong>{end.shooter.name}的 {caliber} mm 弹丸最远打到 {end.station.distance} m。</strong>
-        : <span>弹道与比赛一致，计入重力和空气阻力。机器人静止，不计热量和弹量。</span>}</p>
+      {note()}</p>
   </>;
 }
+const SmallSpread = (props: PreviewProps) => <Spread {...props} caliber={17}/>;
+const LargeSpread = (props: PreviewProps) => <Spread {...props} caliber={42}/>;
 
 function sector(angle: number, radius: number) {
   const half = angle * Math.PI / 360;
@@ -221,7 +224,7 @@ function Drone({values}: PreviewProps) {
   </>;
 }
 
-const previews = {spread:Spread, vision:Vision, arm:Arm, assembly:Assembly, launcher:Launcher, drone:Drone};
+const previews = {spread17:SmallSpread, spread42:LargeSpread, vision:Vision, arm:Arm, assembly:Assembly, launcher:Launcher, drone:Drone};
 
 export function BattlePreview(props: PreviewProps) {
   const Preview = previews[props.topic];

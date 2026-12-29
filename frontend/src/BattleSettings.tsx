@@ -3,11 +3,11 @@ import {Check, Download, RotateCcw, Undo2} from 'lucide-react';
 import {SEASON_LABELS, SEASON_MAPS, type RobotHardware, type Season} from './types';
 import {isValid, overrides, sliderStep, topicFor, type Field, type Settings, type Topic, type Values} from './battleTuning';
 import {BattlePreview, Range, SpreadGoal} from './BattlePreview';
-import type {RangeChoice} from './ballistics';
+import type {Caliber, RangeChoice} from './ballistics';
 import './battleSettings.css';
 
 const topics = [
-  ['spread', '弹丸散布'], ['vision', '相机视野'], ['arm', '机械臂'], ['assembly', '装配判定'],
+  ['spread17', '小弹丸散布'], ['spread42', '大弹丸散布'], ['vision', '相机视野'], ['arm', '机械臂'], ['assembly', '装配判定'],
   ['launcher', '发射机构'], ['drone', '无人机'], ['all', '全部参数'],
 ] as const;
 
@@ -54,9 +54,12 @@ export function BattleSettings({initialSeason='2027', models}: {initialSeason?:S
   const [season, setSeason] = useState<Season>(initialSeason);
   const [data, setData] = useState<Settings | null>(null);
   const [drafts, setDrafts] = useState<Partial<Record<Season, Values>>>({});
-  const [topic, setTopic] = useState<Topic | 'all'>('spread');
+  const [topic, setTopic] = useState<Topic | 'all'>('spread17');
   const [level, setLevel] = useState(0);
-  const [range, setRange] = useState<RangeChoice>({distance:15, caliber:17, wide:false});
+  // Heavies mostly shell the top of the base from the central highland, about 12 m away.
+  const [ranges, setRanges] = useState<Record<Caliber, RangeChoice>>({
+    17:{distance:15, target:'infantry'}, 42:{distance:12, target:'top'},
+  });
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
@@ -80,9 +83,10 @@ export function BattleSettings({initialSeason='2027', models}: {initialSeason?:S
   const custom = data ? overrides(data, values) : {};
   const canSave = !!data && !invalid.length && !saving;
   const available = topics.filter(([id]) => id === 'all' || fields.some(f => topicFor(f.path) === id));
-  const active = available.some(([id]) => id === topic) ? topic : 'spread';
+  const active = available.some(([id]) => id === topic) ? topic : 'spread17';
   const group = fields.filter(f => topicFor(f.path) === active);
   const inLevel = (f: Field, i:number) => f.path.startsWith(`assembly_difficulties.${i}.`);
+  const caliber = active === 'spread17' ? 17 : active === 'spread42' ? 42 : null;
   const visible = active === 'assembly' ? group.filter(f => inLevel(f, level)) : group;
 
   function edit(patch: Values | null) {
@@ -160,7 +164,7 @@ export function BattleSettings({initialSeason='2027', models}: {initialSeason?:S
         </div> :
         <div className="bt-workspace">
           <BattlePreview topic={active} season={season} values={values} defaults={data.defaults}
-            models={models} range={range} onRange={setRange} level={level} invalid={invalid.filter(f => group.includes(f))}/>
+            models={models} ranges={ranges} onRange={(caliber, range) => setRanges(old => ({...old, [caliber]:range}))} level={level} invalid={invalid.filter(f => group.includes(f))}/>
           <div className="bt-controls" role="group" aria-label="参数调整">
             {active === 'assembly' && <div className="seg" role="group" aria-label="装配等级">
               {[0,1,2,3].map(i => <button key={i} className="bars" aria-label={`${i+1} 级`} aria-pressed={level === i} onClick={() => setLevel(i)}>
@@ -168,9 +172,8 @@ export function BattleSettings({initialSeason='2027', models}: {initialSeason?:S
               </button>)}
             </div>}
             {visible.map(renderField)}
-            {active === 'spread' && <SpreadGoal models={models} season={season} range={range} disabled={saving}
-              max={Math.min(...visible.map(f => f.max))}
-              onApply={angle => edit(Object.fromEntries(visible.map(f => [f.path,angle])))}/>}
+            {caliber && visible.map(f => <SpreadGoal key={f.path} models={models} season={season} caliber={caliber} range={ranges[caliber]}
+              disabled={saving} max={f.max} onApply={angle => edit({[f.path]:angle})}/>)}
           </div>
         </div>}
 

@@ -55,22 +55,29 @@ with socket.socket() as s:
   await settingsButton('单发').click();await eventually(async()=>await landed()===1,'one press fires one shot');
   await page.waitForTimeout(500);assert.equal(await landed(),1);
   for(const view of ['侧面','靶面','射手'])await settingsButton(view).click();
-  await settingsButton('42 mm').click();await page.getByRole('slider',{name:'靶距'}).press('End');
+  await settingsButton('大弹丸散布').click();
+  assert.equal(await page.getByRole('slider',{name:'靶距'}).inputValue(),'12');
+  const heavy=page.getByRole('spinbutton',{name:'42 mm 弹丸散布半角',exact:true}),rounds=await reading('击毁基地约需');
+  await eventually(async()=>await landed()>2,'the heavy fires at the base');
+  await heavy.fill('1.5');assert.notEqual(await reading('击毁基地约需'),rounds);
+  await page.getByRole('slider',{name:'目标上靶率'}).press('End');await settingsButton('应用这个半角').click();
+  const heavyTuned=await heavy.inputValue();assert.equal(await reading('理论上靶率'),'100.0%');
+  for(const target of ['基地展开后 230 mm','步兵 135 mm','基地顶部 135 mm'])await settingsButton(target).click();
+  await page.getByRole('slider',{name:'靶距'}).press('End');
   await preview.filter({hasText:'最远打到'}).waitFor();
-  await page.getByRole('slider',{name:'靶距'}).fill('15');await settingsButton('17 mm').click();
+  await settingsButton('小弹丸散布').click();
+  assert.equal(await page.getByRole('slider',{name:'靶距'}).inputValue(),'15','each range keeps its own distance');
   await settingsButton('恢复17 mm 弹丸散布半角默认值').click();
   assert.equal(await spread.inputValue(),defaultSpread);
   await page.getByRole('slider',{name:'目标上靶率'}).press('End');
-  assert.ok(await settingsButton('保存设置').isDisabled());
-  await settingsButton('应用到两种口径').click();
+  await settingsButton('应用这个半角').click();
   const tuned=await spread.inputValue();
   assert.ok(Number(tuned)>0.2&&Number(tuned)<0.3,tuned);
   assert.equal(await slider.inputValue(),tuned);
-  assert.equal(await page.getByRole('spinbutton',{name:'42 mm 弹丸散布半角'}).inputValue(),tuned);
   assert.equal(await reading('理论上靶率'),'100.0%');
   const [download]=await Promise.all([page.waitForEvent('download'),settingsButton('导出 CLI 参数').click()]);
   assert.deepEqual(JSON.parse(fs.readFileSync(await download.path(),'utf8')),{
-    'projectile_spread_half_angle_deg.17mm':Number(tuned),'projectile_spread_half_angle_deg.42mm':Number(tuned),
+    'projectile_spread_half_angle_deg.17mm':Number(tuned),'projectile_spread_half_angle_deg.42mm':Number(heavyTuned),
   });
   await settingsButton('全部参数').click();
   assert.equal(await page.getByRole('spinbutton').count(),25);
@@ -92,7 +99,7 @@ with socket.socket() as s:
     assert.notEqual(await preview.innerText(),baseline,topic);
     await settingsButton('撤销更改').click();
   }
-  await settingsButton('弹丸散布').click();
+  await settingsButton('小弹丸散布').click();
   assert.equal(await spread.inputValue(),defaultSpread);
   await spread.fill('0');await page.getByRole('button',{name:'保存设置',exact:true}).click();await page.getByRole('status').filter({hasText:'已保存'}).waitFor();
   assert.equal((await (await fetch(url+'/api/battle-settings')).json()).overrides['projectile_spread_half_angle_deg.17mm'],0);

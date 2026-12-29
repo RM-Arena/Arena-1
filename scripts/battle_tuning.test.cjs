@@ -24,7 +24,7 @@ test('both seasons cover every setting and export only in-season changes',()=>{
       for(const v of [f.min,f.max,data.defaults[f.path]]) assert.ok(isValid(f,v),f.path);
       for(const v of [NaN,Infinity,f.min-f.step,f.max+f.step]) assert.ok(!isValid(f,v),f.path);
     }
-    assert.deepEqual(counts,{spread:2,vision:3,arm:4,assembly:8,...(season==='2027'?{launcher:3,drone:5}:{})});
+    assert.deepEqual(counts,{spread17:1,spread42:1,vision:3,arm:4,assembly:8,...(season==='2027'?{launcher:3,drone:5}:{})});
     const changes={'projectile_spread_half_angle_deg.17mm':0};
     const next={...data.defaults,...changes,'drone_impact.recovery_s':1};
     if(season==='2027') changes['drone_impact.recovery_s']=1;

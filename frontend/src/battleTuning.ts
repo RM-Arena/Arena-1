@@ -3,10 +3,10 @@ import type {Season} from './types';
 export type Field = {path:string; label:string; group:string; min:number; max:number; step:number; unit:string};
 export type Values = Record<string, number>;
 export type Settings = {season:Season; fields:Field[]; defaults:Values; values:Values; overrides:Values};
-export type Topic = 'spread' | 'vision' | 'arm' | 'assembly' | 'launcher' | 'drone';
+export type Topic = 'spread17' | 'spread42' | 'vision' | 'arm' | 'assembly' | 'launcher' | 'drone';
 
 export function topicFor(path: string): Topic | 'all' {
-  if (path.startsWith('projectile_spread_')) return 'spread';
+  if (path.startsWith('projectile_spread_')) return path.endsWith('.42mm') ? 'spread42' : 'spread17';
   if (path.startsWith('ground_camera_') || path === 'overheat_vision_range_multiplier') return 'vision';
   if (path.startsWith('arm_') || path === 'core_move_delay_s') return 'arm';
   if (path.startsWith('assembly_difficulties.')) return 'assembly';

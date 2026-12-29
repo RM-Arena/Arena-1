@@ -7,8 +7,8 @@ import {Crosshair, Eraser, Pause, Repeat, Snail} from 'lucide-react';
 import {BaseModel} from './ArenaScene';
 import {CanvasLoading} from './CanvasLoading';
 import {useRobotScene} from './customModels';
-import {Effects} from './effects';
-import {BASE_ASSETS, STEP, WALL_GAP, ballRadius, disperse, envelope, fly, type Flight, type Obstruction, type RangeModel, type Station, type Vec} from './ballistics';
+import {Effects, pulses} from './effects';
+import {BASE_ASSETS, DETECTED_ABOVE, STEP, WALL_GAP, ballRadius, disperse, envelope, fly, shotsToDestroy, type BasePlate, type Flight, type Obstruction, type RangeModel, type Station, type Vec} from './ballistics';
 import {PreviewBoundary} from './RobotPreview';
 import {applyArmorNumber, armRig, gunRig, modelNumber, poseArm, poseGun, poseLegs, wheelRig} from './robotRig';
 import {coneCoverage} from './spreadPreview';
@@ -164,9 +164,9 @@ function Envelope({station, spread, baseline}: {station:Station; spread:number; 
 type Mark = {point:THREE.Vector3; turn:THREE.Quaternion; hit:boolean; age:number};
 
 // Runs the gun, plays every flight back and leaves a mark where it ended.
-function Shooting({station, spread, extent, auto, slow, orders, kick, target, onTally}: {
+function Shooting({station, spread, extent, auto, slow, orders, kick, target, base, onTally}: {
   station:Station; spread:number; extent:number; auto:boolean; slow:boolean; orders:RefObject<Orders>;
-  kick:RefObject<number>; target:RefObject<THREE.Group | null>; onTally:(tally:Tally)=>void;
+  kick:RefObject<number>; target:RefObject<THREE.Group | null>; base:boolean; onTally:(tally:Tally)=>void;
 }) {
   const {gun, pitch, plate} = station;
   const role = gun.caliber === 42 ? 'heavy' : 'infantry';
@@ -230,14 +230,20 @@ function Shooting({station, spread, extent, auto, slow, orders, kick, target, on
     const mesh = marks.current;
     r.shots = r.shots.filter(({age, flight:{seconds, impact}}) => {
       if (age < seconds) return true;
-      const normal = world(impact.normal);
+      const normal = world(impact.normal), point = world(impact.point);
+      // The base's model stands up to a few centimetres proud of the plate that the engine tests.
+      const [x, y, z] = impact.point, [nx, ny, nz] = impact.normal, proud = 0.05;
+      const skin = base && impact.kind === 'plate' && obstruction([x + nx * proud, y + ny * proud, z + nz * proud], impact.point);
+      if (skin) world(skin.point, point);
       const mark = {
-        point:world(impact.point).addScaledVector(normal, 0.005), hit:impact.kind === 'plate', age:0,
+        point:point.addScaledVector(normal, 0.005), hit:impact.kind === 'plate', age:0,
         turn:new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal),
       };
       r.marks[r.next++ % MARKS] = mark;
       r.tally.landed++;
       if (mark.hit) r.tally.hits++;
+      // The base blinks as in a match. The sparks and light of a full hit would bury the marks.
+      if (mark.hit && base) pulses.set('base-blue', performance.now());
       return false;
     });
     if (mesh) {
@@ -288,18 +294,19 @@ function Shooting({station, spread, extent, auto, slow, orders, kick, target, on
   </>;
 }
 
-// The large module only shows behind opened shells, and its first face looks back up the lane.
-function OpenBase({x, season}: {x:number; season:Season}) {
+// The first face looks back up the lane, and the large module only shows behind opened shells.
+function TargetBase({x, open, season}: {x:number; open:boolean; season:Season}) {
   const feed = useRef<RenderFeed>({
     frame:null, previous:null, received:0, speed:1, paused:false, events:[], generation:'range', replay:true, alpha:1,
   });
   feed.current.frame = {arena:{width:0, height:0},
-    bases:{blue:{x, y:0, z:0, hp:1, max_hp:1, radius:0.5, armor_open:true, armor_open_progress:1, yaw:Math.PI}}} as unknown as Frame;
+    bases:{blue:{x, y:0, z:0, hp:1, max_hp:1, radius:0.5, armor_open:open, armor_open_progress:open ? 1 : 0, yaw:Math.PI}}} as unknown as Frame;
   return <BaseModel team="blue" feed={feed} url={BASE_ASSETS[season]}/>;
 }
 
 // The close-up of the plate is worth a third of the lane; the lane behind a close-up is only a reminder.
-const insetWidth = (width: number, view: View) => view === 'target'
+// From the side it stands over the target, so it is smaller there too.
+const insetWidth = (width: number, view: View) => view !== 'shooter'
   ? Math.min(240, Math.max(112, width * 0.24)) : Math.min(340, Math.max(132, width * 0.34));
 const INSET_ASPECT = 1.35, INSET_MARGIN = 12;
 // Share of the stage height that the figures and the fire buttons cover at the bottom. A phone stacks them.
@@ -388,13 +395,13 @@ function Lights({wall}: {wall:number}) {
 }
 
 export function FiringRange({station, shooter, target, season, spread, baseline}: {
-  station:Station; shooter:RangeModel; target:RangeModel | null; season:Season; spread:number; baseline:number;
+  station:Station; shooter:RangeModel; target:RangeModel | BasePlate; season:Season; spread:number; baseline:number;
 }) {
   const [view, setView] = useState<View>('shooter'), [reset, setReset] = useState(0), [attempt, setAttempt] = useState(0);
   const [auto, setAuto] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [slow, setSlow] = useState(false), [tally, setTally] = useState(NONE), [round, setRound] = useState(0);
   const orders = useRef<Orders>({single:0}), kick = useRef(0), body = useRef<THREE.Group>(null);
-  const {gun, plate} = station;
+  const {gun, plate} = station, base = typeof target === 'string';
   // Wiping the marks starts a new round with the same settings.
   const current = useMemo(() => ({...station}), [station, round]);
   const width = useMemo(() => {
@@ -403,6 +410,7 @@ export function FiringRange({station, shooter, target, season, spread, baseline}
   }, [station, spread]);
   const extent = Math.min(3, Math.max(0.2, plate.width * 0.85, width * 0.62));
   const rate = coneCoverage(spread, station.window);
+  const counts = station.strike > DETECTED_ABOVE[season][gun.caliber];
   const percent = (fraction: number) => fraction > 0 && fraction < 0.001 ? '< 0.1%' : (fraction * 100).toFixed(1) + '%';
 
   return <div className="fr-stage">
@@ -414,10 +422,10 @@ export function FiringRange({station, shooter, target, season, spread, baseline}
         <Suspense fallback={<CanvasLoading><div className="fr-loading">正在布置靶场…</div></CanvasLoading>}>
           <Machine key={shooter.asset} model={shooter} team="red" pitch={station.pitch} kick={kick}/>
           <group ref={body}>
-            {target ? <Machine model={target} team="blue" x={station.targetX} heading={Math.PI}/>
-              : <OpenBase x={station.targetX} season={season}/>}
+            {base ? <TargetBase x={station.targetX} open={target === 'large'} season={season}/>
+              : <Machine model={target} team="blue" x={station.targetX} heading={Math.PI}/>}
           </group>
-          <Shooting station={current} spread={spread} extent={extent} auto={auto} slow={slow} orders={orders} kick={kick} target={body} onTally={setTally}/>
+          <Shooting station={current} spread={spread} extent={extent} auto={auto} slow={slow} orders={orders} kick={kick} target={body} base={base} onTally={setTally}/>
         </Suspense>
         <Envelope station={station} spread={spread} baseline={baseline}/>
         <Views view={view} station={station} extent={extent} reset={reset}/>
@@ -426,7 +434,7 @@ export function FiringRange({station, shooter, target, season, spread, baseline}
         {VIEWS.map(([id, label]) => <button key={id} className="bars" aria-pressed={view === id}
           onClick={() => { setView(id); setReset(n => n + 1); }}>{label}</button>)}
       </div>
-      <button className={'fr-inset' + (view === 'target' ? ' small' : '')} aria-label={view === 'target' ? '放大射手视角' : '放大靶面特写'}
+      <button className={'fr-inset' + (view === 'shooter' ? '' : ' small')} aria-label={view === 'target' ? '放大射手视角' : '放大靶面特写'}
         onClick={() => setView(view === 'target' ? 'shooter' : 'target')}>
         <span>{view === 'target' ? '射手' : '靶面特写'}</span>
       </button>
@@ -437,6 +445,7 @@ export function FiringRange({station, shooter, target, season, spread, baseline}
         <span>实测上靶率 <b>{tally.landed ? percent(tally.hits / tally.landed) : '—'}</b></span>
         <span>上靶 / 落点 <b>{tally.hits} / {tally.landed}</b></span>
         <span>靶面散布宽度 <b>{width < 1 ? (width * 1000).toFixed(0) : width.toFixed(2)}<small>{width < 1 ? 'mm' : 'm'}</small></b></span>
+        {base && <span>击毁基地约需 <b>{counts && rate > 0 ? <>{shotsToDestroy(season, gun, rate)}<small>发</small></> : '—'}</b></span>}
       </div>
       <div className="fr-fire" role="group" aria-label="射击控制">
         <button onClick={() => { setAuto(false); orders.current.single++; }}><Crosshair size={16}/>单发</button>
